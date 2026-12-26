@@ -1,0 +1,133 @@
+/** How the enemies think. One mind for all of them, what makes them different is in content.ts. */
+import { BODY, MINE, SHELL, TICK, type Kind } from './content';
+import { COLS, cellAt, fly, stopsTank } from './map';
+import { next, range } from './rng';
+import { angleDiff, muzzle, still, turnTo, type Input, type Tank, type World } from './world';
+
+const STEP = 0.02, FAR = 34;
+/** Room a minelayer wants around the spot, in tiles */
+const ROOM = 2.6;
+
+const near = (a: { x: number; y: number }, b: { x: number; y: number }, d: number): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < d * d;
+
+/** Follows a shell that is not there yet, bounces included. true: it gets a player, and nobody of its own before. */
+export function wouldHit(w: World, t: Tank, a: number, k: Kind): boolean {
+  // Called many times a step, so only the living and no square roots
+  const up = w.tanks.filter((o) => o.alive);
+  // Mines that would take one of its own along if a shell set them off
+  const risky = w.mines.filter((m) => up.some((o) => o.seat < 0 && near(o, m, MINE.blast + BODY)));
+  const at = muzzle(w.grid, t, a);
+  if (!at) return false;
+  const s = { ...at, vx: Math.cos(a), vy: Math.sin(a) };
+  let left = k.gun.bounces, bounced = false;
+  for (let way = 0; way < FAR; way += STEP * 6) {
+    if (fly(w.grid, s, STEP * 6, SHELL)) { if (--left < 0) return false; bounced = true; }
+    for (const o of up) {
+      if (o === t && !bounced) continue;
+      if (near(o, s, o.seat < 0 ? 0.75 : 0.5)) return o.seat >= 0;
+    }
+    if (risky.length && risky.some((m) => near(m, s, 0.34))) return false;
+  }
+  return false;
+}
+
+function takeAim(w: World, t: Tank, k: Kind, foe: Tank): void {
+  const d = Math.hypot(foe.x - t.x, foe.y - t.y), ahead = (d / k.gun.speed) * k.aim.lead;
+  const straight = Math.atan2(foe.y + foe.vy * ahead - t.y, foe.x + foe.vx * ahead - t.x);
+  const plain = Math.atan2(foe.y - t.y, foe.x - t.x), off = () => range(w, -k.aim.off, k.aim.off);
+  t.lock = true;
+  if (wouldHit(w, t, plain, k)) { t.aim = straight + off(); return; }
+  for (let i = 0; i < k.aim.bank; i++) {
+    const a = range(w, -Math.PI, Math.PI);
+    if (wouldHit(w, t, a, k)) { t.aim = a + off() * 0.3; return; }
+  }
+  // An aim around the corner that still works is kept
+  if (k.aim.bank && wouldHit(w, t, t.aim, k)) return;
+  t.lock = false;
+  t.aim = plain + range(w, -0.7, 0.7);
+}
+
+/** How good it is to walk this way */
+function worth(w: World, t: Tank, k: Kind, a: number | null): number {
+  const dx = a === null ? 0 : Math.cos(a), dy = a === null ? 0 : Math.sin(a), m = k.mind;
+  let score = next(w) * 0.8;
+  if (a === null) score -= 1;
+  else {
+    const px = -dy * 0.4, py = dx * 0.4;
+    const shut = (d: number) => stopsTank(w.grid, t.x + dx * d, t.y + dy * d) || stopsTank(w.grid, t.x + dx * d + px, t.y + dy * d + py) || stopsTank(w.grid, t.x + dx * d - px, t.y + dy * d - py);
+    if (shut(0.6)) return -100;
+    score -= (shut(1.2) ? 3 : 0) + (shut(2) ? 1 : 0);
+    if (t.go !== null) score += Math.cos(angleDiff(a, t.go)) * 0.7;
+  }
+  const x = t.x + dx * 1.3, y = t.y + dy * 1.3;
+  for (const mine of w.mines) {
+    if (m.blind && mine.owner >= 100) continue;
+    score -= 9 * Math.max(0, 1 - Math.hypot(mine.x - x, mine.y - y) / (MINE.blast + 0.9));
+    // Already inside the blast: every step away counts, more than anything else
+    const now = Math.hypot(mine.x - t.x, mine.y - t.y);
+    if (now < MINE.blast + 0.8) score += (Math.hypot(mine.x - x, mine.y - y) - now) * 8;
+  }
+  for (const o of w.tanks) if (o !== t && o.alive && o.seat < 0) score -= Math.max(0, 1.8 - Math.hypot(o.x - x, o.y - y));
+  if (m.dodge)
+    for (const s of w.shells) {
+      // The closest they get to each other within the next second, if both go on like this
+      const vx = s.vx - dx * k.speed, vy = s.vy - dy * k.speed, rx = s.x - t.x, ry = s.y - t.y;
+      const when = Math.max(0, Math.min(1, -(rx * vx + ry * vy) / (vx * vx + vy * vy)));
+      if (when > 0 && Math.hypot(rx + vx * when, ry + vy * when) < 0.75) score -= 10 * m.dodge * (1.2 - when);
+    }
+  const here = w.flow[Math.floor(t.y) * COLS + Math.floor(t.x)] ?? -1, there = cellAt(w.grid, x, y) ? -1 : w.flow[Math.floor(y) * COLS + Math.floor(x)] ?? -1;
+  if (here >= 0 && there >= 0) {
+    if (here > m.range) score += (here - there) * m.push;
+    if (here < m.range - 2) score -= (here - there) * m.push;
+  }
+  return score;
+}
+
+/** Ways out that are long enough to leave a blast */
+function roomy(w: World, t: Tank): boolean {
+  let ways = 0;
+  for (let i = 0; i < 8; i++) {
+    const dx = Math.cos((i / 8) * Math.PI * 2), dy = Math.sin((i / 8) * Math.PI * 2);
+    let d = 0.4;
+    while (d <= ROOM && !stopsTank(w.grid, t.x + dx * d, t.y + dy * d)) d += 0.4;
+    if (d > ROOM) ways++;
+  }
+  return ways >= 4;
+}
+
+function chooseWay(w: World, t: Tank, k: Kind): void {
+  let best = worth(w, t, k, null);
+  let go: number | null = null;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, v = worth(w, t, k, a);
+    if (v > best) { best = v; go = a; }
+  }
+  t.go = go;
+}
+
+export function think(w: World, t: Tank, k: Kind): Input {
+  const out = still(), players = w.tanks.filter((o) => o.alive && o.seat >= 0);
+  if (!players.length) return out;
+  const foe = players.reduce((a, b) => (Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a));
+
+  if ((t.look -= TICK) <= 0) { t.look = k.aim.every * range(w, 0.8, 1.2); takeAim(w, t, k, foe); }
+  t.horn = turnTo(t.horn, t.aim, k.aim.turn * TICK);
+  // The first second belongs to the players
+  if (t.lock && t.cool <= 0 && w.time > 1 && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || wouldHit(w, t, t.horn, k))) {
+    out.fire = true;
+    if (t.burst <= 0) t.burst = k.gun.burst;
+  }
+
+  if (k.speed) {
+    if ((t.steer -= TICK) <= 0) { t.steer = k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5); chooseWay(w, t, k); }
+    if (t.go !== null) { out.mx = Math.cos(t.go); out.my = Math.sin(t.go); }
+  }
+  if (k.mines && (t.mineIn -= TICK) <= 0) {
+    t.mineIn = k.mind.mineEvery * range(w, 0.7, 1.4);
+    out.mine = roomy(w, t) && !w.mines.some((o) => near(o, t, MINE.blast + 1)) &&
+      w.tanks.every((o) => o === t || !o.alive || o.seat >= 0 || !near(o, t, MINE.blast + 1));
+    // Leaves at once
+    if (out.mine) t.steer = 0.05;
+  }
+  return out;
+}

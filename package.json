@@ -1,0 +1,24 @@
+{
+  "name": "ricotin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wind-up tin beetles, one shot each: a top-down ricochet arena on a desk at night",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "types": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run --dir tests",
+    "test:e2e": "playwright test",
+    "shots": "node scripts/shots.mjs",
+    "couch": "node scripts/couch.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
