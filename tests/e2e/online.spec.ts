@@ -96,7 +96,7 @@ async function device(browser: Browser, who: number, members: number[], visit: s
   await page.goto(`${LOBBY}/?bare`);
   let revision = 1;
   const first = { visit, mode: 'own', role: 'own', group: group(revision, members), seats: here.map(seat), language: 'en', shared: 'en' };
-  await page.evaluate(([url, first]) => (window as never as { lobby: { open(u: unknown, f: unknown): void } }).lobby.open(url, first), [`${GAME}?flat`, first] as const);
+  await page.evaluate(([url, first]) => (window as never as { lobby: { open(u: unknown, f: unknown): void } }).lobby.open(url, first), [`${GAME}?blind`, first] as const);
   const d: Device = {
     who, page, context, errors,
     frame: async () => (await (await page.locator('iframe').elementHandle())!.contentFrame())!,

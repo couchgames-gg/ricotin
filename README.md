@@ -11,7 +11,7 @@ Before either one there is a page on which everybody picks a tank on their own c
 
 ## Tanks, bots and improvements
 
-The tanks differ in speed, turning, shells, reload and their second weapon: mines, or after an improvement a rocket or a guided missile, one in the place of the other. A rocket flies straight and fast while the tank drives on, and after a short moment shoots on; a guided missile is steered by its player, whose tank stands still meanwhile. One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts` and `core/rocket-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
+The tanks differ in speed, turning, shells, reload and their second weapon: mines, or after an improvement a rocket or a guided missile, one in the place of the other. A rocket flies straight and fast while the tank drives on, and after a short moment shoots on; a guided missile is steered by its player, whose tank stands still meanwhile. One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts`, `core/tactics.ts` and `core/rocket-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
 
 ## Controls
 
@@ -37,7 +37,7 @@ The controls for the thumbs appear with the first touch and go away when a key, 
 
 A campaign and a battle are saved while you play, each on its own. After a reload or a closed tab the game comes back paused, exactly where it was. A controller that is unplugged pauses the game; any controller can take its tank. Going on without enough devices takes the spare tanks off the table until somebody claims them again, from the next placement on.
 
-The picture is 3D. Where the browser has no WebGL 2 with a graphics card it is flat by itself, and the pause menu switches between the two; the choice is remembered. `?flat` in the address forces the flat picture, `?3d` the other one.
+The picture is 3D and needs WebGL 2. The pause menu can show the frame rate. `?blind` in the address leaves the picture out, for the browser tests.
 
 The texts are English or German, after the language of the browser.
 
@@ -57,9 +57,9 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 
 ## Structure
 
-- `core/`: the game without any dependencies. `world.ts` one map, `mind.ts` the enemies, `run.ts` missions and lives, `levels.ts` the maps, `content.ts` all balancing, `battle.ts`, `bot.ts` and `arenas.ts` the battles, `roster.ts` which tanks and teams there are, `frame.ts` what is needed to draw one moment, `demo.ts` a player for the title and tests. `sound.ts` plays it; there are no picture or sound files.
-- `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the flat picture needs as well (no three.js), `setting-table*.ts` the strategy table, `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts.
-- `scene/`: the picture: `make.ts` picks 3D or flat, `stage.ts` puts the parts of `look/` together with three.js (the only dependency of the game, loaded when it is needed), `camera.ts` is the fixed view, `flat.ts` the picture from above without WebGL. `core/draw.ts` is the picture of the former game and no longer used.
+- `core/`: the game without any dependencies. `world.ts` one map, `mind.ts` the enemies, `run.ts` missions and lives, `levels.ts` the maps, `content.ts` all balancing, `battle.ts`, `bot.ts`, `tactics.ts` and `arenas.ts` the battles, `roster.ts` which tanks and teams there are, `frame.ts` what is needed to draw one moment, `demo.ts` a player for the title and tests. `sound.ts` plays it; there are no picture or sound files.
+- `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the page needs as well (no three.js), `setting-table*.ts` the strategy table, `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts.
+- `scene/`: the picture: `make.ts` makes it, `stage.ts` puts the parts of `look/` together with three.js (the only dependency of the game, loaded when it is needed), `camera.ts` is the fixed view, `blind.ts` no picture, for the tests. `core/draw.ts` is the picture of the former game and no longer used.
 - `app/`: the page. `main.ts` is what runs in every picture, `session.ts` the course of things (start, keep, go on, seats, the visit), `menus.ts` what devices do in the menus, `screens.ts`, `setup.ts`, `pick.ts` and `hud.ts` what is shown, `setup-model.ts`, `game.ts`, `values.ts`, `store.ts` and `visit.ts` what can be tested without a browser; texts in `texts.ts`.
 - `tests/`: unit tests; `tests/e2e/` browser tests.
 

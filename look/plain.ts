@@ -1,4 +1,4 @@
-/** What the flat picture and the page need of the table picture as well: kept free of three.js, which is only loaded for 3D */
+/** What the page needs of the table picture as well: kept free of three.js, which is only loaded for 3D */
 import type { Frame } from '../core/frame';
 
 /** Where the `i`th of `n` places of a ring sits, clockwise from the top of the screen */

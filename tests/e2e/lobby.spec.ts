@@ -68,7 +68,7 @@ interface Visit {
   group: (members: Member[]) => Promise<void>;
 }
 let visits = 0;
-async function enter(page: Page, members: Member[], { url = `${GAME}?flat&seed=1`, language = 'en', lobby = LOBBY, ready = true } = {}): Promise<Visit> {
+async function enter(page: Page, members: Member[], { url = `${GAME}?blind&seed=1`, language = 'en', lobby = LOBBY, ready = true } = {}): Promise<Visit> {
   await page.goto(lobby);
   const id = `visit-${Date.now()}-${++visits}-0123456789`;
   let revision = 1;
@@ -364,14 +364,14 @@ test('a reload of the frame, and closing and opening it again, go on with the sa
 });
 
 test('a run that was played alone before is untouched by a visit', async ({ page }) => {
-  await page.goto(`${GAME}?flat&seed=7`);
+  await page.goto(`${GAME}?blind&seed=7`);
   await page.getByRole('button', { name: CAMPAIGN }).click();
   await page.getByRole('button', { name: START_GAME }).click();
   await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), OWN_RUN)).not.toBeNull();
   await page.keyboard.press('Escape');
   // Leaving the page writes the last time
   await page.goto('about:blank');
-  await page.goto(`${GAME}?flat`);
+  await page.goto(`${GAME}?blind`);
   const alone = await page.evaluate((k) => localStorage.getItem(k), OWN_RUN);
   const v = await enter(page, [ADA]);
   // In a visit nothing of the run alone is offered
@@ -380,7 +380,7 @@ test('a run that was played alone before is untouched by a visit', async ({ page
   await holdKey(page, v, 'KeyS');
   await pauseMenu(page, v);
   expect(await (await v.frame()).evaluate((k) => localStorage.getItem(k), OWN_RUN)).toBe(alone);
-  await page.goto(`${GAME}?flat`);
+  await page.goto(`${GAME}?blind`);
   expect(await page.evaluate((k) => localStorage.getItem(k), OWN_RUN)).toBe(alone);
 });
 
@@ -466,7 +466,7 @@ test('while a mission runs a small button opens the menu, and a click on it is n
 
 test('in a frame that no lobby answers, the title is there while it waits', async ({ page }) => {
   await page.goto(FOREIGN);
-  await page.evaluate((url) => (window as unknown as Lobbied).lobby.open(url, {}), `${GAME}?flat`);
+  await page.evaluate((url) => (window as unknown as Lobbied).lobby.open(url, {}), `${GAME}?blind`);
   const game = page.frameLocator('iframe');
   await expect(game.getByText('Waiting for the lobby')).toBeVisible({ timeout: 5000 });
   await expect(game.getByRole('button')).toHaveCount(0);
@@ -538,7 +538,7 @@ test('the sound is tried again without anybody touching the game', async ({ page
 });
 
 test('without a lobby the game runs on its own', async ({ page }) => {
-  await page.goto(`${GAME}?flat`);
+  await page.goto(`${GAME}?blind`);
   await expect(page.getByText(JOIN)).toBeVisible();
   await expect(page.getByRole('button', { name: FULLSCREEN })).toBeVisible();
   await expect(page.getByRole('button', { name: WAY_BACK })).toHaveCount(0);
@@ -571,7 +571,7 @@ test('the build has the description and the icon next to the page, and works und
   await new Promise<void>((done) => { server.listen(0, 'localhost', done); });
   try {
     const at = `http://localhost:${(server.address() as { port: number }).port}/deep/ricotin/`;
-    const v = await enter(page, [ADA], { url: `${at}?flat` });
+    const v = await enter(page, [ADA], { url: `${at}?blind` });
     await expect(v.game().getByText(NAMES[0]!).first()).toBeVisible();
     const icon = await page.request.get(`${at}icon.svg`);
     expect(icon.headers()['content-type']).toBe('image/svg+xml');

@@ -2,6 +2,7 @@
 import { think } from './mind';
 import { ARMOUR_FRONT, AT_ONCE, BODY, BUILD, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type KindId } from './content';
 import { places, type Level } from './levels';
+import type { Tactics } from './tactics';
 import { EMPTY, SUGAR, COLS, ROWS, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
 
 /** mine: the second button, a mine or a rocket after the build. While a guided one flies, aim (else mx, my) steers it. */
@@ -27,8 +28,8 @@ export interface Tank {
   armoured?: boolean; guard?: number;
   /** Rockets only: seconds until the next can go, and whether the button was down in the step before */
   rocketIn?: number; second?: boolean;
-  /** Bots only, see bot.ts: shells noticed (when, and how far off their way is judged), seconds without a straight shot, since when it has one, until when it looks away */
-  eyes?: Record<string, [from: number, skew: number]>; dry?: number; since?: number; dazed?: number;
+  /** Bots only, see tactics.ts: shells noticed (when, and how far off their way is judged), and what it has in mind */
+  eyes?: Record<string, [from: number, skew: number, wrong?: boolean]>; tac?: Tactics;
 }
 /** t: seconds of flight left */
 export interface Rocket { id: number; owner: number; x: number; y: number; angle: number; t: number }

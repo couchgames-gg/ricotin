@@ -28,7 +28,7 @@ const label = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owne
 
 const resumeText = (mode: Mode, s: State): string => (mode === 'campaign' ? t.resume(s.old.campaign!.run!.mission) : t.resumeBattle(s.old.battle!.battle!.round));
 export const titleKey = (s: State, labels: Device['labels']): string =>
-  JSON.stringify([s.online?.key(), s.seats.length, s.old.campaign?.run?.mission, s.old.battle?.battle?.round, store.get('best'), isFull(), s.visit?.revision, Object.values(labels)]);
+  JSON.stringify([s.online?.key(), s.seats.length, s.old.campaign?.run?.mission, s.old.battle?.battle?.round, store.get('best'), isFull(), s.no3d, s.visit?.revision, Object.values(labels)]);
 
 /** For a page that is on its own: the lobby brings others to it */
 const others = (s: State): HTMLElement[] => (offersOthers(window.parent !== window, !!s.visit)
@@ -51,7 +51,7 @@ export function titleScreen(s: State, act: Actions, labels: Device['labels']): H
   const go = kept.map((mode) => button(`resume-${mode}`, () => act.resume(mode), 'big', resumeText(mode, s)));
   const mode = (id: Mode, name: string, line: string): HTMLButtonElement => button(id, () => act.openSetup(id), kept.length ? 'mode second' : 'mode', h('strong', '', name), h('small', '', line));
   return [
-    h('h1', '', 'Ricotin'), p('', t.claim), who,
+    h('h1', '', 'Ricotin'), p('', t.claim), ...(s.no3d ? [p('wrong', t.no3d)] : []), who,
     ...(decides(s) ? [
       ...(go.length ? [h('div', 'row', ...go)] : []),
       h('div', 'row', mode('campaign', t.campaign, t.campaignLine), mode('battle', t.battle, t.battleLine)),
@@ -82,7 +82,7 @@ export function cardScreen(s: State): HTMLElement[] {
   return [h('h2', '', `${t.mission} ${f.mission}`), p('', t.foes(f.foes)), ...(lives ? [p('', lives)] : []), ...yours(s), turn()];
 }
 
-export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, isFull(), ok, s.flat]);
+export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, isFull(), ok, s.fps]);
 /** What this pause means for the others */
 function meaning(s: State): HTMLElement[] {
   const online = s.online;
@@ -98,7 +98,7 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
     ...meaning(s),
     ...(s.lost ? [p('', s.visit ? t.nobody : t.lost)] : []),
     ...(free ? [p('', s.game.mode === 'battle' ? t.freeBattle(free, ok) : t.free(free, ok))] : []),
-    ...(go ? [button('go', act.goOn, '', t.go)] : []), button('sound', act.toggleSound, 'second', t.sound(!s.muted)), button('view', act.switchView, 'second', t.view(s.flat)),
+    ...(go ? [button('go', act.goOn, '', t.go)] : []), button('sound', act.toggleSound, 'second', t.sound(!s.muted)), button('fps', act.toggleFps, 'second', t.showFps(s.fps)),
     ...(s.visit ? [] : full(act)), ...(decides(s) ? [button('quit', act.toTitle, 'second', t.quit)] : []), ...wayOut(s, act), turn(),
   ];
 }

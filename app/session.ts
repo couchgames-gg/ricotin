@@ -13,7 +13,7 @@ import { Desk, Pad, forgetPresses, type Device } from './input';
 import { forgetScreen, justShown, warn } from './layer';
 import { Visit } from './lobby';
 import { Online } from './online';
-import { paint, pushFrame, stage, switchView } from './picture';
+import { paint, pushFrame, stage } from './picture';
 import { BATTLE_SEATS, CAMPAIGN_SEATS, problem, restore, tankOf, toBattle, toRun } from './setup-model';
 import type { Actions, State } from './state';
 import { VERSION, gameOf, keyOf, readSaved, store, type Saved } from './store';
@@ -47,8 +47,7 @@ const game = demoGame();
 export const S: State = {
   screen: 'title', seats: [], owners: [], game, frame: frameOf(game), old: { campaign: null, battle: null }, visit: null, online: null,
   mode: 'campaign', setup: restore(store.get('setup')), asking: false, lost: false, steering: false, cursors: new Map(),
-  // 3D unless the address or the menu says otherwise. Where there is no WebGL 2, makeStage() falls back by itself.
-  flat: query.has('flat') || (!query.has('3d') && store.get<boolean>('flat') === true), muted: sound.muted,
+  no3d: false, fps: store.get<boolean>('fps') === true, muted: sound.muted,
 };
 
 /** A visit keeps its games under keys of its own, those of somebody playing alone are never touched by it */
@@ -356,7 +355,7 @@ export const act: Actions = {
   openSetup, start, resume, toTitle, goOn,
   changed: () => (S.online ? S.online.changed() : store.set('setup', S.setup)),
   toggleSound: () => { sound.mute(!sound.muted); S.muted = sound.muted; store.set('muted', sound.muted); },
-  switchView: () => switchView(S),
+  toggleFps: () => { S.fps = !S.fps; store.set('fps', S.fps); },
   toggleFull: () => fullscreen(() => warn(t.noFullscreen)),
   leave: () => {
     if (S.online) return S.online.leave();

@@ -57,7 +57,7 @@ let errors: string[] = [];
 test.beforeEach(() => { errors = []; });
 test.afterEach(() => expect(errors).toEqual([]));
 
-async function phone(browser: Browser, viewport = SIDEWAYS, path = '/?flat&seed=1'): Promise<{ page: Page; hand: Hand }> {
+async function phone(browser: Browser, viewport = SIDEWAYS, path = '/?blind&seed=1'): Promise<{ page: Page; hand: Hand }> {
   const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale: 'en-US' });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -159,7 +159,8 @@ test('one tap is one shot, holding keeps shooting, and the second button lays a 
   await hand.up(2);
   await expect.poll(async () => Math.cos((await me(page)).horn)).toBeLessThan(-0.6);
   expect(await shells(page)).toBe(0);
-  // One tap, one shell
+  // One tap, one shell. At the start of a mission the gun waits for half a second.
+  await expect.poll(async () => (await me(page)).cool).toBeLessThanOrEqual(0);
   await hand.on(3, page, '#thumbs .fire');
   await hand.up(3);
   await expect.poll(() => shells(page), { intervals: [60] }).toBe(1);

@@ -38,7 +38,10 @@ export interface State {
   steering: boolean;
   /** Where the devices other than the one that leads are on their own card, by device id */
   cursors: Map<string, number>;
-  flat: boolean;
+  /** The browser cannot show the picture */
+  no3d: boolean;
+  /** The frame rate is shown */
+  fps: boolean;
   muted: boolean;
 }
 
@@ -52,7 +55,7 @@ export interface Actions {
   changed(): void;
   goOn(): void;
   toggleSound(): void;
-  switchView(): void;
+  toggleFps(): void;
   toggleFull(): void;
   /** Back to the lobby, in a visit */
   leave(): void;
