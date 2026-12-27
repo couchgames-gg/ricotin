@@ -20,6 +20,14 @@
         "controller",
         "keyboard"
       ]
+    },
+    "own": {
+      "inputs": [
+        "controller",
+        "keyboard",
+        "touch"
+      ],
+      "perDevice": 4
     }
   },
   "minutes": 15,

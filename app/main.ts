@@ -51,7 +51,7 @@ function playing(): void {
     case 'clear': return say('clear', f.battle?.taker ? t.roundTo(t.teams[f.battle.taker]) : t.clear);
     case 'down': return say('down', f.battle ? t.draw : t.down);
     case 'won':
-    case 'over': return show(`end ${S.visit?.revision}`, () => endScreen(S, act));
+    case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()}`, () => endScreen(S, act));
     default: return show('', () => []);
   }
 }
@@ -60,7 +60,7 @@ const SCREENS = {
   title: () => show(`title ${titleKey(S, labels())}`, () => titleScreen(S, act, labels())),
   setup: () => {
     if (S.asking) return show(`ask ${S.mode}`, () => askScreen(S, act));
-    const lead = leader(), at = lead ? Math.max(0, S.seats.indexOf(lead)) : 0;
+    const lead = leader(), at = lead ? Math.max(0, S.seats.indexOf(lead)) : S.online?.ownCard() ?? 0;
     show(`setup ${setupKey(S)} ${at} ${labels().ok}`, () => setupScreen(S, act, labels().ok, at));
   },
   pause: () => {
@@ -75,7 +75,8 @@ const SCREENS = {
  * no key and no controller press it, and a click on it is not a shot.
  */
 function drawWay(): void {
-  const on = !!S.visit && S.screen === 'play' && !isOver(S.game);
+  // The controls for the fingers have a pause button of their own
+  const on = !!S.visit && S.screen === 'play' && !isOver(S.game) && !(S.online && thumbs.active);
   if (way.hidden === on) way.hidden = !on;
   if (on && way.textContent !== t.menu) way.textContent = t.menu;
 }
@@ -88,6 +89,10 @@ way.addEventListener('click', () => { sound.unlock(); way.blur(); togglePause();
 function from(seat: number) {
   const rocket = S.frame.rockets?.find((r) => r[4] === seat);
   if (rocket) return { x: rocket[1], y: rocket[2] };
+  if (S.online) {
+    const own = S.frame.tanks.find((x) => x[1] === -1 - seat);
+    return own ? { x: own[2], y: own[3] } : null;
+  }
   return worldOf(S.game).tanks.find((x) => x.seat === seat && x.alive) ?? null;
 }
 
@@ -98,8 +103,8 @@ function readDevices(): void {
   // In a visit the lobby says who has left, and a controller keeps its place in the list
   if (!S.visit) for (const pad of Array.from(pads.values())) if (!pad.there) unplugged(pad);
   for (const index of connectedPads()) padAt(index);
-  // In a visit the keyboard's use is asked about by the lobby, and there are no touch controls anyway
-  if (!S.visit && desk.takeUsed()) thumbs.use(false);
+  // In a visit on one screen the keyboard's use is asked about by the lobby, and there are no touch controls anyway
+  if ((!S.visit || S.online) && desk.takeUsed()) thumbs.use(false);
   handOver(atScreen());
   for (const d of S.visit ? S.visit.all() : [desk, thumbs, ...pads.values()]) {
     const seat = S.seats.indexOf(d), i = d.read(S.screen === 'play' && stage && seat >= 0 ? from(seat) : null);
@@ -108,7 +113,7 @@ function readDevices(): void {
     if (d instanceof Pad && busy(i)) thumbs.use(false);
     const was = S.screen, phase = coreOf(S.game).phase;
     handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire });
-    const to = seat >= 0 && inGame() ? inputOf(S.game, seat) : undefined;
+    const to = seat >= 0 && inGame() ? (S.online ? S.online.inputFor(seat) : inputOf(S.game, seat)) : undefined;
     const shoots = S.screen === 'play' && was === 'play' && !!to && (phase === 'ready' || phase === 'play');
     if (!shoots || !i.firing) firing.delete(d);
     if (S.screen !== 'play' || was !== 'play' || !to || bot) continue;
@@ -122,7 +127,7 @@ function readDevices(): void {
 
 /** The controls for the fingers, over a running game only */
 function drawThumbs(): void {
-  const seat = S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered;
+  const seat = S.online ? S.online.touchSeat() : S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered;
   const flying = S.frame.rockets?.some((r) => r[4] === seat);
   thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, Math.max(0, seat)).second ?? 'mine');
 }
@@ -162,16 +167,22 @@ function loop(now: number): void {
   // A finger selects nothing: what a tap has given the focus is not marked
   if (thumbs.active) S.steering = false;
   for (; behind >= TICK; behind -= TICK) {
+    // Online the server makes the steps of a game, the page only those of the one behind the menus
+    if (S.online && inGame()) continue;
     // Nobody plays what they cannot see yet
     if (S.screen === 'pause' || (S.screen === 'play' && !stage)) continue;
     tick();
   }
   if (now - kept > 250) { kept = now; if (S.screen === 'play') keep(); }
   report();
+  S.online?.send();
+  S.online?.update();
   document.body.classList.toggle('play', S.screen === 'play' && !S.frame.pick && !isOver(S.game));
   document.body.classList.toggle('mouse', desk.mouseAims);
   document.body.classList.toggle('steer', S.steering);
-  SCREENS[S.screen]();
+  const wall = S.online?.wall();
+  if (wall) show(wall.key, wall.content);
+  else SCREENS[S.screen]();
   drawCursors();
   if (S.screen === 'setup') turntable(layer, now, S.flat);
   drawHud(S);
@@ -185,7 +196,7 @@ listenToKeys();
 thumbs.attach(document.getElementById('hud')!);
 addEventListener('pointerdown', () => sound.unlock());
 addEventListener('pagehide', keep);
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.screen === 'play') { togglePause(); keep(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !S.online && S.screen === 'play') { togglePause(); keep(); } });
 
 /**
  * In a frame the lobby may take seconds to answer, or there is none: the title and a game that plays itself are shown
@@ -213,8 +224,8 @@ function boot(lobby: Lobby | null): void {
   if (framed) stage?.push({ ...S.frame, mission: -1, events: [] }, performance.now());
   if (lobby) {
     enterVisit(lobby);
-    // The corner at the top right belongs to the lobby, see style.css
-    document.body.classList.add('visit');
+    // At a screen for all, the corner at the top right belongs to the lobby, see style.css
+    document.body.classList.add(S.online ? 'online' : 'visit');
     keepSounding(() => sound.unlock(), () => !document.hidden);
   } else enterAlone();
   last = performance.now();

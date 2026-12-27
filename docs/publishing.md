@@ -4,14 +4,14 @@ The address https://ricotin.maxkroner.de **does not exist yet**: the maintainer 
 
 Every push to `main` is built by `.github/workflows/publish.yml`. GitHub only builds: no key of the server is on GitHub, and nothing is sent to it. Of many quick pushes only the newest counts.
 
-1. `npm run build`, then `node deploy/release.mjs` makes `release/web` with a `version.json` (`build`, `commit`), and `release/server.mjs` if `npm run build:server` has run. The workflow does not run it yet.
+1. `npm run build` and `npm run build:server`, then `node deploy/release.mjs` makes `release/web` with a `version.json` (`build`, `commit`), and `release/server.mjs`. It stops if page and server were built with different rules.
 2. `node deploy/try.mjs` opens it in Chrome with the headers it will have online, also in a frame of the lobby, and lets two pretended devices play on the server.
 3. It waits for the run "Test" of the same commit, then uploads the artifact `release-<attempt>` with the folder `web`, kept for 14 days.
 
 ## What the home server needs to know
 
 - **Repository** `BelixRogner/ricotin`, workflow "Publish", branch `main`. It is private: the server needs read access to its Actions to fetch the artifact.
-- **Static files and one server**, in the same shape as Morituri's, see below. Until the page plays online, the files are all that is needed.
+- **Static files and one server**, in the same shape as Morituri's, see below. The files alone are enough for one screen; playing online needs both.
 - **HTTPS** and an origin of its own, never that of the lobby.
 - **Headers:** exactly those of `deploy/headers.mjs`, and no `X-Frame-Options`. Whoever needs more changes both copies.
 - **Caching:** `index.html`, `couchgame.json`, `icon.svg` and `version.json` with `Cache-Control: no-cache`. Files in `assets/` have a hash in their name and may be kept for a year (`immutable`).
@@ -37,3 +37,16 @@ The headers allow no other servers, no inline scripts, no `style="..."` in marku
 `npm run build && npm run build:server && node deploy/release.mjs test test && node deploy/try.mjs` does what GitHub does, and the server as well.
 
 Playing online on this computer: `npm run server` (port 5430, or `PORT`) next to `npm run dev`, which passes `/ws` on to it.
+
+### Try playing together
+
+```
+node scripts/online-try.mjs            # this computer only
+node scripts/online-try.mjs --lan      # also phones and computers in the same network
+```
+
+It builds page and server, starts them with a small pretended lobby and prints one address for each person, `?who=1` and `?who=2`. Open each in a window of its own. A touch screen plays by touch, everything else with keyboard and mouse, and `&input=controller` takes a controller. `--players 3` or `4` makes room for more. The first argument can be another port (5260): page there, lobby one higher, server two higher.
+
+With `--lan` everybody in the network can open it until the script stops, over plain HTTP. A firewall on this computer has to let the two ports through. A new start of the script is a new visit.
+
+This is for trying out: the pretended lobby has no names, figures or invitations, and the server forgets everything when it stops. Playing from elsewhere needs the published address.

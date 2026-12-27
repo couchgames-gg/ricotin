@@ -33,8 +33,7 @@ else {
   // Page and server can only play together with the same rules
   const rules = rulesNow(), has = (f) => readFileSync(join(WEB, f), 'utf8').includes(rules);
   if (!server.includes(rules)) throw new Error(`dist-server/ was built with other rules than ${rules}`);
-  // TODO once the page plays online: make this an error
-  if (!files().some((f) => /^assets\/.*\.js$/.test(f) && has(f))) console.log(`::notice::The page does not carry ${rules}: it does not play online yet, or dist/ is old`);
+  if (!files().some((f) => /^assets\/.*\.js$/.test(f) && has(f))) throw new Error(`The page does not carry ${rules}: it cannot play on this server, or dist/ is old`);
   writeFileSync(join(ROOT, 'release/server.mjs'), parts.join(build));
 }
 console.log(`release/: ${files().length} files, ${size.toFixed(1)} MB`);

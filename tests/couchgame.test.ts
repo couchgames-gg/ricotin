@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from '../app/controls';
 import { PAD_BUTTONS } from '../app/pads';
+import { PEOPLE } from '../net/protocol';
 import json from '../public/couchgame.json';
 import { checkDescription } from '../sdk/contract';
 
 describe('couchgame.json', () => {
   const { description, problems } = checkDescription(json);
   it('is complete and right', () => expect(problems).toEqual([]));
+  it('is played on one screen or on a device each, up to four at one, and never both at once', () => {
+    expect(description!.modes.couch!.inputs).toEqual(['controller', 'keyboard']);
+    expect(description!.modes.own).toEqual({ inputs: ['controller', 'keyboard', 'touch'], perDevice: 4 });
+    // What the server takes from one device
+    expect(description!.modes.own!.perDevice).toBeLessThanOrEqual(PEOPLE);
+    expect(description!.players.max).toBeLessThanOrEqual(PEOPLE);
+  });
   it('names fire and the second weapon of a phone, on buttons that the game listens to, and aims with a second stick', () => {
     const pad = description!.pad!, listened = (index: number, action: 'fire' | 'mine') => (DEFAULTS.pad[action] as readonly string[]).includes(PAD_BUTTONS[index]!);
     expect(pad.look).toBe(true);

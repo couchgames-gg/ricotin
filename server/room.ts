@@ -60,6 +60,8 @@ export class Room {
   mode: Mode = 'campaign';
   setup: Setup = fresh();
   owners: string[] = [];
+  /** In the setup: the leader is on the setup page */
+  private open = false;
 
   private readonly devices = new Map<Link, Device>();
   private readonly keys = new Map<string, string>();
@@ -221,7 +223,8 @@ export class Room {
       case 'settings':
         if (this.stage !== 'setup') return;
         this.mode = m.mode;
-        this.setup = m.setup;
+        this.setup = this.withChoices(m.setup, d);
+        this.open = !!m.open;
         return;
       case 'start': if (this.stage === 'setup') this.start(d, this.mode); return;
       case 'again': if (this.game && isOver(this.game)) this.start(d, this.game.mode); return;
@@ -234,6 +237,24 @@ export class Room {
       case 'stop': this.stop(); return;
       case 'resume': if (this.stage === 'setup') this.goOn(m.mode); return;
     }
+  }
+
+  /** Everybody chooses their own tank and team: what the leader sends does not change those of other devices */
+  private withChoices(next: Setup, leading: Device): Setup {
+    const out: Setup = { ...next, tanks: next.tanks.slice(), battleTanks: next.battleTanks.slice(), teams: next.teams.slice() };
+    this.group.people.slice(0, PEOPLE).forEach(({ id }, nth) => {
+      if (leading.people.includes(id)) return;
+      const keep = <T>(into: T[], from: readonly T[], fill: (i: number) => T): void => {
+        const value = from[nth];
+        if (value === undefined) return;
+        for (let i = into.length; i < nth; i++) into[i] = fill(i);
+        into[nth] = value;
+      };
+      keep(out.tanks, this.setup.tanks, () => 'sherman');
+      keep(out.battleTanks, this.setup.battleTanks, () => 'sherman');
+      keep(out.teams, this.setup.teams, (i) => teamOf(out, i));
+    });
+    return out;
   }
 
   private start(d: Device, mode: Mode): void {
@@ -257,6 +278,7 @@ export class Room {
 
   private begin(): void {
     this.stage = 'play';
+    this.open = false;
     this.result = null;
     this.world = null;
     this.dirty = true;
@@ -275,6 +297,7 @@ export class Room {
   private stop(): void {
     this.putAway();
     this.stage = 'setup';
+    this.open = false;
     this.result = null;
   }
   private goOn(mode: Mode): void {
@@ -363,11 +386,14 @@ export class Room {
 
   private tell(d: Device, message: ToDevice): void { d.link.send(JSON.stringify(message)); }
 
+  private missionOf(g: Game): number { return g.mode === 'campaign' ? g.run.mission : g.battle.round; }
+
   news(): RoomNews {
     return {
       stage: this.stage, mode: this.mode, setup: this.setup, leader: this.leader(),
       people: this.group.people.map(({ id }) => ({ id, here: this.reachable(id) })),
-      owners: this.owners, kept: { campaign: !!this.kept.campaign, battle: !!this.kept.battle },
+      owners: this.owners, kept: { campaign: !!this.kept.campaign, battle: !!this.kept.battle }, open: this.open,
+      keptAt: { campaign: this.kept.campaign ? this.missionOf(this.kept.campaign.game) : 0, battle: this.kept.battle ? this.missionOf(this.kept.battle.game) : 0 },
     };
   }
   /** Who is there and what is set, to everybody who does not know it yet */
@@ -386,7 +412,7 @@ export class Room {
     // Takes the events with it
     const frame = frameOf(g), core = coreOf(g);
     const builds = core.seats.map((_, i) => world.tanks.find((t) => t.seat === i)?.build ?? buildAt(core, i));
-    const slow = JSON.stringify({ t: 'slow', slow: slowOf(frame, builds) } satisfies ToDevice);
+    const slow = JSON.stringify({ t: 'slow', slow: slowOf(frame, builds, core.seats.map((s) => s.kills)) } satisfies ToDevice);
     const fast = encodeFast(fastOf(frame, this.tick, this.epoch, flights));
     for (const d of this.devices.values()) {
       d.events.push(...frame.events);

@@ -19,10 +19,10 @@ function second(s: State, seat: number): string {
   return says[kitOf(s.frame, seat).second ?? 'mine']();
 }
 
-interface Chip { color: string; name: string; kills: number; extra: string }
+interface Chip { color: string; name: string; kills: number; extra: string; own: boolean }
 function chips(s: State): Chip[] {
   const game = s.game;
-  const chip = (seat: number, kills: number, extra: string): Chip => ({ color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, extra });
+  const chip = (seat: number, kills: number, extra: string): Chip => ({ color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, extra, own: !!s.online?.local(s.owners[seat] ?? '') });
   if (game.mode === 'campaign') return game.run.seats.flatMap((x, i) => (s.visit && !s.owners[i] ? [] : [chip(i, x.kills, x.out ? t.out : second(s, i))]));
   return game.battle.seats.flatMap((x, i) => (x.crew.bot ? [] : [chip(i, x.kills, second(s, i))]));
 }
@@ -45,7 +45,11 @@ export function drawHud(s: State): void {
     ...numbers.map(([text, n]) => h('span', '', text, h('b', '', n))),
     ...(on && b ? [h('span', '', t.round(b.round))] : []),
     ...teams.map(([team, wins]) => h('span', 'team', flag(team), t.teams[team], h('b', '', String(wins)))),
-    ...players.map((c) => marked('span', c.color, c.name ? h('em', '', c.name) : h('span', '', t.kills), h('b', '', String(c.kills)), h('small', c.extra === t.out ? 'out' : '', c.extra))),
+    ...players.map((c) => {
+      const chip = marked('span', c.color, c.name ? h('em', '', c.name) : h('span', '', t.kills), h('b', '', String(c.kills)), h('small', c.extra === t.out ? 'out' : '', c.extra));
+      chip.classList.toggle('own', c.own);
+      return chip;
+    }),
     ...(note ? [h('em', 'warning', note)] : []),
   );
 }

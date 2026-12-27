@@ -108,6 +108,8 @@ export class GameClient {
     const owners = this.room?.owners ?? [];
     return this.claims.map(({ person }) => ({ person, seat: owners.indexOf(person) })).filter((s) => s.seat >= 0);
   }
+  /** What changes rarely in the frames of the running game, a new object each time it does */
+  get table(): Slow | null { return this.slow; }
   get leads(): boolean { return !!this.room && this.claims.some((c) => c.person === this.room!.leader); }
 
   /** The lobby has a new group. seats: if who sits at this device has changed, which takes a new hello. */
@@ -118,7 +120,7 @@ export class GameClient {
     if (changed) this.socket?.close();
     else this.send({ t: 'group', group });
   }
-  settings(mode: Mode, setup: Setup): void { this.send({ t: 'settings', mode, setup }); }
+  settings(mode: Mode, setup: Setup, open = false): void { this.send({ t: 'settings', mode, setup, ...(open && { open }) }); }
   start(): void { this.send({ t: 'start' }); }
   pause(on: boolean): void { this.send({ t: 'pause', on }); }
   again(): void { this.send({ t: 'again' }); }

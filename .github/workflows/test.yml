@@ -30,12 +30,13 @@ jobs:
       - run: npm run types
       - run: npm test
       - run: npm run build
+      - run: npm run build:server
 
   browser:
     name: Browser tests
     runs-on: ubuntu-latest
     # Without a graphics card the 3D picture is slow
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,6 +46,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # For the tests of playing online, which also says first if one of the two does not build
+      - run: npm run build && npm run build:server
       # With the Chrome that is installed on GitHub's machines
       - run: npm run test:e2e -- --reporter=list,github
       - if: failure()

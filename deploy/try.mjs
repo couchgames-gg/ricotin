@@ -2,7 +2,8 @@
  * node deploy/try.mjs: opens release/web in Chrome under the address and with the headers it will have online, on its own and in a
  * frame of the lobby. Fails if the headers forbid something, a file is missing, somebody else is asked or there is an error in a page.
  * Nothing goes over the network: every request is answered here.
- * With release/server.mjs it also starts the server as the home server does, and lets two pretended devices play on it.
+ * With release/server.mjs it also starts the server as the home server does, lets two pretended devices play on it, and then
+ * two pages in the lobby, each on a device of its own.
  */
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -67,11 +68,10 @@ async function playing(server) {
     check(state?.playing === 2, `/healthz says that ${state?.playing} play instead of 2`);
     for (const d of [a, b, old]) d.ws.close();
   }
-  child.kill();
-  rmSync(folder, { recursive: true, force: true });
+  return { address, stop() { child.kill(); rmSync(folder, { recursive: true, force: true }); } };
 }
 const server = join(WEB, '../server.mjs');
-if (existsSync(server)) await playing(server);
+const running = existsSync(server) ? await playing(server) : null;
 
 // WebGL without a graphics card, as playwright.config.ts
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -104,7 +104,50 @@ await visit('in the lobby', `${LOBBY}/`, async (page) => {
   await page.waitForFunction(() => document.title === 'hello', undefined, WAIT);
   await page.frameLocator('iframe').locator('body[data-view="3d"]').waitFor(WAIT);
 });
+/** A lobby that gives this device the person in its address, who has the whole game on it */
+const ownLobby = `<!doctype html><iframe width="1200" height="700"></iframe><script>
+const who = location.hash.slice(1), frame = document.querySelector('iframe');
+const person = (id) => ({ id, name: id, color: '#2463d6', figure: 'cat', picture: 'data:image/svg+xml,%3Csvg/%3E', here: true });
+addEventListener('message', (e) => { if (e.data?.t === 'hello') frame.contentWindow.postMessage({ couchgames: 1, t: 'start', enter: 'menu', mode: 'own', role: 'own', visit: 'try-own-0123456789abcdef', group: { revision: 1, host: 'a', people: [person('a'), person('b')] }, seats: [{ person: who, key: 'key-' + who + '-0123456789abcdef', input: 'keyboard' }], language: 'en', shared: 'en' }, '${GAME}'); });
+frame.src = '${GAME}/?flat';
+</script>`;
+
+/** The built pages play with each other: the first one leads and starts, both get the game from the server */
+async function together(address) {
+  const devices = [];
+  for (const who of ['a', 'b']) {
+    const context = await browser.newContext(), seen = { snapshots: 0 };
+    await context.route('**/*', (route) => (new URL(route.request().url()).origin === LOBBY ? route.fulfill({ contentType: 'text/html', body: ownLobby }) : answer(route)));
+    // The line of the page goes on to the server that was started here
+    await context.routeWebSocket(`${GAME.replace('https', 'wss')}/ws`, (page) => {
+      const line = new WebSocket(address, { origin: GAME }), early = [];
+      line.on('open', () => early.splice(0).forEach((m) => line.send(m)));
+      line.on('message', (data, binary) => { if (binary) seen.snapshots++; page.send(binary ? data : String(data)); });
+      line.on('error', (e) => wrong.add(`server: the line of a page: ${e.message}`));
+      page.onMessage((m) => (line.readyState === WebSocket.OPEN ? line.send(m) : early.push(m)));
+      page.onClose(() => line.close());
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => wrong.add(`error (own ${who}): ${e}`));
+    page.on('console', (m) => { if (m.type() === 'error') wrong.add(`console (own ${who}): ${m.text()}`); });
+    devices.push({ context, page, seen, game: page.frameLocator('iframe') });
+    await page.goto(`${LOBBY}/#${who}`);
+  }
+  try {
+    const [first, second] = devices;
+    await second.game.getByText(/a chooses/).waitFor(WAIT);
+    await first.game.locator('button[data-id="campaign"]').click(WAIT);
+    await first.game.locator('button[data-id="start"]').click(WAIT);
+    for (let i = 0; i < 600 && !devices.every((d) => d.seen.snapshots > 20); i++) await sleep(100);
+    if (!devices.every((d) => d.seen.snapshots > 20)) wrong.add(`own devices: ${devices.map((d) => d.seen.snapshots).join(' and ')} snapshots`);
+  } catch (error) {
+    wrong.add(`failed (own devices): ${String(error).split('\n')[0]}`);
+  }
+  for (const d of devices) await d.context.close();
+}
+if (running) await together(running.address);
 await browser.close();
+running?.stop();
 
 if (wrong.size) {
   console.log([...wrong].map((w) => `::error::${w}`).join('\n'));

@@ -24,7 +24,7 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     # Longer than the browser tests may take
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,13 +35,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The server for playing online, into release/server.mjs with the same build number as version.json
+      - run: npm run build:server
       - run: node deploy/release.mjs "$GITHUB_SHA" "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - run: node deploy/try.mjs
       - name: Wait until the tests of this commit are green
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for _ in $(seq 300); do
+          for _ in $(seq 360); do
             state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
               --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"') || state=
             case "$state" in

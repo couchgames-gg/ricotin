@@ -13,6 +13,8 @@ export type Slow = Pick<Frame, 'phase' | 'mission' | 'last' | 'lives' | 'foes' |
   pick?: Omit<PickFrame, 'time'>;
   /** By seat: what its tank is built to, for the prediction */
   builds: Build[];
+  /** By seat: tanks destroyed */
+  kills?: number[];
 };
 /** What the frame does not say, but the page needs to carry shells on by itself. In the order of the shells. */
 export interface Flight { speed: number; left: number }
@@ -38,9 +40,9 @@ export interface Fast {
 }
 export interface Snapshot extends Fast { ack: number; events: Event[] }
 
-export function slowOf(f: Frame, builds: Build[]): Slow {
+export function slowOf(f: Frame, builds: Build[], kills: number[] = []): Slow {
   const { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, battle, pick } = f;
-  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds };
+  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds, kills };
   if (battle) { const { left: _left, close: _close, ...rest } = battle; out_.battle = rest; }
   if (pick) { const { time: _time, ...rest } = pick; out_.pick = rest; }
   return out_;
@@ -57,7 +59,7 @@ export function fastOf(f: Frame, tick: number, epoch: number, flights: Flight[])
 
 /** Back into what the page draws */
 export function frameOfParts(s: Slow, f: Fast, events: Event[]): Frame {
-  const { builds: _builds, battle, pick, ...rest } = s;
+  const { builds: _builds, kills: _kills, battle, pick, ...rest } = s;
   const wanted = f.wanted.length ? (s.crew ?? []).map((_, seat) => f.wanted.find(([id]) => id === 100 + seat)?.[1] ?? null) : null;
   return {
     ...rest, t: f.t, tanks: f.tanks, shells: f.shells, mines: f.mines, rockets: f.rockets, armoured: f.armoured, steering: f.steering, events,

@@ -6,7 +6,7 @@ import { ARENAS, arena } from '../core/arenas';
 import { BOT_LEVELS, DIFFICULTIES, RATINGS, TANKS, ratingsOf, type Difficulty } from '../core/content';
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
-import { button, flag, h, spin, type Child } from './dom';
+import { button, flag, h, lock, spin, type Child } from './dom';
 import { card } from './preview';
 import { BATTLE_SEATS, CHOICES, WINS, botsOf, problem, tankOf, teamOf, type BotSetup, type Choice } from './setup-model';
 import { colorOf, type Actions, type State } from './state';
@@ -49,7 +49,9 @@ function personCard(s: State, seat: number, lead: number, act: Actions): HTMLEle
   box.dataset.seat = String(seat);
   // The device that leads goes past the cards of the others
   if (seat !== lead) for (const b of box.querySelectorAll('button')) b.dataset.foreign = '';
-  return box;
+  // Online everybody has their own card
+  const person = s.visit?.people[seat]?.id;
+  return s.online && !(person && s.online.local(person)) ? lock(box) : box;
 }
 
 function botCard(s: State, people: number, at: number, bot: BotSetup, act: Actions): HTMLElement {
@@ -97,26 +99,28 @@ function rules(s: State, act: Actions): HTMLElement {
 export function setupScreen(s: State, act: Actions, okLabel: string, lead: number): HTMLElement[] {
   const people = s.seats.length, list = s.mode === 'battle' ? botsOf(s.setup, people) : [];
   const wrong = s.mode === 'battle' ? problem(s.setup, people) : null;
+  const theirs = !!s.online && !s.online.leads, given = <T extends HTMLElement>(e: T): T => (theirs ? lock(e) : e);
   const cards = [
     ...s.seats.map((_, i) => personCard(s, i, lead, act)),
-    ...list.map((b, i) => botCard(s, people, i, b, act)),
-    ...(s.mode === 'battle' && people + list.length < BATTLE_SEATS
+    ...list.map((b, i) => given(botCard(s, people, i, b, act))),
+    ...(!theirs && s.mode === 'battle' && people + list.length < BATTLE_SEATS
       ? [button('addbot', () => bots(s, people, (l) => { l.push({ tank: 'random', team: l.length % 2 ? 'germany' : 'usa', level: 'normal' }); }, act), 'card add', h('strong', '', '+'), t.addBot)] : []),
   ];
   const start = button('start', () => act.start(), wrong || !people ? 'big off' : 'big', t.start);
   // The tank of one's own comes first: left and right change it right away
   const own = cards[lead]?.querySelector<HTMLElement>(`[data-own="${lead}"]`);
   if (own) own.dataset.first = '';
-  else start.dataset.first = '';
+  else if (!theirs) start.dataset.first = '';
   return [
     h('h2', '', s.mode === 'campaign' ? t.campaign : t.battle),
     h('div', cards.length > 4 ? 'cards many' : 'cards', ...cards),
-    rules(s, act),
+    given(rules(s, act)),
     ...(wrong ? [h('p', 'wrong', t.problem[wrong])] : []),
-    h('div', 'row go', button('back', act.toTitle, 'second', t.back), start),
+    ...(theirs ? [h('p', 'line', t.online.starts(s.online!.leaderName))] : [h('div', 'row go', button('back', act.toTitle, 'second', t.back), start)]),
+    ...(theirs ? [button('lobby', act.leave, 'second', t.lobby)] : []),
     ...(s.visit ? (s.visit.has('phone') ? [h('p', 'dim', t.setupPhone)] : []) : [h('p', 'dim by-keys', t.setupHow(okLabel)), h('p', 'dim by-touch', t.setupTouch)]),
   ];
 }
 
 /** Everything that changes what the setup shows */
-export const setupKey = (s: State): string => JSON.stringify([s.mode, s.setup, s.seats.map((d) => d?.id), s.visit?.revision]);
+export const setupKey = (s: State): string => JSON.stringify([s.online?.key(), s.mode, s.setup, s.seats.map((d) => d?.id), s.visit?.revision]);

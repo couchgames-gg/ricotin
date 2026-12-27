@@ -43,7 +43,7 @@ export type ToServer =
   /** In the setup: what a person at this device has picked for themselves */
   | { t: 'choice'; person: string; tank: TankId; team?: TeamId }
   /** The leader only, as are start, pause, again, stop and resume */
-  | { t: 'settings'; mode: Mode; setup: Setup }
+  | { t: 'settings'; mode: Mode; setup: Setup; open?: boolean }
   | { t: 'start' }
   | { t: 'pause'; on: boolean }
   | { t: 'again' }
@@ -67,6 +67,10 @@ export interface RoomNews {
   owners: string[];
   /** Games that can be gone on with */
   kept: Record<Mode, boolean>;
+  /** The mission and the round of the kept games, 0 for none */
+  keptAt: Record<Mode, number>;
+  /** In the stage setup: the leader is on the setup page, otherwise on the title */
+  open: boolean;
 }
 export type ToDevice =
   | ({ t: 'room' } & RoomNews)
@@ -120,7 +124,7 @@ const PARSE: Record<ToServer['t'], (v: Fields) => ToServer | null> = {
   },
   group: (v) => { const g = group(v.group); return g && { t: 'group', group: g }; },
   // restore() keeps only what the game knows
-  settings: (v) => (isMode(v.mode) && isObject(v.setup) ? { t: 'settings', mode: v.mode, setup: restore(v.setup) } : null),
+  settings: (v) => (isMode(v.mode) && isObject(v.setup) ? { t: 'settings', mode: v.mode, setup: restore(v.setup), ...(v.open === true && { open: true }) } : null),
   start: () => ({ t: 'start' }),
   pause: (v) => (typeof v.on === 'boolean' ? { t: 'pause', on: v.on } : null),
   again: () => ({ t: 'again' }),

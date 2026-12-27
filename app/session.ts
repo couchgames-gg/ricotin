@@ -12,6 +12,7 @@ import { campaign, coreOf, fight, frameOf, isOver, joinBattle, roundEnds, seatCo
 import { Desk, Pad, forgetPresses, type Device } from './input';
 import { forgetScreen, justShown, warn } from './layer';
 import { Visit } from './lobby';
+import { Online } from './online';
 import { paint, pushFrame, stage, switchView } from './picture';
 import { BATTLE_SEATS, CAMPAIGN_SEATS, problem, restore, tankOf, toBattle, toRun } from './setup-model';
 import type { Actions, State } from './state';
@@ -44,7 +45,7 @@ export const demoGame = (seedOf = Date.now()): Game => campaign(createRun(seedOf
 
 const game = demoGame();
 export const S: State = {
-  screen: 'title', seats: [], owners: [], game, frame: frameOf(game), old: { campaign: null, battle: null }, visit: null,
+  screen: 'title', seats: [], owners: [], game, frame: frameOf(game), old: { campaign: null, battle: null }, visit: null, online: null,
   mode: 'campaign', setup: restore(store.get('setup')), asking: false, lost: false, steering: false, cursors: new Map(),
   // 3D unless the address or the menu says otherwise. Where there is no WebGL 2, makeStage() falls back by itself.
   flat: query.has('flat') || (!query.has('3d') && store.get<boolean>('flat') === true), muted: sound.muted,
@@ -67,16 +68,17 @@ const noRoom = new Set<string>();
 
 export const present = (): Device[] => S.seats.filter((d): d is Device => !!d);
 export const inGame = (): boolean => S.screen === 'play' || S.screen === 'pause';
-export const inMenu = (): boolean => S.screen !== 'play' || isOver(S.game) || coreOf(S.game).phase === 'pick';
+export const inMenu = (): boolean => !!S.online?.blocked || S.screen !== 'play' || isOver(S.game) || coreOf(S.game).phase === 'pick';
 export const awake = (): ReadonlySet<string> => here;
 /** Whose device leads through the menus: that of the first seat, in a visit that of the host if they can press something */
 export function leader(): Device | null {
+  if (S.online) return S.online.leader();
   const v = S.visit;
   return v ? v.device(v.leader()) : S.seats[0] ?? null;
 }
 
 export function keep(): void {
-  if (!inGame() || bot || !dirty) return;
+  if (S.online || !inGame() || bot || !dirty) return;
   dirty = false;
   const { mode } = S.game, over = isOver(S.game);
   if (!S.visit) S.owners = Array.from({ length: seatCount(S.game) }, (_, i) => S.seats[i]?.id ?? S.owners[i] ?? '');
@@ -103,7 +105,7 @@ export function retake(): void {
 
 /** Once for every match of a visit: at its end, or when a campaign that counts as won is left */
 export function report(leaving = false): void {
-  if (!S.visit || !inGame() || reported === match) return;
+  if (!S.visit || S.online || !inGame() || reported === match) return;
   const g = S.game;
   if (!isOver(g) && !(leaving && g.mode === 'campaign' && reached(g.run))) return;
   // Marked first: a result that the lobby refuses must not be sent again with every picture
@@ -184,11 +186,13 @@ function play(): void {
   keep();
 }
 export function goOn(): void {
+  if (S.online) return S.online.goOn();
   if (!S.visit && !present().length) claim(atScreen());
   bench();
   play();
 }
 export function togglePause(): void {
+  if (S.online) return S.online.togglePause();
   if (S.screen === 'pause') return goOn();
   if (S.screen !== 'play' || isOver(S.game)) return;
   S.screen = 'pause';
@@ -197,6 +201,7 @@ export function togglePause(): void {
 }
 
 function openSetup(mode: Mode): void {
+  if (S.online) return S.online.openSetup(mode);
   if (inGame()) toTitle();
   S.mode = mode;
   S.screen = 'setup';
@@ -217,6 +222,7 @@ function seatEverybody(who: Device[]): void {
 }
 
 function start(sure = false): void {
+  if (S.online) return S.online.start(sure);
   const mode = S.screen === 'setup' ? S.mode : S.game.mode, v = S.visit;
   if (v) S.seats = v.people.map((p) => v.device(p.id));
   else if (!present().length) S.seats = [atScreen()];
@@ -309,6 +315,7 @@ function open(saved: Saved): void {
   retake();
 }
 function resume(mode: Mode): void {
+  if (S.online) return S.online.resume(mode);
   const old = S.old[mode];
   if (!old) return openSetup(mode);
   putAway(mode === 'campaign' ? 'battle' : 'campaign');
@@ -324,6 +331,7 @@ function resume(mode: Mode): void {
 }
 
 function toTitle(): void {
+  if (S.online) return S.online.toTitle();
   if (inGame()) {
     const { mode } = S.game;
     report(true);
@@ -346,12 +354,18 @@ function toTitle(): void {
 
 export const act: Actions = {
   openSetup, start, resume, toTitle, goOn,
-  changed: () => store.set('setup', S.setup),
+  changed: () => (S.online ? S.online.changed() : store.set('setup', S.setup)),
   toggleSound: () => { sound.mute(!sound.muted); S.muted = sound.muted; store.set('muted', sound.muted); },
   switchView: () => switchView(S),
   toggleFull: () => fullscreen(() => warn(t.noFullscreen)),
-  leave: () => { report(true); keep(); S.visit?.lobby.leave(); },
+  leave: () => {
+    if (S.online) return S.online.leave();
+    report(true);
+    keep();
+    S.visit?.lobby.leave();
+  },
   choose: (seat, index) => {
+    if (S.online) return S.online.choose(seat, index);
     // A stray shot must not choose
     if (justShown() || S.screen !== 'play' || !pick(coreOf(S.game), seat, index)) return;
     S.cursors.delete(`pick${seat}`);
@@ -400,6 +414,8 @@ export function cover(on: boolean): void {
   if (on === covered) return;
   covered = on;
   forgetPresses();
+  // Online the others go on playing, only nothing is sent from here meanwhile
+  if (S.online) return;
   if (on) {
     byLobby = S.screen === 'play' && !isOver(S.game);
     if (byLobby) togglePause();
@@ -419,10 +435,18 @@ export function enterVisit(lobby: Lobby): void {
   const { visit: id, role, language, shared } = lobby.start;
   // Everybody reads a screen, so it speaks like the group
   setLanguage(role === 'screen' ? shared : language);
-  const v = (S.visit = new Visit(lobby, desk, pads, padAt));
+  const online = lobby.start.mode === 'own' && role === 'own';
+  const v = (S.visit = new Visit(lobby, desk, pads, padAt, online ? thumbs : null));
+  S.seats = [];
+  if (online) {
+    S.online = new Online(S, v, thumbs, { sound, demoGame: () => demoGame(), covered: () => covered });
+    lobby.on('pause', ({ on }) => cover(on));
+    lobby.on('pad', ({ person, buttons, axes }) => v.pressed(person, buttons, axes));
+    cover(lobby.paused);
+    return;
+  }
   thumbs.off = true;
   thumbs.use(false);
-  S.seats = [];
   here = v.here();
   base = `visit.${id}`;
   const { visits, drop } = remember(store.get<string[]>('visits') ?? [], id);
