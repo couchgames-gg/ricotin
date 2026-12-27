@@ -17,6 +17,7 @@ body.visit #hud b { font-size: 3.4vh; }
 body.visit #hud.many, body.visit #hud.many b { font-size: 2.4vh; }
 body.visit #hud .seat em { max-width: 4.8em; }
 body.visit #layer { top: 9%; }
+#fps { position: fixed; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(20, 14, 32, .7); color: #fbf3df; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
 #way { position: fixed; top: 9px; left: 12px; margin: 0; padding: 5px 14px; font-size: 15px; border-radius: 10px; background: #4a3b57; color: #fbf3df; cursor: pointer; }
 #way[hidden] { display: none; }
 body.play #way { cursor: pointer; }

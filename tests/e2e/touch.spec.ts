@@ -57,7 +57,7 @@ let errors: string[] = [];
 test.beforeEach(() => { errors = []; });
 test.afterEach(() => expect(errors).toEqual([]));
 
-async function phone(browser: Browser, viewport = SIDEWAYS, path = '/?flat&seed=1'): Promise<{ page: Page; hand: Hand }> {
+async function phone(browser: Browser, viewport = SIDEWAYS, path = '/?blind&seed=1'): Promise<{ page: Page; hand: Hand }> {
   const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale: 'en-US' });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));

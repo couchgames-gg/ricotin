@@ -1,10 +1,9 @@
 /**
  * The tank on a card: a slowly turning model, the same one as on the table. All cards share one WebGL picture that is copied
- * to them. Without WebGL the card shows the tank from above, as the flat picture draws it. three.js is only loaded for this.
+ * to them. Without WebGL the cards stay empty. three.js is only loaded for this.
  */
 import type { Frame } from '../core/frame';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
-import { tank as drawFlat } from '../scene/flat';
 
 export interface Shown { canvas: HTMLCanvasElement; tank: TankId; team: TeamId | null; color: string }
 const W = 320, H = 190, APART = 20;
@@ -23,16 +22,6 @@ export function card(tank: TankId, team: TeamId | null, color: string): HTMLCanv
   c.width = W; c.height = H;
   Object.assign(c.dataset, { tank, color, ...(team && { team }) });
   return c;
-}
-
-function flatCard(s: Shown, angle: number): void {
-  const g = s.canvas.getContext('2d')!;
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, W, H);
-  g.setTransform(150, 0, 0, 150, W / 2, H / 2);
-  g.save();
-  drawFlat(g, s.tank, angle, angle, s.color);
-  g.restore();
 }
 
 type Model = (s: Shown, index: number, angle: number) => void;
@@ -67,19 +56,16 @@ async function models(): Promise<Model | null> {
 }
 
 let model: Model | null = null, asked = false, last = 0;
-/** Draws the tanks of all cards, about 30 times a second. flat: without 3D. */
-export function turntable(layer: HTMLElement, now: number, flat: boolean): void {
+/** Draws the tanks of all cards, about 30 times a second */
+export function turntable(layer: HTMLElement, now: number): void {
   if (now - last < 30) return;
   const all = cards(layer);
   if (!all.length) return;
   last = now;
-  if (!flat && !asked) {
+  if (!asked) {
     asked = true;
     void models().then((m) => { model = m; }, (error) => console.warn('No model of the tank:', error));
   }
   const angle = 0.6 + now / 2600;
-  all.forEach((s, i) => {
-    if (!flat && model) model(s, i, angle);
-    if (flat) flatCard(s, -0.5);
-  });
+  if (model) all.forEach((s, i) => model!(s, i, angle));
 }
