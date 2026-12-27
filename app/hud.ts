@@ -3,6 +3,7 @@ import { ENDLESS } from '../core/content';
 import { kitOf } from '../core/frame';
 import { warning } from '../look/plain';
 import { flag, h } from './dom';
+import { tickClock } from './pick';
 import { marked } from './screens';
 import { colorOf, type State } from './state';
 import { t } from './texts';
@@ -28,6 +29,7 @@ function chips(s: State): Chip[] {
 
 let shown = '';
 export function drawHud(s: State): void {
+  tickClock(s);
   const on = s.screen === 'play' || s.screen === 'pause', f = s.frame, b = f.battle;
   const lives = f.difficulty === 'hardcore' ? null : f.lives === ENDLESS ? '∞' : String(f.lives);
   const numbers: [string, string][] = !on || b ? [] : [[t.mission, String(f.mission)], ...(lives === null ? [] : [[t.lives, lives] as [string, string]]), [t.left, String(f.foes)]];
