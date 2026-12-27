@@ -1,0 +1,16 @@
+/** The security headers of https://ricotin.maxkroner.de. The web server there has its own copy: whoever needs more changes both. */
+export const HEADERS = {
+  'content-security-policy': [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'", // element.style in code is allowed by this, style="..." in markup is not
+    "img-src 'self' data:", // data: is the icon of index.html
+    "connect-src 'self'", // old Safaris fetch() the parts that Vite preloads
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'self' https://couchgames.maxkroner.de",
+  ].join('; '),
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+};

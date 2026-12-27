@@ -495,6 +495,48 @@ for (const [language, locale, start] of [['de', 'en-US', /^Kampagne/], ['en', 'd
   });
 }
 
+/** What of the page reaches into the corner that belongs to the lobby, at 1280 x 720 */
+const inCorner = async (v: Visit): Promise<string[]> => (await v.frame()).evaluate(() =>
+  Array.from(document.querySelectorAll('#hud > *, #way, #layer > *, #toast'))
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth * 0.75 && r.top < innerHeight * 0.09; })
+    .map((e) => `${e.tagName} ${e.textContent}`));
+
+test.describe('at 1280 x 720', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+  test('the corner of the lobby stays free, with four people in four teams with long names', async ({ page }) => {
+    const four: Member[] = [ADA, BRUNO, { who: 2, input: 'phone' }, { who: 3, input: 'phone' }];
+    const long = NAMES.slice();
+    NAMES.splice(0, 4, ...long.map((name) => `${name} Maximiliane`));
+    try {
+      const v = await enter(page, four, { language: 'de' });
+      expect(await inCorner(v)).toEqual([]);
+      await v.game().getByRole('button', { name: /^Gefecht/ }).click();
+      expect(await inCorner(v)).toEqual([]);
+      // Every person in a team of their own
+      for (const [seat, times] of [0, 0, 2, 2].entries()) for (let i = 0; i < times; i++) await v.game().locator(`[data-id="team${seat}"]`).click();
+      await v.game().getByRole('button', { name: START_GAME }).click();
+      await expect(v.game().locator('#hud .team')).toHaveCount(4);
+      await expect(v.game().locator('#hud .seat')).toHaveCount(4);
+      expect(await inCorner(v)).toEqual([]);
+      await page.screenshot({ path: test.info().outputPath('hud.png') });
+      await pauseMenu(page, v);
+      expect(await inCorner(v)).toEqual([]);
+    } finally { NAMES.splice(0, 4, ...long); }
+  });
+});
+
+test('the sound is tried again without anybody touching the game', async ({ page }) => {
+  await page.addInitScript(() => {
+    const counted = window as unknown as { resumed: number };
+    counted.resumed = 0;
+    // A browser that never lets the sound run
+    AudioContext.prototype.resume = () => { counted.resumed++; return Promise.resolve(); };
+    Object.defineProperty(AudioContext.prototype, 'state', { get: () => 'suspended' });
+  });
+  const v = await enter(page, [ADA]);
+  await expect.poll(async () => (await v.frame()).evaluate(() => (window as unknown as { resumed: number }).resumed), { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+});
+
 test('without a lobby the game runs on its own', async ({ page }) => {
   await page.goto(`${GAME}?flat`);
   await expect(page.getByText(JOIN)).toBeVisible();

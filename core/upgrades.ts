@@ -1,6 +1,6 @@
 /** Choosing improvements, between the missions of a run and between the rounds of a battle. */
 import type { Battle } from './battle';
-import { PICK, TANKS, UPGRADES, UPGRADE_IDS, type Build, type UpgradeId } from './content';
+import { PICK, TANKS, UPGRADES, UPGRADE_IDS, WEAPONS, type Build, type UpgradeId } from './content';
 import { next, type Dice } from './rng';
 import type { Run } from './run';
 
@@ -53,8 +53,13 @@ export function botPick(game: Run | Battle, seat: number, any: boolean): void {
   const p = game.pick!;
   const worth = (id: UpgradeId): number => (any ? 1 : UPGRADES[id].taste) * (0.5 + next(diceOf(game)));
   while (p.left[seat]) {
-    // Easy bots have no idea what to do with a rocket
-    const scores = p.offers[seat]!.map((id) => (any && id === 'rocket' ? -1 : worth(id)));
+    // Whoever has a rocket gains little by taking the other one
+    const armed = buildAt(game, seat).second !== 'mine';
+    // Easy bots have no idea how to steer
+    const scores = p.offers[seat]!.map((id) => {
+      if (any && id === 'rocket') return -1;
+      return armed && WEAPONS.includes(id) ? 0.2 : worth(id);
+    });
     pick(game, seat, scores.indexOf(Math.max(...scores)));
   }
 }

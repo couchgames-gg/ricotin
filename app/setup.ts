@@ -114,7 +114,7 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
     rules(s, act),
     ...(wrong ? [h('p', 'wrong', t.problem[wrong])] : []),
     h('div', 'row', button('back', act.toTitle, 'second', t.back), start),
-    ...(s.visit ? [] : [h('p', 'dim', t.setupHow(okLabel))]),
+    ...(s.visit ? (s.visit.has('phone') ? [h('p', 'dim', t.setupPhone)] : []) : [h('p', 'dim', t.setupHow(okLabel))]),
   ];
 }
 

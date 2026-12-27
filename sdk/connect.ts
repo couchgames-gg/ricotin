@@ -1,8 +1,11 @@
 /** The side of the game: finds the lobby, and is told what happens there. */
-import { CONTRACT, fromLobby, problemsOfResult, type GameMessage, type Group, type LobbyMessage, type Result, type Seat, type Sent, type Start } from './contract';
+import { CONTRACT, fromLobby, problemsOfResult, type GameMessage, type Group, type Leaving, type LobbyMessage, type Result, type Seat, type Sent, type Start } from './contract';
 
 /** Where the real lobby is. No other page is listened to, except on the computer of whoever writes a game. */
 export const LOBBIES: readonly string[] = ['https://couchgames.maxkroner.de'];
+
+/** For the page of a game that was opened directly: into the real lobby, with this game in front. So it needs no rooms, codes and phones of its own. */
+export const lobbyLink = (game: string): string => `${LOBBIES[0]}/#play=${encodeURIComponent(game)}`;
 
 type News = Exclude<LobbyMessage, { t: 'start' | 'ping' }>;
 type Handler<T extends News['t']> = (message: Extract<News, { t: T }>) => void;
@@ -20,8 +23,8 @@ export interface Lobby {
   ready(): void;
   /** A match is over, the game goes on. Throws if the result breaks the rules, so that it is noticed while the game is written. */
   result(result: Result): void;
-  /** Whoever is at this device wants back to the lobby */
-  leave(): void;
+  /** Whoever is at this device wants back to the lobby. Without who the lobby asks whatever has to be asked. */
+  leave(who?: Leaving): void;
 }
 
 export interface ConnectOptions {
@@ -75,7 +78,7 @@ export function connect({ lobbies = LOBBIES, wait = 10_000 }: ConnectOptions = {
         const { match, together, rounds, points, winners } = result;
         send({ t: 'result', match, together, rounds, points, winners });
       },
-      leave: () => send({ t: 'leave' }),
+      leave: (who) => send(who ? { t: 'leave', who } : { t: 'leave' }),
     });
 
     /** Keeps what the lobby says. False if it is old or came twice. */

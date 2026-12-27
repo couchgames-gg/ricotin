@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createBattle, stepBattle } from '../core/battle';
-import { AT_ONCE, BUILD, PLAYER, RATINGS, TANKS, TICK, UPGRADES, UPGRADE_IDS, ratingsOf, type Build } from '../core/content';
+import { AT_ONCE, BUILD, PLAYER, RATINGS, TANKS, TICK, UPGRADES, UPGRADE_IDS, WEAPONS, ratingsOf, type Build } from '../core/content';
 import { TANK_IDS, type TankId } from '../core/roster';
 
 test('the sherman is the tank of old, and no two tanks are alike', () => {
@@ -25,7 +25,9 @@ test('improvements end at the same limits for every tank', () => {
     expect(b.shellSpeed).toBeLessThanOrEqual(8.2);
     expect(b.magazine).toBeLessThanOrEqual(8);
     expect(b.bounces).toBeLessThanOrEqual(3);
-    expect(UPGRADE_IDS.filter((up) => UPGRADES[up].up(b))).toEqual([]);
+    // Only the other rocket stays open: it takes the place of the one it has
+    expect(UPGRADE_IDS.filter((up) => !WEAPONS.includes(up) && UPGRADES[up].up(b))).toEqual([]);
+    expect(UPGRADE_IDS.filter((up) => UPGRADES[up].up(b))).toHaveLength(1);
   }
 });
 

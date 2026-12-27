@@ -1,7 +1,7 @@
 /** A battle of teams: rounds on changing maps until one team has enough wins. Plain JSON like a run, people and bots alike at the seats. */
 import { ARENAS, CORNERS, TEAM_MOST, arena } from './arenas';
 import { botInput } from './bot';
-import { BATTLE, PICK, REWARDS, TANKS, TICK, profileOf, type BotLevel, type Build, type Reward, type RewardId, type UpgradeId } from './content';
+import { BATTLE, PICK, REWARDS, TANKS, TICK, WEAPONS, profileOf, type BotLevel, type Build, type Reward, type RewardId, type UpgradeId } from './content';
 import { COLS, ROWS, flow } from './map';
 import { next } from './rng';
 import { TEAM_IDS, type Crew, type TeamId } from './roster';
@@ -87,8 +87,11 @@ function open(b: Battle): void {
 
 /** One improvement that everybody of the team can still take */
 function lend(b: Battle, team: TeamId): void {
-  const [first = [], ...rest] = b.seats.filter((s) => s.crew.team === team).map((s) => raisable(s.build));
-  const common = first.filter((id) => rest.every((ids) => ids.includes(id)));
+  const builds = b.seats.filter((s) => s.crew.team === team).map((s) => s.build);
+  const [first = [], ...rest] = builds.map((x) => raisable(x));
+  // A rocket in the place of another one is no gift
+  const miners = builds.every((x) => x.second === 'mine');
+  const common = first.filter((id) => rest.every((ids) => ids.includes(id)) && (miners || !WEAPONS.includes(id)));
   if (common.length) b.loan = { team, id: common[Math.floor(next(b) * common.length)]! };
 }
 

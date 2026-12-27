@@ -7,7 +7,7 @@ import { kitOf, minesLeft, shotsLeft, MAGAZINE_FADE, type Frame, type TankFrame 
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_OF, type Crew, type TankId } from '../core/roster';
 import { drawFlag } from '../look/flags';
-import { placeAngle, warning } from '../look/plain';
+import { placeAngle, UPRIGHT, warning } from '../look/plain';
 import { EDGE, type Room } from './parts';
 
 type G = CanvasRenderingContext2D;
@@ -96,6 +96,28 @@ function missile(g: G, color: string, hollow = false): void {
   g.lineWidth = hollow ? 0.035 : 0.045; g.strokeStyle = hollow ? color : DARK; g.stroke();
 }
 
+/** The sign of the straight rocket beside a tank, at 0/0 */
+function upright(g: G, color: string, hollow = false): void {
+  g.beginPath();
+  UPRIGHT.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+  g.fillStyle = hollow ? DARK : color; g.fill();
+  g.lineWidth = hollow ? 0.035 : 0.045; g.strokeStyle = hollow ? color : DARK; g.stroke();
+}
+
+/** A straight rocket in flight, nose along +x: olive body, red nose, fins and a flame that flickers */
+function straightRocket(g: G, flicker: number): void {
+  for (const [long, wide, fill] of [[0.34 + flicker, 0.09, '#ff6a12'], [0.19 + flicker, 0.055, '#ffe27a']] as const) {
+    g.beginPath(); g.moveTo(-0.22, -wide); g.lineTo(-0.22 - long, 0); g.lineTo(-0.22, wide); g.closePath();
+    g.fillStyle = fill; g.fill();
+  }
+  g.fillStyle = DARK;
+  for (const side of [-1, 1]) { g.beginPath(); g.moveTo(-0.07, 0); g.lineTo(-0.2, side * 0.17); g.lineTo(-0.26, side * 0.17); g.lineTo(-0.22, 0); g.closePath(); g.fill(); }
+  box(g, -0.24, -0.075, 0.46, 0.15, 0.03, '#59603f', 0.04);
+  g.beginPath(); g.moveTo(0.21, -0.075); g.quadraticCurveTo(0.32, -0.06, 0.36, 0); g.quadraticCurveTo(0.32, 0.06, 0.21, 0.075); g.closePath();
+  g.fillStyle = '#c4170c'; g.fill(); g.lineWidth = 0.035; g.strokeStyle = DARK; g.stroke();
+}
+
 interface Shown { t: TankFrame; x: number; y: number; hull: number; horn: number }
 interface Blast { x: number; y: number; t: number; size: number; color: string }
 /** A splinter or a loose cube that flies off */
@@ -123,6 +145,8 @@ export class FlatStage {
   private chips: Chip[] = [];
   /** The way each rocket has come, two numbers each, for its wire */
   private readonly wires = new Map<number, number[]>();
+  /** Where the smoke of each straight rocket begins: where it was first seen, or where it has bounced last */
+  private readonly trails = new Map<number, { x: number; y: number; angle: number }>();
 
   constructor(readonly element: HTMLCanvasElement, public colors: readonly string[], public room: () => Room = () => ({ left: 0, right: 0, top: 0, bottom: 0 })) {
     this.g = element.getContext('2d', { alpha: false })!;
@@ -138,6 +162,7 @@ export class FlatStage {
       this.blasts = [];
       this.flashes.clear();
       this.wires.clear();
+      this.trails.clear();
       this.chips = [];
       this.shake = 0;
     }
@@ -150,11 +175,11 @@ export class FlatStage {
       // Only a rocket says how far its charge reaches, and it is a small one
       if (name === 'boom' && size !== undefined) { this.blasts.push({ x, y, t: 0, size, color: '#e8861c' }); this.shake = Math.max(this.shake, 0.12); this.stain(x, y, size * 0.45, false); this.splinters(f, x, y, size); continue; }
       // A rocket leaves its rail without the flash of a gun
-      if (name === 'dart' && f.steering?.includes(id)) { this.blasts.push({ x, y, t: 0.25, size: 0.4, color: '#c9c5bb' }); continue; }
+      if (name === 'dart' || name === 'rocket') { this.blasts.push({ x, y, t: 0.25, size: 0.4, color: '#c9c5bb' }); continue; }
       if (name === 'boom') { this.blasts.push({ x, y, t: 0, size: id >= 100 ? kitOf(f, id - 100).blast : MINE.blast, color: '#e8861c' }); this.shake = 0.3; this.stain(x, y, 0.7, false); }
       if (name === 'dead') { this.blasts.push({ x, y, t: 0, size: 0.8, color: '#ff7a18' }); this.shake = 0.2; this.stain(x, y, 0.4, true); }
       if (name === 'bounce' || name === 'puff' || name === 'crumble') this.blasts.push({ x, y, t: 0, size: name === 'crumble' ? 0.6 : 0.3, color: name === 'crumble' ? '#d9ae6e' : '#f08a00' });
-      if (name === 'shot' || name === 'dart') this.blasts.push({ x, y, t: 0.25, size: 0.3, color: '#ffffff' });
+      if (name === 'shot') this.blasts.push({ x, y, t: 0.25, size: 0.3, color: '#ffffff' });
     }
   }
   /** Chips off every wall the circle of a rocket reaches, and a few off the thing itself */
@@ -302,7 +327,7 @@ export class FlatStage {
       if (crew?.team) drawFlag(g, crew.team, shown.x + 0.2, shown.y + 0.18, 0.42, 0.28);
     }
     this.drawRockets(f, prev, mix, tanks, time);
-    this.drawShells(f, prev, mix);
+    this.drawShells(f, prev, mix, time);
     this.drawBlasts(dt);
     this.drawMarks(f, tanks, dt);
   }
@@ -394,17 +419,36 @@ export class FlatStage {
       g.restore();
     });
   }
-  private drawShells(f: Frame, prev: Frame, k: number): void {
+  private drawShells(f: Frame, prev: Frame, k: number, time: number): void {
     const { g } = this, old = new Map(prev.shells.map((s) => [s[0], s]));
+    for (const id of this.trails.keys()) if (!f.shells.some((s) => s[0] === id)) this.trails.delete(id);
     for (const s of f.shells) {
       const o = old.get(s[0]) ?? s, x = lerp(o[1], s[1], k), y = lerp(o[2], s[2], k), quick = s[4] === 1;
+      if (quick) this.smoke(s[0], x, y, s[3]);
       g.save();
       g.translate(x, y);
       g.rotate(s[3]);
-      box(g, quick ? -0.7 : -0.42, -0.03, quick ? 0.6 : 0.34, 0.06, 0.03, quick ? '#ff2a10' : '#ff8420');
-      box(g, -0.16, -0.08, 0.34, 0.16, 0.08, '#d9a441', 0.045);
+      if (quick) straightRocket(g, 0.07 * Math.sin(time * 47 + s[0]));
+      else {
+        box(g, -0.42, -0.03, 0.34, 0.06, 0.03, '#ff8420');
+        box(g, -0.16, -0.08, 0.34, 0.16, 0.08, '#d9a441', 0.045);
+      }
       g.restore();
     }
+  }
+  /** Puffs behind a straight rocket, wider and thinner the older they are */
+  private smoke(id: number, x: number, y: number, angle: number): void {
+    const { g } = this, c = Math.cos(angle), q = Math.sin(angle);
+    let from = this.trails.get(id);
+    if (!from || Math.abs(Math.sin((angle - from.angle) / 2)) > 0.02) this.trails.set(id, (from = { x, y, angle }));
+    const way = Math.hypot(x - from.x, y - from.y);
+    for (let back = 0.55, i = 0; back < Math.min(way, 3); back += 0.2, i++) {
+      const wide = 0.07 + back * 0.05, aside = (i % 2 ? 0.03 : -0.03) * back;
+      g.globalAlpha = 0.8 * (1 - back / 3.2);
+      dot(g, x - c * back - q * aside, y - q * back + c * aside, wide + 0.02, '#8d877c');
+      dot(g, x - c * back - q * aside, y - q * back + c * aside, wide, '#e4e0d6');
+    }
+    g.globalAlpha = 1;
   }
   private drawBlasts(dt: number): void {
     const { g } = this;
@@ -429,7 +473,7 @@ export class FlatStage {
     for (const { t, x, y, hull } of tanks) {
       if (t[1] >= 0) continue;
       const seat = -1 - t[1], color = this.colors[seat % this.colors.length] ?? '#ffffff', load = kitOf(f, seat), bot = !!f.crew?.[seat]?.bot;
-      const shots = shotsLeft(t), mines = minesLeft(t), held = !!f.armoured?.includes(t[0]), rocket = load.second === 'rocket';
+      const shots = shotsLeft(t), mines = minesLeft(t), held = !!f.armoured?.includes(t[0]), second = load.second ?? 'mine', rocket = second !== 'mine';
       const m = this.flashes.get(t[0]) ?? { shots, mines, t: 0, armoured: held, broke: 0 };
       if (m.shots !== shots || m.mines !== mines) m.t = MAGAZINE_FADE;
       if (m.armoured && !held) m.broke = BREAK;
@@ -453,7 +497,7 @@ export class FlatStage {
           g.save();
           g.translate(px, y + 1.01);
           g.scale(thin === 1 ? 1 : 0.8, thin === 1 ? 1 : 0.8);
-          missile(g, color, i >= mines);
+          (second === 'straight' ? upright : missile)(g, color, i >= mines);
           g.restore();
           continue;
         }

@@ -1,9 +1,10 @@
 /** The pieces that are laid on the map: blocks of hardwood with bevelled edges, stacks of small cubes and puddles of ink */
-import { BufferGeometry, Color } from 'three';
-import { INK } from '../core/map';
+import { BufferGeometry, Color, ShapeUtils, Vector2 } from 'three';
+import { COLS, ROWS } from '../core/map';
+import { puddleOutlines, SHOULDER, type Point, type Puddle } from './puddle';
 import { boxesOf } from './setting-boxes';
 import { HEIGHT } from '../scene/parts';
-import { Geo, hash, noise, type P } from './setting-util';
+import { Geo, hash, type P } from './setting-util';
 
 const sub = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
@@ -92,61 +93,63 @@ export function cubes(): BufferGeometry {
   return geo.build();
 }
 
+/** Height and distance from the edge of the rings of a puddle, from the shore inwards */
+const RINGS = [[0, 0.004], [0.042, 0.028], [0.08, 0.037], [SHOULDER, 0.04]] as const;
+
 /** Spilled ink over every group of INK tiles: flat with a round shoulder, a wavering edge, and the lamp shining in it */
 export function puddles(grid: string): Geo {
-  const geo = new Geo(), ink = new Color('#171a2e'), thin = new Color('#394064'), shine = new Color('#8d9bd4');
-  const rings = [[0, 0.004], [0.035, 0.028], [0.08, 0.037], [0.16, 0.04]] as const, CORNER = 0.4;
-  for (const b of boxesOf(grid).filter((box) => box.what === INK)) {
-    /** The outline pulled in by so much, always with the same number of points */
-    const loop = (inset: number, y: number): P[] => {
-      // Round ends like something that has run, the long sides stay at the edge of their tiles
-      const out: P[] = [], r = Math.max(0.08, CORNER - inset);
-      const x0 = b.c + 0.004 + inset, x1 = b.c + b.w - 0.004 - inset, z0 = b.r + 0.004 + inset, z1 = b.r + b.h - 0.004 - inset;
-      const corners = [[x1 - r, z1 - r], [x0 + r, z1 - r], [x0 + r, z0 + r], [x1 - r, z0 + r]] as const;
-      corners.forEach(([cx, cz], k) => {
-        for (let i = 0; i <= 10; i++) {
-          const a = ((k + i / 10) * Math.PI) / 2, lobe = noise(cx * 5 + i * 0.28, cz * 5 + k * 3) * 0.085 * Math.sin((i / 10) * Math.PI) ** 2;
-          out.push([cx + Math.cos(a) * (r - lobe), y, cz + Math.sin(a) * (r - lobe)]);
-        }
-        const [nx, nz] = corners[(k + 1) % 4]!, side = ((k + 1) * Math.PI) / 2, count = 5 * (k % 2 ? b.h : b.w);
-        for (let i = 1; i < count; i++) {
-          const t = i / count, x = cx + (nx - cx) * t + Math.cos(side) * r, z = cz + (nz - cz) * t + Math.sin(side) * r;
-          // Inwards only and by little, so that the edge agrees with the tiles
-          const sway = noise(x * 2.3 + 5, z * 2.3 + 1) * 0.048 * Math.sin(t * Math.PI) ** 0.4;
-          out.push([x - Math.cos(side) * sway, y, z - Math.sin(side) * sway]);
+  const geo = new Geo(), ink = new Color('#171a2e'), thin = new Color('#4a5282'), shine = new Color('#8d9bd4');
+  const uv = () => [0, 0] as const;
+  /** A flat piece seen from above */
+  const flat = (at: readonly P[], color: Color): void => facet(geo, at, [at[0]![0], -1, at[0]![2]], color, uv);
+  const pulled = (p: Point, inset: number, y: number): P => [p.x - p.nx * inset, y, p.z - p.nz * inset];
+  for (const puddle of puddleOutlines(grid)) {
+    const rings = RINGS.map(([inset, y]) => puddle.shores.map((shore) => shore.map((p) => pulled(p, inset, y))));
+    for (let k = 0; k < RINGS.length - 1; k++)
+      rings[k]!.forEach((a, s) => {
+        const c = rings[k + 1]![s]!, color = k === 0 ? thin : ink;
+        for (let i = 0; i < a.length; i++) {
+          const j = (i + 1) % a.length;
+          flat([a[i]!, a[j]!, c[j]!], color);
+          flat([a[i]!, c[j]!, c[i]!], color);
         }
       });
-      return out;
-    };
-    const loops = rings.map(([inset, y]) => loop(inset, y));
-    const uv = () => [0, 0] as const;
-    for (let k = 0; k < rings.length - 1; k++) {
-      const a = loops[k]!, c = loops[k + 1]!, color = k === 0 ? thin : ink;
-      for (let i = 0; i < a.length; i++) {
-        const j = (i + 1) % a.length, inside: P = [b.c + b.w / 2, -1, b.r + b.h / 2];
-        facet(geo, [a[i]!, a[j]!, c[j]!], inside, color, uv);
-        facet(geo, [a[i]!, c[j]!, c[i]!], inside, color, uv);
-      }
-    }
-    const inner = loops[rings.length - 1]!, mid: P = [b.c + b.w / 2, 0.04, b.r + b.h / 2];
-    for (let i = 0; i < inner.length; i++) facet(geo, [mid, inner[i]!, inner[(i + 1) % inner.length]!], [mid[0], -1, mid[2]], ink, uv);
-    // A few drops that flew out, flat on the paper
-    for (let k = 0; k < 2 * (b.w + b.h); k++) {
-      const t = hash(b.c, b.r, k), out = 0.07 + hash(b.r, b.c, k) * 0.2, size = 0.018 + hash(k, b.c, b.r) ** 2 * 0.05, side = k % 4;
-      const x = side < 2 ? b.c + t * b.w : side === 2 ? b.c - out : b.c + b.w + out, z = side >= 2 ? b.r + t * b.h : side === 0 ? b.r - out : b.r + b.h + out;
-      const at = (i: number): P => [x + Math.cos((i / 7) * Math.PI * 2) * size, 0.006, z + Math.sin((i / 7) * Math.PI * 2) * size];
-      for (let i = 0; i < 7; i++) facet(geo, [[x, 0.007, z], at(i), at(i + 1)], [x, -1, z], thin, uv);
-    }
-    // The lamp as a curved streak near one corner, and a dot after it
-    const arc = (x: number, z: number, r: number, from: number, to: number, wide: number): void => {
-      const at = (i: number, s: number): P => {
-        const a = from + ((to - from) * i) / 8, w = r + s * wide * Math.sin((Math.PI * (i + 0.5)) / 9);
-        return [x + Math.cos(a) * w, 0.0415, z + Math.sin(a) * w];
+    // The level middle, with the holes left out
+    const inner = rings[RINGS.length - 1]!, flatOf = (line: P[]) => line.map((p) => new Vector2(p[0], p[2])), all = inner.flat();
+    for (const [a, b, c] of ShapeUtils.triangulateShape(flatOf(inner[0]!), inner.slice(1).map(flatOf))) flat([all[a!]!, all[b!]!, all[c!]!], ink);
+    drops(grid, puddle, (x, z, size) => {
+      const at = (i: number): P => {
+        const a = (i / 7) * Math.PI * 2, r = size * (0.8 + hash(i, Math.round(x * 100), Math.round(z * 100)) * 0.4);
+        return [x + Math.cos(a) * r, 0.006, z + Math.sin(a) * r];
       };
-      for (let i = 0; i < 8; i++) facet(geo, [at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1)], [x, -1, z], shine, uv);
+      for (let i = 0; i < 7; i++) flat([[x, 0.007, z], at(i), at((i + 1) % 7)], thin);
+    });
+    // The lamp as a streak along the shore that faces it, and a dab after it. A large puddle has a second, fainter one.
+    const shore = puddle.shores[0]!, lit = [...puddle.bends].sort((a, b) => shore[a]!.x + shore[a]!.z - shore[b]!.x - shore[b]!.z);
+    const streak = (from: number, to: number, wide: number): void => {
+      const count = shore.length, point = (i: number, s: number): P => {
+        const w = s * wide * Math.sin((Math.PI * (i - from + 0.5)) / (to - from + 1));
+        return pulled(shore[((i % count) + count) % count]!, 0.17 + w, 0.0415);
+      };
+      for (let i = from; i < to; i++) flat([point(i, -1), point(i + 1, -1), point(i + 1, 1), point(i, 1)], shine);
     };
-    arc(b.c + 0.52, b.r + 0.52, 0.3, Math.PI * 1.06, Math.PI * 1.44, 0.028);
-    arc(b.c + 0.52, b.r + 0.52, 0.3, Math.PI * 1.54, Math.PI * 1.6, 0.026);
+    const first = lit[0] ?? 0;
+    streak(first - 7, first + 6, 0.042);
+    streak(first + 9, first + 12, 0.032);
+    if (puddle.cells.length >= 6 && lit.length > 1) streak(lit[lit.length - 1]! - 4, lit[lit.length - 1]! + 4, 0.024);
   }
   return geo;
+}
+
+/** A few drops that flew out: flat on the paper, only on empty tiles, never on anything that stands there */
+function drops(grid: string, puddle: Puddle, drop: (x: number, z: number, size: number) => void): void {
+  const free = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < COLS && z < ROWS && grid[Math.floor(z) * COLS + Math.floor(x)] === '0';
+  for (const shore of puddle.shores)
+    for (let i = 0; i < shore.length; i += 9) {
+      const p = shore[i]!, key = puddle.cells[0]!;
+      if (hash(i, key, 1) > 0.45) continue;
+      const out = 0.08 + hash(i, key, 2) * 0.2, along = (hash(i, key, 3) - 0.5) * 0.3, size = 0.018 + hash(i, key, 4) ** 2 * 0.045;
+      const x = p.x + p.nx * out - p.nz * along, z = p.z + p.nz * out + p.nx * along;
+      if ([[-size, -size], [size, -size], [-size, size], [size, size]].every(([dx, dz]) => free(x + dx!, z + dz!))) drop(x, z, size);
+    }
 }

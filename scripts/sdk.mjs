@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 const args = process.argv.slice(2), check = args.includes('--check'), root = join(import.meta.dirname, '..');
 const couch = args.find((a) => !a.startsWith('--')) ?? join(root, '../couchgames'), to = join(root, 'sdk');
-const FILES = ['connect.ts', 'contract.ts', 'index.ts'];
+const FILES = ['connect.ts', 'contract.ts', 'index.ts', 'pads.ts'];
 const git = (...what) => execFileSync('git', ['-C', couch, ...what], { encoding: 'utf8' });
 const text = (f) => git('show', `origin/main:sdk/${f}`);
 

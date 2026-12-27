@@ -3,7 +3,7 @@
  * who plays it by hand: it sees shells late and not all of them, turns its turret, misses a little and now and then looks away.
  * It knows nothing that is not on the screen.
  */
-import { BODY, ROCKET, TICK, profileOf, type BotLevel, type Kind, type Profile } from './content';
+import { BODY, ROCKET, STRAIGHT, TICK, profileOf, type BotLevel, type Kind, type Profile } from './content';
 import { COLS, ROWS, stopsShell } from './map';
 import { think, trace, type Threat } from './mind';
 import { next, range } from './rng';
@@ -45,7 +45,8 @@ function notice(w: World, t: Tank, p: Profile): Threat[] {
     // Coming closer counts first, then how near it is
     seen.push([Math.hypot(rx, ry) + (rx * vx + ry * vy > 0 ? 0 : 100), { x: o.x, y: o.y, owner: o.owner, vx: vx * cos - vy * sin, vy: vx * sin + vy * cos }]);
   };
-  for (const s of w.shells) look(`${s.id}/${s.left}`, s, s.vx, s.vy, s.left < buildOf(w.tanks.find((o) => o.id === s.owner)!).bounces);
+  // A straight rocket has no bounce left from the start, that does not make it one that has come off a wall
+  for (const s of w.shells) look(`${s.id}/${s.left}`, s, s.vx, s.vy, !s.rocket && s.left < buildOf(w.tanks.find((o) => o.id === s.owner)!).bounces);
   for (const o of w.rockets ?? []) look(`r${o.id}`, o, Math.cos(o.angle) * ROCKET.speed, Math.sin(o.angle) * ROCKET.speed, false);
   for (const key in eyes) if (!still.has(key)) delete eyes[key];
   return seen.sort((a, b) => a[0] - b[0]).slice(0, p.track).map(([, s]) => s);
@@ -97,14 +98,23 @@ export function botInput(w: World, t: Tank, level: BotLevel, steps: readonly num
   if (t.lock && !had) t.since = w.time;
   if (w.time < (t.dazed ?? 0)) { t.horn = turnTo(horn, t.horn, 0); out.fire = false; }
   if (out.fire && trace(w, t, t.horn, { ...k, gun: { ...k.gun, bounces: buildOf(t).bounces } }) < 0) out.fire = false;
+  const loose = w.time >= (t.dazed ?? 0) && straightShot(w, t, k);
   // The shot goes a little elsewhere, more so on the move and in a hurry
-  if (out.fire && t.cool <= TICK) {
+  if ((out.fire && t.cool <= TICK) || loose) {
     const worse = 1 + p.moving * (Math.hypot(t.vx, t.vy) > 0.5 ? 1 : 0) + p.hurry * (w.time - (t.since ?? 0) < SETTLE ? 1 : 0);
     t.horn += wobble(w) * p.error * 2 * worse;
   }
   if (Math.min(t.x, COLS - t.x, t.y, ROWS - t.y) < close + EDGE) [out.mx, out.my] = inwards(t, middle);
-  if (mayLaunch(w, t, level)) out.mine = true;
+  if (loose || mayLaunch(w, t, level)) out.mine = true;
   return out;
+}
+
+/** A few times a second: the rocket goes where the turret looks, if that is a free straight shot at a foe who is far enough. */
+function straightShot(w: World, t: Tank, k: Kind): boolean {
+  if (buildOf(t).second !== 'straight' || t.rocketIn || !t.lock || w.time < 1 || (Math.round(w.time / TICK) + t.seat * 7) % 20) return false;
+  // Its own blast would reach it
+  if (w.tanks.some((o) => o.alive && sideOf(o) !== sideOf(t) && Math.hypot(o.x - t.x, o.y - t.y) < STRAIGHT.blast + 1)) return false;
+  return trace(w, t, t.horn, { ...k, gun: { ...k.gun, speed: STRAIGHT.speed, bounces: 0 } }) === 1;
 }
 
 /** A few times a second. Only the best reach for it while they have a shot. */

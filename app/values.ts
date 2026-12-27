@@ -6,6 +6,6 @@ const num = (number: number, unit: '' | 's' = ''): Value => ({ number: Math.roun
 const OF: Record<UpgradeId, (b: Build) => Value> = {
   shell: (b) => num(b.shellSpeed), magazine: (b) => num(b.magazine), reload: (b) => num(b.cooldown, 's'), bounce: (b) => num(b.bounces),
   drive: (b) => num(b.speed), turn: (b) => num(b.turn), mine: (b) => num(b.mines), blast: (b) => num(b.mineRadius),
-  rocket: (b) => ({ second: b.second }), homing: (b) => num(b.rocketWait, 's'), armour: (b) => ({ armour: b.armour }),
+  rocket: (b) => ({ second: b.second }), straight: (b) => ({ second: b.second }), homing: (b) => num(b.rocketWait, 's'), armour: (b) => ({ armour: b.armour }),
 };
 export const valuesOf = (id: UpgradeId, b: Build): [before: Value, after: Value] => [OF[id](b), OF[id](UPGRADES[id].up(b) ?? b)];

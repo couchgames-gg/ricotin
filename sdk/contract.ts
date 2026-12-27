@@ -26,8 +26,28 @@ export type Input = (typeof INPUTS)[number];
 /** couch: everybody looks at one screen. own: the whole game is on every device. */
 export type Mode = 'couch' | 'own';
 
-/** What a device shows. A phone that is a controller is not in here: the lobby draws it, the game is not loaded there. */
+/** What a device shows. In the mode `couch` there is `own` only for games that say `mixed`. A phone that is a controller is not in here: the lobby draws it, the game is not loaded there. */
 export type Role = 'screen' | 'phone' | 'own';
+
+/** A button on a phone that is a controller */
+export interface PadButton {
+  /** Its index in the standard Gamepad: 0 is the lower one, 1 the right one, 2 left, 3 upper, 4 and 5 the shoulders, 6 and 7 the triggers */
+  button: number;
+  /** What it does, in one or two short words */
+  name: Text;
+  /** It is held, like a shield. A thumb between two such neighbours presses both. */
+  hold?: boolean;
+}
+/**
+ * What the right half of a phone looks like that is a controller. On the left there is always a stick, wherever the thumb lands, and
+ * above are small ones for menus: 0 to choose, 1 to go back, 9 for the menu.
+ */
+export interface PadLayout {
+  /** From below, so the first row is the one next to the thumb, and the largest: what is needed most */
+  rows: PadButton[][];
+  /** A second stick below the rows, for looking around. Then there is less room for buttons. */
+  look?: boolean;
+}
 
 /** couchgame.json, next to the page of the game */
 export interface Description {
@@ -43,10 +63,20 @@ export interface Description {
   modes: {
     couch?: { inputs: Input[] };
     /** perDevice: so many people can share one device, 1 if it is left out */
-    own?: { inputs: Input[]; perDevice: number };
+    own?: {
+      inputs: Input[];
+      perDevice: number;
+      /**
+       * Both at once: in the mode `couch` whoever has no picture for all in front of them gets the role `own`, with everything on
+       * one page, while the others have `screen` and `phone`. Needs `couch`, and a server. Then nobody is asked for the mode.
+       */
+      mixed?: boolean;
+    };
   };
   /** How long one match usually takes */
   minutes: number;
+  /** For phones that are controllers. Left out: the usual buttons with their letters. */
+  pad?: PadLayout;
 }
 
 export interface Person {
@@ -61,6 +91,11 @@ export interface Person {
   picture: string;
   /** false: their device sleeps or their controller is gone. Do not wait for them for long. */
   here: boolean;
+  /**
+   * true: they are still choosing their figure on the phone that will be their controller, so nothing can come from them yet, and
+   * `figure` and `picture` may change. Left out otherwise, also as soon as they are done: that is a new `group`.
+   */
+  choosing?: true;
 }
 
 /** Everybody who is in the game, never more than `players.max`. Whoever is not in the list any more has left. */
@@ -127,6 +162,10 @@ export interface Result {
   winners: string[];
 }
 
+/** everybody: only the host or a screen can decide that. From anybody else it means the same as me. */
+export const LEAVING = ['me', 'everybody'] as const;
+export type Leaving = (typeof LEAVING)[number];
+
 /** What a game says to the lobby */
 export type GameMessage =
   /** The page listens. Again after every reload. connect() sends it. */
@@ -135,8 +174,8 @@ export type GameMessage =
   | { t: 'ready' }
   /** After every match, as often as they like. Every device may say it, the first one counts. The game goes on. */
   | ({ t: 'result' } & Result)
-  /** Whoever is at this device wants back to the lobby */
-  | { t: 'leave' }
+  /** Whoever is at this device wants back to the lobby. who: the game has asked them already. Left out, or unknown here: the lobby asks. */
+  | { t: 'leave'; who?: Leaving }
   /** Answer to ping. connect() sends it. */
   | { t: 'pong' };
 
@@ -171,10 +210,10 @@ function all<T>(list: unknown, most: number, check: (v: unknown) => T | null): T
 
 function person(v: unknown): Person | null {
   if (!isObject(v)) return null;
-  const { id, name, color, figure, picture, here } = v;
+  const { id, name, color, figure, picture, here, choosing } = v;
   // Only data: addresses, so that no picture can ever be a request to somebody else
   if (!isLike(id, ID) || !isShort(name, 40) || !isLike(color, COLOR) || !isLike(figure, ID) || !isLike(picture, /^data:image\//) || typeof here !== 'boolean') return null;
-  return { id, name, color, figure, picture, here };
+  return { id, name, color, figure, picture, here, ...(choosing === true ? { choosing } : {}) };
 }
 
 function group(v: unknown): Group | null {
@@ -201,7 +240,7 @@ function situation(v: Fields): { group: Group; seats: Seat[] } | null {
 
 function start(v: Fields): Start | null {
   const now = situation(v), { visit, enter, mode, role, language, shared } = v;
-  if (!now || !isLike(visit, SECRET) || !isOne(enter, ENTER) || !isOne(mode, ['couch', 'own']) || !isOne(role, mode === 'own' ? ['own'] : ['screen', 'phone'])) return null;
+  if (!now || !isLike(visit, SECRET) || !isOne(enter, ENTER) || !isOne(mode, ['couch', 'own']) || !isOne(role, mode === 'own' ? ['own'] : ['screen', 'phone', 'own'])) return null;
   if (!isLike(language, LANGUAGE) || !isLike(shared, LANGUAGE)) return null;
   return { t: 'start', visit, enter, mode, role, ...now, language, shared };
 }
@@ -248,7 +287,7 @@ const FROM_GAME: { [T in GameMessage['t']]: (v: Fields) => Extract<GameMessage, 
     const { match, together, rounds, points, winners } = v as unknown as Result;
     return { t: 'result', match, together, rounds, points: { ...points }, winners: winners.slice() };
   },
-  leave: () => ({ t: 'leave' }),
+  leave: (v) => (isOne(v.who, LEAVING) ? { t: 'leave', who: v.who } : { t: 'leave' }),
   pong: () => ({ t: 'pong' }),
 };
 
@@ -264,6 +303,21 @@ export const fromGame = (data: unknown): GameMessage | null => read<GameMessage>
 
 /** A text in the language of the device, in English if there is none */
 export const pick = (text: Text, language: string): string => (Object.prototype.hasOwnProperty.call(text, language) ? text[language]! : text.en);
+
+const PAD_ROWS = 4, PAD_WIDE = 3, PAD_NAME = 14;
+function padButton(v: unknown): PadButton | null {
+  if (!isObject(v) || !isWhole(v.button, 0, 16) || !isObject(v.name)) return null;
+  const { name } = v, entries = Object.entries(name);
+  if (!isShort(name.en, PAD_NAME) || !isShort(name.de, PAD_NAME) || !entries.every(([l, t]) => LANGUAGE.test(l) && isShort(t, PAD_NAME))) return null;
+  return { button: v.button, name: Object.fromEntries(entries) as Text, ...(v.hold === true ? { hold: true } : {}) };
+}
+function padLayout(v: unknown): PadLayout | null {
+  if (!isObject(v)) return null;
+  const rows = all(v.rows, PAD_ROWS, (row) => { const list = all(row, PAD_WIDE, padButton); return list?.length ? list : null; });
+  const buttons = rows?.flat().map((b) => b.button) ?? [];
+  if (!rows?.length || new Set(buttons).size !== buttons.length) return null;
+  return { rows, ...(v.look === true ? { look: true } : {}) };
+}
 
 /** Checks couchgame.json. Either there is a description, or there are problems in words for whoever writes the game. */
 export function checkDescription(json: unknown): { description: Description | null; problems: string[] } {
@@ -300,13 +354,18 @@ export function checkDescription(json: unknown): { description: Description | nu
   }
   if ('own' in given) {
     const perDevice = isObject(given.own) && given.own.perDevice !== undefined ? given.own.perDevice : 1;
-    modes.own = { inputs: inputs('own', given.own), perDevice: perDevice as number };
+    const mixed = isObject(given.own) ? given.own.mixed : undefined;
+    modes.own = { inputs: inputs('own', given.own), perDevice: perDevice as number, ...(mixed === true ? { mixed } : {}) };
+    need(mixed === undefined || typeof mixed === 'boolean', 'modes.own.mixed has to be true or false');
+    need(mixed !== true || !!modes.couch, 'modes.own.mixed needs modes.couch as well: some look at one screen, others have everything on their own device');
     need(isWhole(perDevice, 1, MOST_PEOPLE), 'modes.own.perDevice has to be a whole number from 1 on');
     need(!modes.own.inputs.includes('phone'), 'modes.own cannot have phone: it is a view next to the screen for all. Use touch.');
   }
 
   need(isWhole(json.minutes, 1, 600), 'minutes has to be a whole number from 1 on');
+  const pad = json.pad === undefined ? null : padLayout(json.pad);
+  need(json.pad === undefined || !!pad, `pad.rows needs 1 to ${PAD_ROWS} rows with 1 to ${PAD_WIDE} buttons each: "button" from 0 to 16, each of them once, and "name" in en and de with up to ${PAD_NAME} characters`);
   if (problems.length) return { description: null, problems };
   const { contract, id, icon, minutes } = json as unknown as Description;
-  return { description: { contract, id, name, about, icon, players: { min: players.min as number, max: players.max as number }, modes, minutes }, problems };
+  return { description: { contract, id, name, about, icon, players: { min: players.min as number, max: players.max as number }, modes, minutes, ...(pad ? { pad } : {}) }, problems };
 }

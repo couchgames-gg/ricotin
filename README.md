@@ -11,7 +11,7 @@ Before either one there is a page on which everybody picks a tank on their own c
 
 ## Tanks, bots and improvements
 
-The tanks differ in speed, turning, shells, reload and their second weapon (mines or a rocket that its player steers). One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts` and `core/rocket-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
+The tanks differ in speed, turning, shells, reload and their second weapon: mines, or after an improvement a rocket or a guided missile, one in the place of the other. A rocket flies straight and fast while the tank drives on, and after a short moment shoots on; a guided missile is steered by its player, whose tank stands still meanwhile. One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts` and `core/rocket-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
 
 ## Controls
 
@@ -21,7 +21,7 @@ The tanks differ in speed, turning, shells, reload and their second weapon (mine
 | Drive | WASD | left stick or d-pad |
 | Aim | mouse or arrow keys | right stick |
 | Shoot | left click, Space or J | RT or A (by place: the lower button) |
-| Second weapon (mine or rocket) | right click, left Alt, V or K | LT or X (by place: the left button) |
+| Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) |
 | Pause | Esc or P | Start |
 | Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, A to confirm, B to go back |
 | Fullscreen | F, or the button in the title and the pause menu | the same button, but see below |
@@ -31,7 +31,7 @@ Mouse and arrow keys both aim, whatever was used last counts. Every new run star
 
 In Chrome and Edge `Esc` opens the menu in fullscreen as well, holding it leaves fullscreen. In other browsers it leaves right away, and a running game pauses. Browsers only open fullscreen after a click or a key, so the button cannot do it from a controller alone: the page then says so. Leaving works with a controller.
 
-In the menus the first one at the table goes over every button, the others move on their own card. While a rocket flies, the mouse aims from the rocket and a stick gives its direction.
+In the menus the first one at the table goes over every button, the others move on their own card. While a guided missile flies, the mouse aims from the missile and a stick gives its direction.
 
 A campaign and a battle are saved while you play, each on its own. After a reload or a closed tab the game comes back paused, exactly where it was. A controller that is unplugged pauses the game; any controller can take its tank. Going on without enough devices takes the spare tanks off the table until somebody claims them again, from the next placement on.
 

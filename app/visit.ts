@@ -13,8 +13,14 @@ export const MOST = 4;
 /** Runs of so many visits stay in the storage */
 const KEPT = 3;
 
-export interface Member { id: string; here: boolean }
+export interface Member { id: string; here: boolean; choosing?: true }
 export interface Change { joined: string[]; left: string[] }
+
+/**
+ * Who can be waited for. Somebody who is still choosing their figure on their phone cannot press anything yet, so their tank
+ * holds up nobody. They have their seat already, and a new group says when they are done.
+ */
+export const able = (p: Member): boolean => p.here && !p.choosing;
 
 /** While tanks can still be lost */
 const fighting = (r: Run): boolean => r.phase === 'card' || r.phase === 'ready' || r.phase === 'play';
@@ -33,7 +39,7 @@ function seatFor(r: Run, owners: string[]): number {
  */
 export function regroup(r: Run, owners: string[], people: readonly Member[], before: ReadonlySet<string>): Change {
   const change: Change = { joined: [], left: [] };
-  const here = new Set(people.filter((p) => p.here).map((p) => p.id)), known = new Set(people.map((p) => p.id));
+  const here = new Set(people.filter(able).map((p) => p.id)), known = new Set(people.map((p) => p.id));
   const manned = (who: ReadonlySet<string>) => living(r).some((x) => who.has(owners[x.seat] ?? ''));
   const had = manned(before);
   r.seats.forEach((s, i) => {
