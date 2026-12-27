@@ -5,7 +5,8 @@ export const HEADERS = {
     "script-src 'self'",
     "style-src 'self'", // element.style in code is allowed by this, style="..." in markup is not
     "img-src 'self' data:", // data: is the icon of index.html
-    "connect-src 'self'", // old Safaris fetch() the parts that Vite preloads
+    // 'self': old Safaris fetch() the parts that Vite preloads. wss: Safari 14 does not count it as 'self'.
+    "connect-src 'self' wss://ricotin.maxkroner.de",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'self' https://couchgames.maxkroner.de",
