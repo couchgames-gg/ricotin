@@ -5,6 +5,7 @@ import { campaign, coreOf, fight, frameOf, step, worldOf, type Game } from '../a
 import { fresh, toBattle, toRun } from '../app/setup-model';
 import { buildAt } from '../core/upgrades';
 import type { Frame } from '../core/frame';
+import { buildOf } from '../core/world';
 import { claim, groupOfAll, VISIT } from './net-harness';
 
 const hello = { t: 'hi', v: 'rules-1', visit: VISIT, seats: claim('p1'), group: groupOfAll(['p1', 'p2']) };
@@ -37,6 +38,10 @@ function trip(g: Game): { sent: Frame; back: Frame; bytes: number } {
 describe('snapshots', () => {
   it('give back the frame of a battle and of a campaign, moment by moment', () => {
     const games: Game[] = [fight(toBattle(3, 1, { ...fresh(), bots: [{ tank: 'tiger', team: 'usa', level: 'hard' }, { tank: 'kv1', team: 'germany', level: 'hard' }, { tank: 't34', team: 'usa', level: 'hard' }] })), campaign(toRun(9, 2, { ...fresh(), tanks: ['tiger', 'sherman'] }, 14))];
+    // One with missiles, that load and fly
+    const missiles = fight(toBattle(5, 1, { ...fresh(), bots: [{ tank: 'tiger', team: 'usa', level: 'hard' }] }));
+    for (const x of worldOf(missiles).tanks) x.build = { ...buildOf(x), second: 'rocket' };
+    games.push(missiles);
     for (const g of games) {
       let shells = 0;
       for (let i = 1; i <= 900; i++) {

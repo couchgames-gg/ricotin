@@ -33,6 +33,8 @@ export interface Fast {
   steering: number[];
   /** By tank id: where a slow turret is meant to point */
   wanted: [id: number, angle: number][];
+  /** By tank id: how far its rocket has loaded, 0 to 1 in hundredths */
+  loaded: [id: number, part: number][];
   shells: Frame['shells'];
   flights: Flight[];
   mines: Frame['mines'];
@@ -51,9 +53,11 @@ export function slowOf(f: Frame, builds: Build[], kills: number[] = []): Slow {
 export function fastOf(f: Frame, tick: number, epoch: number, flights: Flight[]): Fast {
   const wanted: [number, number][] = [];
   f.wanted?.forEach((a, seat) => { if (a !== null && f.tanks.some((t) => t[0] === 100 + seat)) wanted.push([100 + seat, a]); });
+  const loaded: [number, number][] = [];
+  f.loaded?.forEach((part, seat) => { if (part !== null && f.tanks.some((t) => t[0] === 100 + seat)) loaded.push([100 + seat, part]); });
   return {
     tick, epoch, t: f.t, pickTime: f.pick?.time ?? 0, closeIn: f.battle?.left ?? 0, close: f.battle?.close ?? 0,
-    tanks: f.tanks, armoured: f.armoured ?? [], steering: f.steering ?? [], wanted, shells: f.shells, flights, mines: f.mines, rockets: f.rockets ?? [],
+    tanks: f.tanks, armoured: f.armoured ?? [], steering: f.steering ?? [], wanted, loaded, shells: f.shells, flights, mines: f.mines, rockets: f.rockets ?? [],
   };
 }
 
@@ -61,9 +65,11 @@ export function fastOf(f: Frame, tick: number, epoch: number, flights: Flight[])
 export function frameOfParts(s: Slow, f: Fast, events: Event[]): Frame {
   const { builds: _builds, kills: _kills, battle, pick, ...rest } = s;
   const wanted = f.wanted.length ? (s.crew ?? []).map((_, seat) => f.wanted.find(([id]) => id === 100 + seat)?.[1] ?? null) : null;
+  const loaded = f.loaded.length ? (s.crew ?? []).map((_, seat) => f.loaded.find(([id]) => id === 100 + seat)?.[1] ?? null) : null;
   return {
     ...rest, t: f.t, tanks: f.tanks, shells: f.shells, mines: f.mines, rockets: f.rockets, armoured: f.armoured, steering: f.steering, events,
     ...(wanted && { wanted }),
+    ...(loaded && { loaded }),
     ...(pick && { pick: { ...pick, time: f.pickTime } }),
     ...(battle && { battle: { ...battle, left: f.closeIn, close: f.close } }),
   };
@@ -83,16 +89,17 @@ export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
   w.cents(f.close);
   w.u8(f.tanks.length);
   for (const t of f.tanks) {
-    const [id, who, x, y, hull, horn, hidden, shots, mines] = t, wanted = f.wanted.find((v) => v[0] === id);
+    const [id, who, x, y, hull, horn, hidden, shots, mines] = t, wanted = f.wanted.find((v) => v[0] === id), loaded = f.loaded.find((v) => v[0] === id);
     w.u16(id);
     w.i8(who);
-    w.u8((hidden ? 1 : 0) | (f.armoured.includes(id) ? 2 : 0) | (f.steering.includes(id) ? 4 : 0) | (shots === undefined ? 0 : 8) | (wanted ? 16 : 0));
+    w.u8((hidden ? 1 : 0) | (f.armoured.includes(id) ? 2 : 0) | (f.steering.includes(id) ? 4 : 0) | (shots === undefined ? 0 : 8) | (wanted ? 16 : 0) | (loaded ? 32 : 0));
     w.cents(x);
     w.cents(y);
     w.angle(hull);
     w.angle(horn);
     if (shots !== undefined) { w.u8(shots); w.u8(mines ?? 0); }
     if (wanted) w.angle(wanted[1]);
+    if (loaded) w.u8(Math.round(loaded[1] * 100));
   }
   const shells = Math.min(255, f.shells.length);
   w.u8(shells);
@@ -143,7 +150,7 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
     }
     const s: Snapshot = {
       ack, events, tick: r.u32(), epoch: r.u16(), t: r.u32() / 100, pickTime: r.cents(), closeIn: r.cents(), close: r.cents(),
-      tanks: [], armoured: [], steering: [], wanted: [], shells: [], flights: [], mines: [], rockets: [],
+      tanks: [], armoured: [], steering: [], wanted: [], loaded: [], shells: [], flights: [], mines: [], rockets: [],
     };
     for (let n = r.u8(); n > 0; n--) {
       const id = r.u16(), who = r.i8(), flags = r.u8();
@@ -152,6 +159,7 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
       if (flags & 4) s.steering.push(id);
       if (flags & 8) tank.push(r.u8(), r.u8());
       if (flags & 16) s.wanted.push([id, r.angle()]);
+      if (flags & 32) s.loaded.push([id, Math.min(100, r.u8()) / 100]);
       s.tanks.push(tank);
     }
     for (let n = r.u8(); n > 0; n--) {

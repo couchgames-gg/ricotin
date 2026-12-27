@@ -33,10 +33,14 @@ jobs:
       - run: npm run build:server
 
   browser:
-    name: Browser tests
+    name: Browser tests (${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
-    # Without a graphics card the 3D picture is slow
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    # Without a graphics card the 3D picture is slow, so four machines share the tests
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,11 +53,11 @@ jobs:
       # For the tests of playing online, which also says first if one of the two does not build
       - run: npm run build && npm run build:server
       # With the Chrome that is installed on GitHub's machines
-      - run: npm run test:e2e -- --reporter=list,github
+      - run: npm run test:e2e -- --reporter=list,github --fully-parallel --shard=${{ matrix.part }}/4
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-tests-${{ github.run_attempt }}
+          name: browser-tests-${{ matrix.part }}-${{ github.run_attempt }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7

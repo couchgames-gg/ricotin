@@ -24,6 +24,8 @@ const TAP = 12;
 export type Grip = 'walk' | 'look' | 'fire' | 'second' | 'pause';
 /** What the second weapon is called at this moment */
 export type Second = 'mine' | 'rocket' | 'straight' | 'detonate';
+/** How the button of the second weapon looks. wait: loaded says how far, 0 to 1. empty: no mine is left. '': as ever. */
+export interface Readiness { state: '' | 'ready' | 'wait' | 'empty'; loaded?: number }
 interface Finger { grip: Grip; /** Middle of its stick, follows when the finger goes too far */ from: Aimed; at: Aimed }
 
 /** A stick is dragged along when the finger goes further than its radius */
@@ -193,7 +195,7 @@ export class Touch implements Device {
   }
 
   /** Once per picture. playing: a game is running. second: what the own tank has there. */
-  show(playing: boolean, second: Second): void {
+  show(playing: boolean, second: Second, is: Readiness = { state: '' }): void {
     const { root } = this, on = playing && this.active;
     if (!root) return;
     if (this.playing !== on) {
@@ -212,6 +214,8 @@ export class Touch implements Device {
     root.querySelector('.pause')!.setAttribute('aria-label', t.pause);
     fire.classList.toggle('down', !!this.of('fire'));
     other.classList.toggle('down', !!this.of('second'));
+    for (const state of ['ready', 'wait', 'empty'] as const) other.classList.toggle(state, is.state === state);
+    if (is.state === 'wait') other.style.setProperty('--fill', `${Math.round((is.loaded ?? 0) * 360)}deg`);
     this.stick(root.querySelector('.walk')!, this.of('walk'));
     this.stick(root.querySelector('.look')!, this.of('look'));
   }
