@@ -31,16 +31,20 @@ export class Playback {
   /** Server time that the others are shown at, in seconds */
   private shown = 0;
   private last = 0;
+  /** The shells and rockets of the last picture, and how far they had been carried */
+  private seen: Pick<View, 'shells' | 'rockets'> = { shells: [], rockets: [] };
+  private ahead = 0;
 
   get newest(): Fast | undefined { return this.buffer[this.buffer.length - 1]; }
   get delay(): number { return BEHIND + this.late; }
 
-  clear(): void { this.buffer = []; this.late = 0; }
+  clear(): void { this.late = 0; this.restart(); }
+  private restart(): void { this.buffer = []; this.seen = { shells: [], rockets: [] }; this.ahead = 0; }
 
   /** now: seconds */
   push(s: Fast, now: number): void {
     const before = this.newest;
-    if (before && (s.epoch !== before.epoch || s.tick < before.tick || s.tick - before.tick > 60)) this.buffer = [];
+    if (before && (s.epoch !== before.epoch || s.tick < before.tick || s.tick - before.tick > 60)) this.restart();
     // How irregular do they come? The shakier the line, the further in the past.
     else if (before) this.late = Math.max(this.late * 0.98, Math.min(0.2, now - this.arrived - (s.tick - before.tick) * TICK));
     if (!this.buffer.length) { this.shown = s.tick * TICK - this.delay; this.last = now; }
@@ -49,7 +53,7 @@ export class Playback {
     if (this.buffer.length > 30) this.buffer.shift();
   }
 
-  /** lead: seconds until what is pressed now counts on the server, below 0 if nothing moves (pause) */
+  /** lead: seconds until what is pressed now counts on the server, below 0 if nothing moves (pause, or the round is decided) */
   view(now: number, lead: number, grid: Grid): View | null {
     const newest = this.newest;
     if (!newest) return null;
@@ -73,8 +77,15 @@ export class Playback {
       out[5] = from[5] + angleDiff(to[5], from[5]) * f;
       return out;
     });
-    const ahead = lead < 0 ? 0 : Math.min(AHEAD, Math.max(0, this.shown + this.delay + lead - newest.tick * TICK));
-    return { tanks, mines: newest.mines, shells: carried(newest, ahead, grid), rockets: flown(newest, ahead, grid) };
+    if (lead >= 0) this.ahead = Math.min(AHEAD, Math.max(0, this.shown + this.delay + lead - newest.tick * TICK));
+    let shells = carried(newest, this.ahead, grid), rockets = flown(newest, this.ahead, grid);
+    // They stay where they were seen last. The server has them a little further back, and would pull them there.
+    if (lead < 0) {
+      shells = shells.map((s) => this.seen.shells.find((x) => x[0] === s[0]) ?? s);
+      rockets = rockets.map((r) => this.seen.rockets.find((x) => x[0] === r[0]) ?? r);
+    }
+    this.seen = { shells, rockets };
+    return { tanks, mines: newest.mines, shells, rockets };
   }
 }
 

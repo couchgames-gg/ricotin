@@ -4,7 +4,7 @@ import { destroy } from '../core/world';
 import type { Battle } from '../core/battle';
 import type { Run } from '../core/run';
 import { carried } from '../net/playback';
-import { Net, VISIT, groupOfAll } from './net-harness';
+import { Net, VISIT, groupOfAll, type Line } from './net-harness';
 
 const run = (net: Net): Run => (net.rooms.room(VISIT)!.game as { run: Run }).run;
 
@@ -106,6 +106,34 @@ describe('the picture of a device with a slow line', () => {
     net.run(8000, steer);
     expect(a.client.state).toBe('playing');
     expect(a.client.frame()?.tanks.some((t) => t[0] === 100)).toBe(true);
+  });
+
+  it.each(['clear', 'pause'] as const)('leaves shells where they were seen when everything stands still (%s)', (how) => {
+    const net = new Net(40, 20), a = net.join(['p1'], groupOfAll(['p1', 'p2'])), b = net.join(['p2'], groupOfAll(['p1', 'p2']));
+    net.run(500);
+    a.client.settings('battle', { ...fresh(), teams: ['germany', 'usa'] });
+    a.client.start();
+    net.run(500);
+    const battle = (net.rooms.room(VISIT)!.game as { battle: Battle }).battle;
+    net.until(() => battle.phase === 'play', 10_000);
+    net.run(300);
+    // Along a free wall, long enough to be in the air for the whole test
+    battle.world.grid.fill(0);
+    battle.world.shells.push({ id: 900, owner: 100, x: 2, y: 7, vx: 5, vy: 0, left: 1, out: true, dart: false } as Battle['world']['shells'][number]);
+    const seen = new Map<Line, number[]>([[a, []], [b, []]]);
+    const look = () => { for (const l of [a, b]) { const s = l.client.frame()?.shells.find((x) => x[0] === 900); if (s) seen.get(l)!.push(s[1]); } };
+    net.run(400, look);
+    if (how === 'pause') a.client.pause(true);
+    else destroy(battle.world, battle.world.tanks[1]!, 100);
+    net.run(1500, look);
+    expect(battle.phase).toBe(how === 'pause' ? 'play' : 'clear');
+    for (const l of [a, b]) {
+      const steps = seen.get(l)!.slice(1).map((x, i) => x - seen.get(l)![i]!);
+      expect(seen.get(l)!.length).toBeGreaterThan(80);
+      // Never back, and in the end it does not move at all
+      expect(Math.min(...steps)).toBeGreaterThan(-0.03);
+      expect(steps.slice(-60).every((d) => d === 0)).toBe(true);
+    }
   });
 
   it('carries shells on with their bounces and lets them end at a wall', () => {

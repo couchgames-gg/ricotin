@@ -147,7 +147,8 @@ export class GameClient {
     for (this.behind += dt; this.behind >= TICK; this.behind -= TICK) this.tick();
     const slow = this.slow, newest = this.snapshot;
     if (!slow || !newest || !this.room || this.room.stage === 'setup') return null;
-    const running = this.room.stage === 'play';
+    // After a win or a loss the world stands still as well, although the game goes on
+    const running = this.room.stage === 'play' && slow.phase === 'play';
     const view = this.playback.view(now / 1000, running ? Math.max(0, this.delay - 0.025) : -1, Array.from(slow.grid, Number));
     if (!view) return null;
     for (const [seat, own] of this.own) {
@@ -158,7 +159,7 @@ export class GameClient {
       tank[3] = p.y + own.off.y;
       tank[4] = p.hull + own.off.hull;
       tank[5] = p.horn + own.off.horn;
-      const rocket = p.rocket && view.rockets.find((r) => r[0] === p.rocket!.id);
+      const rocket = running && p.rocket && view.rockets.find((r) => r[0] === p.rocket!.id);
       if (rocket) { rocket[1] = p.rocket!.x; rocket[2] = p.rocket!.y; rocket[3] = p.rocket!.angle; rocket[5] = p.rocket!.left; }
     }
     const events = this.events;
