@@ -3,6 +3,7 @@ import type { Frame } from '../core/frame';
 import type { Device, Pad } from './input';
 import type { Game, Mode } from './game';
 import type { Visit } from './lobby';
+import type { Online } from './online';
 import type { Setup } from './setup-model';
 import type { Saved } from './store';
 
@@ -24,6 +25,8 @@ export interface State {
   old: Record<Mode, Saved | null>;
   /** null alone */
   visit: Visit | null;
+  /** null unless everybody has the game on their own device and a server runs it */
+  online: Online | null;
   /** Which mode is being set up */
   mode: Mode;
   setup: Setup;

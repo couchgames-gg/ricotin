@@ -52,6 +52,18 @@ export function spin(id: string, label: string, onStep: (by: 1 | -1) => void, va
   return b;
 }
 
+/** Shows what somebody else chooses: nothing in it can be pressed or selected here */
+export function lock<T extends HTMLElement>(box: T): T {
+  for (const b of [box, ...Array.from(box.querySelectorAll('button'))]) {
+    if (!(b instanceof HTMLButtonElement)) continue;
+    b.disabled = true;
+    b.dataset.foreign = '';
+    delete b.dataset.own;
+    delete b.dataset.first;
+  }
+  return box;
+}
+
 /** Makes what does not fit onto the screen smaller as a whole */
 export function fit(box: HTMLElement): void {
   box.style.transform = '';

@@ -2,11 +2,19 @@
  * node deploy/try.mjs: opens release/web in Chrome under the address and with the headers it will have online, on its own and in a
  * frame of the lobby. Fails if the headers forbid something, a file is missing, somebody else is asked or there is an error in a page.
  * Nothing goes over the network: every request is answered here.
+ * With release/server.mjs it also starts the server as the home server does, lets two pretended devices play on it, and then
+ * two pages in the lobby, each on a device of its own.
  */
 import { chromium } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { get } from 'node:http';
+import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
+import { WebSocket } from 'ws';
 import { HEADERS } from './headers.mjs';
+import { rulesNow } from './rules.mjs';
 
 const GAME = 'https://ricotin.maxkroner.de', LOBBY = 'https://couchgames.maxkroner.de';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
@@ -23,6 +31,47 @@ async function answer(route) {
   if (body === null) { wrong.add(`missing: ${url.pathname}`); return route.fulfill({ status: 404, body: '' }); }
   return route.fulfill({ body, headers: { ...HEADERS, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' } });
 }
+
+const sleep = (ms) => new Promise((done) => { setTimeout(done, ms); });
+
+/** In a folder without node_modules around it, as in the container */
+async function playing(server) {
+  const folder = mkdtempSync(join(tmpdir(), 'ricotin-')), socket = join(folder, 'server.sock'), address = `ws+unix:${socket}:/ws`;
+  const child = spawn(process.execPath, ['--input-type=module', '-'], { cwd: folder, env: { SOCKET: socket, ORIGINS: GAME }, stdio: ['pipe', 'ignore', 'inherit'] });
+  child.stdin.end(readFileSync(server));
+  const healthy = () => new Promise((done) => {
+    get({ socketPath: socket, path: '/healthz' }, async (res) => done(JSON.parse(Buffer.concat(await res.toArray())))).on('error', () => done(null));
+  });
+  const check = (fine, what) => { if (!fine) wrong.add(`server: ${what}`); };
+  let state = null;
+  for (let i = 0; i < 50 && !state; i++) { await sleep(100); state = await healthy(); }
+  const { build } = JSON.parse(readFileSync(join(WEB, 'version.json'), 'utf8'));
+  check(state?.ok === true && state.build === build && state.playing === 0, `/healthz says ${JSON.stringify(state)} with the build ${build}`);
+  const group = { revision: 1, host: 'a', people: [{ id: 'a', here: true }, { id: 'b', here: true }] };
+  const device = (person, v = rulesNow(), origin = GAME) => {
+    const d = { news: [], snapshots: 0, closed: '', ws: new WebSocket(address, { origin }) };
+    d.send = (message) => d.ws.send(JSON.stringify(message));
+    d.ws.on('open', () => d.send({ t: 'hi', v, visit: 'try-0123456789abcdef', seats: [{ person, key: `key-${person}-0123456789abcdef` }], group }));
+    d.ws.on('message', (data, binary) => { if (binary) d.snapshots++; else d.news.push(JSON.parse(String(data))); });
+    d.ws.on('error', (e) => { d.closed = e.message; });
+    return d;
+  };
+  if (state) {
+    const a = device('a'), b = device('b'), old = device('a', 'older'), stranger = device('b', rulesNow(), 'https://example.com');
+    await sleep(500);
+    check(old.news.some((m) => m.why === 'version'), 'a page with other rules is not told so');
+    check(stranger.closed.includes('403'), 'a page from elsewhere may connect');
+    a.send({ t: 'start' });
+    await sleep(1500);
+    check(a.snapshots > 20 && b.snapshots > 20, `after 1.5 seconds the two have ${a.snapshots} and ${b.snapshots} snapshots`);
+    state = await healthy();
+    check(state?.playing === 2, `/healthz says that ${state?.playing} play instead of 2`);
+    for (const d of [a, b, old]) d.ws.close();
+  }
+  return { address, stop() { child.kill(); rmSync(folder, { recursive: true, force: true }); } };
+}
+const server = join(WEB, '../server.mjs');
+const running = existsSync(server) ? await playing(server) : null;
 
 // WebGL without a graphics card, as playwright.config.ts
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -55,7 +104,50 @@ await visit('in the lobby', `${LOBBY}/`, async (page) => {
   await page.waitForFunction(() => document.title === 'hello', undefined, WAIT);
   await page.frameLocator('iframe').locator('body[data-view="3d"]').waitFor(WAIT);
 });
+/** A lobby that gives this device the person in its address, who has the whole game on it */
+const ownLobby = `<!doctype html><iframe width="1200" height="700"></iframe><script>
+const who = location.hash.slice(1), frame = document.querySelector('iframe');
+const person = (id) => ({ id, name: id, color: '#2463d6', figure: 'cat', picture: 'data:image/svg+xml,%3Csvg/%3E', here: true });
+addEventListener('message', (e) => { if (e.data?.t === 'hello') frame.contentWindow.postMessage({ couchgames: 1, t: 'start', enter: 'menu', mode: 'own', role: 'own', visit: 'try-own-0123456789abcdef', group: { revision: 1, host: 'a', people: [person('a'), person('b')] }, seats: [{ person: who, key: 'key-' + who + '-0123456789abcdef', input: 'keyboard' }], language: 'en', shared: 'en' }, '${GAME}'); });
+frame.src = '${GAME}/?flat';
+</script>`;
+
+/** The built pages play with each other: the first one leads and starts, both get the game from the server */
+async function together(address) {
+  const devices = [];
+  for (const who of ['a', 'b']) {
+    const context = await browser.newContext(), seen = { snapshots: 0 };
+    await context.route('**/*', (route) => (new URL(route.request().url()).origin === LOBBY ? route.fulfill({ contentType: 'text/html', body: ownLobby }) : answer(route)));
+    // The line of the page goes on to the server that was started here
+    await context.routeWebSocket(`${GAME.replace('https', 'wss')}/ws`, (page) => {
+      const line = new WebSocket(address, { origin: GAME }), early = [];
+      line.on('open', () => early.splice(0).forEach((m) => line.send(m)));
+      line.on('message', (data, binary) => { if (binary) seen.snapshots++; page.send(binary ? data : String(data)); });
+      line.on('error', (e) => wrong.add(`server: the line of a page: ${e.message}`));
+      page.onMessage((m) => (line.readyState === WebSocket.OPEN ? line.send(m) : early.push(m)));
+      page.onClose(() => line.close());
+    });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => wrong.add(`error (own ${who}): ${e}`));
+    page.on('console', (m) => { if (m.type() === 'error') wrong.add(`console (own ${who}): ${m.text()}`); });
+    devices.push({ context, page, seen, game: page.frameLocator('iframe') });
+    await page.goto(`${LOBBY}/#${who}`);
+  }
+  try {
+    const [first, second] = devices;
+    await second.game.getByText(/a chooses/).waitFor(WAIT);
+    await first.game.locator('button[data-id="campaign"]').click(WAIT);
+    await first.game.locator('button[data-id="start"]').click(WAIT);
+    for (let i = 0; i < 600 && !devices.every((d) => d.seen.snapshots > 20); i++) await sleep(100);
+    if (!devices.every((d) => d.seen.snapshots > 20)) wrong.add(`own devices: ${devices.map((d) => d.seen.snapshots).join(' and ')} snapshots`);
+  } catch (error) {
+    wrong.add(`failed (own devices): ${String(error).split('\n')[0]}`);
+  }
+  for (const d of devices) await d.context.close();
+}
+if (running) await together(running.address);
 await browser.close();
+running?.stop();
 
 if (wrong.size) {
   console.log([...wrong].map((w) => `::error::${w}`).join('\n'));

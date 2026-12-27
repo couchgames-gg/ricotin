@@ -2,7 +2,7 @@
 import { TANKS } from '../core/content';
 import { buildAt } from '../core/upgrades';
 import { valuesOf, type Value } from './values';
-import { button, flag, h } from './dom';
+import { button, flag, h, lock } from './dom';
 import { coreOf } from './game';
 import { colorOf, type Actions, type State } from './state';
 import { TANK_NAMES, t } from './texts';
@@ -38,7 +38,7 @@ function column(s: State, seat: number, cursor: number, act: Actions): HTMLEleme
     ...(left ? [...(left > 1 ? [h('p', 'line', t.more(left - 1))] : []), ...offers.map(offer)]
       : [h('p', 'ready', taken.length ? `${t.ready}: ${taken.map((id) => t.upgrades[id][0]).join(', ')}` : t.nothing)]));
   box.style.setProperty('--seat', color);
-  return box;
+  return s.online && !s.online.local(s.owners[seat] ?? '') ? lock(box) : box;
 }
 
 const clockText = (s: State): string => t.waits(Math.ceil(s.frame.pick!.time));
@@ -54,7 +54,8 @@ export function tickClock(s: State): void {
 }
 
 export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => number): HTMLElement[] {
-  const seats = choosers(s), b = s.frame.battle;
+  // Online only the own cards, a phone would have to scroll past those of the others
+  const all = choosers(s), own = all.filter((i) => s.online?.local(s.owners[i] ?? '')), seats = own.length ? own : all, b = s.frame.battle;
   const standing = b && h('div', 'standing', ...b.teams.map((x) => h('span', b.taker === x.team ? 'took' : '', flag(x.team), ` ${t.teams[x.team]} `, h('b', '', String(x.wins)))));
   return [
     ...(b ? [h('p', 'line', b.taker ? t.roundTo(t.teams[b.taker]) : t.draw), standing!] : []),
@@ -64,4 +65,4 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
   ];
 }
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
-  JSON.stringify([s.frame.pick!.left, s.frame.pick!.offers, choosers(s).map(cursorOf), s.visit?.revision]);
+  JSON.stringify([s.online?.key(), s.frame.pick!.left, s.frame.pick!.offers, choosers(s).map(cursorOf), s.visit?.revision]);

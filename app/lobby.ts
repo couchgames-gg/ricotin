@@ -44,7 +44,7 @@ export class Visit {
   private readonly names = new Map<string, string>();
 
   /** pads: the controllers of this device by their index, filled by the page. padAt: the same, made if it is not there yet */
-  constructor(readonly lobby: Lobby, private readonly desk: Desk, private readonly pads: ReadonlyMap<number, Pad>, private readonly padAt: (index: number) => Pad) {
+  constructor(readonly lobby: Lobby, private readonly desk: Desk, private readonly pads: ReadonlyMap<number, Pad>, private readonly padAt: (index: number) => Pad, private readonly fingers: Device | null = null) {
     this.update();
   }
 
@@ -76,6 +76,7 @@ export class Visit {
 
   private own(seat: Seat): Device | null {
     if (seat.input === 'keyboard') return this.desk;
+    if (seat.input === 'touch') return this.fingers;
     if (seat.input !== 'controller') return null;
     return typeof seat.pad === 'number' ? this.padAt(seat.pad) : this.phone(seat.person);
   }
@@ -88,7 +89,7 @@ export class Visit {
       if (!p.here) this.phones.get(p.id)?.clear();
       const seat = seats.find((s) => s.person === p.id), own = seat ? this.own(seat) : null;
       const alone = !!seat && seats.length === 1;
-      const parts = (): Device[] => Array.from(new Set([...(own && own !== this.desk ? [own] : []), ...this.pads.values(), this.desk]));
+      const parts = (): Device[] => Array.from(new Set([...(own && own !== this.desk ? [own] : []), ...this.pads.values(), ...(this.fingers ? [this.fingers] : []), this.desk]));
       const device = alone ? new Any(p.id, this.desk, own ?? this.desk, parts)
         : own && !taken.has(own) ? own : new Idle(p.id, this.desk.labels);
       taken.add(device);

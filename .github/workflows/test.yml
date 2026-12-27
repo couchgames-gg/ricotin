@@ -31,6 +31,7 @@ jobs:
       - run: npm run types
       - run: npm test
       - run: npm run build
+      - run: npm run build:server
 
   browser:
     name: Browser tests (${{ matrix.part }} of 4)
@@ -50,6 +51,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # For the tests of playing online, which also says first if one of the two does not build
+      - run: npm run build && npm run build:server
       # With the Chrome that is installed on GitHub's machines
       - run: npm run test:e2e -- --reporter=list,github --fully-parallel --shard=${{ matrix.part }}/4
       - if: failure()

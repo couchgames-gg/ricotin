@@ -40,10 +40,10 @@ function signOf(sign: Rocket['sign']): SVGSVGElement {
   return svg;
 }
 
-interface Chip { color: string; name: string; kills: number; extra: string; rocket?: Rocket }
+interface Chip { color: string; name: string; kills: number; extra: string; own: boolean; rocket?: Rocket }
 function chips(s: State): Chip[] {
   const game = s.game;
-  const chip = (seat: number, kills: number, has: { extra: string; rocket?: Rocket }): Chip => ({ color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, ...has });
+  const chip = (seat: number, kills: number, has: { extra: string; rocket?: Rocket }): Chip => ({ color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, own: !!s.online?.local(s.owners[seat] ?? ''), ...has });
   if (game.mode === 'campaign') return game.run.seats.flatMap((x, i) => (s.visit && !s.owners[i] ? [] : [chip(i, x.kills, x.out ? { extra: t.out } : second(s, i))]));
   return game.battle.seats.flatMap((x, i) => (x.crew.bot ? [] : [chip(i, x.kills, second(s, i))]));
 }
@@ -88,7 +88,11 @@ export function drawHud(s: State): void {
     ...numbers.map(([text, n]) => h('span', '', text, h('b', '', n))),
     ...(on && b ? [h('span', '', t.round(b.round))] : []),
     ...teams.map(([team, wins]) => h('span', 'team', flag(team), t.teams[team], h('b', '', String(wins)))),
-    ...players.map((c) => marked('span', c.color, c.name ? h('em', '', c.name) : h('span', '', t.kills), h('b', '', String(c.kills)), words(c))),
+    ...players.map((c) => {
+      const chip = marked('span', c.color, c.name ? h('em', '', c.name) : h('span', '', t.kills), h('b', '', String(c.kills)), words(c));
+      chip.classList.toggle('own', c.own);
+      return chip;
+    }),
     ...(note ? [h('em', 'warning', note)] : []),
   );
   fill(players);

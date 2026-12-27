@@ -1,0 +1,312 @@
+import { describe, expect, it } from 'vitest';
+import { destroy, still } from '../core/world';
+import { fresh } from '../app/setup-model';
+import type { Room } from '../server/room';
+import type { Battle } from '../core/battle';
+import type { Run } from '../core/run';
+import { Net, OTHER, VISIT, claim, groupOfAll, keyFor, type Line } from './net-harness';
+
+const BOTS = { ...fresh(), teams: ['germany' as const, 'usa' as const], bots: [{ tank: 'sherman' as const, team: 'usa' as const, level: 'normal' as const }, { tank: 'sherman' as const, team: 'germany' as const, level: 'normal' as const }] };
+const room = (net: Net, visit = VISIT): Room => net.rooms.room(visit)!;
+const run = (net: Net): Run => (room(net).game as { run: Run }).run;
+const battle = (net: Net): Battle => (room(net).game as { battle: Battle }).battle;
+/** Two people, each on a device of their own, in the campaign or in a battle */
+function two(mode: 'campaign' | 'battle' = 'campaign', setup = fresh()): { net: Net; a: Line; b: Line } {
+  const net = new Net(), group = groupOfAll(['p1', 'p2']);
+  const a = net.join(['p1'], group), b = net.join(['p2'], group);
+  net.run(50);
+  a.client.settings(mode, setup);
+  a.client.start();
+  net.run(200);
+  return { net, a, b };
+}
+/** Destroys all enemies, as if the players had */
+const winMission = (net: Net): void => { const r = run(net); for (const t of r.world.tanks) if (t.seat < 0) destroy(r.world, t, 100); };
+const lose = (net: Net, ...seats: number[]): void => { const w = room(net).game!.mode === 'campaign' ? run(net).world : battle(net).world; for (const t of w.tanks) if (seats.includes(t.seat)) destroy(w, t, 0); };
+
+describe('a room', () => {
+  it('takes two devices, gives each a seat and lets only the host lead', () => {
+    const net = new Net(), group = groupOfAll(['p1', 'p2']);
+    const a = net.join(['p1'], group), b = net.join(['p2'], group);
+    net.run(50);
+    expect([a.client.state, b.client.state]).toEqual(['playing', 'playing']);
+    expect([a.client.leads, b.client.leads]).toEqual([true, false]);
+    b.client.start();
+    net.run(50);
+    expect(room(net).game).toBeNull();
+    expect(a.client.frame()).toBeNull();
+    a.client.start();
+    net.run(100);
+    expect(a.client.seats).toEqual([{ person: 'p1', seat: 0 }]);
+    expect(b.client.seats).toEqual([{ person: 'p2', seat: 1 }]);
+    expect(b.client.frame()?.tanks.filter((t) => t[1] < 0).map((t) => t[0])).toEqual([100, 101]);
+  });
+
+  it('gives a reloaded page its seat again, and nobody with another key', () => {
+    const { net, b } = two();
+    b.cut(true);
+    b.client.close();
+    net.run(1000);
+    const thief = net.join(['p2'], groupOfAll(['p1', 'p2']), VISIT, [{ person: 'p2', key: keyFor('somebody-else') }]);
+    net.run(100);
+    expect([thief.client.state, thief.client.why]).toEqual(['lost', 'key']);
+    const again = net.join(['p2'], groupOfAll(['p1', 'p2']));
+    net.run(200);
+    expect(again.client.seats).toEqual([{ person: 'p2', seat: 1 }]);
+    expect(again.client.frame()?.tanks.some((t) => t[0] === 101)).toBe(true);
+    // Opened once more without closing: the newest page counts
+    const newest = net.join(['p2'], groupOfAll(['p1', 'p2']));
+    net.run(100);
+    expect([again.client.state, again.client.why]).toEqual(['lost', 'moved']);
+    expect(newest.client.seats).toHaveLength(1);
+  });
+
+  it('comes back by itself after the connection was gone', () => {
+    const { net, b } = two();
+    b.cut(true);
+    net.run(100);
+    expect(b.client.state).toBe('lost');
+    b.mend();
+    net.run(5000);
+    expect(b.client.state).toBe('playing');
+    expect(b.client.frame()).not.toBeNull();
+  });
+
+  it('refuses another version, a ninth device and a room too many', () => {
+    const net = new Net(0, 0, 1), ids = Array.from({ length: 10 }, (_, i) => `p${i}`), group = groupOfAll(ids);
+    const old = net.join(['p0'], group, VISIT, claim('p0'), 'older');
+    const all = ids.slice(0, 9).map((id) => net.join([id], group));
+    net.run(100);
+    expect(old.client.state).toBe('version');
+    expect(all.map((l) => l.client.state)).toEqual([...Array(8).fill('playing'), 'full']);
+    const other = net.join(['p1'], groupOfAll(['p1']), OTHER);
+    net.run(100);
+    expect(other.client.state).toBe('full');
+  });
+
+  it('keeps two visits apart', () => {
+    const { net, a } = two();
+    const c = net.join(['p1'], groupOfAll(['p1']), OTHER, [{ person: 'p1', key: keyFor('another') }]);
+    net.run(100);
+    expect(c.client.state).toBe('playing');
+    expect(c.client.room?.stage).toBe('setup');
+    c.client.settings('battle', BOTS);
+    c.client.start();
+    net.run(200);
+    expect(room(net, OTHER).game?.mode).toBe('battle');
+    expect(room(net).game?.mode).toBe('campaign');
+    expect(a.client.frame()?.battle).toBeUndefined();
+  });
+
+  it('takes a choice only for the own seat', () => {
+    const { net, a, b } = two();
+    winMission(net);
+    net.until(() => run(net).phase === 'play' && run(net).mission === 2, 20_000);
+    winMission(net);
+    expect(net.until(() => run(net).phase === 'pick', 20_000)).toBe(true);
+    b.client.pick(0, 0);
+    net.run(100);
+    expect(run(net).pick!.left).toEqual([1, 1]);
+    const offered = a.client.frame()!.pick!.offers[0]![1]!;
+    a.client.pick(0, 1);
+    net.run(100);
+    expect(run(net).pick!.taken[0]).toEqual([offered]);
+    b.client.pick(1, 0);
+    expect(net.until(() => run(net).mission === 3, 20_000)).toBe(true);
+  });
+
+  it('pauses for the leader, and stands still when nobody is there', () => {
+    const { net, a, b } = two();
+    net.run(5000);
+    b.client.pause(true);
+    net.run(100);
+    expect(room(net).stage).toBe('play');
+    a.client.pause(true);
+    net.run(100);
+    const t = run(net).t;
+    net.run(3000);
+    expect(run(net).t).toBe(t);
+    expect(b.client.room?.stage).toBe('pause');
+    expect(b.client.frame()).not.toBeNull();
+    a.client.pause(false);
+    net.run(500);
+    expect(run(net).t).toBeGreaterThan(t);
+    a.cut(true);
+    b.cut(true);
+    const later = run(net).t;
+    net.run(20_000);
+    expect(run(net).t).toBe(later);
+    expect(run(net).lives).toBe(3);
+  });
+
+  it('goes back to the setup and on with the kept game', () => {
+    const { net, a } = two();
+    net.run(5000);
+    const game = room(net).game;
+    a.client.stop();
+    net.run(100);
+    expect(a.client.room).toMatchObject({ stage: 'setup', kept: { campaign: true, battle: false } });
+    expect(a.client.frame()).toBeNull();
+    a.client.resume('campaign');
+    net.run(100);
+    expect(room(net).game).toBe(game);
+    expect(a.client.seats).toEqual([{ person: 'p1', seat: 0 }]);
+  });
+
+  it('takes what people pick for themselves in the setup', () => {
+    const net = new Net(), group = groupOfAll(['p1', 'p2']), a = net.join(['p1'], group), b = net.join(['p2'], group);
+    net.run(50);
+    b.client.choose('p2', 'tiger');
+    b.client.choose('p1', 'kv1');
+    net.run(50);
+    expect(a.client.room!.setup.tanks).toEqual(['sherman', 'tiger']);
+    a.client.start();
+    net.run(100);
+    expect(run(net).tanks).toEqual(['sherman', 'tiger']);
+  });
+
+  it('says why a battle cannot start', () => {
+    const net = new Net(), a = net.join(['p1'], groupOfAll(['p1']));
+    let refused = 0;
+    a.client.onRefused = () => refused++;
+    net.run(50);
+    a.client.settings('battle', { ...fresh(), bots: [] });
+    a.client.start();
+    net.run(50);
+    expect(refused).toBe(1);
+    expect(a.client.room?.stage).toBe('setup');
+  });
+});
+
+describe('a campaign online', () => {
+  it('goes on when one is destroyed, and costs a life only when all are', () => {
+    const { net } = two();
+    net.until(() => run(net).phase === 'play', 10_000);
+    lose(net, 0);
+    net.run(500);
+    expect([run(net).phase, run(net).lives]).toEqual(['play', 3]);
+    lose(net, 1);
+    expect(net.until(() => run(net).phase === 'card', 10_000)).toBe(true);
+    expect([run(net).lives, run(net).mission]).toEqual([2, 1]);
+    expect(run(net).world.tanks.filter((t) => t.seat >= 0 && t.alive)).toHaveLength(2);
+  });
+
+  it('keeps somebody out in hardcore, ends with the last one and starts again', () => {
+    const { net, a, b } = two('campaign', { ...fresh(), difficulty: 'hardcore' });
+    net.until(() => run(net).phase === 'play', 10_000);
+    lose(net, 1);
+    net.run(100);
+    winMission(net);
+    net.until(() => run(net).mission === 2 && run(net).phase === 'play', 20_000);
+    expect(run(net).seats[1]!.out).toBe(true);
+    expect(b.client.frame()!.out).toEqual([1]);
+    lose(net, 0);
+    expect(net.until(() => run(net).phase === 'over', 20_000)).toBe(true);
+    expect(a.results).toHaveLength(1);
+    expect(b.results).toEqual(a.results);
+    // Whoever loads the page anew hears of the end as well, the lobby counts a match once
+    const again = net.join(['p2'], groupOfAll(['p1', 'p2']));
+    net.run(100);
+    expect(again.results).toEqual(a.results);
+    a.client.again();
+    net.run(200);
+    expect(run(net)).toMatchObject({ mission: 1, lives: 1, difficulty: 'hardcore' });
+    expect(run(net).seats.some((s) => s.out)).toBe(false);
+  });
+
+  it('lets the tank of somebody who is gone wait, and takes it away once it is the last one', () => {
+    const { net, b } = two();
+    net.until(() => run(net).phase === 'play', 10_000);
+    b.cut(true);
+    b.client.close();
+    net.run(8000);
+    const tank = () => run(net).world.tanks.find((t) => t.seat === 1)!;
+    // It may have been shot while it stood there, but nothing steers it
+    expect(run(net).seats[1]!.input).toEqual(still());
+    if (run(net).phase === 'play' && tank().alive) {
+      lose(net, 0);
+      net.run(500);
+      expect(tank().alive).toBe(false);
+      expect(net.until(() => run(net).phase === 'card', 10_000)).toBe(true);
+    }
+  });
+
+  it('takes who comes late from the next mission on, and drops who leaves the group', () => {
+    const net = new Net(), a = net.join(['p1'], groupOfAll(['p1']));
+    net.run(50);
+    a.client.start();
+    net.run(200);
+    const both = groupOfAll(['p1', 'p2'], 2);
+    a.client.group(both);
+    const b = net.join(['p2'], both);
+    net.run(200);
+    expect(b.client.seats).toEqual([{ person: 'p2', seat: 1 }]);
+    expect(run(net).world.tanks.filter((t) => t.seat >= 0)).toHaveLength(1);
+    net.until(() => run(net).phase === 'play', 10_000);
+    winMission(net);
+    net.until(() => run(net).mission === 2 && run(net).phase === 'play', 20_000);
+    expect(run(net).world.tanks.filter((t) => t.seat >= 0 && t.alive)).toHaveLength(2);
+    const one = groupOfAll(['p1'], 3);
+    a.client.group(one);
+    net.run(200);
+    expect(run(net).seats[1]!.active).toBe(false);
+    expect(run(net).world.tanks.filter((t) => t.seat >= 0 && t.alive)).toHaveLength(1);
+  });
+
+  it('plays with four people on four devices', () => {
+    const net = new Net(), ids = ['p1', 'p2', 'p3', 'p4'], lines = ids.map((id) => net.join([id], groupOfAll(ids)));
+    net.run(50);
+    lines[0]!.client.start();
+    net.run(6000, () => lines.forEach((l, i) => l.client.input(i, { mx: 0, my: i % 2 ? 1 : -1, aim: 1, fire: false, mine: false })));
+    expect(lines.map((l) => l.client.seats[0]?.seat)).toEqual([0, 1, 2, 3]);
+    expect(run(net).world.tanks.filter((t) => t.seat >= 0)).toHaveLength(4);
+  });
+});
+
+describe('a battle online', () => {
+  it('gives the tank of somebody who is gone to a bot after a moment, and back', () => {
+    const { net, b } = two('battle', BOTS);
+    b.cut(true);
+    net.run(3000);
+    expect(battle(net).seats[1]!.crew.bot).toBe(false);
+    net.run(3000);
+    expect(battle(net).seats[1]!.crew.bot).toBe(true);
+    b.mend();
+    net.run(6000);
+    expect(battle(net).seats[1]!.crew.bot).toBe(false);
+    expect(b.client.seats).toEqual([{ person: 'p2', seat: 1 }]);
+  });
+
+  it('lets somebody join between two rounds in place of a bot, and gives a bot the seat of who leaves', () => {
+    const net = new Net(), a = net.join(['p1'], groupOfAll(['p1']));
+    net.run(50);
+    a.client.settings('battle', BOTS);
+    a.client.start();
+    net.run(200);
+    const both = groupOfAll(['p1', 'p2'], 2);
+    a.client.group(both);
+    const b = net.join(['p2'], both);
+    net.run(200);
+    expect(b.client.seats).toEqual([]);
+    net.until(() => battle(net).phase === 'play', 10_000);
+    lose(net, ...battle(net).seats.flatMap((s, i) => (s.crew.team === 'usa' ? [i] : [])));
+    expect(net.until(() => b.client.seats.length === 1, 10_000)).toBe(true);
+    const at = b.client.seats[0]!.seat;
+    expect(battle(net).seats[at]!.crew.bot).toBe(false);
+    a.client.group(groupOfAll(['p1'], 3));
+    net.run(200);
+    expect(battle(net).seats[at]!.crew.bot).toBe(true);
+  });
+
+  it('counts a match once it is won', () => {
+    const { net, a, b } = two('battle', BOTS);
+    for (let i = 0; i < 6 && battle(net).phase !== 'won'; i++) {
+      net.until(() => battle(net).phase === 'play' || battle(net).phase === 'won', 40_000);
+      lose(net, ...battle(net).seats.flatMap((s, seat) => (s.crew.team === 'usa' ? [seat] : [])));
+      net.until(() => battle(net).phase !== 'play', 5000);
+    }
+    expect(net.until(() => a.results.length > 0, 10_000)).toBe(true);
+    expect(a.results[0]!.winners).toEqual(['p1']);
+    expect(b.results).toEqual(a.results);
+  });
+});

@@ -17,6 +17,8 @@ const picking = (): boolean => S.screen === 'play' && coreOf(S.game).phase === '
 /** Presses the selected button. Where nothing is shown as selected, it is the first one. */
 function press(): void {
   const at = S.steering ? focus.current : buttons().find((b) => b.dataset.first !== undefined) ?? buttons()[0];
+  // Online the first button of somebody who does not lead may be the way out: only what says so, or is selected
+  if (S.online && !S.steering && !(at as HTMLElement | undefined | null)?.dataset.first && !S.online.leads) return;
   (at as HTMLElement | undefined | null)?.click();
 }
 function move(dir: Direction): void {
@@ -24,6 +26,7 @@ function move(dir: Direction): void {
   focus.move(dir);
 }
 function back(): void {
+  if (S.online?.blocked) return;
   if (S.asking) { S.asking = false; return; }
   if (S.screen === 'pause') return act.goOn();
   if (S.screen === 'setup') act.toTitle();
@@ -40,7 +43,7 @@ export function drawCursors(): void {
   for (const e of layer.querySelectorAll('.theirs')) e.classList.remove('theirs');
   if (S.screen !== 'setup' || S.asking) return;
   const lead = leader();
-  S.seats.forEach((d, i) => { if (d && d !== lead) rows(i)[cursorOf(d.id)]?.classList.add('theirs'); });
+  S.seats.forEach((d, i) => { if (d && d !== lead && !(S.online && !rows(i)[0])) rows(i)[cursorOf(d.id)]?.classList.add('theirs'); });
 }
 
 function onCard(d: Device, i: Press): void {
@@ -102,15 +105,24 @@ function start(d: Device): void {
   togglePause();
 }
 
-export function handle(d: Device, i: Press): void {
+/** Who a press comes from. Online the keyboard speaks for a person. */
+const from = (d: Device): Device => S.online?.as(d) ?? d;
+
+export function handle(by: Device, i: Press): void {
+  const d = from(by);
   // Whoever holds a controller needs to see which button is theirs
-  if (d !== thumbs && (i.start || i.ok || i.dir || (d !== desk && i.fire))) S.steering = true;
+  if (by !== thumbs && (i.start || i.ok || i.dir || (by !== desk && i.fire))) S.steering = true;
+  if (S.online?.blocked) {
+    if (i.dir) move(i.dir);
+    if (i.ok && !justShown()) press();
+    return;
+  }
   if (i.start) return start(d);
   if (join(d, i) || !inMenu()) return;
   if (picking()) return choosing(d, i);
   if (S.screen === 'setup' && !S.asking) {
     const lead = leader();
-    if (lead && lead !== d) return S.seats.includes(d) ? onCard(d, i) : undefined;
+    if (S.online ? lead !== d : lead && lead !== d) return S.seats.includes(d) ? onCard(d, i) : undefined;
     return leading(d, i);
   }
   if (i.dir) move(i.dir);
@@ -138,7 +150,7 @@ function key(code: string, repeat: boolean): boolean {
   if (repeat || (fire && sitsWithFire())) return true;
   if (fire && justShown()) return true;
   // Enter starts from the setup even while the selection is on the own card
-  if (enter && S.screen === 'setup' && !S.asking && ownSpin(desk) && !justShown()) { act.start(); return true; }
+  if (enter && S.screen === 'setup' && !S.asking && ownSpin(from(desk)) && !justShown()) { act.start(); return true; }
   handle(desk, { ...NONE, ok: true });
   return true;
 }

@@ -113,6 +113,14 @@ button.offer.at, button.theirs { outline: 4px solid var(--seat); }
 .box .scores p.seat { justify-content: flex-start; margin-top: 6px; }
 .scores .flag { margin-left: 8px; }
 
+/* ---- Online: the line at the top leaves room for the menu button, and the own tank is marked */
+body.online #hud { padding-left: 90px; }
+#hud .seat.own { padding: 0 6px; border-radius: 9px; box-shadow: 0 0 0 2px #fbf3df; }
+.own-mark { position: fixed; top: 0; left: 0; width: 0; height: 0; margin: -12px 0 0 -9px; border: 9px solid transparent; border-bottom: 0; border-top: 12px solid #fff; filter: drop-shadow(0 1px 1px #000); pointer-events: none; }
+.own-mark[hidden] { display: none; }
+button:disabled { cursor: default; filter: none; }
+button.spin:disabled i { visibility: hidden; }
+
 /* ---- Phones and tablets. A window with a mouse that is more than 700 x 600 is touched by none of this. */
 html, body { -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 button { touch-action: manipulation; }
