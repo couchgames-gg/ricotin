@@ -1,28 +1,146 @@
 /** All balancing. Lengths in tiles, times in seconds, angles in radians. */
+import type { TankId } from './roster';
+
 export const TICK = 1 / 60;
 export const BODY = 0.43, SHELL = 0.1, MUZZLE = 0.66;
 export const MINE = { fuse: 9, flash: 2, arm: 1, near: 1.25, hurry: 0.45, blast: 2.1, lasts: 0.45 };
 export const RUN = { lives: 3, lifeEvery: 5, card: 3, ready: 1.2, end: 2.6, fixed: 20, last: 100 };
+
+/** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
+export const DIFFICULTIES = {
+  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35 },
+  medium: { endless: false, outForGood: false, react: 0 },
+  hardcore: { endless: false, outForGood: true, react: 0 },
+} as const;
+export type Difficulty = keyof typeof DIFFICULTIES;
+/** What a frame says for lives without end */
+export const ENDLESS = -1;
+
+/** A choice between improvements. time: seconds until whoever has not chosen gets the first; linger: seconds the choices stay to be seen */
+export const PICK = { offers: 3, time: 20, linger: 0.8 };
+/** In the campaign a choice comes after these missions: every second one at first, every third one later on */
+export const pickAfter = (mission: number): boolean => (mission <= 10 ? mission % 2 === 0 : (mission - 10) % 3 === 0);
 
 interface Gun { speed: number; bounces: number; /** On the desk at once */ most: number; cooldown: number }
 interface Body { speed: number; turn: number; mines: number }
 export const PLAYER: Gun & Body = { speed: 2.5, turn: 7, mines: 2, bounces: 1, most: 5, cooldown: 0.14 };
 export const PLAYER_SHELL = 5;
 
+/** What can differ from tank to tank among those at the seats. One hit destroys a tank; armour swallows the first one of a round that comes from the front. */
+export const AT_ONCE = 1000;
+export interface Build {
+  speed: number; turn: number; /** How fast the turret follows the aim, AT_ONCE and more: with it */ turret: number; shellSpeed: number; bounces: number; magazine: number; cooldown: number;
+  mines: number; mineRadius: number; armour: boolean;
+  /** What the second button does */
+  second: 'mine' | 'rocket';
+  /** How fast a steered rocket comes around, and the wait after one has gone */
+  rocketTurn: number; rocketWait: number;
+}
+/** A rocket that whoever fired it steers, standing still meanwhile. size: what has to touch; blast: who and which cubes it takes along */
+export const ROCKET = { speed: 7, turn: 4.5, wait: 6, life: 3, size: 0.12, blast: 0.8 };
+/** Armour holds against one hit a round, and only from within this angle of the front of the hull */
+export const ARMOUR_FRONT = 0.8;
+export const BUILD: Build = {
+  speed: PLAYER.speed, turn: PLAYER.turn, turret: AT_ONCE, shellSpeed: PLAYER_SHELL, bounces: PLAYER.bounces, magazine: PLAYER.most,
+  cooldown: PLAYER.cooldown, mines: PLAYER.mines, mineRadius: MINE.blast, armour: false,
+  second: 'mine', rocketTurn: ROCKET.turn, rocketWait: ROCKET.wait,
+};
+
+const tankOf = (change: Partial<Build>): Build => ({ ...BUILD, ...change });
+/**
+ * The tanks at the seats. Each has at most two strengths and one or two weaknesses over the sherman, which is PLAYER itself.
+ * Balanced with bots, see tests/tanks.test.ts. Improvements add to these, up to the same limits for all.
+ */
+export const TANKS: Record<TankId, Build> = {
+  sherman: BUILD,
+  t34: tankOf({ speed: 2.9, shellSpeed: 5.4, magazine: 3 }),
+  tiger: tankOf({ speed: 2, shellSpeed: 6.1, turret: 5 }),
+  panzer3: tankOf({ turn: 11, shellSpeed: 6, magazine: 3, cooldown: 0.25 }),
+  panzer4: tankOf({ shellSpeed: 5.7, speed: 2.2 }),
+  panther: tankOf({ speed: 2.8, shellSpeed: 6.8, cooldown: 0.35 }),
+  churchill: tankOf({ speed: 2, bounces: 2, mines: 3 }),
+  cromwell: tankOf({ speed: 3.2, turn: 9, shellSpeed: 5.45, magazine: 2 }),
+  kv1: tankOf({ speed: 2, magazine: 8, shellSpeed: 5.5, turret: 6 }),
+};
+
+/** What a menu shows of a build: 1 to 5, the sherman is 3 wherever it is average */
+export const RATINGS = ['drive', 'agility', 'shell', 'fire', 'tricks'] as const;
+export type Rating = (typeof RATINGS)[number];
+export function ratingsOf(b: Build): Record<Rating, number> {
+  const stars = (v: number): number => Math.round(Math.max(1, Math.min(5, 3 + v)));
+  return {
+    drive: stars((b.speed - PLAYER.speed) * (b.speed < PLAYER.speed ? 4 : 3)),
+    // Hull and turret
+    agility: stars((b.turn - PLAYER.turn) / 2 + (b.turret < AT_ONCE ? -2 : 0)),
+    shell: stars((b.shellSpeed - PLAYER_SHELL) * 1.3),
+    fire: stars((b.magazine - PLAYER.most) / 1.5 - (b.cooldown - PLAYER.cooldown) * 6),
+    // What can be done around corners
+    tricks: stars((b.bounces - PLAYER.bounces) * 2 + (b.mines - PLAYER.mines) * 0.8),
+  };
+}
+
+/** One step up of a number, null once it is at its limit */
+const step = (b: Build, key: 'speed' | 'turn' | 'shellSpeed' | 'bounces' | 'magazine' | 'mines' | 'mineRadius', by: number, most: number): Build | null =>
+  // Less than half a step would not be felt
+  (b[key] > most - by / 2 ? null : { ...b, [key]: Math.min(most, b[key] + by) });
+const mined = (b: Build, raised: Build | null): Build | null => (b.second === 'mine' ? raised : null);
+
+/**
+ * The improvements of both modes. null: cannot be raised. taste: how much a bot wants it.
+ * Those that bots can make use of are stepped to win 55 to 62 of 100 duels against a tank without. What is about moving, mines and
+ * spare shells they cannot value: those steps wait for people.
+ */
+export const UPGRADES = {
+  shell: { taste: 1.2, up: (b: Build) => step(b, 'shellSpeed', 1.4, 8.2) },
+  magazine: { taste: 0.7, up: (b: Build) => step(b, 'magazine', 1, 8) },
+  reload: { taste: 1.3, up: (b: Build): Build | null => (b.cooldown <= 0.08 ? null : { ...b, cooldown: Math.max(0.07, b.cooldown * 0.72) }) },
+  bounce: { taste: 0.8, up: (b: Build) => step(b, 'bounces', 1, 3) },
+  drive: { taste: 0.8, up: (b: Build) => step(b, 'speed', 0.3, 3.4) },
+  turn: { taste: 0.6, up: (b: Build) => step(b, 'turn', 2, 11) },
+  mine: { taste: 0.6, up: (b: Build) => mined(b, step(b, 'mines', 1, 4)) },
+  blast: { taste: 0.6, up: (b: Build) => mined(b, step(b, 'mineRadius', 0.35, 2.8)) },
+  rocket: { taste: 1.3, up: (b: Build): Build | null => (b.second === 'rocket' ? null : { ...b, second: 'rocket' }) },
+  homing: { taste: 1, up: (b: Build): Build | null => (b.second !== 'rocket' || b.rocketWait <= 3 ? null : { ...b, rocketTurn: b.rocketTurn + 1, rocketWait: b.rocketWait - 2 }) },
+  armour: { taste: 1.5, up: (b: Build): Build | null => (b.armour ? null : { ...b, armour: true }) },
+} satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
+export type UpgradeId = keyof typeof UPGRADES;
+export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
+
+/**
+ * Who chooses how much after a round of a battle. win, lose: choices for each seat of the team that has or has not won it;
+ * a drawn round gives everybody draw. more: offers on top for losers. best: one choice more for whoever has destroyed the most.
+ * loan: the winners get one improvement on top for the next round only.
+ */
+export interface Reward { win: number; lose: number; draw: number; more?: number; best?: boolean; loan?: boolean }
+export const REWARDS = {
+  none: { win: 0, lose: 0, draw: 0 },
+  even: { win: 1, lose: 1, draw: 1 },
+  winners: { win: 2, lose: 1, draw: 1 },
+  choice: { win: 1, lose: 1, draw: 1, more: 2 },
+  losers: { win: 1, lose: 2, draw: 1 },
+  best: { win: 1, lose: 1, draw: 1, best: true },
+  loan: { win: 1, lose: 1, draw: 1, loan: true },
+} satisfies Record<string, Reward>;
+export type RewardId = keyof typeof REWARDS;
+
 export interface Kind extends Body {
   name: string;
   color: string;
   gun: Gun & { /** Shells in one go and the time between them */ burst: number; gap: number; dart: boolean };
   /** How quickly the horn turns, how often it looks for a new aim, how far off it is, how much it aims ahead */
-  aim: { turn: number; every: number; off: number; lead: number; /** Angles tried for shots around the corner each time */ bank: number };
+  aim: { turn: number; every: number; off: number; lead: number; /** Shots over one wall are always found. For more walls: directions of the sweep tried each time */ bank: number };
   mind: {
     /** Preferred way to the closest player in tiles, and how much it wants that */
     range: number; push: number;
     /** 0 does not see shells coming, 1 always gets out of the way if it can */
     dodge: number;
     mineEvery: number;
-    /** Walks into the mines of players */
+    /** Walks into the mines of the other side */
     blind?: boolean;
+    /** How much it minds mines, 1 if missing */
+    wary?: number;
+    /** Seconds between choices of way, if not the usual */
+    steer?: number;
     hides?: boolean;
   };
 }
@@ -32,12 +150,12 @@ export const KINDS = {
   tack: {
     name: 'Tack', color: '#b9793f', speed: 0, turn: 0, mines: 0,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.6, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.3, every: 0.7, off: 0.12, lead: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    aim: { turn: 0.6, every: 0.7, off: 0.12, lead: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   crank: {
     name: 'Crank', color: '#7f93a8', speed: 1.3, turn: 3, mines: 0,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 1.9, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.8, every: 0.5, off: 0.09, lead: 0.3, bank: 2 }, mind: { range: 7, push: 0.6, dodge: 0.4, mineEvery: 0 },
+    aim: { turn: 1.8, every: 0.5, off: 0.09, lead: 0.3, bank: 0 }, mind: { range: 7, push: 0.6, dodge: 0.4, mineEvery: 0 },
   },
   crumb: {
     name: 'Crumb', color: '#e07b2e', speed: 2.1, turn: 6, mines: 3,
@@ -52,22 +170,22 @@ export const KINDS = {
   trio: {
     name: 'Trio', color: '#a8324a', speed: 1.4, turn: 3.5, mines: 0,
     gun: { speed: 4.8, bounces: 1, most: 3, cooldown: 2, burst: 3, gap: 0.22, dart: false },
-    aim: { turn: 2.4, every: 0.3, off: 0.08, lead: 0.4, bank: 3 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
+    aim: { turn: 2.4, every: 0.3, off: 0.08, lead: 0.4, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
   },
   prism: {
     name: 'Prism', color: '#2fb3a5', speed: 0, turn: 0, mines: 0,
     gun: { speed: 9, bounces: 2, most: 2, cooldown: 2.2, burst: 1, gap: 0, dart: true },
-    aim: { turn: 2.2, every: 0.2, off: 0.015, lead: 0.4, bank: 14 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    aim: { turn: 2.2, every: 0.2, off: 0.015, lead: 0.4, bank: 40 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   hornet: {
     name: 'Hornet', color: '#d9b310', speed: 2.4, turn: 7, mines: 2,
     gun: { speed: 5, bounces: 1, most: 5, cooldown: 1.1, burst: 2, gap: 0.16, dart: false },
-    aim: { turn: 3.4, every: 0.2, off: 0.05, lead: 0.8, bank: 5 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
+    aim: { turn: 3.4, every: 0.2, off: 0.05, lead: 0.8, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
   },
   moth: {
     name: 'Moth', color: '#cfc6dd', speed: 1.7, turn: 5, mines: 1,
     gun: { speed: 4.8, bounces: 1, most: 3, cooldown: 1.7, burst: 1, gap: 0, dart: false },
-    aim: { turn: 2.6, every: 0.3, off: 0.06, lead: 0.5, bank: 3 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
+    aim: { turn: 2.6, every: 0.3, off: 0.06, lead: 0.5, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
   },
   stag: {
     name: 'Stag', color: '#4a3b57', speed: 2.8, turn: 8, mines: 2,
@@ -78,6 +196,34 @@ export const KINDS = {
 export type KindId = keyof typeof KINDS;
 export const KIND_IDS = Object.keys(KINDS) as KindId[];
 export const kindOf = (id: KindId): Kind => KINDS[id];
+
+/** A battle of teams. After limit seconds the field closes in from every side by shrink tiles a second, so that every round ends. */
+export const BATTLE = { wins: 3, card: 2, ready: 1.2, end: 2.6, limit: 60, shrink: 0.25 };
+
+/**
+ * Bots at the seats, held to what somebody at the screen can do. These numbers and PERSON are the place to tune from real games.
+ * react, spread: seconds until a new shell is seen, plus or minus that share. track: shells followed at once. miss: share never seen.
+ * aside, bounced: extra seconds for one from behind the aim, and after a bounce. skew: error in judging where one goes (rad).
+ * hand: how fast the turret is turned (rad/s). error: of a shot (rad), grown by moving and by hurry (times it).
+ * every, lead: how often it takes aim, how much ahead. bank: seconds without a straight shot before it works out one off a wall,
+ * sweep: directions it tries for two walls. rest: pause between shots on top of the reload. steer: seconds between choices of way.
+ * lapse: chance per second to stop paying attention for half a second.
+ */
+export interface Profile {
+  react: number; spread: number; track: number; miss: number; aside: number; bounced: number; skew: number;
+  hand: number; error: number; moving: number; hurry: number; every: number; lead: number; bank: number; sweep: number;
+  rest: number; steer: number; lapse: number; range: number; push: number; mineEvery: number; wary: number;
+}
+export const BOTS = {
+  easy: { react: 0.5, spread: 0.35, track: 2, miss: 0.21, aside: 0.3, bounced: 0.2, skew: 0.16, hand: 3.8, error: 0.085, moving: 0.8, hurry: 1, every: 0.4, lead: 0.15, bank: 3, sweep: 0, rest: 0.75, steer: 0.32, lapse: 0.16, range: 6, push: 0.6, mineEvery: 12, wary: 0.6 },
+  normal: { react: 0.32, spread: 0.3, track: 2, miss: 0.11, aside: 0.2, bounced: 0.15, skew: 0.1, hand: 5.8, error: 0.054, moving: 0.6, hurry: 0.8, every: 0.3, lead: 0.45, bank: 1.5, sweep: 0, rest: 0.42, steer: 0.21, lapse: 0.08, range: 6, push: 0.8, mineEvery: 10, wary: 1 },
+  hard: { react: 0.25, spread: 0.25, track: 3, miss: 0.06, aside: 0.15, bounced: 0.1, skew: 0.07, hand: 7, error: 0.035, moving: 0.4, hurry: 0.5, every: 0.18, lead: 0.7, bank: 0.7, sweep: 20, rest: 0.15, steer: 0.15, lapse: 0.03, range: 6, push: 1, mineEvery: 8, wary: 1.2 },
+} satisfies Record<string, Profile>;
+export type BotLevel = keyof typeof BOTS | 'person';
+export const BOT_LEVELS = ['easy', 'normal', 'hard'] as const;
+/** A stand-in for somebody of average skill, for tests only. A guess until real people have played. */
+export const PERSON: Profile = { react: 0.3, spread: 0.3, track: 2, miss: 0.12, aside: 0.2, bounced: 0.15, skew: 0.1, hand: 6, error: 0.06, moving: 0.6, hurry: 0.8, every: 0.25, lead: 0.45, bank: 1.5, sweep: 0, rest: 0.4, steer: 0.2, lapse: 0.08, range: 6, push: 0.8, mineEvery: 10, wary: 1 };
+export const profileOf = (level: BotLevel): Profile => (level === 'person' ? PERSON : BOTS[level]);
 
 /** Best mission that was cleared, for the title */
 export const SEALS = [{ id: 'tin', at: 4 }, { id: 'copper', at: 8 }, { id: 'brass', at: 14 }, { id: 'steel', at: 20 }] as const;

@@ -4,5 +4,5 @@
     "lib": ["ES2021", "DOM", "DOM.Iterable"], "types": ["vite/client", "node"],
     "strict": true, "noUncheckedIndexedAccess": true, "noUnusedLocals": true, "noUnusedParameters": true, "skipLibCheck": true, "noEmit": true
   },
-  "include": ["core", "app", "tests", "*.ts"]
+  "include": ["core", "scene", "look", "app", "sdk", "tests", "*.ts"]
 }

@@ -157,3 +157,43 @@ test('somebody who does nothing, or has left, does not hold up the run', () => {
   for (let i = 0; i < 60 * 300 && r.mission === 6 && r.phase !== 'over'; i++) { demo(r, 0); stepRun(r); r.events = []; }
   expect(r.mission > 6 || r.phase === 'over').toBe(true);
 });
+
+/** A mission with somebody at the desk who does not move at all */
+function idle(n: number, seed: number, seconds: number): { shot: number; hit: number; banked: boolean; wasted: number; friends: number } {
+  const r = createRun(seed, 1, 100, n), seen = { shot: Infinity, hit: Infinity, banked: false, wasted: 0, friends: 0 };
+  while (r.phase !== 'play') stepRun(r);
+  r.events = [];
+  for (let i = 0; i < seconds / TICK && r.phase === 'play'; i++) {
+    stepRun(r);
+    for (const [name, , , id] of r.events) {
+      if (name === 'dead' && id >= 100) seen.hit = i * TICK;
+      if (id < 0 || id >= 100) continue;
+      if (name === 'shot') seen.shot = Math.min(seen.shot, i * TICK);
+      if (name === 'bounce') seen.banked = true;
+      if (name === 'puff') seen.wasted++;
+      if (name === 'dead') seen.friends++;
+    }
+    r.events = [];
+  }
+  return seen;
+}
+const SEEDS = Array.from({ length: 30 }, (_, i) => i + 1);
+
+test('the first enemy shoots over the wall or border at somebody who stands still', () => {
+  const games = SEEDS.map((seed) => idle(1, seed, 20));
+  for (const g of games) {
+    expect(g.shot).toBeLessThan(4);
+    expect(g.banked).toBe(true);
+    expect(g.wasted).toBe(0);
+  }
+  expect(games.filter((g) => g.hit < 12).length).toBeGreaterThan(SEEDS.length * 0.8);
+  // Gentle: the shell is slow, there is time to look and get away
+  expect(Math.min(...games.map((g) => g.hit))).toBeGreaterThan(4);
+});
+test('enemies around the corner do not mow down their own', () => {
+  for (const n of [3, 5, 8, 11, 12]) {
+    const games = SEEDS.map((seed) => idle(n, seed, 30));
+    expect(games.filter((g) => g.hit < 30).length, `mission ${n}`).toBeGreaterThan(SEEDS.length * 0.8);
+    expect(games.filter((g) => g.friends).length, `mission ${n}`).toBeLessThan(SEEDS.length * 0.2);
+  }
+});

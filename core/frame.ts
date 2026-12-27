@@ -1,9 +1,15 @@
 /** What is needed to draw one moment. The page draws nothing else, whether the game runs in it or on a server. */
-import { MINE, KIND_IDS } from './content';
-import { foesLeft, type Phase, type Run } from './run';
-import type { Event } from './world';
+import { ARENAS } from './arenas';
+import { closed, type Battle } from './battle';
+import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, type Build, type Difficulty, type RewardId, type UpgradeId } from './content';
+import type { Crew, TeamId } from './roster';
+import { difficultyOf, foesLeft, type Phase, type Run } from './run';
+import { buildAt, type Picking } from './upgrades';
+import { buildOf, flying, laid, rocketOf, sideOf, type Event, type Input, type Tank, type World } from './world';
 
-export type TankFrame = [id: number, /** Index into KIND_IDS, or -1 - seat for a player */ who: number, x: number, y: number, hull: number, horn: number, /** 1 hidden */ flags: number];
+export type TankFrame = [id: number, /** Index into KIND_IDS, or -1 - seat for a player */ who: number, x: number, y: number, hull: number, horn: number, /** 1 hidden */ flags: number, /** Players only: shells left in the magazine */ shots?: number, /** Players only: mines left to lay; with a rocket 1 if it is ready, else 0 */ mines?: number];
+/** left: seconds of flight. The mouse aims from here while the seat steers. */
+export type RocketFrame = [id: number, x: number, y: number, angle: number, seat: number, left: number];
 export type ShellFrame = [id: number, x: number, y: number, angle: number, dart: number];
 export type MineFrame = [id: number, x: number, y: number, /** 1: about to go off */ flash: number];
 export interface Frame {
@@ -11,6 +17,7 @@ export interface Frame {
   t: number;
   mission: number;
   last: number;
+  /** ENDLESS (-1): there is no end of them */
   lives: number;
   foes: number;
   grid: string;
@@ -18,17 +25,130 @@ export interface Frame {
   shells: ShellFrame[];
   mines: MineFrame[];
   events: Event[];
+  /** By seat. In the campaign team is null and nobody is a bot. */
+  crew?: Crew[];
+  /** By seat: how much the magazine holds, how many mines and how far they reach */
+  kit?: Kit[];
+  /** Ids of the tanks whose armour has not been used up */
+  armoured?: number[];
+  /** Only in a battle */
+  battle?: BattleFrame;
+  rockets?: RocketFrame[];
+  /** Ids of the tanks that stand still because they steer a rocket */
+  steering?: number[];
+  /**
+   * By seat: where a person wants a turret that turns slowly to point, so that it can be marked while the turret is on its way.
+   * null for everybody else. Left out if nobody has such a turret.
+   */
+  wanted?: (number | null)[];
+  /** Only while phase is pick */
+  pick?: PickFrame;
+  /** Campaign only */
+  difficulty?: Difficulty;
+  /** Campaign, hardcore: seats that are out for the rest of the run */
+  out?: number[];
+}
+/** By seat. A seat with left 0 has nothing (more) to choose; taken is what it has chosen this time. time: seconds until the rest is given out */
+export interface PickFrame { offers: UpgradeId[][]; left: number[]; taken: UpgradeId[][]; time: number }
+/** mines: 1 with a rocket */
+export interface Kit { shots: number; mines: number; blast: number; second?: 'mine' | 'rocket' }
+/**
+ * A battle uses the phases of the campaign: card (the new map), ready, play, clear (the round has a winner),
+ * down (nobody has won it), won (the match is over). mission is the round, last the wins needed, lives 0,
+ * foes the teams still standing.
+ */
+export interface BattleFrame {
+  teams: { team: TeamId; wins: number; /** Tanks still on the field */ up: number }[];
+  round: number;
+  need: number;
+  friendly: boolean;
+  /** Name of the map */
+  map: string;
+  reward: RewardId;
+  /** What a team has on top for this round only */
+  loan: { team: TeamId; id: UpgradeId } | null;
+  /** Who has won this round, null while it runs and after a draw */
+  taker: TeamId | null;
+  /** Who has won the match */
+  winner: TeamId | null;
+  /** Seconds until the field starts to close, 0 once it does */
+  left: number;
+  /** Tiles the field has closed in from every side: a tank outside of what is left is destroyed */
+  close: number;
 }
 
+export const kitOf = (f: Frame, seat: number): Kit => f.kit?.[seat] ?? { shots: PLAYER.most, mines: PLAYER.mines, blast: MINE.blast, second: 'mine' };
+
+/** Seconds a place in the magazine takes to flash when it is used or filled */
+export const MAGAZINE_FADE = 0.15;
+/** A frame that does not say shows everything full. With a build of its own the size is in kitOf(frame, -1 - who). */
+export const shotsLeft = (t: TankFrame): number => t[7] ?? PLAYER.most;
+export const minesLeft = (t: TankFrame): number => t[8] ?? PLAYER.mines;
+
 const r2 = (v: number): number => Math.round(v * 100) / 100;
-/** Takes the events with it: every one of them is in exactly one frame */
-export function takeFrame(r: Run): Frame {
-  const events = r.events.map(([n, x, y, id]): Event => [n, r2(x), r2(y), id]);
-  r.events = [];
+function tankFrame(w: World, t: Tank): TankFrame {
+  const out: TankFrame = [t.id, t.kind ? KIND_IDS.indexOf(t.kind) : -1 - t.seat, r2(t.x), r2(t.y), r2(t.hull), r2(t.horn), t.kind === 'moth' && !t.shown ? 1 : 0];
+  if (t.kind) return out;
+  const b = buildOf(t), second = b.second === 'mine' ? Math.max(0, b.mines - laid(w, t.id)) : Number(!t.rocketIn && !rocketOf(w, t.id));
+  out.push(Math.max(0, b.magazine - flying(w, t.id)), second);
+  return out;
+}
+
+const kit = (b: Build = BUILD): Kit => ({ shots: b.magazine, mines: b.second === 'mine' ? b.mines : 1, blast: b.mineRadius, second: b.second });
+const picking = (p: Picking, time: number): PickFrame => ({ offers: p.offers.map((o) => o.slice()), left: p.left.slice(), taken: p.taken.map((o) => o.slice()), time: r2(Math.max(0, time)) });
+
+/** See Frame.wanted */
+function wanted(w: World, seats: readonly { input: Input }[], bot: (seat: number) => boolean): { wanted?: (number | null)[] } {
+  const list = seats.map((s, i) => {
+    const t = w.tanks.find((x) => x.seat === i && x.alive);
+    // Whoever steers a rocket aims that, not the turret
+    if (!t || bot(i) || buildOf(t).turret >= AT_ONCE || rocketOf(w, t.id)) return undefined;
+    return s.input.aim === null ? null : r2(s.input.aim);
+  });
+  return list.some((a) => a !== undefined) ? { wanted: list.map((a) => a ?? null) } : {};
+}
+
+/** What a run and a battle have alike. Takes the events with it: every one of them is in exactly one frame. */
+function field(game: { world: World; events: Event[] }) {
+  const w = game.world, events = game.events.map(([n, x, y, id, size]): Event => (size ? [n, r2(x), r2(y), id, size] : [n, r2(x), r2(y), id]));
+  game.events = [];
+  const up = w.tanks.filter((t) => t.alive);
   return {
-    phase: r.phase, t: r2(r.t), mission: r.mission, last: r.last, lives: r.lives, foes: foesLeft(r), grid: r.world.grid.join(''), events,
-    tanks: r.world.tanks.filter((t) => t.alive).map((t) => [t.id, t.kind ? KIND_IDS.indexOf(t.kind) : -1 - t.seat, r2(t.x), r2(t.y), r2(t.hull), r2(t.horn), t.kind === 'moth' && !t.shown ? 1 : 0]),
-    shells: r.world.shells.map((s) => [s.id, r2(s.x), r2(s.y), r2(Math.atan2(s.vy, s.vx)), s.dart ? 1 : 0]),
-    mines: r.world.mines.map((m) => [m.id, r2(m.x), r2(m.y), m.t < MINE.flash ? 1 : 0]),
+    grid: w.grid.join(''), events,
+    tanks: up.map((t) => tankFrame(w, t)),
+    armoured: up.filter((t) => t.armoured).map((t) => t.id),
+    shells: w.shells.map((s): ShellFrame => [s.id, r2(s.x), r2(s.y), r2(Math.atan2(s.vy, s.vx)), s.dart ? 1 : 0]),
+    mines: w.mines.map((m): MineFrame => [m.id, r2(m.x), r2(m.y), m.t < MINE.flash ? 1 : 0]),
+    rockets: (w.rockets ?? []).map((o): RocketFrame => [o.id, r2(o.x), r2(o.y), r2(o.angle), w.tanks.find((t) => t.id === o.owner)!.seat, r2(o.t)]),
+    steering: (w.rockets ?? []).map((o) => o.owner),
+  };
+}
+
+export function takeFrame(r: Run): Frame {
+  return {
+    phase: r.phase, t: r2(r.t), mission: r.mission, last: r.last, lives: difficultyOf(r).endless ? ENDLESS : r.lives, foes: foesLeft(r), ...field(r),
+    ...wanted(r.world, r.seats, () => false),
+    difficulty: r.difficulty ?? 'medium', out: r.seats.flatMap((s, i) => (s.out ? [i] : [])),
+    ...(r.phase === 'pick' && r.pick && { pick: picking(r.pick, (r.pickTime ?? PICK.time) - r.t) }),
+    crew: r.seats.map((_, i): Crew => ({ tank: r.tanks?.[i] ?? 'sherman', team: null, bot: false })),
+    kit: r.seats.map((_, i) => kit(buildAt(r, i))),
+  };
+}
+
+export function takeBattleFrame(b: Battle): Frame {
+  const up = (side: number): number => b.world.tanks.filter((t) => t.alive && sideOf(t) === side).length;
+  const close = closed(b);
+  return {
+    phase: b.phase, t: r2(b.t), mission: b.round, last: b.need, lives: 0, foes: b.teams.filter((_, i) => up(i)).length, ...field(b),
+    crew: b.seats.map((s) => ({ ...s.crew })),
+    ...wanted(b.world, b.seats, (i) => b.seats[i]!.crew.bot),
+    // While choosing, what has just been chosen counts
+    kit: b.seats.map((s, i) => kit(b.phase === 'pick' ? s.build : buildOf(b.world.tanks[i]!))),
+    ...(b.phase === 'pick' && b.pick && { pick: picking(b.pick, b.pickTime - b.t) }),
+    battle: {
+      teams: b.teams.map((team, i) => ({ team, wins: b.wins[i]!, up: up(i) })),
+      round: b.round, need: b.need, friendly: b.friendly, map: ARENAS[b.map]!.name, reward: b.reward, loan: b.loan ? { ...b.loan } : null, taker: b.taker, winner: b.winner,
+      left: r2(Math.max(0, -close / BATTLE.shrink)), close: r2(Math.max(0, close)),
+    },
   };
 }

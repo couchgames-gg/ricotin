@@ -1,14 +1,40 @@
-/** Everything that is heard, made with Web Audio while it plays. The mixer comes from Rotbox, the tune is our own. */
+/**
+ * Everything that is heard, made with Web Audio while it plays: the noises of miniatures on a planning table and a quiet march of
+ * our own under them. The mixer comes from Rotbox.
+ */
 import type { Frame } from './frame';
 import { DEFAULT_VOLUMES, Mixer } from './mixer';
 import type { EventName } from './world';
 
 const note = (n: number): number => 440 * 2 ** ((n - 69) / 12);
-/** A clock, a plucked bass, a music box. Two bars of eight for each line, in D minor. 0 is a rest. */
-const BASS = [38, 0, 0, 45, 0, 0, 41, 0, 36, 0, 0, 43, 0, 40, 0, 0, 34, 0, 0, 41, 0, 0, 38, 0, 33, 0, 45, 0, 37, 0, 40, 0];
-const BOX = [74, 0, 77, 0, 0, 81, 0, 0, 79, 0, 76, 0, 72, 0, 0, 0, 77, 0, 74, 0, 0, 70, 0, 74, 73, 0, 0, 76, 0, 0, 69, 0];
-const HIGH = [0, 86, 0, 0, 89, 0, 0, 86, 0, 84, 0, 0, 88, 0, 84, 0, 0, 82, 0, 0, 86, 0, 0, 82, 0, 81, 0, 0, 85, 0, 88, 0];
-const STEP = 0.145;
+
+// ---- the march: two beats to the bar, eight steps to each, in D dorian
+
+/** Seconds a step takes, and when it gets tense */
+const STEP = 0.134, HURRY = 0.126;
+const BAR = 8;
+/** Root and fifth of each bar, for the plucked bass */
+type Chord = readonly [root: number, fifth: number];
+const Dm: Chord = [38, 45], G: Chord = [43, 38], Am: Chord = [45, 40], A: Chord = [45, 37], F: Chord = [41, 36], C: Chord = [36, 43], Bb: Chord = [34, 41];
+const CHORDS: readonly Chord[] = [
+  Dm, Dm, G, Dm, F, C, Am, Am,
+  Dm, Dm, G, G, F, C, A, Dm,
+  Bb, F, C, G, Bb, F, A, A,
+  Dm, Dm, G, Dm, F, Am, A, Dm,
+];
+/** The low voice, sparse: [bar, step in it, note, steps it lasts] */
+const TUNE: readonly (readonly [bar: number, step: number, note: number, long: number])[] = [
+  [0, 0, 57, 6], [1, 0, 53, 3], [1, 4, 55, 3], [2, 0, 59, 10], [4, 0, 57, 6], [4, 6, 60, 2], [5, 0, 55, 8], [6, 0, 52, 4], [6, 4, 55, 3], [7, 0, 57, 8],
+  [8, 0, 62, 6], [9, 0, 60, 3], [9, 4, 57, 3], [10, 0, 59, 6], [11, 0, 55, 8], [12, 0, 60, 4], [12, 4, 57, 4], [13, 0, 55, 6], [14, 0, 52, 4], [14, 4, 49, 4], [15, 0, 50, 8],
+  [16, 4, 58, 4], [17, 0, 60, 10], [19, 0, 59, 4], [19, 4, 55, 4], [20, 4, 62, 4], [21, 0, 60, 6], [22, 0, 57, 4], [22, 4, 55, 4], [23, 0, 52, 12],
+  [24, 0, 57, 6], [25, 0, 53, 8], [26, 0, 55, 4], [26, 4, 59, 4], [27, 0, 57, 8], [28, 0, 60, 6], [29, 0, 57, 6], [30, 0, 55, 3], [30, 4, 52, 3], [31, 0, 50, 8],
+];
+/** How loud the brush is at each step of a bar: the swishes on the beats, the little taps of a march between them */
+const BRUSH = [0.5, 0, 0.22, 0.16, 1, 0, 0.3, 0];
+const ROLL = [0.5, 0.14, 0.22, 0.16, 1, 0.18, 0.3, 0.24];
+
+/** A rocket that can be heard: its source, and what follows it */
+interface Hiss { source: AudioBufferSourceNode; whine: OscillatorNode; band: BiquadFilterNode; gain: GainNode; angle: number; pitch: number }
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -16,82 +42,215 @@ export class Sound {
   private noise!: AudioBuffer;
   private beat = 0;
   private due = 0;
-  private last: Partial<Record<EventName, number>> = {};
+  private last: Partial<Record<string, number>> = {};
   private quiet = false;
+  private readonly hisses = new Map<number, Hiss>();
+  /** Choices made so far in the pause that is on the screen, -1 outside of one */
+  private picks = -1;
+  /** The most enemies this mission has had, to know when only a few are left */
+  private most = 0;
+  private mission = 0;
+
+  /** offline: renders into that instead of the loudspeaker, to listen to and to measure */
+  constructor(private readonly offline?: BaseAudioContext) {}
 
   /** Browsers only allow sound after somebody has clicked */
   unlock(): void {
     const Audio = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Audio) return;
+    if (!this.offline && !Audio) return;
     if (!this.ctx) {
-      const c = (this.ctx = new Audio());
+      const c = (this.ctx = (this.offline as AudioContext | undefined) ?? new Audio!());
       this.mixer = new Mixer(c, DEFAULT_VOLUMES, this.quiet);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+    if (!this.offline && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
   }
   get muted(): boolean { return this.quiet; }
   mute(on: boolean): void { this.quiet = on; if (this.ctx) this.mixer.mute(on); }
-  close(): void { void this.ctx?.close(); this.ctx = null; }
+  close(): void { void this.ctx?.close(); this.ctx = null; this.hisses.clear(); }
+  private get silent(): boolean { return !this.ctx || this.quiet || (!this.offline && this.ctx.state !== 'running'); }
 
-  private burst(len: number, vol: number, type: BiquadFilterType, f0: number, f1: number, at = 0, to: AudioNode = this.mixer.sfx): void {
+  // ---- the few means all of it is made of
+
+  /** Noise through a filter that moves from f0 to f1. attack: seconds until it is loudest. */
+  private burst(len: number, vol: number, type: BiquadFilterType, f0: number, f1: number, at = 0, to: AudioNode = this.mixer.sfx, attack = 0.002, q = 1): void {
     const c = this.ctx!, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    s.buffer = this.noise; f.type = type;
+    s.buffer = this.noise; f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + len);
     s.connect(f); f.connect(g); g.connect(to);
-    s.start(t, Math.random() * 0.8, len + 0.02);
+    s.start(t, Math.random() * 0.4, len + 0.02);
   }
-  private tone(type: OscillatorType, f0: number, f1: number, len: number, vol: number, at = 0, to: AudioNode = this.mixer.sfx): void {
+  private tone(type: OscillatorType, f0: number, f1: number, len: number, vol: number, at = 0, to: AudioNode = this.mixer.sfx, attack = 0.004): void {
     const c = this.ctx!, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + len);
     o.connect(g); g.connect(to);
     o.start(t); o.stop(t + len + 0.02);
   }
-  private chime(notes: readonly number[], gap: number, len: number, vol: number): void { notes.forEach((n, i) => { this.tone('triangle', note(n), note(n), len, vol, i * gap); this.tone('sine', note(n + 12), note(n + 12), len * 0.6, vol * 0.4, i * gap); }); }
+  /** Wood on wood: two dull partials that die at once, and the tick of the touch. size: 1 a small block, less a larger one. */
+  private knock(vol: number, size = 1, at = 0, to: AudioNode = this.mixer.sfx): void {
+    const tune = size * (0.95 + Math.random() * 0.1);
+    this.tone('sine', 620 * tune, 560 * tune, 0.07, vol, at, to, 0.001);
+    this.tone('sine', 1470 * tune, 1390 * tune, 0.035, vol * 0.5, at, to, 0.001);
+    this.burst(0.012, vol * 0.7, 'bandpass', 2600 * tune, 2200 * tune, at, to, 0.001);
+  }
+  /** A plucked string */
+  private pluck(n: number, vol: number, at: number, to: AudioNode = this.mixer.music, len = 0.3): void {
+    const f = note(n);
+    this.tone('triangle', f, f * 0.997, len, vol, at, to, 0.006);
+    this.tone('sine', f * 2, f * 2, len * 0.5, vol * 0.55, at, to, 0.003);
+  }
+  /** A low voice that swells and fades */
+  private bow(n: number, vol: number, len: number, at: number): void {
+    const f = note(n), to = this.mixer.music;
+    this.tone('triangle', f, f, len * 1.15, vol, at, to, Math.min(0.09, len * 0.3));
+    this.tone('sine', f * 1.004, f * 1.004, len, vol * 0.7, at, to, Math.min(0.12, len * 0.4));
+  }
+  private phrase(notes: readonly number[], gap: number, len: number, vol: number): void {
+    notes.forEach((n, i) => this.pluck(n, vol, i * gap, this.mixer.sfx, len));
+  }
+
+  // ---- what happens
 
   private readonly effects: Record<EventName, () => void> = {
-    shot: () => { this.tone('square', 420, 110, 0.09, 0.12); this.burst(0.07, 0.22, 'bandpass', 1400, 500); },
-    dart: () => { this.burst(0.3, 0.3, 'bandpass', 600, 3200); this.tone('sawtooth', 900, 240, 0.16, 0.07); },
-    bounce: () => { this.tone('triangle', 1900, 1300, 0.07, 0.14); this.tone('sine', 3100, 2900, 0.12, 0.05); },
-    puff: () => this.burst(0.12, 0.16, 'lowpass', 1800, 300),
-    mine: () => { this.tone('sine', 300, 180, 0.08, 0.2); this.tone('square', 1200, 1200, 0.03, 0.05, 0.07); },
-    boom: () => { this.burst(0.7, 0.75, 'lowpass', 1400, 60); this.tone('sine', 130, 32, 0.5, 0.6); this.mixer.duck(0.45, 0.25); },
-    crumble: () => this.burst(0.18, 0.14, 'highpass', 2500, 5000),
-    dead: () => { this.burst(0.35, 0.45, 'lowpass', 2600, 150); [0, 0.05, 0.11, 0.18, 0.26].forEach((at, i) => this.tone('triangle', 700 + i * 260, 1500 + i * 300, 0.12, 0.12, at)); },
-    go: () => this.chime([69, 74], 0.09, 0.25, 0.2),
-    clear: () => { this.chime([74, 77, 81, 86, 89], 0.1, 0.45, 0.2); this.mixer.duck(0.6, 1.4); },
-    down: () => { this.chime([65, 64, 61, 57], 0.17, 0.4, 0.2); this.mixer.duck(0.7, 1.6); },
-    life: () => this.chime([81, 86, 93], 0.08, 0.5, 0.18),
+    shot: () => { this.burst(0.06, 0.5, 'bandpass', 2100, 600, 0, this.mixer.sfx, 0.001, 0.8); this.tone('sine', 190, 70, 0.08, 0.35, 0, this.mixer.sfx, 0.001); },
+    // The fast shell: the same, with more weight behind it
+    dart: () => { this.burst(0.16, 0.36, 'lowpass', 4200, 250, 0, this.mixer.sfx, 0.001); this.tone('sine', 120, 42, 0.22, 0.34, 0, this.mixer.sfx, 0.002); this.burst(0.02, 0.22, 'highpass', 3000, 3000); },
+    bounce: () => this.knock(0.3),
+    puff: () => { this.burst(0.09, 0.2, 'lowpass', 1300, 250); this.knock(0.1, 0.7); },
+    mine: () => { this.knock(0.25, 0.55); this.tone('square', 900, 900, 0.02, 0.04, 0.08); },
+    boom: () => { this.burst(0.6, 0.65, 'lowpass', 1800, 70, 0, this.mixer.sfx, 0.003); this.tone('sine', 115, 34, 0.42, 0.55); this.burst(0.25, 0.14, 'highpass', 2000, 5000, 0.04); this.mixer.duck(0.4, 0.2); },
+    // Loose cubes clatter
+    crumble: () => [0, 0.035, 0.08, 0.14, 0.23].forEach((at, i) => this.knock(0.17 - i * 0.022, 0.8 + Math.random() * 0.7, at)),
+    // A tank comes apart: a crack, a thud, and its pieces on the table
+    dead: () => {
+      this.burst(0.3, 0.5, 'lowpass', 3000, 160, 0, this.mixer.sfx, 0.002);
+      this.tone('sine', 140, 40, 0.3, 0.45);
+      [0.09, 0.14, 0.22, 0.34].forEach((at, i) => { this.knock(0.2 - i * 0.03, 0.6 + Math.random() * 0.9, at); this.burst(0.03, 0.09, 'bandpass', 5200, 4200, at + 0.012, this.mixer.sfx, 0.001, 6); });
+    },
+    go: () => { this.knock(0.3, 0.9); this.knock(0.34, 1.25, 0.13); },
+    clear: () => { this.phrase([62, 66, 69, 74], 0.12, 0.5, 0.3); this.knock(0.2, 1, 0.48); this.mixer.duck(0.6, 1.2); },
+    down: () => { this.phrase([57, 55, 53, 50], 0.2, 0.55, 0.32); this.mixer.duck(0.7, 1.4); },
+    life: () => this.phrase([74, 81, 86], 0.09, 0.45, 0.2),
   };
+  /** A rocket leaves its rail */
+  private launch(): void {
+    this.burst(0.35, 0.85, 'bandpass', 500, 3600, 0, this.mixer.sfx, 0.04, 1.4);
+    this.tone('sine', 110, 60, 0.12, 0.18);
+  }
+  /** Its charge is a small one */
+  private pop(): void {
+    this.burst(0.28, 0.55, 'lowpass', 3200, 180, 0, this.mixer.sfx, 0.002);
+    this.tone('sine', 150, 55, 0.2, 0.4);
+    this.mixer.duck(0.25, 0.1);
+  }
+  /** Somebody ticks an improvement with a soft pencil: a few strokes of grain */
+  private pencil(): void {
+    [[0, 0.07, 0.28], [0.085, 0.05, 0.18], [0.15, 0.17, 0.33]].forEach(([at, len, vol]) => {
+      this.burst(len!, vol!, 'bandpass', 3200, 4300, at, this.mixer.sfx, len! * 0.35, 1.8);
+      for (let i = 0; i < len! / 0.012; i++) this.burst(0.006, vol! * 0.6 * Math.random(), 'highpass', 4500, 4500, at! + i * 0.012, this.mixer.sfx, 0.001);
+    });
+  }
 
-  play(f: Frame): void {
-    if (!this.ctx || this.quiet || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
-    for (const [name] of f.events) {
-      if (now - (this.last[name] ?? -1) < 0.035) continue;
-      this.last[name] = now;
-      this.effects[name]();
+  /** The hiss of every rocket in the air. It is higher the harder the rocket turns, and dies by itself when no frame comes. */
+  private rockets(f: Frame): void {
+    const c = this.ctx!, t = c.currentTime, list = f.rockets ?? [];
+    for (const [id, h] of this.hisses) {
+      if (list.some((r) => r[0] === id)) continue;
+      h.gain.gain.cancelScheduledValues(t);
+      h.gain.gain.setTargetAtTime(0, t, 0.02);
+      h.source.stop(t + 0.12); h.whine.stop(t + 0.12);
+      this.hisses.delete(id);
+    }
+    for (const [id, , , angle] of list) {
+      let h = this.hisses.get(id);
+      if (!h) {
+        const source = c.createBufferSource(), whine = c.createOscillator(), band = c.createBiquadFilter(), gain = c.createGain(), soft = c.createGain();
+        source.buffer = this.noise; source.loop = true;
+        band.type = 'bandpass'; band.Q.value = 2.2; band.frequency.value = 2400;
+        whine.type = 'sawtooth'; whine.frequency.value = 330;
+        soft.gain.value = 0.06;
+        gain.gain.value = 0;
+        source.connect(band).connect(gain);
+        whine.connect(soft).connect(gain);
+        gain.connect(this.mixer.sfx);
+        source.start(t); whine.start(t);
+        this.hisses.set(id, (h = { source, whine, band, gain, angle, pitch: 0 }));
+      }
+      // 1 is as hard as a rocket turns, about 4.5 rad a second
+      const turned = Math.min(1, Math.abs(Math.atan2(Math.sin(angle - h.angle), Math.cos(angle - h.angle))) / 0.075);
+      h.angle = angle;
+      h.pitch += (turned - h.pitch) * 0.2;
+      h.band.frequency.setTargetAtTime(2400 + 1700 * h.pitch, t, 0.04);
+      h.whine.frequency.setTargetAtTime(330 + 190 * h.pitch, t, 0.04);
+      h.gain.gain.cancelScheduledValues(t);
+      h.gain.gain.setTargetAtTime(0.19 + 0.07 * h.pitch, t, 0.03);
+      // Unless the next frame says otherwise
+      h.gain.gain.setTargetAtTime(0, t + 0.12, 0.05);
     }
   }
-  /** Call it once per frame. The nastier the enemies that are left, the more joins in. */
+
+  private choices(f: Frame): void {
+    const taken = f.pick ? f.pick.taken.reduce((n, list) => n + list.length, 0) : -1;
+    // Not for what bots have taken before the pause is seen
+    if (this.picks >= 0 && taken > this.picks) this.pencil();
+    this.picks = taken;
+  }
+
+  play(f: Frame): void {
+    if (this.silent) return;
+    const now = this.ctx!.currentTime;
+    this.rockets(f);
+    this.choices(f);
+    for (const [name, , , id, size] of f.events) {
+      // A rocket that starts and one that goes off sound like neither a gun nor a mine
+      let key: string = name, sound = this.effects[name];
+      if (name === 'dart' && f.steering?.includes(id)) { key = 'launch'; sound = () => this.launch(); }
+      if (name === 'boom' && size !== undefined) { key = 'pop'; sound = () => this.pop(); }
+      if (now - (this.last[key] ?? -1) < 0.035) continue;
+      this.last[key] = now;
+      sound();
+    }
+  }
+
+  /** Only a few are left to fight: enemies of a mission that had more of them, or the last tanks of a battle */
+  private tense(f: Frame): boolean {
+    if (f.mission !== this.mission) { this.mission = f.mission; this.most = 0; }
+    const left = f.battle ? f.tanks.length : f.foes;
+    this.most = Math.max(this.most, left);
+    return f.phase === 'play' && left <= 2 && this.most > 2;
+  }
+
+  /** Call it once per frame. Quiet between fights, the full march in a fight, and more urgent when few are left. */
   music(f: Frame | null): void {
-    const c = this.ctx;
-    if (!c || this.quiet || c.state !== 'running') return;
+    if (this.silent) return;
+    const c = this.ctx!, to = this.mixer.music;
     if (this.due < c.currentTime) this.due = c.currentTime + 0.05;
-    const worst = f ? Math.max(0, ...f.tanks.map((t) => t[1])) : 0, layers = f?.phase === 'play' ? 2 + Math.min(3, Math.floor(worst / 2)) : 1, to = this.mixer.music;
-    for (; this.due < c.currentTime + 0.15; this.due += STEP, this.beat++) {
-      const i = this.beat % 32, at = this.due - c.currentTime;
-      if (i % 2 === 0) this.tone('sine', i % 4 ? 1050 : 1400, i % 4 ? 900 : 1250, 0.035, 0.07, at, to);
-      if (layers > 1 && BASS[i]) this.tone('triangle', note(BASS[i]!), note(BASS[i]!) * 0.995, 0.26, 0.3, at, to);
-      if ((layers > 2 || i < 16) && BOX[i]) this.tone('sine', note(BOX[i]!), note(BOX[i]!), 0.5, 0.075, at, to);
-      if (layers > 3 && i % 4 === 2) this.burst(0.05, 0.09, 'highpass', 5000, 7000, at, to);
-      if (layers > 3 && HIGH[i]) this.tone('triangle', note(HIGH[i]!), note(HIGH[i]!), 0.2, 0.045, at, to);
-      if (layers > 4 && i % 8 < 1) this.tone('sawtooth', note(26 + (i % 16 ? 3 : 0)), note(26), 0.4, 0.12, at, to);
+    const tense = !!f && this.tense(f), fight = f?.phase === 'play', step = tense ? HURRY : STEP;
+    for (; this.due < c.currentTime + 0.15; this.due += step, this.beat++) {
+      const at = this.due - c.currentTime, i = this.beat % BAR, bar = Math.floor(this.beat / BAR) % CHORDS.length;
+      // Four times through before it is all the same again: with the low voice, without it, with its middle part an octave up, with the roll
+      const round = Math.floor(this.beat / (BAR * CHORDS.length)) % 4;
+      const [root, fifth] = CHORDS[bar]!;
+      const brush = (round === 3 || tense ? ROLL : BRUSH)[i]!;
+      // Never quite the same hand
+      if (brush && (fight || i % 4 === 0)) this.burst(i === 4 ? 0.16 : 0.05, brush * (fight ? 0.27 : 0.13) * (0.85 + Math.random() * 0.3), 'bandpass', i === 4 ? 2600 : 4800, i === 4 ? 4200 : 4600, at, to, i === 4 ? 0.04 : 0.004, 0.9);
+      if (i === 0) this.pluck(root, fight ? 0.34 : 0.22, at);
+      if (i === 4) this.pluck(fifth, fight ? 0.27 : 0.16, at);
+      // The bar before a new part walks down to it
+      if (i === 6 && bar % 8 === 7 && fight) this.pluck(fifth - 2, 0.2, at, to, 0.18);
+      if (tense && (i === 2 || i === 6)) { this.pluck(root + 12, 0.16, at, to, 0.14); this.knock(0.07, 1.5, at, to); }
+      if (tense && i === 0 && bar % 2 === 0) this.bow(root, 0.09, step * BAR * 1.9, at);
+      if (!f || (round === 1 && !tense)) continue;
+      for (const [when, on, n, long] of TUNE) {
+        if (when !== bar || on !== i) continue;
+        const up = round === 2 && bar >= 16 && bar < 24 ? 12 : 0;
+        this.bow(n + up, fight ? 0.11 : 0.07, long * step, at);
+      }
     }
   }
 }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Pretended lobby</title>
+    <style>
+      html, body { height: 100%; margin: 0; overflow: hidden; background: #222; color: #eee; font: 14px/1.3 system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      #stage { position: relative; flex: 1; min-height: 0; }
+      iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+      #panel { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px; align-items: flex-start; border-top: 2px solid #666; }
+      #panel:empty { display: none; }
+      #panel fieldset { border: 1px solid #555; border-radius: 8px; margin: 0; padding: 6px 8px; }
+      #panel button, #panel select { font: inherit; margin: 2px; min-height: 30px; }
+      .phone { display: flex; gap: 8px; align-items: center; touch-action: none; user-select: none; }
+      .stick { position: relative; width: 92px; height: 92px; border-radius: 50%; background: #444; touch-action: none; }
+      .stick i { position: absolute; left: 30px; top: 30px; width: 32px; height: 32px; border-radius: 50%; background: #ccc; pointer-events: none; }
+      .keys { display: grid; grid-template-columns: repeat(3, 48px); }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="panel"></div>
+    <script src="/lobby.js"></script>
+    <script src="/lobby-panel.js"></script>
+  </body>
+</html>

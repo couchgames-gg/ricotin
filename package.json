@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Wind-up tin beetles, one shot each: a top-down ricochet arena on a desk at night",
+  "description": "Miniature tanks on a strategy table: a top-down ricochet arena, one hit is enough",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
@@ -12,13 +12,17 @@
     "test": "vitest run --dir tests",
     "test:e2e": "playwright test",
     "shots": "node scripts/shots.mjs",
-    "couch": "node scripts/couch.mjs"
+    "sdk": "node scripts/sdk.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
+    "@types/three": "0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "three": "0.188.0"
   }
 }
