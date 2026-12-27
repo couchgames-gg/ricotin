@@ -159,7 +159,8 @@ test('one tap is one shot, holding keeps shooting, and the second button lays a 
   await hand.up(2);
   await expect.poll(async () => Math.cos((await me(page)).horn)).toBeLessThan(-0.6);
   expect(await shells(page)).toBe(0);
-  // One tap, one shell
+  // One tap, one shell. At the start of a mission the gun waits for half a second.
+  await expect.poll(async () => (await me(page)).cool).toBeLessThanOrEqual(0);
   await hand.on(3, page, '#thumbs .fire');
   await hand.up(3);
   await expect.poll(() => shells(page), { intervals: [60] }).toBe(1);
