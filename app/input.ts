@@ -2,8 +2,8 @@
  * Keyboard with mouse, and controllers. Whoever presses fire takes a seat.
  *
  * From the zombie game Rotbox (src/input.ts), so that both games feel the same. Changed: mine counts once for
- * every press instead of being held, a device hands out one Intent for the game and the menus, and there is no touch, no
- * shop and no changing of keys. A device also turns "nothing aims" into the walking direction, which Rotbox does in its
+ * every press instead of being held, a device hands out one Intent for the game and the menus, and there is no shop and
+ * no changing of keys. Touch has a file of its own, see touch.ts. A device also turns "nothing aims" into the walking direction, which Rotbox does in its
  * simulation.
  */
 import { ARROWS, DEFAULTS, isMouse, type Action } from './controls';
@@ -20,6 +20,8 @@ export interface Intent {
   fire: boolean; mine: boolean;
   /** Fire is held down, also right after the press */
   firing: boolean;
+  /** Fire is held, but so far only the shot of the press counts, see touch.ts */
+  single?: boolean;
   /** Controllers only, for the menus: Start, A, B and one step with the pad or the stick */
   start: boolean; ok: boolean; back: boolean; step: -1 | 0 | 1;
   /** The same step with its direction, a held one comes again after a while */
@@ -53,6 +55,10 @@ const IN_USE: ReadonlySet<string> = new Set([...Object.values(ARROWS), ...Object
 /** These open and operate the menus. The browser keeps them, Enter presses the selected button. */
 const MENU_KEYS: readonly string[] = ['Escape', 'Enter'];
 
+/** After a touch browsers send mouse events of their own for it, up to about a second later when the page is busy */
+const EMULATED = 1000;
+let touchedAt = -1e9;
+const emulated = (): boolean => performance.now() - touchedAt < EMULATED;
 const held = new Set<string>();
 const tapped = new Set<string>();
 const mouse = {
@@ -286,9 +292,13 @@ export function listen(onKey: (code: string) => void, onPoint: () => void): void
     if (e.code === 'AltLeft') e.preventDefault(); // or the browser opens its menu
   });
   addEventListener('blur', () => held.clear());
-  addEventListener('mousemove', (e) => { follow(e, mouse.playing); mouse.used = true; onPoint(); });
+  // A finger must not count as the mouse as well
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const)
+    addEventListener(type, (e) => { if (e.pointerType === 'touch') touchedAt = performance.now(); }, { capture: true });
+  addEventListener('mousemove', (e) => { if (emulated()) return; follow(e, mouse.playing); mouse.used = true; onPoint(); });
   // mousedown, not pointerdown: that one stays silent for a second button while the first is held
   addEventListener('mousedown', (e) => {
+    if (emulated()) return;
     // A click on a button is meant for the button, it is never a shot and never aiming
     const button = MOUSE_BUTTONS[e.button], field = !onButton(e);
     follow(e, field && mouse.playing);

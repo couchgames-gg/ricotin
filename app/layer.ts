@@ -8,6 +8,13 @@ import { fit, h } from './dom';
 export const layer = document.getElementById('layer')!;
 const toast = document.getElementById('toast')!;
 
+/** Fingers and small screens: the box scrolls instead of shrinking. The same query as in style.css. */
+export const compact = matchMedia('(pointer: coarse), (max-width: 700px), (max-height: 600px)');
+function size(box: HTMLElement): void {
+  if (!compact.matches) return fit(box);
+  box.style.transform = '';
+}
+
 /** What the selection of the device that leads can go to */
 export const buttons = (): HTMLButtonElement[] => Array.from(layer.querySelectorAll<HTMLButtonElement>('button:not([data-foreign])'));
 export const focus = new Focus(buttons, { wrap: true });
@@ -29,11 +36,13 @@ function enter(key: string): boolean {
 export function show(key: string, content: () => HTMLElement[]): void {
   if (!enter(key)) return;
   const parts = content();
-  layer.replaceChildren();
-  if (!parts.length) return;
-  const box = h('div', `box ${screen}`, ...parts);
-  layer.append(box);
-  fit(box);
+  // The box of the same screen stays, so that it stays scrolled to where the finger has left it
+  const old = fresh ? null : layer.querySelector<HTMLElement>('.box');
+  if (!parts.length) return layer.replaceChildren();
+  const box = old ?? h('div', `box ${screen}`);
+  box.replaceChildren(...parts);
+  if (!old) layer.replaceChildren(box);
+  size(box);
   // Where a screen says nothing, it starts at its first button
   if (fresh) focus.set(buttons().find((b) => b.dataset.first !== undefined) ?? buttons()[0] ?? null);
   else focus.update();
@@ -44,7 +53,16 @@ export function say(key: string, text: string): void {
 }
 /** The next screen is built again, whatever its key */
 export function forgetScreen(): void { shown = ''; }
-addEventListener('resize', () => { const box = layer.querySelector<HTMLElement>('.box'); if (box) fit(box); });
+addEventListener('resize', () => { const box = layer.querySelector<HTMLElement>('.box'); if (box) size(box); });
+
+/** A controller or the keys can move to a button that is scrolled away */
+let seen: Element | null = null;
+new MutationObserver(() => {
+  const at = layer.querySelector('.cur');
+  if (at === seen) return;
+  seen = at;
+  if (compact.matches && document.body.classList.contains('steer')) at?.scrollIntoView({ block: 'nearest' });
+}).observe(layer, { subtree: true, attributes: true, attributeFilter: ['class'] });
 
 let timer = 0;
 export function warn(text: string): void {

@@ -17,6 +17,7 @@ import { BATTLE_SEATS, CAMPAIGN_SEATS, problem, restore, tankOf, toBattle, toRun
 import type { Actions, State } from './state';
 import { VERSION, gameOf, keyOf, readSaved, store, type Saved } from './store';
 import { setLanguage, t } from './texts';
+import { Touch } from './touch';
 import { battleResult, newMatch, reached, regroup, remember, resultOf, type Change } from './visit';
 
 export const query = new URLSearchParams(location.search);
@@ -28,6 +29,9 @@ const seed = (): number => Number(query.get('seed')) || (Date.now() >>> 0);
 export const sound = new Sound();
 sound.mute(store.get<boolean>('muted') ?? false);
 export const desk = new Desk((x, y) => stage?.toDesk(x, y) ?? { x: 0, y: 0 });
+export const thumbs = new Touch();
+/** Keyboard or fingers, whichever somebody at the device itself used last */
+export const atScreen = (): Device => (thumbs.active ? thumbs : desk);
 export const pads = new Map<number, Pad>();
 export function padAt(index: number): Pad {
   const pad = pads.get(index) ?? new Pad(index);
@@ -130,6 +134,15 @@ export function claim(d: Device): boolean {
   return true;
 }
 
+/**
+ * Somebody who played with the keyboard goes on with their fingers, or the other way round: the seat comes along. So the two
+ * are never two people, others join with controllers.
+ */
+export function handOver(to: Device): void {
+  const at = S.seats.indexOf(to === thumbs ? desk : thumbs);
+  if (!S.visit && at >= 0 && !S.seats.includes(to)) S.seats[at] = to;
+}
+
 /** On the title and in the setup */
 export function sit(d: Device): boolean {
   const most = S.screen === 'setup' && S.mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS;
@@ -171,7 +184,7 @@ function play(): void {
   keep();
 }
 export function goOn(): void {
-  if (!S.visit && !present().length) claim(desk);
+  if (!S.visit && !present().length) claim(atScreen());
   bench();
   play();
 }
@@ -192,7 +205,7 @@ function openSetup(mode: Mode): void {
   if (S.visit) S.seats = S.visit.people.map((p) => S.visit!.device(p.id));
   S.seats = present().slice(0, mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS);
   // Whoever clicked here plays: a controller has joined with its press already
-  if (!S.seats.length) S.seats = [desk];
+  if (!S.seats.length) S.seats = [atScreen()];
   forgetPresses();
 }
 
@@ -206,7 +219,7 @@ function seatEverybody(who: Device[]): void {
 function start(sure = false): void {
   const mode = S.screen === 'setup' ? S.mode : S.game.mode, v = S.visit;
   if (v) S.seats = v.people.map((p) => v.device(p.id));
-  else if (!present().length) S.seats = [desk];
+  else if (!present().length) S.seats = [atScreen()];
   const who = present().slice(0, mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS);
   if (mode === 'battle' && problem(S.setup, who.length)) { if (S.screen !== 'setup') openSetup(mode); return; }
   if (!sure && S.old[mode]) { S.mode = mode; S.asking = true; return; }
@@ -215,6 +228,7 @@ function start(sure = false): void {
   putAway(mode === 'campaign' ? 'battle' : 'campaign');
   S.game = mode === 'campaign' ? campaign(toRun(seed(), who.length, S.setup, first)) : fight(toBattle(seed(), who.length, S.setup));
   desk.freshAim();
+  thumbs.freshAim();
   seatEverybody(who);
   if (v) {
     played = v.people.map((p) => p.id);
@@ -301,7 +315,7 @@ function resume(mode: Mode): void {
   open(old);
   // Everybody has their seat already
   if (S.visit) return goOn();
-  if (!present().length) claim(desk);
+  if (!present().length) claim(atScreen());
   dirty = true;
   // With seats to spare the pause stays, so that the others can take them
   if (!freeSeats()) return goOn();
@@ -406,6 +420,8 @@ export function enterVisit(lobby: Lobby): void {
   // Everybody reads a screen, so it speaks like the group
   setLanguage(role === 'screen' ? shared : language);
   const v = (S.visit = new Visit(lobby, desk, pads, padAt));
+  thumbs.off = true;
+  thumbs.use(false);
   S.seats = [];
   here = v.here();
   base = `visit.${id}`;
@@ -443,6 +459,7 @@ export function enterAlone(): void {
   if (!was || query.has('mission')) return;
   // The page was reloaded in the middle of a game: it is all still there, and it waits
   open(was);
-  if (!S.owners.some(Boolean) || S.owners.includes(desk.id)) claim(desk);
+  // A game of the fingers too: nobody has touched the screen yet, the first touch takes the seat over from the keyboard
+  if (!S.owners.some(Boolean) || S.owners.includes(desk.id) || S.owners.includes(thumbs.id)) claim(desk);
   dirty = false;
 }

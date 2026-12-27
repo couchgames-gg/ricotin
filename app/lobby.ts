@@ -5,7 +5,7 @@ import { PhonePad, type Aimed, type ButtonLabels, type Desk, type Device, type I
 import { MOST, able } from './visit';
 
 const nothing = (): Intent => ({ mx: 0, my: 0, aim: null, fire: false, mine: false, firing: false, start: false, ok: false, back: false, step: 0, dir: null });
-const busy = (i: Intent): boolean => !!(i.mx || i.my || i.aim !== null || i.fire || i.mine || i.start || i.ok || i.back || i.dir);
+export const busy = (i: Intent): boolean => !!(i.mx || i.my || i.aim !== null || i.fire || i.mine || i.start || i.ok || i.back || i.dir);
 
 /** For somebody who has nothing to steer with at the moment */
 class Idle implements Device {
