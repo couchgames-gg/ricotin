@@ -19,33 +19,36 @@ export function marked(tag: 'p' | 'span', color: string, ...content: (Node | str
 }
 /** Back to the lobby, in a visit only. The game stays where it is. */
 const wayOut = (s: State, act: Actions): HTMLButtonElement[] => (s.visit ? [button('lobby', act.leave, 'second', t.lobby)] : []);
-const full = (act: Actions): HTMLButtonElement => button('full', act.toggleFull, 'second', t.full(isFull()));
+/** An iPhone has no full screen for pages: no button that does nothing */
+const full = (act: Actions): HTMLButtonElement[] => (typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false ? [button('full', act.toggleFull, 'second', t.full(isFull()))] : []);
+/** Only seen on a phone that is held upright, see style.css */
+const turn = (): HTMLElement => p('dim turn', t.turn);
 const label = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
 
 const resumeText = (mode: Mode, s: State): string => (mode === 'campaign' ? t.resume(s.old.campaign!.run!.mission) : t.resumeBattle(s.old.battle!.battle!.round));
 export const titleKey = (s: State, labels: Device['labels']): string =>
-  JSON.stringify([s.seats.length, s.old.campaign?.run?.mission, s.old.battle?.battle?.round, store.get('best'), isFull(), s.visit?.revision, Object.values(labels)]);
+  JSON.stringify([s.seats.length, s.old.campaign?.run?.mission, s.old.battle?.battle?.round, store.get('best'), isFull(), s.no3d, s.visit?.revision, Object.values(labels)]);
 
-/** How it is steered: in a visit only with what somebody there really has */
-function hints(v: State['visit'], labels: Device['labels']): string[] {
-  if (!v) return [`${t.how} ${t.howFull}`, t.howPad(labels)];
+/** How it is steered: in a visit only with what somebody there really has. Alone, style.css shows keys or fingers. */
+function hints(v: State['visit'], labels: Device['labels']): HTMLElement[] {
+  if (!v) return [p('dim by-keys', `${t.how} ${t.howFull}`), p('dim by-keys', t.howPad(labels)), p('dim by-touch', t.howTouch)];
   const real = v.lobby.seats.some((s) => typeof s.pad === 'number');
-  return [...(v.has('keyboard') ? [t.how] : []), ...(real ? [t.howPad(labels)] : []), ...(v.has('phone') ? [t.howPhone] : [])];
+  return [...(v.has('keyboard') ? [t.how] : []), ...(real ? [t.howPad(labels)] : []), ...(v.has('phone') ? [t.howPhone] : [])].map((line) => p('dim', line));
 }
 
 export function titleScreen(s: State, act: Actions, labels: Device['labels']): HTMLElement[] {
   const best = store.get<number>('best') ?? 0, seal = sealFor(best), v = s.visit;
   const who = v ? h('div', 'who', ...v.people.map((person) => marked('span', person.color, h('em', '', person.name))))
-    : p('', s.seats.length ? t.seats(s.seats.length) : t.join(labels.ok));
+    : p(s.seats.length ? '' : 'join', s.seats.length ? t.seats(s.seats.length) : t.join(labels.ok));
   const kept = (['campaign', 'battle'] as const).filter((mode) => s.old[mode]);
   const go = kept.map((mode) => button(`resume-${mode}`, () => act.resume(mode), 'big', resumeText(mode, s)));
   const mode = (id: Mode, name: string, line: string): HTMLButtonElement => button(id, () => act.openSetup(id), kept.length ? 'mode second' : 'mode', h('strong', '', name), h('small', '', line));
   return [
-    h('h1', '', 'Ricotin'), p('', t.claim), who,
+    h('h1', '', 'Ricotin'), p('', t.claim), ...(s.no3d ? [p('wrong', t.no3d)] : []), who,
     ...(go.length ? [h('div', 'row', ...go)] : []),
     h('div', 'row', mode('campaign', t.campaign, t.campaignLine), mode('battle', t.battle, t.battleLine)),
-    ...(v ? wayOut(s, act) : [full(act)]),
-    ...hints(v, labels).map((line) => p('dim', line)), p('dim', t.careful),
+    ...(v ? wayOut(s, act) : full(act)),
+    turn(), ...hints(v, labels), p('dim', t.careful),
     ...(best ? [p('dim', [t.best(best), ...(seal ? [t.seal[seal]] : [])].join(', '))] : []),
   ];
 }
@@ -62,19 +65,19 @@ export function askScreen(s: State, act: Actions): HTMLElement[] {
 
 export function cardScreen(s: State): HTMLElement[] {
   const f = s.frame, b = f.battle;
-  if (b) return [h('h2', '', t.round(b.round)), p('', t.maps[t.mapIds.indexOf(b.map)] ?? b.map), p('', t.firstTo(b.need))];
+  if (b) return [h('h2', '', t.round(b.round)), p('', t.maps[t.mapIds.indexOf(b.map)] ?? b.map), p('', t.firstTo(b.need)), turn()];
   const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
-  return [h('h2', '', `${t.mission} ${f.mission}`), p('', t.foes(f.foes)), ...(lives ? [p('', lives)] : [])];
+  return [h('h2', '', `${t.mission} ${f.mission}`), p('', t.foes(f.foes)), ...(lives ? [p('', lives)] : []), turn()];
 }
 
-export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.muted, free, s.lost, isFull(), ok, s.flat]);
+export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.muted, free, s.lost, isFull(), ok, s.fps]);
 export function pauseScreen(s: State, act: Actions, free: number, ok: string): HTMLElement[] {
   return [
     h('h2', '', t.pause),
     ...(s.lost ? [p('', s.visit ? t.nobody : t.lost)] : []),
     ...(free ? [p('', s.game.mode === 'battle' ? t.freeBattle(free, ok) : t.free(free, ok))] : []),
-    button('go', act.goOn, '', t.go), button('sound', act.toggleSound, 'second', t.sound(!s.muted)), button('view', act.switchView, 'second', t.view(s.flat)),
-    ...(s.visit ? [] : [full(act)]), button('quit', act.toTitle, 'second', t.quit), ...wayOut(s, act),
+    button('go', act.goOn, '', t.go), button('sound', act.toggleSound, 'second', t.sound(!s.muted)), button('fps', act.toggleFps, 'second', t.showFps(s.fps)),
+    ...(s.visit ? [] : full(act)), button('quit', act.toTitle, 'second', t.quit), ...wayOut(s, act), turn(),
   ];
 }
 

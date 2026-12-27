@@ -15,17 +15,17 @@ The tanks differ in speed, turning, shells, reload and their second weapon: mine
 
 ## Controls
 
-| | Keyboard and mouse | Controller |
-|---|---|---|
-| Take a seat | click beside the buttons, or Space | A (the right button on Nintendo controllers) or Start |
-| Drive | WASD | left stick or d-pad |
-| Aim | mouse or arrow keys | right stick |
-| Shoot | left click, Space or J | RT or A (by place: the lower button) |
-| Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) |
-| Pause | Esc or P | Start |
-| Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, A to confirm, B to go back |
-| Fullscreen | F, or the button in the title and the pause menu | the same button, but see below |
-| Sound on or off | M | in the pause menu |
+| | Keyboard and mouse | Controller | Touch |
+|---|---|---|---|
+| Take a seat | click beside the buttons, or Space | A (the right button on Nintendo controllers) or Start | tap beside the buttons |
+| Drive | WASD | left stick or d-pad | stick under the left thumb |
+| Aim | mouse or arrow keys | right stick | stick under the right thumb, or drag on a button |
+| Shoot, hold to keep shooting | left click, Space or J | RT or A (by place: the lower button) | the fire button: a short tap is one shot |
+| Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) | the button beside fire |
+| Pause | Esc or P | Start | the button at the top right |
+| Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, A to confirm, B to go back | tap |
+| Fullscreen | F, or the button in the title and the pause menu | the same button, but see below | the button in the title and the pause menu |
+| Sound on or off | M | in the pause menu | in the pause menu |
 
 Mouse and arrow keys both aim, whatever was used last counts. Every new run starts with the keys until the mouse is moved or clicked, and a small bump does not count. While nothing aims, the tank aims where it drives. The cursor shows while the mouse aims. A controller rumbles when its tank is hit.
 
@@ -33,9 +33,11 @@ In Chrome and Edge `Esc` opens the menu in fullscreen as well, holding it leaves
 
 In the menus the first one at the table goes over every button, the others move on their own card. While a guided missile flies, the mouse aims from the missile and a stick gives its direction.
 
+The controls for the thumbs appear with the first touch and go away when a key, the mouse or a controller is used. Both sticks appear where the thumb lands, in the left and the right half. Aiming never shoots; an aim that was given stays, so: aim, let go, tap fire. The keyboard and the touch screen share one seat, further players join with controllers. In a visit of a lobby there are no touch controls yet.
+
 A campaign and a battle are saved while you play, each on its own. After a reload or a closed tab the game comes back paused, exactly where it was. A controller that is unplugged pauses the game; any controller can take its tank. Going on without enough devices takes the spare tanks off the table until somebody claims them again, from the next placement on.
 
-The picture is 3D. Where the browser has no WebGL 2 with a graphics card it is flat by itself, and the pause menu switches between the two; the choice is remembered. `?flat` in the address forces the flat picture, `?3d` the other one.
+The picture is 3D and needs WebGL 2. The pause menu can show the frame rate. `?blind` in the address leaves the picture out, for the browser tests.
 
 The texts are English or German, after the language of the browser.
 
@@ -56,8 +58,8 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 ## Structure
 
 - `core/`: the game without any dependencies. `world.ts` one map, `mind.ts` the enemies, `run.ts` missions and lives, `levels.ts` the maps, `content.ts` all balancing, `battle.ts`, `bot.ts`, `tactics.ts` and `arenas.ts` the battles, `roster.ts` which tanks and teams there are, `frame.ts` what is needed to draw one moment, `demo.ts` a player for the title and tests. `sound.ts` plays it; there are no picture or sound files.
-- `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the flat picture needs as well (no three.js), `setting-table*.ts` the strategy table, `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts.
-- `scene/`: the picture: `make.ts` picks 3D or flat, `stage.ts` puts the parts of `look/` together with three.js (the only dependency of the game, loaded when it is needed), `camera.ts` is the fixed view, `flat.ts` the picture from above without WebGL. `core/draw.ts` is the picture of the former game and no longer used.
+- `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the page needs as well (no three.js), `setting-table*.ts` the strategy table, `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts.
+- `scene/`: the picture: `make.ts` makes it, `stage.ts` puts the parts of `look/` together with three.js (the only dependency of the game, loaded when it is needed), `camera.ts` is the fixed view, `blind.ts` no picture, for the tests. `core/draw.ts` is the picture of the former game and no longer used.
 - `app/`: the page. `main.ts` is what runs in every picture, `session.ts` the course of things (start, keep, go on, seats, the visit), `menus.ts` what devices do in the menus, `screens.ts`, `setup.ts`, `pick.ts` and `hud.ts` what is shown, `setup-model.ts`, `game.ts`, `values.ts`, `store.ts` and `visit.ts` what can be tested without a browser; texts in `texts.ts`.
 - `tests/`: unit tests; `tests/e2e/` browser tests.
 
@@ -74,7 +76,7 @@ Taken from [Rotbox](../rotbox) (MIT), each file says at the top what was changed
 
 - copied unchanged: the audio mixer (`core/mixer.ts`);
 - adapted: the random generator (`core/rng.ts`), collision and path finding on the grid (`core/map.ts`);
-- adapted: keys and buttons (`app/controls.ts`), keyboard, mouse and controller reading (`app/input.ts`), recognising controllers (`app/pads.ts`, only its opening comment differs), moving through menus (`app/focus.ts`) and fullscreen (`app/fullscreen.ts`).
+- adapted: keys and buttons (`app/controls.ts`), keyboard, mouse and controller reading (`app/input.ts`), playing by touch (`app/touch.ts`), recognising controllers (`app/pads.ts`, only its opening comment differs), moving through menus (`app/focus.ts`) and fullscreen (`app/fullscreen.ts`).
 
 Everything else, including characters, maps, drawing and music, is our own.
 

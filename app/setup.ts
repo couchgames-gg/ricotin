@@ -113,8 +113,8 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
     h('div', cards.length > 4 ? 'cards many' : 'cards', ...cards),
     rules(s, act),
     ...(wrong ? [h('p', 'wrong', t.problem[wrong])] : []),
-    h('div', 'row', button('back', act.toTitle, 'second', t.back), start),
-    ...(s.visit ? (s.visit.has('phone') ? [h('p', 'dim', t.setupPhone)] : []) : [h('p', 'dim', t.setupHow(okLabel))]),
+    h('div', 'row go', button('back', act.toTitle, 'second', t.back), start),
+    ...(s.visit ? (s.visit.has('phone') ? [h('p', 'dim', t.setupPhone)] : []) : [h('p', 'dim by-keys', t.setupHow(okLabel)), h('p', 'dim by-touch', t.setupTouch)]),
   ];
 }
 

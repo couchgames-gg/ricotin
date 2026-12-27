@@ -1,9 +1,9 @@
 /**
  * Keyboard with mouse, and controllers. Whoever presses fire takes a seat.
  *
- * From the zombie game Rotbox (src/input.ts), so that both games feel the same. Changed: fire and mine count once for
- * every press instead of being held, a device hands out one Intent for the game and the menus, and there is no touch, no
- * shop and no changing of keys. A device also turns "nothing aims" into the walking direction, which Rotbox does in its
+ * From the zombie game Rotbox (src/input.ts), so that both games feel the same. Changed: mine counts once for
+ * every press instead of being held, a device hands out one Intent for the game and the menus, and there is no shop and
+ * no changing of keys. Touch has a file of its own, see touch.ts. A device also turns "nothing aims" into the walking direction, which Rotbox does in its
  * simulation.
  */
 import { ARROWS, DEFAULTS, isMouse, type Action } from './controls';
@@ -18,6 +18,8 @@ export interface Intent {
   aim: number | null;
   /** Fresh presses since the last call */
   fire: boolean; mine: boolean;
+  /** Fire is held down, also right after the press */
+  firing: boolean;
   /** Controllers only, for the menus: Start, A, B and one step with the pad or the stick */
   start: boolean; ok: boolean; back: boolean; step: -1 | 0 | 1;
   /** The same step with its direction, a held one comes again after a while */
@@ -51,6 +53,10 @@ const IN_USE: ReadonlySet<string> = new Set([...Object.values(ARROWS), ...Object
 /** These open and operate the menus. The browser keeps them, Enter presses the selected button. */
 const MENU_KEYS: readonly string[] = ['Escape', 'Enter'];
 
+/** After a touch browsers send mouse events of their own for it, up to about a second later when the page is busy */
+const EMULATED = 1000;
+let touchedAt = -1e9;
+const emulated = (): boolean => performance.now() - touchedAt < EMULATED;
 const held = new Set<string>();
 const tapped = new Set<string>();
 const mouse = {
@@ -118,9 +124,9 @@ export class Desk implements Device {
     const now = performance.now(), walks = (a: Action) => (keys[a]!.some((k) => held.has(k)) ? 1 : 0);
     const mx = walks('right') - walks('left'), my = walks('down') - walks('up');
     if (mx && my) { this.diagX = mx; this.diagY = my; this.diagT = now; }
-    const fire = keys.fire!.some((k) => tapped.has(k)), mine = keys.mine!.some((k) => tapped.has(k));
+    const fire = keys.fire!.some((k) => tapped.has(k)), firing = keys.fire!.some((k) => held.has(k)), mine = keys.mine!.some((k) => tapped.has(k));
     tapped.clear();
-    return { mx, my, aim: this.aim(from, now, walks, mx, my), fire, mine, start: false, ok: false, back: false, step: 0, dir: null };
+    return { mx, my, aim: this.aim(from, now, walks, mx, my), fire, mine, firing, start: false, ok: false, back: false, step: 0, dir: null };
   }
   private aim(from: Aimed | null, now: number, walks: (a: Action) => number, mx: number, my: number): number | null {
     if (mouse.aims) {
@@ -205,6 +211,7 @@ export class Pad implements Device {
     const dir = this.repeat(direction(mx, my));
     return {
       mx, my, aim, fire: DEFAULTS.pad.fire!.some(hit), mine: DEFAULTS.pad.mine!.some(hit),
+      firing: (DEFAULTS.pad.fire as readonly PadButton[]).some((k) => s.down.has(k)),
       start: hit('Start'), ok: hit(inMenus(family, 'A')), back: hit(inMenus(family, 'B')),
       step: dir === 'up' || dir === 'left' ? -1 : dir ? 1 : 0, dir,
     };
@@ -283,17 +290,23 @@ export function listen(onKey: (code: string) => void, onPoint: () => void): void
     if (e.code === 'AltLeft') e.preventDefault(); // or the browser opens its menu
   });
   addEventListener('blur', () => held.clear());
-  addEventListener('mousemove', (e) => { follow(e, mouse.playing); mouse.used = true; onPoint(); });
+  // A finger must not count as the mouse as well
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const)
+    addEventListener(type, (e) => { if (e.pointerType === 'touch') touchedAt = performance.now(); }, { capture: true });
+  addEventListener('mousemove', (e) => { if (emulated()) return; follow(e, mouse.playing); mouse.used = true; onPoint(); });
   // mousedown, not pointerdown: that one stays silent for a second button while the first is held
   addEventListener('mousedown', (e) => {
+    if (emulated()) return;
     // A click on a button is meant for the button, it is never a shot and never aiming
     const button = MOUSE_BUTTONS[e.button], field = !onButton(e);
     follow(e, field && mouse.playing);
     if (!button || !field) return;
     if (button === 'MouseMiddle') e.preventDefault(); // no scrolling
+    held.add(button);
     tapped.add(button);
     mouse.used = true;
   });
+  addEventListener('mouseup', (e) => { const button = MOUSE_BUTTONS[e.button]; if (button) held.delete(button); });
   addEventListener('contextmenu', (e) => e.preventDefault());
 }
 export const forgetPresses = (): void => { tapped.clear(); };

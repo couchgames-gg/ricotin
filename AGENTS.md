@@ -3,7 +3,7 @@
 Read `README.md` first.
 
 - `core/` has no dependencies and no DOM, except `draw.ts` (no longer used) and `sound.ts`.
-- `scene/` is the picture, 3D with three.js or flat, both with the surface `AnyStage` (see `scene/make.ts`). `look/` has the models; `look.html` shows single parts. A canvas only has one kind of context: go on with `stage.element`.
+- `scene/` is the picture, 3D with three.js, or none at all in most browser tests (`?blind`), both with the surface `AnyStage` (see `scene/make.ts`). `look/` has the models; `look.html` shows single parts. A canvas only has one kind of context: go on with `stage.element`.
 - The state of a run is plain JSON. No clock and no `Math.random()` in the simulation: chance comes from the state.
 - Balancing lives only in `core/content.ts`: tanks, improvements, difficulties, bots. How they work is in `core/upgrades.ts`, `core/bot.ts` and `core/battle.ts`.
 - Keep `Frame` and the public methods of `AnyStage` and `Sound` compatible.

@@ -8,24 +8,29 @@ import { TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { connect, type Lobby } from '../sdk/connect';
 import { hooks } from './dom';
+import { kitOf, loadedOf, minesLeft } from '../core/frame';
+import { blind } from '../scene/blind';
 import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
+import { drawFps } from './fps';
 import { drawHud } from './hud';
 import { layer, say, show } from './layer';
+import { busy } from './lobby';
 import { cursorOf, drawCursors, handle, listenToKeys } from './menus';
 import { pickKey, pickScreen } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
 import { turntable } from './preview';
 import { askScreen, cardScreen, endScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
 import {
-  S, act, admit, awake, bot, covered, demoGame, desk, enterAlone, enterVisit, freeSeats, inGame, keep, leader, padAt, pads,
-  report, retake, sound, togglePause, touch, unplugged,
+  S, act, admit, atScreen, awake, bot, covered, demoGame, desk, enterAlone, enterVisit, freeSeats, handOver, inGame, keep, leader,
+  padAt, pads, report, retake, sound, thumbs, togglePause, touch, unplugged,
 } from './session';
 import { setupKey, setupScreen } from './setup';
 import { store } from './store';
 import { t } from './texts';
 import { keepSounding } from './sounding';
 import { sweep } from './visit';
+import type { Readiness } from './touch';
 
 const canvas = document.getElementById('desk') as HTMLCanvasElement, way = document.getElementById('way') as HTMLButtonElement;
 hooks.press = () => sound.unlock();
@@ -89,23 +94,48 @@ function from(seat: number) {
   return worldOf(S.game).tanks.find((x) => x.seat === seat && x.alive) ?? null;
 }
 
+/** Devices whose fire is held, and since when: a press that was meant as a shot, and not for a menu */
+const firing = new Map<Device, number>();
+/** Milliseconds: a press that is shorter is exactly one shot. A tank reloads in 140, as long as an ordinary press takes. */
+const HOLD = 250;
+
 function readDevices(): void {
   // In a visit the lobby says who has left, and a controller keeps its place in the list
   if (!S.visit) for (const pad of Array.from(pads.values())) if (!pad.there) unplugged(pad);
   for (const index of connectedPads()) padAt(index);
-  for (const d of S.visit ? S.visit.all() : [desk, ...pads.values()]) {
+  // In a visit the keyboard's use is asked about by the lobby, and there are no touch controls anyway
+  if (!S.visit && desk.takeUsed()) thumbs.use(false);
+  handOver(atScreen());
+  for (const d of S.visit ? S.visit.all() : [desk, thumbs, ...pads.values()]) {
     const seat = S.seats.indexOf(d), i = d.read(S.screen === 'play' && stage && seat >= 0 ? from(seat) : null);
     // Read and thrown away, so that nothing waits until the lobby is gone
     if (covered) continue;
+    if (d instanceof Pad && busy(i)) thumbs.use(false);
     const was = S.screen, phase = coreOf(S.game).phase;
     handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire });
     const to = seat >= 0 && inGame() ? inputOf(S.game, seat) : undefined;
+    const shoots = S.screen === 'play' && was === 'play' && !!to && (phase === 'ready' || phase === 'play');
+    if (!shoots || !i.firing) firing.delete(d);
     if (S.screen !== 'play' || was !== 'play' || !to || bot) continue;
+    if (shoots && i.fire && i.firing) firing.set(d, performance.now());
     to.mx = i.mx; to.my = i.my;
     if (i.aim !== null) to.aim = i.aim;
     // Only while it counts, otherwise the click that closes a card is the first shot
-    if (phase === 'play') { to.fire ||= i.fire; to.mine ||= i.mine; }
+    if (phase === 'play') { to.fire ||= i.fire || performance.now() - (firing.get(d) ?? Infinity) >= HOLD; to.mine ||= i.mine; }
   }
+}
+
+/** The controls for the fingers, over a running game only */
+function drawThumbs(): void {
+  const seat = S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered;
+  const flying = S.frame.rockets?.some((r) => r[4] === seat);
+  const own = Math.max(0, seat);
+  thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, own).second ?? 'mine', flying ? { state: '' } : readiness(own));
+}
+function readiness(seat: number): Readiness {
+  const loaded = loadedOf(S.frame, seat), tank = S.frame.tanks.find((t) => t[1] === -1 - seat);
+  if (loaded !== null) return loaded >= 1 ? { state: 'ready' } : { state: 'wait', loaded };
+  return { state: tank && !minesLeft(tank) ? 'empty' : '' };
 }
 
 // ---- time
@@ -140,6 +170,8 @@ function loop(now: number): void {
   behind = Math.min(0.1, behind + (now - last) / 1000);
   last = now;
   readDevices();
+  // A finger selects nothing: what a tap has given the focus is not marked
+  if (thumbs.active) S.steering = false;
   for (; behind >= TICK; behind -= TICK) {
     // Nobody plays what they cannot see yet
     if (S.screen === 'pause' || (S.screen === 'play' && !stage)) continue;
@@ -152,14 +184,17 @@ function loop(now: number): void {
   document.body.classList.toggle('steer', S.steering);
   SCREENS[S.screen]();
   drawCursors();
-  if (S.screen === 'setup') turntable(layer, now, S.flat);
+  if (S.screen === 'setup' && !blind) turntable(layer, now);
   drawHud(S);
   drawWay();
+  drawThumbs();
   if (!covered) sound.music(S.screen === 'play' ? S.frame : null);
   stage?.draw(now);
+  drawFps(S.fps, now);
 }
 
 listenToKeys();
+thumbs.attach(document.getElementById('hud')!);
 addEventListener('pointerdown', () => sound.unlock());
 addEventListener('pagehide', keep);
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.screen === 'play') { togglePause(); keep(); } });

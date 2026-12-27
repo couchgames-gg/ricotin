@@ -32,6 +32,27 @@ const mouseAt = (type: string, x: number, y: number, button = 0, more: object = 
 const desk = () => new input.Desk((x, y) => ({ x, y }));
 const me = { x: 0, y: 0 };
 
+describe('Touch', () => {
+  it('the mouse events that a browser sends after a touch are no shot and no use of the mouse', () => {
+    const d = desk();
+    fire('pointerdown', { pointerType: 'touch' });
+    clock += 100;
+    fire('pointerup', { pointerType: 'touch' });
+    clock += 300;
+    mouseAt('mousemove', 300, 200); mouseAt('mousedown', 300, 200); fire('mouseup', { button: 0 });
+    expect(d.read(me)).toMatchObject({ fire: false, firing: false });
+    expect(d.takeUsed()).toBe(false);
+  });
+  it('a real mouse counts again a moment later', () => {
+    const d = desk();
+    fire('pointerdown', { pointerType: 'touch' });
+    clock += 1500;
+    fire('pointerdown', { pointerType: 'mouse' });
+    mouseAt('mousedown', 5, 5);
+    expect(d.read(me).fire).toBe(true);
+  });
+});
+
 describe('Keyboard', () => {
   it('walks with WASD, and nothing aiming means aiming where it walks', () => {
     const d = desk();
@@ -59,6 +80,18 @@ describe('Keyboard', () => {
     expect(down('Space', { repeat: true }).prevented).toBe(true);
     expect(d.read(me).fire).toBe(false);
     expect(keyed).toEqual(['Space', 'Space', 'Space']);
+  });
+
+  it('says that fire is held until it is let go, or the window is left', () => {
+    const d = desk();
+    down('Space'); d.read(me);
+    expect(d.read(me)).toMatchObject({ fire: false, firing: true });
+    up('Space'); expect(d.read(me).firing).toBe(false);
+    mouseAt('mousedown', 5, 5); d.read(me);
+    expect(d.read(me)).toMatchObject({ fire: false, firing: true });
+    mouseAt('mouseup', 5, 5); expect(d.read(me).firing).toBe(false);
+    mouseAt('mousedown', 5, 5); fire('blur', {});
+    expect(d.read(me).firing).toBe(false);
   });
 
   it('a click on a button is not a shot', () => {
@@ -170,6 +203,16 @@ describe('Controller', () => {
     const i = d.read();
     expect(i.mx).toBeCloseTo(Math.SQRT1_2);
     expect(i.my).toBeCloseTo(Math.SQRT1_2);
+  });
+
+  it('says that RT or A is held', () => {
+    const { raw, d } = pad();
+    for (const n of [7, 0]) {
+      raw.buttons[n]!.pressed = true; d.read();
+      expect(d.read()).toMatchObject({ fire: false, firing: true });
+      raw.buttons[n]!.pressed = false;
+      expect(d.read().firing).toBe(false);
+    }
   });
 
   it('fires with RT or A, drops mines with LT or X, once per press', () => {

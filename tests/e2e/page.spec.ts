@@ -26,11 +26,11 @@ async function campaign(page: Page): Promise<void> {
 }
 /** A slow picture slows the game down, so this waits long in 3D */
 const playing = (page: Page, timeout = 30_000) => expect.poll(() => phase(page), { timeout }).toBe('play');
-/** For tests that need 3D: without a graphics card it shows about one picture a second. All others play in the flat view. */
+/** For tests that need 3D: without a graphics card it shows about one picture a second. All others play without a picture, see scene/blind.ts. */
 const in3D = () => test.setTimeout(360_000);
 /** Puts a run into the storage, as if it had been left there */
 async function leave(page: Page, seats: number, change: Partial<Run> = {}, owners: string[] = []): Promise<void> {
-  await page.goto('/?flat');
+  await page.goto('/?blind');
   await page.evaluate(async ({ seats, change, owners }) => {
     const path = '/core/run.ts', core = (await import(path)) as typeof import('../../core/run');
     localStorage.setItem('ricotin.run', JSON.stringify({ version: 1, open: true, owners, run: { ...core.createRun(3, seats), ...change } }));
@@ -72,7 +72,7 @@ const selected = (page: Page, name: string | RegExp) => expect(button(page, name
 const settle = (page: Page) => page.waitForTimeout(650);
 
 test('start, drive, shoot and pause with keyboard and mouse', async ({ page }) => {
-  await page.goto('/?flat&seed=1');
+  await page.goto('/?blind&seed=1');
   await campaign(page);
   await expect(heading(page, 'Mission 1')).toBeVisible();
   await playing(page);
@@ -101,8 +101,53 @@ test('start, drive, shoot and pause with keyboard and mouse', async ({ page }) =
   await expect(heading(page, 'Pause')).toBeHidden();
 });
 
+test('an ordinary press is one shot, holding the left button or Space keeps shooting, holding what closed a menu does not', async ({ page }) => {
+  await page.goto('/?blind&seed=1');
+  await button(page, /^Campaign/).click();
+  // Space presses the button and stays down
+  await button(page, 'Start').focus();
+  await page.waitForTimeout(700);
+  await page.keyboard.down('Space');
+  await playing(page);
+  const fired = async () => (await saved(page))!.run.world.nextId;
+  const shells = async () => (await saved(page))!.run.world.shells.filter((s) => s.owner >= 100).length;
+  await page.waitForTimeout(700);
+  expect(await shells()).toBe(0);
+  await page.keyboard.up('Space');
+  // An enemy that holds still, and an aim that does not bring the own shells back
+  await page.evaluate(async () => {
+    const path = '/core/run.ts', core = (await import(path)) as typeof import('../../core/run');
+    const run = core.createRun(3, 1);
+    run.phase = 'play';
+    for (const t of run.world.tanks) if (t.seat < 0) { t.cool = t.mineIn = 1e9; }
+    localStorage.setItem('ricotin.run', JSON.stringify({ version: 1, open: true, owners: ['keys'], run }));
+    // What is played now must not be written over it on the way out
+    Storage.prototype.setItem = () => undefined;
+  });
+  await page.reload();
+  await button(page, 'Go on').click();
+  await page.mouse.move(500, 400);
+  await page.mouse.move(420, 200, { steps: 5 });
+  // At the start of a mission the gun waits for half a second
+  await page.waitForTimeout(900);
+  for (const [press, release] of [[() => page.keyboard.down('Space'), () => page.keyboard.up('Space')], [() => page.mouse.down(), () => page.mouse.up()]] as const) {
+    // Every shell gets a number, also one that is gone before the run is saved again. Longer than the gun takes to reload.
+    const before = await fired();
+    await press();
+    await page.waitForTimeout(170);
+    await release();
+    await page.waitForTimeout(1500);
+    expect(await fired() - before).toBe(1);
+    await expect.poll(shells, { intervals: [60] }).toBe(0);
+    await press();
+    await expect.poll(shells, { intervals: [60] }).toBeGreaterThanOrEqual(3);
+    await release();
+    await expect.poll(shells, { intervals: [60] }).toBe(0);
+  }
+});
+
 test('a reload brings the run back as it was, paused', async ({ page }) => {
-  await page.goto('/?flat&seed=1');
+  await page.goto('/?blind&seed=1');
   await campaign(page);
   await playing(page);
   await page.keyboard.down('KeyD');
@@ -118,7 +163,7 @@ test('a reload brings the run back as it was, paused', async ({ page }) => {
 });
 
 test('after quitting to the title the run waits there, and is not thrown away by one click', async ({ page }) => {
-  await page.goto('/?flat&seed=1');
+  await page.goto('/?blind&seed=1');
   await campaign(page);
   await playing(page);
   await page.keyboard.press('KeyP');
@@ -148,7 +193,7 @@ test('a saved run with more tanks than devices goes on', async ({ page }) => {
 
 test('everything can be done with a controller', async ({ page }) => {
   await controllers(page);
-  await page.goto('/?flat&seed=1');
+  await page.goto('/?blind&seed=1');
   await plug(page);
   await page.waitForTimeout(100);
   await tap(page, A);
@@ -201,7 +246,7 @@ test('everything can be done with a controller', async ({ page }) => {
 
 test('an unplugged controller pauses, and another one takes its tank', async ({ page }) => {
   await controllers(page);
-  await page.goto('/?flat&seed=1');
+  await page.goto('/?blind&seed=1');
   await plug(page);
   await page.waitForTimeout(100);
   await tap(page, START);
@@ -289,7 +334,7 @@ const onPage = (page: Page, x: number, y: number) => page.evaluate(async ([x, y]
   const view = camera.fitView(innerWidth, innerHeight, { left: 0, right: 0, top: 46, bottom: 0 });
   return camera.project(view, x!, camera.AIM_Y, y!);
 }, [x, y]);
-const newRun = async (page: Page, view: 'flat' | '3d' = 'flat') => {
+const newRun = async (page: Page, view: 'blind' | '3d' = 'blind') => {
   await page.goto(`/?${view}&seed=1`);
   await campaign(page);
   await playing(page, view === '3d' ? 150_000 : 30_000);
@@ -321,7 +366,7 @@ test('F goes in and out, the game goes on, and the mouse still aims where it poi
 });
 
 test('the fullscreen buttons of title and pause work, and an end that nobody asked for pauses the run', async ({ page }) => {
-  await page.goto('/?flat&seed=1');
+  await page.goto('/?blind&seed=1');
   await button(page, 'Fullscreen').click();
   await expect.poll(() => full(page)).toBe(true);
   await button(page, 'Leave fullscreen').click();
@@ -345,7 +390,7 @@ test('the fullscreen buttons of title and pause work, and an end that nobody ask
 
 test('a controller cannot open fullscreen by itself, and the page says so', async ({ page }) => {
   await controllers(page);
-  await page.goto('/?flat&seed=1');
+  await page.goto('/?blind&seed=1');
   // What a press on a controller does, long after the last click or key. The test's own calls into the page count as those, so it keeps still
   await page.evaluate(() => { setTimeout(() => (document.querySelector('[data-id="full"]') as HTMLButtonElement).click(), 6000); });
   await page.waitForTimeout(7000);
@@ -408,7 +453,7 @@ test('on a Nintendo controller the lower button goes back and does not join', as
 for (const [name, id, confirm, label] of [['an Xbox', XBOX, A, 'A'], ['a PlayStation', PLAYSTATION, A, '✕'], ['a Nintendo', NINTENDO, B, 'A']] as const) {
   test(`joining and confirming with ${name} controller`, async ({ page }) => {
     await controllers(page);
-    await page.goto('/?flat&seed=1');
+    await page.goto('/?blind&seed=1');
     await plug(page, 0, id);
     await expect(page.getByText(`or press ${label} on a controller`)).toBeVisible();
     await tap(page, confirm);
@@ -425,19 +470,13 @@ for (const [name, id, confirm, label] of [['an Xbox', XBOX, A, 'A'], ['a PlaySta
 /** How many canvases there are, and what draws on the one */
 const picture = (page: Page) => page.evaluate(() => `${document.querySelectorAll('canvas').length} ${document.body.dataset.view}`);
 
-test('3D is drawn, ?flat is drawn flat, and both play', async ({ page }) => {
+test('3D is drawn and plays', async ({ page }) => {
   in3D();
   await newRun(page, '3d');
   await expect.poll(() => picture(page)).toBe('1 3d');
-  await page.goto('/?flat');
-  await expect.poll(() => picture(page)).toBe('1 flat');
-  await expect(heading(page, 'Pause')).toBeVisible();
-  const t = (await saved(page))!.run.t;
-  await button(page, 'Go on').click();
-  await expect.poll(async () => (await saved(page))!.run.t).toBeGreaterThan(t);
 });
 
-test('without WebGL 2 the picture is flat by itself, and the menu says why it stays so', async ({ page }) => {
+test('without WebGL 2 the title says what is missing', async ({ page }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: unknown) {
@@ -445,34 +484,7 @@ test('without WebGL 2 the picture is flat by itself, and the menu says why it st
     } as typeof real;
   });
   await page.goto('/?seed=1');
-  await campaign(page);
-  await playing(page);
-  await page.keyboard.press('Escape');
-  await button(page, 'View: flat').click();
-  await expect(page.getByRole('status')).toContainText('WebGL 2');
-  await expect(button(page, 'View: flat')).toBeVisible();
-});
-
-test('the view can be switched in the middle of a run, and is remembered', async ({ page }) => {
-  in3D();
-  await newRun(page, '3d');
-  await page.keyboard.press('Escape');
-  await expect(heading(page, 'Pause')).toBeVisible();
-  const held = JSON.stringify((await saved(page))!.run);
-  await button(page, 'View: 3D').click();
-  await expect(button(page, 'View: flat')).toBeVisible();
-  await expect.poll(() => picture(page)).toBe('1 flat');
-  await button(page, 'View: flat').click();
-  await expect.poll(() => picture(page)).toBe('1 3d');
-  await button(page, 'View: 3D').click();
-  await expect.poll(() => picture(page)).toBe('1 flat');
-  expect(JSON.stringify((await saved(page))!.run)).toBe(held);
-  await button(page, 'Go on').click();
-  await expect.poll(async () => (await saved(page))!.run.t).toBeGreaterThan((JSON.parse(held) as Run).t);
-  // Without ?3d in the address the choice counts
-  await page.goto('/');
-  await expect.poll(() => picture(page)).toBe('1 flat');
-  await expect(button(page, 'View: flat')).toBeVisible();
+  await expect(page.locator('.wrong')).toContainText('WebGL 2');
 });
 
 test('in 3D the mouse aims exactly where it points, near all four corners, also after another size', async ({ page }) => {

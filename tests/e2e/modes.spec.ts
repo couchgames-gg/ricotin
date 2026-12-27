@@ -79,7 +79,7 @@ async function fightItOut(page: Page, goOn: () => Promise<unknown>, choose: () =
 
 test('a whole battle against a bot, with choices between the rounds', async ({ page }) => {
   test.slow();
-  await page.goto('/?flat&seed=2');
+  await page.goto('/?blind&seed=2');
   await button(page, /^Battle/).click();
   await button(page, 'Start').click();
   const builds: string[] = [];
@@ -95,7 +95,7 @@ test('a whole battle against a bot, with choices between the rounds', async ({ p
 });
 
 test('a reload in the middle of a battle brings it back as it was, paused', async ({ page }) => {
-  await page.goto('/?flat&seed=3');
+  await page.goto('/?blind&seed=3');
   await button(page, /^Battle/).click();
   await button(page, 'Start').click();
   await atBattle(page, 'play');
@@ -110,7 +110,7 @@ test('a reload in the middle of a battle brings it back as it was, paused', asyn
 });
 
 test('two devices choose at the same time, each on their own card', async ({ page }) => {
-  await page.goto('/?flat&seed=4');
+  await page.goto('/?blind&seed=4');
   await button(page, /^Battle/).click();
   await plug(page);
   await tap(page, A);
@@ -136,7 +136,7 @@ test('two devices choose at the same time, each on their own card', async ({ pag
 
 test('a controller alone, from the title to the end of a battle and back', async ({ page }) => {
   test.slow();
-  await page.goto('/?flat&seed=5');
+  await page.goto('/?blind&seed=5');
   await plug(page);
   await tap(page, A);
   await expect(page.getByText('1 player')).toBeVisible();
@@ -160,7 +160,7 @@ test('a controller alone, from the title to the end of a battle and back', async
 
 test('on easy the campaign goes on after many losses', async ({ page }) => {
   test.slow();
-  await page.goto('/?flat&seed=6');
+  await page.goto('/?blind&seed=6');
   await button(page, /^Campaign/).click();
   await button(page, /Difficulty/).click({ position: { x: 20, y: 10 } });
   await button(page, 'Start').click();
