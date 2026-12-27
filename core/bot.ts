@@ -7,7 +7,7 @@ import { BODY, ROCKET, STRAIGHT, TICK, profileOf, type BotLevel, type Kind, type
 import { COLS, ROWS, stopsShell } from './map';
 import { think, trace, type Threat } from './mind';
 import { next, range } from './rng';
-import { steering, worthFiring } from './rocket-bot';
+import { flying, launching } from './rocket-bot';
 import { angleDiff, buildOf, rocketOf, sideOf, still, turnTo, type Input, type Tank, type World } from './world';
 
 /** How close to the closing edge a bot turns for the middle */
@@ -81,13 +81,10 @@ const wobble = (w: World): number => next(w) + next(w) - 1;
 export function botInput(w: World, t: Tank, level: BotLevel, steps: readonly number[], middle: readonly number[], close: number): Input {
   const p = profileOf(level), rocket = rocketOf(w, t.id);
   if (rocket) {
-    // Corrected a few times a second only, and a hand does not hold a course exactly
-    if ((t.steer -= TICK) <= 0 || t.go === null) {
-      t.steer = p.react * range(w, 0.6, 1);
-      const to = steering(w, t, rocket);
-      t.go = to === null ? null : to + wobble(w) * p.error * 4;
-    }
-    return { ...still(), aim: t.go };
+    const steered = { ...still(), ...flying(w, t, level, notice(w, t, p)) };
+    // Back at the wheel it looks for a way at once
+    if (steered.mine) t.steer = 0;
+    return steered;
   }
   t.dry = inSight(w, t) ? 0 : (t.dry ?? 0) + TICK;
   if (next(w) < p.lapse * TICK) t.dazed = w.time + 0.5;
@@ -117,9 +114,5 @@ function straightShot(w: World, t: Tank, k: Kind): boolean {
   return trace(w, t, t.horn, { ...k, gun: { ...k.gun, speed: STRAIGHT.speed, bounces: 0 } }) === 1;
 }
 
-/** A few times a second. Only the best reach for it while they have a shot. */
-function mayLaunch(w: World, t: Tank, level: BotLevel): boolean {
-  if (level === 'easy' || buildOf(t).second !== 'rocket' || t.rocketIn || w.time < 1) return false;
-  if ((level !== 'hard' && t.lock) || (Math.round(w.time / TICK) + t.seat * 7) % 20) return false;
-  return worthFiring(w, t);
-}
+/** When to send off the guided missile, see rocket-bot.ts */
+const mayLaunch = (w: World, t: Tank, level: BotLevel): boolean => launching(w, t, level);

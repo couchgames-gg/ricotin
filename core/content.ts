@@ -39,6 +39,24 @@ export interface Build {
 /** A rocket that whoever fired it steers, standing still meanwhile. size: what has to touch; blast: who and which cubes it takes along */
 export const ROCKET = { speed: 7, turn: 4.5, wait: 6, life: 3, size: 0.12, blast: 0.8 };
 /**
+ * How bots fly the guided missile, so that it can be seen where it goes. leg: seconds of one arc of the course. turning, changing: what
+ * a tight arc and a change of arc cost when a course is chosen. look: steps between two thoughts about a launch. least: seconds of
+ * flight to a foe below which it is not fired. blind: the last tiles without any correction. far: tiles a foe has to be away.
+ * nodes: how long it searches for a course. blow: distance at which it sets the rocket off while going past.
+ */
+export const ROCKET_PILOT = { leg: 0.25, turning: 0.25, changing: 0.7, look: 20, least: 0.8, blind: 2, far: 3, nodes: 260, blow: 0.9 };
+/**
+ * By level. lead: how much it aims ahead of a moving foe. every: seconds between corrections. gentle: the most a correction changes
+ * the turning rate (rad/s). turn: share of the rocket's turning rate it uses. room: distance it likes to keep from walls.
+ * will: chance to take an opportunity, at each look.
+ */
+export const PILOTS = {
+  easy: { lead: 0, every: 0.6, gentle: 1, turn: 0.55, room: 0.45, will: 0.05 },
+  normal: { lead: 0.5, every: 0.55, gentle: 1.2, turn: 0.65, room: 0.38, will: 0.13 },
+  hard: { lead: 0.85, every: 0.45, gentle: 1.4, turn: 0.7, room: 0.34, will: 0.25 },
+  person: { lead: 0.5, every: 0.55, gentle: 1.2, turn: 0.65, room: 0.38, will: 0.13 },
+} as const;
+/**
  * The rocket that flies straight on while its tank drives and shoots, faster than any shell of a player. wait: from one to the
  * next. hold: the gun is quiet this long after a launch, without that the rocket wins clearly more duels than the guided one.
  */
