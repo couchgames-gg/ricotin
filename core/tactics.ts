@@ -5,7 +5,7 @@
  */
 import { BODY, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, type Profile } from './content';
 import { COLS, ROWS, collide, fly, stopsShell, stopsTank } from './map';
-import { mirrored } from './mind';
+import { mirrored, type Threat } from './mind';
 import { next, range } from './rng';
 import { angleDiff, buildOf, flying, laid, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
@@ -15,7 +15,7 @@ export interface Tactics {
   aim: number; off: number | null; aimIn: number; sure: number; since: number;
   goal: number; planIn: number; way: number[];
   go: number | null; goIn: number; seen: number;
-  swing: number; mineIn: number; quiet: number; cornered: boolean;
+  swing: number; mineIn: number; quiet: number; cornered: boolean; /** How far off the way it first took to get out of the way */ slip?: number;
 }
 
 /** Seconds between two points of a path that is played through, and how many of them */
@@ -25,7 +25,8 @@ const EDGE = 1.6;
 /** Seconds after getting a shot in which it is still a hasty one */
 const SETTLE = 0.3;
 /** Directions looked at for a way out */
-const WAYS = 16;
+/** The eight that keys give */
+const WAYS = 8;
 const TAU = Math.PI * 2;
 /** A hand on the turret: a spring that is a little underdamped, so that it swings slightly past */
 const SPRING = 160, DAMP = 19;
@@ -35,7 +36,7 @@ const CLOSE = BODY + SHELL + 0.08;
 interface Point { x: number; y: number }
 /** Where something will be, one point every DT seconds. blast: it goes off at the last point */
 interface Path { x: number[]; y: number[]; blast: number }
-interface Danger { path: Path; owner: number; id: string; eta: number }
+interface Danger { path: Path; owner: number; id: string; eta: number; /** As it takes it to fly */ seen: Threat }
 
 /** Near enough to a normal spread, from two even ones */
 const wobble = (w: World): number => next(w) + next(w) - 1;
@@ -86,7 +87,9 @@ function notice(w: World, t: Tank, p: Profile): Danger[] {
     let known = eyes[id];
     if (!known) {
       const behind = Math.abs(angleDiff(Math.atan2(o.y - t.y, o.x - t.x), t.horn)) > 1.6;
-      const late = p.react * range(w, 1 - p.spread, 1 + p.spread) + (behind ? p.aside : 0) + (bounced ? p.bounced : 0);
+      // Later while the hands are busy: aiming, driving somewhere, or getting out of the way of another one
+      const busy = (t.tac && t.tac.quiet < 0.5 ? 1 : 0) + (Math.hypot(t.vx, t.vy) > 0.5 || (t.tac && Math.abs(t.tac.swing) > 0.5) ? 1 : 0) + (t.tac && t.tac.go !== null ? 2 : 0);
+      const late = p.react * range(w, 1 - p.spread, 1 + p.spread) + (behind ? p.aside : 0) + (bounced ? p.bounced : 0) + p.busy * busy * range(w, 0.5, 1.5);
       // Now and then it takes one to go elsewhere than it does, and stays with that guess
       const wrong = next(w) < p.miss, off = wrong ? (next(w) < 0.5 ? -1 : 1) * range(w, 0.14, 0.24) : range(w, -p.skew, p.skew);
       // Its own shot it has aimed and knows about
@@ -95,7 +98,8 @@ function notice(w: World, t: Tank, p: Profile): Danger[] {
     if (w.time < known[0] || spares(w, t, o.owner)) return;
     // The longer it is watched, the better it is judged
     const a = angle + known[1] * (known[2] ? 1 : Math.max(0, 1 - (w.time - known[0]) / 0.4));
-    out.push({ path: pathOf(w, o.x, o.y, Math.cos(a) * speed, Math.sin(a) * speed, bounces, blast), owner: o.owner, id, eta: 0 });
+    const seen = { x: o.x, y: o.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, owner: o.owner };
+    out.push({ path: pathOf(w, seen.x, seen.y, seen.vx, seen.vy, bounces, blast), owner: o.owner, id, eta: 0, seen });
   };
   for (const s of w.shells) {
     const of = w.tanks.find((o) => o.id === s.owner);
@@ -106,6 +110,9 @@ function notice(w: World, t: Tank, p: Profile): Danger[] {
   for (const id in eyes) if (!there.has(id)) delete eyes[id];
   return out;
 }
+
+/** What it has noticed in the air, for whoever steers the missile */
+export const noticed = (w: World, t: Tank, p: Profile): Threat[] => notice(w, t, p).map((d) => d.seen);
 
 /** Where this tank gets to in the next second if it heads that way, turning its hull like the world does */
 function drivePath(w: World, t: Tank, to: number | null): { x: number[]; y: number[] } {
@@ -469,7 +476,9 @@ function lays(w: World, t: Tank, s: Scene, go: number | null): boolean {
   const gx = Math.cos(go), gy = Math.sin(go), clear = b.mineRadius + 0.6;
   // Only when it is on its way somewhere out of the blast
   if (dist(t, centre(t.tac!.goal)) < clear) return false;
-  if (s.friends.some((o) => dist(o, t) < clear) || w.mines.some((o) => dist(o, t) < clear)) return false;
+  if (s.friends.some((o) => dist(o, t) < clear) || w.mines.some((o) => dist(o, t) < clear + 1)) return false;
+  // Two of the own side on the table are enough, or a team buries it
+  if (w.mines.filter((o) => sideOf(w.tanks.find((q) => q.id === o.owner) ?? t) === sideOf(t)).length >= 2) return false;
   // A shell that passes here later would set it off
   if (w.shells.some((q) => meets(pathOf(w, q.x, q.y, q.vx, q.vy, q.left, 0), Array<number>(STEPS + 1).fill(t.x), Array<number>(STEPS + 1).fill(t.y), 0.45) >= 0)) return false;
   for (let d = 0.5; d < 1.7; d += 0.4) if (stopsTank(w.grid, t.x + gx * d, t.y + gy * d)) return false;
@@ -569,7 +578,9 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
     if (news || (m.goIn -= TICK) <= 0) {
       m.goIn = p.steer;
       const way = steerClear(w, t, p, want, dangers, close);
-      m.go = way.go === want ? null : way.go;
+      // The first move is not quite the right one, and is put right over the next ones
+      m.slip = news ? wobble(w) * p.clumsy * 2 : (m.slip ?? 0) / 2;
+      m.go = way.go === want ? null : way.go === null ? null : way.go + m.slip;
       m.cornered = way.hit;
       // Stays put if that is the safe thing
       if (way.go === null && want !== null) m.go = STAY;

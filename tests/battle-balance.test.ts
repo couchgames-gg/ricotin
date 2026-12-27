@@ -64,11 +64,11 @@ test.each([['1 v 1', 2, 1], ['2 v 2', 2, 2], ['three teams', 3, 1], ['four teams
   expect(t.seconds / t.rounds).toBeLessThan(90);
 }, 600_000);
 
-// Against the bot of old (old-bot.ts) as a yardstick, PERSON being its stand-in for somebody of average skill. The new levels
-// are tuned to about 34, 80 and 90 of 100 against PERSON, and normal and hard to about 62 and 80 against the old hard.
+// Against the bot of old (old-bot.ts) as a yardstick, PERSON being its stand-in for somebody of average skill. Dodging is held
+// to what people can do, which puts easy at about 25 of 100 against PERSON, and normal and hard at about 58 and 74 against the old hard.
 test.each([
-  ['easy', 'person', 0.26, 0.43], ['normal', 'person', 0.72, 0.88], ['hard', 'person', 0.85, 0.97],
-  ['easy', 'old-normal', 0.2, 0.5], ['normal', 'old-hard', 0.55, 0.72], ['hard', 'old-hard', 0.75, 0.9],
+  ['easy', 'person', 0.19, 0.34], ['normal', 'person', 0.72, 0.88], ['hard', 'person', 0.85, 0.97],
+  ['easy', 'old-normal', 0.2, 0.5], ['normal', 'old-hard', 0.55, 0.72], ['hard', 'old-hard', 0.68, 0.82],
 ] as const)('%s against %s', (level, other, least, most) => {
   const t = duel(level, other, Math.max(ROUNDS, 600), 7);
   if (TABLE) console.log(`${level} against ${other}: ${percent(t.won[0]!, t.won[0]! + t.won[1]!)}`);

@@ -3,7 +3,7 @@ import { BODY, ROCKET, STRAIGHT, TICK, type Kind, type Profile } from '../core/c
 import { COLS, ROWS, stopsShell } from '../core/map';
 import { think, trace, type Threat } from '../core/mind';
 import { next, range } from '../core/rng';
-import { steering, worthFiring } from '../core/rocket-bot';
+import { flying, launching } from '../core/rocket-bot';
 import { angleDiff, buildOf, rocketOf, sideOf, still, turnTo, type Input, type Tank, type World } from '../core/world';
 
 type OldTank = Tank & { dry?: number; since?: number; dazed?: number };
@@ -14,6 +14,8 @@ export const OLD = {
   person: { react: 0.3, spread: 0.3, track: 2, miss: 0.12, aside: 0.2, bounced: 0.15, skew: 0.1, hand: 6, error: 0.06, moving: 0.6, hurry: 0.8, every: 0.25, lead: 0.45, bank: 1.5, sweep: 0, rest: 0.4, steer: 0.2, lapse: 0.08, range: 6, push: 0.8, mineEvery: 10, wary: 1 },
 } satisfies Record<string, Partial<Profile> & { lapse: number }>;
 export type OldLevel = keyof typeof OLD;
+/** The yardstick flies the missile like the level of the same name does today */
+const levelOf = (level: OldLevel) => level;
 
 /** How close to the closing edge a bot turns for the middle */
 const EDGE = 1.6;
@@ -86,13 +88,9 @@ const wobble = (w: World): number => next(w) + next(w) - 1;
 export function oldInput(w: World, it: Tank, level: OldLevel, steps: readonly number[], middle: readonly number[], close: number): Input {
   const t = it as OldTank, p = OLD[level] as unknown as Profile, rocket = rocketOf(w, t.id);
   if (rocket) {
-    // Corrected a few times a second only, and a hand does not hold a course exactly
-    if ((t.steer -= TICK) <= 0 || t.go === null) {
-      t.steer = p.react * range(w, 0.6, 1);
-      const to = steering(w, t, rocket);
-      t.go = to === null ? null : to + wobble(w) * p.error * 4;
-    }
-    return { ...still(), aim: t.go };
+    const steered = { ...still(), ...flying(w, t, levelOf(level), notice(w, t, p)) };
+    if (steered.mine) t.steer = 0;
+    return steered;
   }
   t.dry = inSight(w, t) ? 0 : (t.dry ?? 0) + TICK;
   if (next(w) < p.lapse! * TICK) t.dazed = w.time + 0.5;
@@ -110,7 +108,7 @@ export function oldInput(w: World, it: Tank, level: OldLevel, steps: readonly nu
     t.horn += wobble(w) * p.error * 2 * worse;
   }
   if (Math.min(t.x, COLS - t.x, t.y, ROWS - t.y) < close + EDGE) [out.mx, out.my] = inwards(t, middle);
-  if (loose || mayLaunch(w, t, level)) out.mine = true;
+  if (loose || launching(w, t, levelOf(level))) out.mine = true;
   return out;
 }
 
@@ -120,11 +118,4 @@ function straightShot(w: World, t: OldTank, k: Kind): boolean {
   // Its own blast would reach it
   if (w.tanks.some((o) => o.alive && sideOf(o) !== sideOf(t) && Math.hypot(o.x - t.x, o.y - t.y) < STRAIGHT.blast + 1)) return false;
   return trace(w, t, t.horn, { ...k, gun: { ...k.gun, speed: STRAIGHT.speed, bounces: 0 } }) === 1;
-}
-
-/** A few times a second. Only the best reach for it while they have a shot. */
-function mayLaunch(w: World, t: OldTank, level: OldLevel): boolean {
-  if (level === 'easy' || buildOf(t).second !== 'rocket' || t.rocketIn || w.time < 1) return false;
-  if ((level !== 'hard' && t.lock) || (Math.round(w.time / TICK) + t.seat * 7) % 20) return false;
-  return worthFiring(w, t);
 }
