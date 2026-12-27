@@ -8,7 +8,7 @@ import { TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { connect, type Lobby } from '../sdk/connect';
 import { hooks } from './dom';
-import { kitOf } from '../core/frame';
+import { kitOf, loadedOf, minesLeft } from '../core/frame';
 import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
 import { drawHud } from './hud';
@@ -28,6 +28,7 @@ import { store } from './store';
 import { t } from './texts';
 import { keepSounding } from './sounding';
 import { sweep } from './visit';
+import type { Readiness } from './touch';
 
 const canvas = document.getElementById('desk') as HTMLCanvasElement, way = document.getElementById('way') as HTMLButtonElement;
 hooks.press = () => sound.unlock();
@@ -124,7 +125,13 @@ function readDevices(): void {
 function drawThumbs(): void {
   const seat = S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered;
   const flying = S.frame.rockets?.some((r) => r[4] === seat);
-  thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, Math.max(0, seat)).second ?? 'mine');
+  const own = Math.max(0, seat);
+  thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, own).second ?? 'mine', flying ? { state: '' } : readiness(own));
+}
+function readiness(seat: number): Readiness {
+  const loaded = loadedOf(S.frame, seat), tank = S.frame.tanks.find((t) => t[1] === -1 - seat);
+  if (loaded !== null) return loaded >= 1 ? { state: 'ready' } : { state: 'wait', loaded };
+  return { state: tank && !minesLeft(tank) ? 'empty' : '' };
 }
 
 // ---- time
