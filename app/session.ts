@@ -65,10 +65,10 @@ export const present = (): Device[] => S.seats.filter((d): d is Device => !!d);
 export const inGame = (): boolean => S.screen === 'play' || S.screen === 'pause';
 export const inMenu = (): boolean => S.screen !== 'play' || isOver(S.game) || coreOf(S.game).phase === 'pick';
 export const awake = (): ReadonlySet<string> => here;
-/** Whose device leads through the menus: that of the first seat, in a visit that of the host */
+/** Whose device leads through the menus: that of the first seat, in a visit that of the host if they can press something */
 export function leader(): Device | null {
   const v = S.visit;
-  return v ? v.device(v.lobby.group.host) : S.seats[0] ?? null;
+  return v ? v.device(v.leader()) : S.seats[0] ?? null;
 }
 
 export function keep(): void {

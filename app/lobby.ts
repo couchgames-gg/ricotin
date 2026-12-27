@@ -2,7 +2,7 @@
 import type { Lobby } from '../sdk/connect';
 import type { Person, Seat } from '../sdk/contract';
 import { PhonePad, type Aimed, type ButtonLabels, type Desk, type Device, type Intent, type Pad } from './input';
-import { MOST } from './visit';
+import { MOST, able } from './visit';
 
 const nothing = (): Intent => ({ mx: 0, my: 0, aim: null, fire: false, mine: false, start: false, ok: false, back: false, step: 0, dir: null });
 const busy = (i: Intent): boolean => !!(i.mx || i.my || i.aim !== null || i.fire || i.mine || i.start || i.ok || i.back || i.dir);
@@ -52,7 +52,14 @@ export class Visit {
   get revision(): number { return this.lobby.group.revision; }
   person(id: string): Person | undefined { return this.people.find((p) => p.id === id); }
   name(id: string): string { return this.names.get(id) ?? ''; }
-  here(): Set<string> { return new Set(this.people.filter((p) => p.here).map((p) => p.id)); }
+  /** Those who can be waited for */
+  here(): Set<string> { return new Set(this.people.filter(able).map((p) => p.id)); }
+  /** Who leads through the menus: the host, or somebody else as long as the host cannot press anything yet */
+  leader(): string {
+    const { host } = this.lobby.group;
+    if (!this.person(host)?.choosing) return host;
+    return this.people.find(able)?.id ?? host;
+  }
 
   private phone(person: string): PhonePad {
     const phone = this.phones.get(person) ?? new PhonePad(person);
@@ -61,6 +68,11 @@ export class Visit {
   }
 
   pressed(person: string, buttons: readonly number[], axes: readonly number[]): void { this.phone(person).set(buttons, axes); }
+
+  /** Somebody here plays with their phone, or with the keyboard */
+  has(what: 'phone' | 'keyboard'): boolean {
+    return this.lobby.seats.some((s) => (what === 'phone' ? s.input === 'controller' && typeof s.pad !== 'number' : s.input === what));
+  }
 
   private own(seat: Seat): Device | null {
     if (seat.input === 'keyboard') return this.desk;

@@ -5,6 +5,8 @@ import { MOST, newMatch, regroup, remember, resultOf, sweep } from '../app/visit
 import { problemsOfResult } from '../sdk/contract';
 
 const people = (...ids: string[]) => ids.map((id) => ({ id: id.replace('!', ''), here: !id.endsWith('!') }));
+/** Still choosing their figure on their phone */
+const choosing = (id: string) => ({ id, here: true, choosing: true as const });
 const tank = (r: Run, seat: number) => r.world.tanks.find((t) => t.seat === seat);
 const playing = (players: number): Run => {
   const r = createRun(1, players);
@@ -62,6 +64,22 @@ describe('the group changes during a run', () => {
     regroup(r, ['a'], people('a!'), new Set(['a']));
     expect(r.lives).toBe(lives);
     expect(tank(r, 0)!.alive).toBe(true);
+  });
+});
+
+describe('somebody who is still choosing their figure', () => {
+  it('has their seat, but their tank holds up nobody', () => {
+    const r = playing(1), owners = ['a'];
+    expect(regroup(r, owners, [...people('a'), choosing('b')], new Set(['a'])).joined).toEqual(['b']);
+    expect(owners).toEqual(['a', 'b']);
+  });
+  it('costs no life when the last one who can press something leaves', () => {
+    const r = playing(2), owners = ['a', 'b'];
+    r.lives = 1;
+    regroup(r, owners, [choosing('b')], new Set(['a']));
+    stepRun(r);
+    expect(r.phase).toBe('down');
+    expect(r.lives).toBe(1);
   });
 });
 

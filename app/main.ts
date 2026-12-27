@@ -24,6 +24,7 @@ import {
 import { setupKey, setupScreen } from './setup';
 import { store } from './store';
 import { t } from './texts';
+import { keepSounding } from './sounding';
 import { sweep } from './visit';
 
 const canvas = document.getElementById('desk') as HTMLCanvasElement, way = document.getElementById('way') as HTMLButtonElement;
@@ -187,8 +188,12 @@ function boot(lobby: Lobby | null): void {
   booted = true;
   // Another table: nothing of the game that was shown meanwhile is left on it
   if (framed) stage?.push({ ...S.frame, mission: -1, events: [] }, performance.now());
-  if (lobby) enterVisit(lobby);
-  else enterAlone();
+  if (lobby) {
+    enterVisit(lobby);
+    // The corner at the top right belongs to the lobby, see style.css
+    document.body.classList.add('visit');
+    keepSounding(() => sound.unlock(), () => !document.hidden);
+  } else enterAlone();
   last = performance.now();
   requestAnimationFrame(loop);
   if (!framed) void picture(S, canvas);
@@ -199,9 +204,10 @@ function boot(lobby: Lobby | null): void {
   announce(() => S.visit?.lobby.ready());
 }
 const framed = window.parent !== window;
+// Says hello to a lobby right away, before the picture is made. Outside of a frame the answer is there at once.
+const lobbied = connect();
 if (framed) {
   requestAnimationFrame(wait);
   void picture(S, canvas);
 }
-// Outside of a frame the answer is there at once
-void connect().then(boot);
+void lobbied.then(boot);

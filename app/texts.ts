@@ -24,6 +24,7 @@ const en = {
   wins: (n: number) => `${n} wins`, winsLabel: 'Up to', map: 'Map', friendly: 'Friendly fire', on: 'On', off: 'Off',
   maps: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts'],
   problem: { teams: 'Two to four teams are needed.', seats: 'Two tanks are needed. Add a bot.', large: 'A team can have 7 tanks at most.' },
+  setupPhone: 'On the phone: the left stick chooses and changes, Menu begins.',
   setupHow: (ok: string) => `Left and right change. ${ok} on a controller joins, Start begins.`,
   choose: 'Choose an improvement', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, nothing: 'Nothing this time',
   upgrades: {
@@ -40,6 +41,7 @@ const en = {
   mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts'], best: (n: number) => `Best: mission ${n}`,
   how: 'Drive with WASD, aim with the mouse or the arrow keys. Shoot: left click, Space or J. Second weapon (mine or rocket): right click, Alt, V or K.',
   howFull: 'Fullscreen: F.',
+  howPhone: 'Phone: drive with the left stick, aim with the right one. Fire shoots, Extra is the mine or the rocket.',
   howPad: (l: Labels) => `Controller: drive with the left stick, aim with the right one. Shoot: ${l.fire}. Second weapon: ${l.mine}. Pause: ${l.start}. Back: ${l.back}.`,
   full: (on: boolean): string => (on ? 'Leave fullscreen' : 'Fullscreen'), noFullscreen: 'The browser only allows this with a click or a key: press F. F11 works, too.',
   careful: 'Shells bounce once. Your own can hit you.',
@@ -75,6 +77,7 @@ const de: typeof en = {
   wins: (n) => `${n} Siege`, winsLabel: 'Bis', map: 'Karte', friendly: 'Eigenbeschuss', on: 'An', off: 'Aus',
   maps: ['Kreuzung', 'Vier Höfe', 'Hecken', 'Mühlteich', 'Markt', 'Brückenkopf', 'Obstgarten', 'Speichen', 'Gassen', 'Zitadelle', 'Sandbänke', 'Wälle'],
   problem: { teams: 'Es braucht zwei bis vier Teams.', seats: 'Es braucht zwei Panzer. Nimm einen Bot dazu.', large: 'Ein Team hat höchstens 7 Panzer.' },
+  setupPhone: 'Am Handy: Der linke Stick wählt und ändert, Menü startet.',
   setupHow: (ok) => `Links und rechts ändern. ${ok} am Controller: dazukommen, Start: los.`,
   choose: 'Wähle eine Verbesserung', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, nothing: 'Diesmal nichts',
   upgrades: {
@@ -91,6 +94,7 @@ const de: typeof en = {
   mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts'], best: (n) => `Rekord: Mission ${n}`,
   how: 'Fahren mit WASD, zielen mit der Maus oder den Pfeiltasten. Schießen: Linksklick, Leertaste oder J. Zweite Waffe (Mine oder Rakete): Rechtsklick, Alt, V oder K.',
   howFull: 'Vollbild: F.',
+  howPhone: 'Handy: Fahren mit dem linken Stick, zielen mit dem rechten. Feuer schießt, Extra ist die Mine oder die Rakete.',
   howPad: (l) => `Controller: fahren mit dem linken Stick, zielen mit dem rechten. Schießen: ${l.fire}. Zweite Waffe: ${l.mine}. Pause: ${l.start}. Zurück: ${l.back}.`,
   full: (on) => (on ? 'Vollbild verlassen' : 'Vollbild'), noFullscreen: 'Das erlaubt der Browser nur mit einem Klick oder einer Taste: F drücken. F11 geht auch.',
   careful: 'Geschosse prallen einmal ab. Auch deine eigenen treffen dich.',

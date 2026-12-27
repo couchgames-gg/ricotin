@@ -23,21 +23,10 @@ The pretended lobby works only with a game on localhost: a published page listen
 - **Caching:** `index.html`, `couchgame.json` and `icon.svg` with `Cache-Control: no-cache`. The files in `assets/` carry a hash in their name and may be kept for a year (`immutable`). Keep the old ones for a while after publishing: an open page loads parts of itself later.
 - **The list of the lobby** keeps its own copy of the description and the icon, so a change in them counts once that list is updated.
 
-## What the lobby still lacks
+## Where the lobby stands
 
-As of Couchgames `main` at 21ef978 (2026-12-27), step 5 of [R0gner/couchgames#26](https://github.com/R0gner/couchgames/issues/26) is not done, so no lobby can open this page yet:
+Read in the sources of Couchgames `main` at ddc04a4 (2026-12-27): the lobby shows games at other addresses in a frame and makes controllers of phones. Its list of those (`lobby/others/`) has no entry for Ricotin yet. `couchgame.json` says what the buttons of a phone are called (`pad`).
 
-- showing a game in a frame, with the curtain and "Try again" when `hello`, `ready` or `pong` does not come;
-- turning a phone into a controller and sending its `pad` messages;
-- a list with entries for games at other addresses, with the checked copy of description and icon;
-- a Content Security Policy that allows the frame (`frame-src`);
-- keeping `revision` over a restart;
-- the trial on real devices ([#25](https://github.com/R0gner/couchgames/issues/25)): sleep, reload and controllers in a frame.
+Played by a program in that lobby, started on one computer (2026-12-27): two phones as controllers, a mission, firing, a mine, and loading the page again in the middle.
 
-## Questions for Max about the contract
-
-1. **Controllers:** is `seats[].pad` sure to be the same index inside the frame as in the lobby? Browsers show a controller to a page only after a button was pressed there.
-2. **Phones that fall silent:** does the lobby send a last `pad` message with everything released when a phone sleeps or disconnects, or when something of the lobby covers the game? `here: false` only comes after some seconds, and until then a held stick goes on.
-3. **Keyboard:** keys only reach a frame that has the focus. Does the lobby give it the focus when the curtain goes up and after its own menu closes?
-4. **A visit is over:** the game is not told, so Ricotin keeps the runs of the last three visits and drops older ones. A new visit starts from zero. Should a long run be able to go on another evening?
-5. **Results of a run:** Ricotin is played together until the lives are gone. It counts every try at a desk as one round, worth 100 if cleared, and names winners only after the last mission. Is that what the lobby wants to remember?
+Not tried yet: real phones and controllers, sound after sleep, and the published address.

@@ -22,5 +22,11 @@
       ]
     }
   },
-  "minutes": 15
+  "minutes": 15,
+  "pad": {
+    "rows": [
+      [{ "button": 6, "name": { "en": "Extra", "de": "Extra" } }, { "button": 7, "name": { "en": "Fire", "de": "Feuer" } }]
+    ],
+    "look": true
+  }
 }

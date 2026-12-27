@@ -72,3 +72,23 @@ describe('who plays with what', () => {
     expect(made.name('a')).toBe('A');
   });
 });
+
+describe('somebody who is still choosing their figure', () => {
+  const seats = [{ person: 'a', input: 'controller', pad: null }, { person: 'b', input: 'keyboard' }] as const;
+  it('is not waited for, until a new group says they are done', () => {
+    const { made, lobby } = visit(['a', 'b'], [...seats]);
+    lobby.group.people[0]!.choosing = true;
+    expect(made.here()).toEqual(new Set(['b']));
+    delete lobby.group.people[0]!.choosing;
+    made.update();
+    expect(made.here()).toEqual(new Set(['a', 'b']));
+  });
+  it('does not lead the menus meanwhile, even as the host', () => {
+    const { made, lobby } = visit(['a', 'b'], [...seats]);
+    expect(made.leader()).toBe('a');
+    lobby.group.people[0]!.choosing = true;
+    expect(made.leader()).toBe('b');
+    lobby.group.people[1]!.choosing = true;
+    expect(made.leader()).toBe('a');
+  });
+});

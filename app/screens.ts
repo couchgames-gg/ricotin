@@ -26,6 +26,13 @@ const resumeText = (mode: Mode, s: State): string => (mode === 'campaign' ? t.re
 export const titleKey = (s: State, labels: Device['labels']): string =>
   JSON.stringify([s.seats.length, s.old.campaign?.run?.mission, s.old.battle?.battle?.round, store.get('best'), isFull(), s.visit?.revision, Object.values(labels)]);
 
+/** How it is steered: in a visit only with what somebody there really has */
+function hints(v: State['visit'], labels: Device['labels']): string[] {
+  if (!v) return [`${t.how} ${t.howFull}`, t.howPad(labels)];
+  const real = v.lobby.seats.some((s) => typeof s.pad === 'number');
+  return [...(v.has('keyboard') ? [t.how] : []), ...(real ? [t.howPad(labels)] : []), ...(v.has('phone') ? [t.howPhone] : [])];
+}
+
 export function titleScreen(s: State, act: Actions, labels: Device['labels']): HTMLElement[] {
   const best = store.get<number>('best') ?? 0, seal = sealFor(best), v = s.visit;
   const who = v ? h('div', 'who', ...v.people.map((person) => marked('span', person.color, h('em', '', person.name))))
@@ -38,7 +45,7 @@ export function titleScreen(s: State, act: Actions, labels: Device['labels']): H
     ...(go.length ? [h('div', 'row', ...go)] : []),
     h('div', 'row', mode('campaign', t.campaign, t.campaignLine), mode('battle', t.battle, t.battleLine)),
     ...(v ? wayOut(s, act) : [full(act)]),
-    p('dim', v ? t.how : `${t.how} ${t.howFull}`), p('dim', t.howPad(labels)), p('dim', t.careful),
+    ...hints(v, labels).map((line) => p('dim', line)), p('dim', t.careful),
     ...(best ? [p('dim', [t.best(best), ...(seal ? [t.seal[seal]] : [])].join(', '))] : []),
   ];
 }
