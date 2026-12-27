@@ -9,8 +9,10 @@ import { demo } from '../core/demo';
 import { connect, type Lobby } from '../sdk/connect';
 import { hooks } from './dom';
 import { kitOf, loadedOf, minesLeft } from '../core/frame';
+import { blind } from '../scene/blind';
 import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
+import { drawFps } from './fps';
 import { drawHud } from './hud';
 import { layer, say, show } from './layer';
 import { busy } from './lobby';
@@ -182,12 +184,13 @@ function loop(now: number): void {
   document.body.classList.toggle('steer', S.steering);
   SCREENS[S.screen]();
   drawCursors();
-  if (S.screen === 'setup') turntable(layer, now, S.flat);
+  if (S.screen === 'setup' && !blind) turntable(layer, now);
   drawHud(S);
   drawWay();
   drawThumbs();
   if (!covered) sound.music(S.screen === 'play' ? S.frame : null);
   stage?.draw(now);
+  drawFps(S.fps, now);
 }
 
 listenToKeys();

@@ -83,7 +83,7 @@ for (const locale of LANGUAGES) for (const [width, height] of SIZES) {
     test.use({ locale, viewport: { width, height }, hasTouch: true, isMobile: true });
 
     test('title, campaign, card, pause and the end', async ({ page }) => {
-      await page.goto('/?flat&seed=1');
+      await page.goto('/?blind&seed=1');
       await expect(id(page, 'campaign')).toBeVisible();
       await usable(page, '1-title');
       await expect(page.locator('#layer .by-touch')).toBeVisible();
@@ -117,7 +117,7 @@ for (const locale of LANGUAGES) for (const [width, height] of SIZES) {
     });
 
     test('battle: teams, map, choosing between rounds and the end', async ({ page }) => {
-      await page.goto('/?flat&seed=2');
+      await page.goto('/?blind&seed=2');
       await id(page, 'battle').tap();
       await usable(page, '2-setup-battle');
       await id(page, 'map').tap();
