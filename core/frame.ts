@@ -10,6 +10,7 @@ import { buildOf, flying, laid, rocketOf, sideOf, type Event, type Input, type T
 export type TankFrame = [id: number, /** Index into KIND_IDS, or -1 - seat for a player */ who: number, x: number, y: number, hull: number, horn: number, /** 1 hidden */ flags: number, /** Players only: shells left in the magazine */ shots?: number, /** Players only: mines left to lay; with a rocket 1 if it is ready, else 0 */ mines?: number];
 /** left: seconds of flight. The mouse aims from here while the seat steers. */
 export type RocketFrame = [id: number, x: number, y: number, angle: number, seat: number, left: number];
+/** dart 1: a rocket that flies straight, of an enemy or of a player */
 export type ShellFrame = [id: number, x: number, y: number, angle: number, dart: number];
 export type MineFrame = [id: number, x: number, y: number, /** 1: about to go off */ flash: number];
 export interface Frame {
@@ -51,7 +52,7 @@ export interface Frame {
 /** By seat. A seat with left 0 has nothing (more) to choose; taken is what it has chosen this time. time: seconds until the rest is given out */
 export interface PickFrame { offers: UpgradeId[][]; left: number[]; taken: UpgradeId[][]; time: number }
 /** mines: 1 with a rocket */
-export interface Kit { shots: number; mines: number; blast: number; second?: 'mine' | 'rocket' }
+export interface Kit { shots: number; mines: number; blast: number; second?: Build['second'] }
 /**
  * A battle uses the phases of the campaign: card (the new map), ready, play, clear (the round has a winner),
  * down (nobody has won it), won (the match is over). mission is the round, last the wins needed, lives 0,

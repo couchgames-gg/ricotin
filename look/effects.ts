@@ -201,6 +201,10 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   const rockets = many(solid.rocket(), baked, ROCKETS, 'rockets');
   rockets.renderOrder = 4;
   rockets.receiveShadow = false;
+  const darts = many(solid.straight(), baked, SHELLS, 'darts');
+  darts.renderOrder = 4;
+  darts.receiveShadow = false;
+  darts.visible = false;
   const shells = many(solid.shell(), baked, SHELLS, 'shells'), mines = many(solid.mine(), steel, MINES, 'mines');
   shells.renderOrder = 4;
   shells.receiveShadow = false;
@@ -213,9 +217,9 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   const heaps = [chips, clods, wheels, links, hatches, turrets];
   const casting = [turrets.mesh, wheels.mesh, links.mesh];
   if (table) casting.push(clods.mesh);
-  group.add(marks.mesh, mines, ...heaps.map((h) => h.mesh), bits.mesh, shells, rockets);
-  let steering: readonly number[] = [], crew: Frame['crew'];
-  /** A rocket in the air: the way it has come, two numbers each, for its wire */
+  group.add(marks.mesh, mines, ...heaps.map((h) => h.mesh), bits.mesh, shells, darts, rockets);
+  let crew: Frame['crew'];
+  /** A guided rocket in the air: the way it has come, two numbers each, for its wire */
   const wires = new Map<number, number[]>();
 
   // Colours in the linear space the shaders want, each made once
@@ -428,7 +432,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     f.x = x; f.z = z; f.age = 0; f.life = life; f.next = 0.1;
   }
 
-  function fired(id: number, x: number, z: number, quick: boolean): void {
+  function fired(id: number, x: number, z: number): void {
     const t = places.get(id);
     let mx = x, mz = z, a = t?.horn ?? 0;
     if (t) {
@@ -436,7 +440,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       mx = t.x + Math.cos(t.hull) * size.turretAt + Math.cos(a) * size.muzzle;
       mz = t.z + Math.sin(t.hull) * size.turretAt + Math.sin(a) * size.muzzle;
     }
-    const big = quick ? 1.3 : 1, c = Math.cos(a), q = Math.sin(a);
+    const big = 1, c = Math.cos(a), q = Math.sin(a);
     flash(mx + c * 0.1, FLY, mz + q * 0.1, 0.26 * big, 0.09);
     glow(mx, mz, 0.8 * big, 0.12, '#ffb060', 0.4);
     // Cotton wool to the front and to both sides of the muzzle
@@ -505,8 +509,9 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   }
 
   const show: Record<EventName, (x: number, z: number, id: number, size?: number) => void> = {
-    shot: (x, z, id) => fired(id, x, z, false),
-    dart: (x, z, id) => (steering.includes(id) ? launch(id, x, z) : fired(id, x, z, true)),
+    shot: (x, z, id) => fired(id, x, z),
+    dart: (x, z, id) => launch(id, x, z),
+    rocket: (x, z, id) => launch(id, x, z),
     bounce: (x, z) => strike(x, z, true),
     puff: (x, z, id) => {
       // Two shells that meet do so in the air
@@ -521,7 +526,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       stained(x, z, 0.55, 0.55, Math.random() * 6.283, SCORCH, '#f2f4fa', 0.45, 0.01);
     },
     boom: (x, z, id, size) => {
-      // Only a charge that is not a mine's says how far it reaches: the rocket
+      // Only a charge that is not a mine's says how far it reaches: a rocket
       if (size !== undefined) { around.shake(0.15); smallBlast(x, z, size); return; }
       // A player's mine can reach further than the usual one
       const reach = id >= 100 ? loads?.[id - 100]?.blast ?? MINE.blast : MINE.blast;
@@ -617,31 +622,50 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
 
   function shellUp(m: Moment): void {
     const list = m.frame.shells, before = m.prev.shells;
-    let n = 0;
+    let n = 0, quick = 0;
     trail += m.dt * (around.low() ? 20 : 40);
     const smoke = trail >= 1;
     trail %= 1;
-    for (let i = 0; i < list.length && n < SHELLS; i++) {
-      const s = list[i]!, [id, , , angle, quick] = s;
+    for (let i = 0; i < list.length && n + quick < SHELLS; i++) {
+      const s = list[i]!, [id, , , angle, dart] = s;
       let old = s;
       for (let j = 0; j < before.length; j++) if (before[j]![0] === id) { old = before[j]!; break; }
       const x = old[1] + (s[1] - old[1]) * m.k, z = old[2] + (s[2] - old[2]) * m.k, c = Math.cos(angle), q = Math.sin(angle);
-      o.position.set(x, FLY, z); o.rotation.set(0, -angle, 0); o.scale.setScalar(1);
+      o.position.set(x, FLY, z); o.rotation.set(0, -angle, 0); o.scale.setScalar(dart ? 1.15 : 1);
       o.updateMatrix();
+      if (dart) {
+        darts.setMatrixAt(quick++, o.matrix);
+        streakUp(m, id, x, z, angle, smoke);
+        continue;
+      }
       shells.setMatrixAt(n++, o.matrix);
       now(x + 0.08, 0.014, z + 0.07, 0.24, 0.11, angle, SOFT, shade, 0.5, 0, FLAT);
-      // The tracer at the back. The quick ones burn brightly and leave a long line.
-      const long = quick ? 0.55 : 0.2, back = 0.18 + long;
-      now(x - c * back, FLY - 0.006, z - q * back, long, quick ? 0.085 : 0.055, angle, STREAK, quick ? warn : ember, quick ? 1 : 0.85, quick ? 0.25 : 0.15, FLAT);
-      const glowing = quick ? 0.2 + 0.03 * Math.sin(m.time * 60 + id) : 0.1;
-      now(x - c * 0.24, FLY, z - q * 0.24, glowing, glowing, 0, SOFT, quick ? hot : ember, quick ? 0.95 : 0.75, 0.55, FACING);
+      // The tracer at the back
+      now(x - c * 0.38, FLY - 0.006, z - q * 0.38, 0.2, 0.055, angle, STREAK, ember, 0.85, 0.15, FLAT);
+      now(x - c * 0.24, FLY, z - q * 0.24, 0.1, 0.1, 0, SOFT, ember, 0.75, 0.55, FACING);
       if (!smoke) continue;
-      const far = quick ? 0.75 : 0.34;
-      const p = bit(x - c * far, FLY, z - q * far, 0.045, quick ? 0.55 : 0.38, style.trail, PUFF);
+      const p = bit(x - c * 0.34, FLY, z - q * 0.34, 0.045, 0.38, style.trail, PUFF);
       p.grow = 0.16; p.a = 0.5; p.rise = 0.08; p.angle = Math.random() * 6.283;
     }
     shells.count = n;
     shells.instanceMatrix.needsUpdate = true;
+    darts.count = quick;
+    darts.visible = quick > 0;
+    darts.instanceMatrix.needsUpdate = true;
+  }
+
+  /** What a straight rocket drags behind it: a long flame and a thick trail of smoke that stays for a while */
+  function streakUp(m: Moment, id: number, x: number, z: number, angle: number, smoke: boolean): void {
+    const c = Math.cos(angle), q = Math.sin(angle), flicker = 0.05 * Math.sin(m.time * 53 + id) * Math.sin(m.time * 31);
+    now(x + 0.09, 0.012, z + 0.08, 0.32, 0.12, angle, SOFT, shade, 0.55, 0, FLAT);
+    now(x - c * 0.58, FLY - 0.006, z - q * 0.58, 0.3 + flicker, 0.11, angle, STREAK, warn, 1, 0.25, FLAT);
+    now(x - c * 0.46, FLY, z - q * 0.46, 0.16 + flicker, 0.065, angle, STREAK, pale, 1, 0.4, FLAT);
+    now(x - c * 0.36, FLY, z - q * 0.36, 0.22 + flicker, 0.22 + flicker, m.time * 29, FLASH, hot, 1, 0.6, FACING);
+    if (!smoke) return;
+    for (const back of around.low() ? [0.7] : [0.65, 0.82]) {
+      const p = bit(x - c * back, FLY, z - q * back, 0.075, 0.9, any(style.smoke), PUFF);
+      p.grow = 0.17; p.a = 0.75; p.rise = 0.07; p.angle = Math.random() * 6.283;
+    }
   }
 
   let puffed = 0;
@@ -734,7 +758,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     oldest = used = stain = print = fire = cross = bounced = 0;
     for (const b of bounces) b.age = 1;
     flights.clear();
-    marks.count = 0; bits.count = 0; shells.count = 0; mines.count = 0; rockets.count = 0;
+    marks.count = 0; bits.count = 0; shells.count = 0; darts.count = 0; mines.count = 0; rockets.count = 0;
     wires.clear();
     trails.clear(); who.clear(); places.clear();
     for (const h of heaps) h.clear();
@@ -745,7 +769,6 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     push(frame: Frame, clean: boolean): void {
       if (clean) clear();
       loads = frame.kit;
-      steering = frame.steering ?? [];
       crew = frame.crew;
       if (frame.grid !== gridText) { gridText = frame.grid; tiles = Array.from(gridText, Number); }
       // Who is who and where stays known: a destroyed tank is not in its own frame any more
@@ -777,7 +800,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       for (const mesh of casting) mesh.castShadow = !around.low();
     },
     dispose(): void {
-      for (const mesh of [rockets, shells, mines, ...heaps.map((h) => h.mesh)]) { mesh.geometry.dispose(); mesh.dispose(); }
+      for (const mesh of [rockets, darts, shells, mines, ...heaps.map((h) => h.mesh)]) { mesh.geometry.dispose(); mesh.dispose(); }
       for (const material of [baked, plastic, rubble, steel]) material.dispose();
       marks.dispose(); bits.dispose(); pixel.dispose();
       group.clear();

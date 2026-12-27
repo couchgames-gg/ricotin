@@ -118,8 +118,9 @@ export class Sound {
 
   private readonly effects: Record<EventName, () => void> = {
     shot: () => { this.burst(0.06, 0.5, 'bandpass', 2100, 600, 0, this.mixer.sfx, 0.001, 0.8); this.tone('sine', 190, 70, 0.08, 0.35, 0, this.mixer.sfx, 0.001); },
-    // The fast shell: the same, with more weight behind it
-    dart: () => { this.burst(0.16, 0.36, 'lowpass', 4200, 250, 0, this.mixer.sfx, 0.001); this.tone('sine', 120, 42, 0.22, 0.34, 0, this.mixer.sfx, 0.002); this.burst(0.02, 0.22, 'highpass', 3000, 3000); },
+    // Every rocket, guided or not, of an enemy or of a player
+    dart: () => this.launch(),
+    rocket: () => this.launch(),
     bounce: () => this.knock(0.3),
     puff: () => { this.burst(0.09, 0.2, 'lowpass', 1300, 250); this.knock(0.1, 0.7); },
     mine: () => { this.knock(0.25, 0.55); this.tone('square', 900, 900, 0.02, 0.04, 0.08); },
@@ -206,10 +207,9 @@ export class Sound {
     const now = this.ctx!.currentTime;
     this.rockets(f);
     this.choices(f);
-    for (const [name, , , id, size] of f.events) {
-      // A rocket that starts and one that goes off sound like neither a gun nor a mine
+    for (const [name, , , , size] of f.events) {
+      // A rocket that goes off sounds like neither a gun nor a mine
       let key: string = name, sound = this.effects[name];
-      if (name === 'dart' && f.steering?.includes(id)) { key = 'launch'; sound = () => this.launch(); }
       if (name === 'boom' && size !== undefined) { key = 'pop'; sound = () => this.pop(); }
       if (now - (this.last[key] ?? -1) < 0.035) continue;
       this.last[key] = now;

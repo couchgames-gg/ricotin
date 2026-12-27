@@ -1,5 +1,5 @@
 /**
- * Around the tank of a player: shells left as a ring, mines left or the rocket below it, the armour as a plate before the hull,
+ * Around the tank of a player: shells left as a ring, mines left or the sign of the rocket below it, the armour as a plate before the hull,
  * and with several players the number of the seat above it. Those of bots are thinner and fainter, so that people find theirs.
  */
 import { BufferAttribute, type BufferGeometry, CircleGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, Vector3 } from 'three';
@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOUR_FRONT } from '../core/content';
 import { kitOf, MAGAZINE_FADE, minesLeft, shotsLeft, type Frame } from '../core/frame';
 import type { Pose } from '../scene/parts';
-import { placeAngle } from './plain';
+import { placeAngle, UPRIGHT } from './plain';
 
 /** How far the ring is from the middle of the tank, beyond its gun */
 export const MID = 0.75;
@@ -61,6 +61,18 @@ function buildSign(used: boolean): BufferGeometry {
     return tint(new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y, 0), shade);
   };
   return join([outline(1.22, 0, 0), outline(1, 1, 0.0005), ...(used ? [outline(0.62, 0, 0.001)] : [])]);
+}
+
+/** The straight rocket, see UPRIGHT: ready in the colour of the player, otherwise hollow */
+function buildUpright(used: boolean): BufferGeometry {
+  const outline = (grow: number, shade: number, y: number): BufferGeometry => {
+    const shape = new Shape();
+    // A shape lies with its y away from the camera once it is turned flat
+    UPRIGHT.forEach(([x, z], i) => (i ? shape.lineTo(x * grow, -z * grow) : shape.moveTo(x * grow, -z * grow)));
+    shape.closePath();
+    return tint(new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y, 0), shade);
+  };
+  return join([outline(1.22, 0, 0), outline(1, 1, 0.0005), ...(used ? [outline(0.58, 0, 0.001)] : [])]);
 }
 
 /** A plate that covers the front of the hull as far as the armour holds, or one half of it. Looks along +x. */
@@ -162,7 +174,8 @@ export function createMarks(group: Group) {
     start(): void { for (const mesh of made.values()) mesh.count = 0; },
     add(v: Marked, p: Pose, color: Color, frame: Frame, dt: number): void {
       const seat = -1 - p.who, load = kitOf(frame, seat), bot = !!frame.crew?.[seat]?.bot;
-      const material = bot ? faint : full, q = bot ? '-quiet' : '', rocket = load.second === 'rocket';
+      const material = bot ? faint : full, q = bot ? '-quiet' : '', second = load.second ?? 'mine', rocket = second !== 'mine';
+      const sign = { mine: buildMine, rocket: buildSign, straight: buildUpright }[second];
       let shots = load.shots, left = load.mines;
       for (const t of frame.tanks) if (t[0] === p.id) { shots = shotsLeft(t); left = minesLeft(t); }
       changed(v, 0, v.shots, shots, dt);
@@ -183,8 +196,8 @@ export function createMarks(group: Group) {
         spot.makeScale(s, 1, s).setPosition(p.x + (i - (places - 1) / 2) * CAP_APART, 0.016, p.z + CAP_Z);
         shade.copy(color);
         if (!ready) shade.multiplyScalar(SPENT);
-        const name = 'mines' + (rocket ? '-rocket' : '') + (ready ? '' : '-used') + q;
-        put(many(name, () => (rocket ? buildSign(!ready) : buildMine(!ready)), SEATS * MOST_MINES, material), shade.lerp(WHITE, now));
+        const name = 'mines' + (rocket ? '-' + second : '') + (ready ? '' : '-used') + q;
+        put(many(name, () => sign(!ready), SEATS * MOST_MINES, material), shade.lerp(WHITE, now));
       }
       armour(v, p, !!frame.armoured?.includes(p.id), bot, dt);
       if (frame.steering?.includes(p.id)) {

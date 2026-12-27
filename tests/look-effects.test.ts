@@ -11,7 +11,7 @@ import { PENCIL, RING, STREAK, STRIDE, WAX } from '../look/effects-sprites';
 import { LOOKS as ALL } from '../look/kit';
 import type { Around, Moment } from '../scene/parts';
 
-const NAMES: Record<EventName, true> = { shot: true, dart: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true };
+const NAMES: Record<EventName, true> = { shot: true, dart: true, rocket: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true };
 const HEAPS = ['chips', 'clods', 'wheels', 'links', 'hatches', 'turrets'], MESHES = ['shells', 'mines', ...HEAPS];
 
 const LOOKS = ALL.filter((l) => l !== 'diorama');
@@ -45,9 +45,9 @@ test('both looks handle every event, the explosions shake, at most 15 draw calls
     expect(sprites('bits').count).toBeGreaterThan(50);
     expect(mesh('turrets').count).toBe(1);
     expect(mesh('wheels').count).toBeGreaterThan(0);
-    // One call for every mesh, one more for each that throws a shadow
+    // One call for every mesh that is shown, one more for each that throws a shadow. Rockets add theirs only while one flies
     let calls = 0;
-    part.group.traverse((o) => { if (o instanceof Mesh) calls += o.castShadow ? 2 : 1; });
+    part.group.traverse((o) => { if (o instanceof Mesh && o.visible) calls += o.castShadow ? 2 : 1; });
     expect(calls).toBeLessThanOrEqual(15);
     part.dispose();
   }
@@ -186,10 +186,10 @@ test('one instance for every shell and mine, where it is', () => {
   part.push(prev, true);
   part.push(next, false);
   part.update(moment(next, prev, TICK, 0.5));
-  expect(mesh('shells').count).toBe(3);
+  expect([mesh('shells').count, mesh('darts').count]).toEqual([2, 1]);
   expect(mesh('mines').count).toBe(2);
-  expect([place(mesh('shells'), 0).x, place(mesh('shells'), 0).z]).toEqual([8.5, 8]);
-  expect([place(mesh('shells'), 1).x, place(mesh('shells'), 1).z]).toEqual([2.5, 3]);
+  expect([place(mesh('darts'), 0).x, place(mesh('darts'), 0).z]).toEqual([8.5, 8]);
+  expect([place(mesh('shells'), 0).x, place(mesh('shells'), 0).z]).toEqual([2.5, 3]);
   // Lying on the mat, not sunk into it
   expect([place(mesh('mines'), 1).x, place(mesh('mines'), 1).z]).toEqual([12, 2]);
   expect(place(mesh('mines'), 1).y).toBeCloseTo(0);

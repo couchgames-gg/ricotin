@@ -31,13 +31,18 @@ export const AT_ONCE = 1000;
 export interface Build {
   speed: number; turn: number; /** How fast the turret follows the aim, AT_ONCE and more: with it */ turret: number; shellSpeed: number; bounces: number; magazine: number; cooldown: number;
   mines: number; mineRadius: number; armour: boolean;
-  /** What the second button does */
-  second: 'mine' | 'rocket';
+  /** What the second button does: mines, a rocket that is steered, or one that flies straight */
+  second: 'mine' | 'rocket' | 'straight';
   /** How fast a steered rocket comes around, and the wait after one has gone */
   rocketTurn: number; rocketWait: number;
 }
 /** A rocket that whoever fired it steers, standing still meanwhile. size: what has to touch; blast: who and which cubes it takes along */
 export const ROCKET = { speed: 7, turn: 4.5, wait: 6, life: 3, size: 0.12, blast: 0.8 };
+/**
+ * The rocket that flies straight on while its tank drives and shoots, faster than any shell of a player. wait: from one to the
+ * next. hold: the gun is quiet this long after a launch, without that the rocket wins clearly more duels than the guided one.
+ */
+export const STRAIGHT = { speed: 9, wait: 6, size: 0.12, blast: 0.8, hold: 0.8 };
 /** Armour holds against one hit a round, and only from within this angle of the front of the hull */
 export const ARMOUR_FRONT = 0.8;
 export const BUILD: Build = {
@@ -101,10 +106,13 @@ export const UPGRADES = {
   blast: { taste: 0.6, up: (b: Build) => mined(b, step(b, 'mineRadius', 0.35, 2.8)) },
   rocket: { taste: 1.3, up: (b: Build): Build | null => (b.second === 'rocket' ? null : { ...b, second: 'rocket' }) },
   homing: { taste: 1, up: (b: Build): Build | null => (b.second !== 'rocket' || b.rocketWait <= 3 ? null : { ...b, rocketTurn: b.rocketTurn + 1, rocketWait: b.rocketWait - 2 }) },
+  straight: { taste: 1.2, up: (b: Build): Build | null => (b.second === 'straight' ? null : { ...b, second: 'straight' }) },
   armour: { taste: 1.5, up: (b: Build): Build | null => (b.armour ? null : { ...b, armour: true }) },
 } satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
 export type UpgradeId = keyof typeof UPGRADES;
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
+/** Those that put a rocket in the place of what the second button did before */
+export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight'];
 
 /**
  * Who chooses how much after a round of a battle. win, lose: choices for each seat of the team that has or has not won it;

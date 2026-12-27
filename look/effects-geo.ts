@@ -66,6 +66,30 @@ export function shell(): BufferGeometry {
 }
 
 /**
+ * A rocket that flies straight, along +x: an olive tube with a red nose, a pale band and four fins at the tail. It stands on
+ * no wire and has no wings, so that it is not taken for the guided one, and it is slimmer and longer than a shell.
+ */
+export function straight(): BufferGeometry {
+  const fin = (turned: number, grow: number): BufferGeometry => {
+    const g = new BoxGeometry(0.1 + grow, 0.014 + grow, 0.09 + grow), p = g.getAttribute('position') as BufferAttribute;
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - Math.abs(p.getZ(i)) * 0.4);
+    return g.translate(-0.2, 0, 0.08).rotateX(turned);
+  };
+  const fins = (grow: number): BufferGeometry[] => [0, 1, 2, 3].map((i) => fin((i * Math.PI) / 2, grow));
+  const dark = '#14100c';
+  return join([
+    { g: along(-0.27, 0.18, 0.072, 0.072), color: dark, inside: true },
+    { g: along(0.18, 0.34, 0.072, 0.02), color: dark, inside: true },
+    ...fins(0.022).map((g) => ({ g, color: dark, inside: true })),
+    { g: along(-0.25, 0.17, 0.056, 0.056), color: '#6b7342' },
+    { g: along(0.07, 0.12, 0.059, 0.059), color: '#efe6c8' },
+    { g: along(0.17, 0.32, 0.056, 0.008), color: '#d2261a' },
+    ...fins(0).map((g) => ({ g, color: '#4c5238' })),
+    { g: along(-0.29, -0.25, 0.044, 0.05), color: '#2b2d24' },
+  ], true);
+}
+
+/**
  * A small wire guided anti-tank rocket in the manner of the X-7, along +x: a short body, two swept wings, a tail fin and the
  * nozzle. White parts take the colour of the player, with the same dark rim as a shell.
  */
