@@ -1,0 +1,81 @@
+import { expect, test } from 'vitest';
+import { BUILD, ENDLESS, PICK, RUN, TICK, pickAfter, type Difficulty } from '../core/content';
+import { takeFrame } from '../core/frame';
+import { createRun, isOver, stepRun, type Run, type RunOptions } from '../core/run';
+import { pick } from '../core/upgrades';
+
+const until = (r: Run, done: () => boolean, seconds = 60): void => {
+  for (let i = 0; i < seconds / TICK && !done(); i++) { stepRun(r); r.events = []; }
+  expect(done()).toBe(true);
+};
+const run = (players = 2, options: RunOptions = {}, first = 1): Run => createRun(4, players, 100, first, undefined, options);
+const playing = (r: Run): Run => { until(r, () => r.phase === 'play'); return r; };
+const lose = (r: Run, ...seats: number[]): void => {
+  for (const t of r.world.tanks) if (seats.includes(t.seat)) { t.alive = false; r.world.kills.push([-1, t.id]); }
+  stepRun(r);
+};
+const win = (r: Run): void => { for (const t of r.world.tanks) if (t.seat < 0) t.alive = false; stepRun(r); };
+
+test.each([['easy', ENDLESS], ['medium', RUN.lives], ['hardcore', 1]] as [Difficulty, number][])('%s says %i lives', (difficulty, lives) => {
+  expect(takeFrame(run(1, { difficulty })).lives).toBe(lives);
+});
+test('easy never ends', () => {
+  const r = run(1, { difficulty: 'easy' });
+  for (let i = 0; i < 8; i++) { playing(r); lose(r, 0); }
+  playing(r);
+  expect([r.lives, r.lost]).toEqual([RUN.lives, 8]);
+});
+test('hardcore: who is destroyed is out, and the run ends with the last one', () => {
+  const r = playing(run(2, { difficulty: 'hardcore' }));
+  lose(r, 0);
+  win(r);
+  playing(r);
+  expect(r.world.tanks.filter((t) => t.seat >= 0).map((t) => t.seat)).toEqual([1]);
+  expect(takeFrame(r).out).toEqual([0]);
+  lose(r, 1);
+  until(r, () => isOver(r));
+  expect(r.phase).toBe('over');
+});
+test('a run saved before the difficulties is a medium one', () => {
+  const r = playing(run(1));
+  expect(r.difficulty).toBeUndefined();
+  const saved = JSON.parse(JSON.stringify(r)) as Run;
+  lose(saved, 0);
+  expect([saved.lives, takeFrame(saved).difficulty]).toEqual([RUN.lives - 1, 'medium']);
+});
+
+test('everybody picks one of three after some missions, and keeps it', () => {
+  const r = playing(run(2, {}, 2));
+  expect(pickAfter(2)).toBe(true);
+  win(r);
+  until(r, () => r.phase === 'pick');
+  const f = takeFrame(r);
+  expect(f.pick!.offers.map((o) => o.length)).toEqual([PICK.offers, PICK.offers]);
+  expect(f.pick!.left).toEqual([1, 1]);
+  expect(pick(r, 0, 5)).toBe(false);
+  expect(pick(r, 0, 1)).toBe(true);
+  expect(pick(r, 0, 0)).toBe(false);
+  const mine = r.builds![0]!;
+  expect(mine).not.toEqual(BUILD);
+  const first = r.pick!.offers[1]![0]!;
+  until(r, () => r.phase !== 'pick', PICK.time + 1);
+  expect(r.builds![1]).toBeDefined();
+  expect(first).toBeDefined();
+  playing(r);
+  expect(r.mission).toBe(3);
+  expect(r.world.tanks.find((t) => t.seat === 0)!.build).toEqual(mine);
+});
+test('the time to choose is an option, and there can be no choices at all', () => {
+  const quick = playing(run(1, { pickTime: 0 }, 2));
+  win(quick);
+  until(quick, () => quick.mission === 3, 5);
+  expect(quick.builds![0]).toBeDefined();
+  const none = playing(run(1, { upgrades: false }, 2));
+  win(none);
+  until(none, () => none.mission === 3, 5);
+  expect(none.builds).toBeUndefined();
+});
+test('enemies of easy see a shell later', () => {
+  expect(playing(run(1, { difficulty: 'easy' })).world.slow).toBeGreaterThan(0);
+  expect(playing(run(1)).world.slow).toBeUndefined();
+});

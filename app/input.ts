@@ -57,7 +57,7 @@ const mouse = {
   aims: false,
   /** A key or the mouse since Desk.takeUsed() was asked */
   used: false,
-  /** A beetle of the keyboard is on the desk: only then does moving the mouse mean aiming */
+  /** A tank of the keyboard is on the table: only then does moving the mouse mean aiming */
   playing: false,
   /** In the window */
   pointer: null as Aimed | null,
@@ -126,7 +126,7 @@ export class Desk implements Device {
     if (mouse.aims) {
       if (!from || !mouse.pointer) return null;
       const { x, y } = mouse.pointer, at = this.toDesk(x, y), dx = at.x - from.x, dy = at.y - from.y;
-      // Right on top of the beetle there is no direction, keep the last one
+      // Right on top of the tank there is no direction, keep the last one
       const near = Math.abs(this.toDesk(x + 6, y).x - at.x);
       if (Math.hypot(dx, dy) > near) { this.ax = dx; this.ay = dy; }
     } else this.aimKeys(now, walks('aimRight') - walks('aimLeft'), walks('aimDown') - walks('aimUp'));

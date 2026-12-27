@@ -13,7 +13,7 @@ const playing = (players: number): Run => {
 };
 
 describe('the group changes during a run', () => {
-  it('gives a newcomer a beetle with the next placement', () => {
+  it('gives a newcomer a tank with the next placement', () => {
     const r = playing(1), owners = ['a'];
     const change = regroup(r, owners, people('a', 'b'), new Set(['a']));
     expect(change.joined).toEqual(['b']);
@@ -33,7 +33,7 @@ describe('the group changes during a run', () => {
     regroup(r, owners, people('a', 'b', 'c', 'd', 'e'), new Set(owners));
     expect(r.seats).toHaveLength(MOST);
   });
-  it('takes the beetle of somebody who has left off the desk and goes on', () => {
+  it('takes the tank of somebody who has left off the table and goes on', () => {
     const r = playing(2), owners = ['a', 'b'], lives = r.lives;
     expect(regroup(r, owners, people('a'), new Set(owners)).left).toEqual(['b']);
     expect(owners).toEqual(['a', '']);
@@ -46,7 +46,7 @@ describe('the group changes during a run', () => {
     expect(regroup(r, owners, people('b', 'a'), new Set(owners))).toEqual({ joined: [], left: [] });
     expect(owners).toEqual(['a', 'b']);
   });
-  it.each([['leaves', people('b')], ['falls asleep', people('a!', 'b')]])('costs no life when the last one with a beetle %s', (_, now) => {
+  it.each([['leaves', people('b')], ['falls asleep', people('a!', 'b')]])('costs no life when the last one with a tank %s', (_, now) => {
     const r = playing(2), owners = ['a', 'b'];
     r.lives = 1;
     tank(r, 1)!.alive = false;
@@ -65,7 +65,7 @@ describe('the group changes during a run', () => {
   });
 });
 
-describe('the beetle of somebody who is away', () => {
+describe('the tank of somebody who is away', () => {
   const away = (seat: number) => seat === 0;
   it('waits while others play', () => {
     const r = playing(2);
@@ -80,7 +80,7 @@ describe('the beetle of somebody who is away', () => {
     expect(r.phase).toBe('down');
     expect(r.lives).toBe(lives - 1);
   });
-  it('costs no life where nobody who is there had a beetle', () => {
+  it('costs no life where nobody who is there had a tank', () => {
     const r = playing(1), lives = r.lives;
     r.seats.push({ ...r.seats[0]! });
     sweep(r, (seat) => seat === 1);

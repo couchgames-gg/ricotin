@@ -1,5 +1,5 @@
 /**
- * What the parts of the 3D picture have in common. The desk lies in the x/z plane, one tile is 1: x is the column, z the row, y is up.
+ * What the parts of the 3D picture have in common. The table lies in the x/z plane, one tile is 1: x is the column, z the row, y is up.
  * An angle a of the rules points to (cos a, sin a) in x/z, so a model that looks along +x gets rotation.y = -a.
  */
 import type { Object3D } from 'three';
@@ -7,18 +7,19 @@ import type { Frame } from '../core/frame';
 
 /** How far the camera leans away from looking straight down, and its angle of view, both in degrees */
 export const TILT = 30, VIEW = 24;
-/** Border of the desk around the tiles, and how high books and sugar stand. Low enough to see a beetle behind them. */
+/** Border around the tiles, and how high blocks and stacks stand. Low enough to see a tank behind them. */
 export const EDGE = 0.55, HEIGHT = 0.55;
 
-/** One beetle right now, between two frames */
+/** Pixels at the edges of the picture that belong to something else */
+export interface Room { left: number; right: number; top: number; bottom: number }
+
+/** One tank right now, between two frames */
 export interface Pose {
   id: number;
   /** Index into KIND_IDS, or -1 - seat for a player */
   who: number;
   x: number; z: number; hull: number; horn: number;
-  /** Tiles it has walked so far, moves the legs */
-  walked: number;
-  /** A moth that nobody sees: no model and no shadow, but its tracks are there */
+  /** One that nobody sees: no model and no shadow, but its way is drawn */
   hidden: boolean;
 }
 /** One picture. k: how far it is from prev to frame, 0 to 1. dt: seconds since the last picture, 0 while the game is paused. */

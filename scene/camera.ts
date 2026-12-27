@@ -1,12 +1,11 @@
 /**
- * The fixed camera over the desk, without any DOM. It leans TILT degrees from straight down and looks from the front, so large rows are nearer.
+ * The fixed camera over the table, without any DOM. It leans TILT degrees from straight down and looks from the front, so large rows are nearer.
  * Its angle of view is VIEW over the whole height of the picture; the distance and the point it looks through (an off-centre projection)
- * are chosen so that the desk fills the free rectangle that the room at the edges leaves.
+ * are chosen so that the table fills the free rectangle that the room at the edges leaves.
  */
 import type { PerspectiveCamera } from 'three';
-import type { Room } from '../core/draw';
 import { COLS, ROWS } from '../core/map';
-import { EDGE, HEIGHT, TILT, VIEW } from './parts';
+import { EDGE, HEIGHT, TILT, VIEW, type Room } from './parts';
 
 /** The height at which shells fly: aiming goes to this plane */
 export const AIM_Y = 0.25;
@@ -16,7 +15,7 @@ const LEAN = (TILT * Math.PI) / 180, SIN = Math.sin(LEAN), COS = Math.cos(LEAN);
 export interface View { width: number; height: number; focal: number; cx: number; cy: number; distance: number; eye: { x: number; y: number; z: number } }
 
 type Point = readonly [x: number, y: number, z: number];
-/** What has to be seen: the border of the desk, and the tops of what stands on its tiles */
+/** What has to be seen: the border of the table, and the tops of what stands on its tiles */
 export const CORNERS: readonly Point[] = [
   ...[-EDGE, COLS + EDGE].flatMap((x): Point[] => [[x, 0, -EDGE], [x, 0, ROWS + EDGE]]),
   ...[0, COLS].flatMap((x): Point[] => [[x, HEIGHT, 0], [x, HEIGHT, ROWS]]),
@@ -49,7 +48,7 @@ export function fitView(width: number, height: number, room: Room): View {
   };
 }
 
-/** Where a point of the desk is in the picture */
+/** Where a point of the table is in the picture */
 export function project(view: View, x: number, y: number, z: number): { x: number; y: number } {
   const [u, v] = seen(view.eye, x, y, z);
   return { x: view.cx + view.focal * u, y: view.cy - view.focal * v };
