@@ -3,7 +3,6 @@ name: Test
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,8 +10,8 @@ permissions:
 
 # A run that has begun goes on to its end, otherwise many quick pushes would never get one there. Of those that wait only the newest stays.
 concurrency:
-  group: test-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: test-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   unit:
