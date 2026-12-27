@@ -32,6 +32,27 @@ const mouseAt = (type: string, x: number, y: number, button = 0, more: object = 
 const desk = () => new input.Desk((x, y) => ({ x, y }));
 const me = { x: 0, y: 0 };
 
+describe('Touch', () => {
+  it('the mouse events that a browser sends after a touch are no shot and no use of the mouse', () => {
+    const d = desk();
+    fire('pointerdown', { pointerType: 'touch' });
+    clock += 100;
+    fire('pointerup', { pointerType: 'touch' });
+    clock += 300;
+    mouseAt('mousemove', 300, 200); mouseAt('mousedown', 300, 200); fire('mouseup', { button: 0 });
+    expect(d.read(me)).toMatchObject({ fire: false, firing: false });
+    expect(d.takeUsed()).toBe(false);
+  });
+  it('a real mouse counts again a moment later', () => {
+    const d = desk();
+    fire('pointerdown', { pointerType: 'touch' });
+    clock += 1500;
+    fire('pointerdown', { pointerType: 'mouse' });
+    mouseAt('mousedown', 5, 5);
+    expect(d.read(me).fire).toBe(true);
+  });
+});
+
 describe('Keyboard', () => {
   it('walks with WASD, and nothing aiming means aiming where it walks', () => {
     const d = desk();

@@ -41,15 +41,27 @@ function column(s: State, seat: number, cursor: number, act: Actions): HTMLEleme
   return box;
 }
 
+const clockText = (s: State): string => t.waits(Math.ceil(s.frame.pick!.time));
+/**
+ * The clock alone is written anew every second. A screen that is built again would take the button away from under a
+ * finger that is just tapping it.
+ */
+export function tickClock(s: State): void {
+  const clock = document.querySelector('#layer .clock');
+  if (!clock || !s.frame.pick) return;
+  const now = clockText(s);
+  if (clock.textContent !== now) clock.textContent = now;
+}
+
 export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => number): HTMLElement[] {
   const seats = choosers(s), b = s.frame.battle;
   const standing = b && h('div', 'standing', ...b.teams.map((x) => h('span', b.taker === x.team ? 'took' : '', flag(x.team), ` ${t.teams[x.team]} `, h('b', '', String(x.wins)))));
   return [
     ...(b ? [h('p', 'line', b.taker ? t.roundTo(t.teams[b.taker]) : t.draw), standing!] : []),
     h('h2', '', t.choose),
-    h('div', 'clock', t.waits(Math.ceil(s.frame.pick!.time))),
+    h('div', 'clock', clockText(s)),
     h('div', seats.length > 4 ? 'cards many' : 'cards', ...seats.map((i) => column(s, i, cursorOf(i), act))),
   ];
 }
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
-  JSON.stringify([s.frame.pick!.left, s.frame.pick!.offers, Math.ceil(s.frame.pick!.time), choosers(s).map(cursorOf), s.visit?.revision]);
+  JSON.stringify([s.frame.pick!.left, s.frame.pick!.offers, choosers(s).map(cursorOf), s.visit?.revision]);
