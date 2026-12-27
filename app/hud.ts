@@ -13,8 +13,9 @@ const hud = document.getElementById('hud')!;
 function second(s: State, seat: number): string {
   const tank = s.frame.tanks.find((x) => x[1] === -1 - seat);
   if (!tank) return '';
-  if (kitOf(s.frame, seat).second === 'rocket') return tank[8] ? t.rocketReady : t.rocketWaits;
-  return t.minesLeft(tank[8] ?? 0);
+  const left = tank[8] ?? 0;
+  const says = { mine: () => t.minesLeft(left), rocket: () => (left ? t.guidedReady : t.guidedWaits), straight: () => (left ? t.rocketReady : t.rocketWaits) };
+  return says[kitOf(s.frame, seat).second ?? 'mine']();
 }
 
 interface Chip { color: string; name: string; kills: number; extra: string }

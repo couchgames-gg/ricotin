@@ -8,7 +8,7 @@ import { colorOf, type Actions, type State } from './state';
 import { TANK_NAMES, t } from './texts';
 
 const shown = (v: Value): string => {
-  if ('second' in v) return v.second === 'mine' ? t.mines : t.rocket;
+  if ('second' in v) return { mine: t.mines, rocket: t.guided, straight: t.rocket }[v.second];
   if ('armour' in v) return v.armour ? t.front : t.no;
   return v.unit ? `${v.number} ${v.unit}` : String(v.number);
 };

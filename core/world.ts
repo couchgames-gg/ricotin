@@ -1,10 +1,10 @@
 /** One desk while it is fought over. Plain JSON, no DOM, no clock, no Math.random(). What happens is told in events, sound and drawing react to them. */
 import { think } from './mind';
-import { ARMOUR_FRONT, AT_ONCE, BODY, BUILD, MINE, MUZZLE, ROCKET, SHELL, TICK, kindOf, type Build, type KindId } from './content';
+import { ARMOUR_FRONT, AT_ONCE, BODY, BUILD, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type KindId } from './content';
 import { places, type Level } from './levels';
 import { EMPTY, SUGAR, COLS, ROWS, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
 
-/** mine: the second button, a mine or a rocket after the build. While a rocket flies, aim (else mx, my) steers it. */
+/** mine: the second button, a mine or a rocket after the build. While a guided one flies, aim (else mx, my) steers it. */
 export interface Input { mx: number; my: number; /** null: the horn stays as it is */ aim: number | null; fire: boolean; mine: boolean }
 export const still = (): Input => ({ mx: 0, my: 0, aim: null, fire: false, mine: false });
 
@@ -32,10 +32,10 @@ export interface Tank {
 }
 /** t: seconds of flight left */
 export interface Rocket { id: number; owner: number; x: number; y: number; angle: number; t: number }
-export interface Shell extends Flying { id: number; owner: number; left: number; dart: boolean; /** World time it was fired */ born?: number }
+export interface Shell extends Flying { id: number; owner: number; left: number; dart: boolean; /** World time it was fired */ born?: number; /** The straight rocket of a player: does not bounce and goes off on what it touches */ rocket?: boolean }
 export interface Mine { id: number; owner: number; x: number; y: number; t: number; age: number; /** Whose shell has set it off: the kill is theirs */ by?: number; /** Radius of its blast, MINE.blast if missing */ reach?: number }
 export interface Blast { x: number; y: number; t: number; owner: number; reach?: number }
-export type EventName = 'shot' | 'dart' | 'bounce' | 'puff' | 'boom' | 'crumble' | 'dead' | 'mine' | 'go' | 'clear' | 'down' | 'life';
+export type EventName = 'shot' | 'dart' | 'bounce' | 'puff' | 'boom' | 'crumble' | 'dead' | 'mine' | 'rocket' | 'go' | 'clear' | 'down' | 'life';
 /** id: the beetle it is about, -1 for none */
 export type Event = [name: EventName, x: number, y: number, id: number, /** boom only: radius of a blast that is not a mine's */ size?: number];
 
@@ -116,7 +116,7 @@ export function muzzle(g: Grid, t: Tank, a: number): { x: number; y: number } | 
 }
 
 /** Shells and mines of one beetle that are on the desk: only so many of them at once */
-export const flying = (w: World, owner: number): number => w.shells.filter((s) => s.owner === owner).length;
+export const flying = (w: World, owner: number): number => w.shells.filter((s) => s.owner === owner && !s.rocket).length;
 export const laid = (w: World, owner: number): number => w.mines.filter((m) => m.owner === owner).length;
 
 function act(w: World, t: Tank, i: Input): void {
@@ -165,6 +165,18 @@ function launch(w: World, t: Tank): void {
   w.events.push(['dart', at.x, at.y, t.id]);
 }
 
+/** The straight rocket is a fast shell to everybody who looks at it. Its wait starts at once. */
+function loose(w: World, t: Tank): void {
+  if ((t.rocketIn ?? 0) > 0) return;
+  const at = muzzle(w.grid, t, t.horn);
+  if (!at) return;
+  w.shells.push({ id: w.nextId++, owner: t.id, ...at, vx: Math.cos(t.horn) * STRAIGHT.speed, vy: Math.sin(t.horn) * STRAIGHT.speed, left: 0, dart: true, born: w.time, rocket: true });
+  t.rocketIn = STRAIGHT.wait;
+  t.cool = Math.max(t.cool, STRAIGHT.hold);
+  t.shown = 0.5;
+  w.events.push(['rocket', at.x, at.y, t.id]);
+}
+
 /** The rocket is gone, and the wait for the next one starts */
 function drop(w: World, r: Rocket): void {
   w.rockets = w.rockets!.filter((o) => o !== r);
@@ -202,9 +214,33 @@ function stepRockets(w: World): void {
   }
 }
 
+function burst(w: World, s: Shell): void {
+  w.blasts.push({ x: s.x, y: s.y, t: MINE.lasts, owner: s.owner, reach: STRAIGHT.blast });
+  w.events.push(['boom', s.x, s.y, s.owner, STRAIGHT.blast]);
+}
+
+/** One step of a straight rocket, in pieces so short that it cannot jump over anything. true: it has gone off. */
+function streak(w: World, s: Shell): boolean {
+  const speed = Math.hypot(s.vx, s.vy), pieces = Math.ceil((speed * TICK) / SHELL), go = (speed * TICK) / pieces;
+  const dx = s.vx / speed, dy = s.vy / speed;
+  for (let i = 0; i < pieces; i++) {
+    if (stopsShell(w.grid, s.x + dx * (go + STRAIGHT.size), s.y + dy * (go + STRAIGHT.size))) { burst(w, s); return true; }
+    s.x += dx * go; s.y += dy * go;
+    const hit = w.tanks.find((t) => t.alive && Math.hypot(t.x - s.x, t.y - s.y) < BODY + STRAIGHT.size && !spares(w, t, s.owner));
+    if (hit) { strike(w, hit, s.owner, s); burst(w, s); return true; }
+    const mine = w.mines.find((m) => Math.hypot(m.x - s.x, m.y - s.y) < 0.32);
+    if (mine) { mine.t = 0; mine.by = s.owner; burst(w, s); return true; }
+  }
+  return false;
+}
+
 function stepShells(w: World): void {
   const gone = new Set<Shell>();
   for (const s of w.shells) {
+    if (s.rocket) {
+      if (streak(w, s)) gone.add(s);
+      continue;
+    }
     if (fly(w.grid, s, TICK, SHELL)) {
       if (--s.left < 0) { gone.add(s); w.events.push(['puff', s.x, s.y, s.owner]); continue; }
       w.events.push(['bounce', s.x, s.y, s.owner]);
@@ -217,6 +253,8 @@ function stepShells(w: World): void {
   // Two that meet cancel each other out
   w.shells.forEach((a, i) => w.shells.slice(i + 1).forEach((b) => {
     if (gone.has(a) || gone.has(b) || Math.hypot(a.x - b.x, a.y - b.y) > SHELL * 2.6) return;
+    // Its own shells and its own rocket pass each other: the rocket overtakes what was fired just before it
+    if (a.owner === b.owner && (a.rocket || b.rocket)) return;
     gone.add(a).add(b);
     w.events.push(['puff', (a.x + b.x) / 2, (a.y + b.y) / 2, -1]);
   }));
@@ -256,7 +294,7 @@ function command(w: World, t: Tank, i: Input): void {
   act(w, t, i);
 }
 
-/** A tank with a rocket: either it steers the one in the air and does nothing else, or it is a tank like any other */
+/** A tank with a rocket: while it steers a guided one it does nothing else, otherwise it is a tank like any other */
 function rocketeer(w: World, t: Tank, i: Input, b: Build): void {
   const pressed = i.mine && !t.second, flying = rocketOf(w, t.id);
   t.second = i.mine;
@@ -269,7 +307,9 @@ function rocketeer(w: World, t: Tank, i: Input, b: Build): void {
   }
   if (t.rocketIn) t.rocketIn = Math.max(0, t.rocketIn - TICK);
   command(w, t, i);
-  if (pressed) launch(w, t);
+  if (!pressed) return;
+  if (b.second === 'straight') { loose(w, t); return; }
+  launch(w, t);
 }
 
 /** inputs: by seat */
@@ -286,7 +326,7 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
     if (t.guard) t.guard = Math.max(0, t.guard - TICK);
     if (!t.kind) {
       const i = inputs[t.seat] ?? still();
-      if (t.build?.second === 'rocket') { rocketeer(w, t, i, t.build); continue; }
+      if (t.build && t.build.second !== 'mine') { rocketeer(w, t, i, t.build); continue; }
       command(w, t, i);
       continue;
     }
