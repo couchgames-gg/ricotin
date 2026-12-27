@@ -92,8 +92,10 @@ function from(seat: number) {
   return worldOf(S.game).tanks.find((x) => x.seat === seat && x.alive) ?? null;
 }
 
-/** Devices whose fire is held since a press that was meant as a shot, and not for a menu */
-const firing = new Set<Device>();
+/** Devices whose fire is held, and since when: a press that was meant as a shot, and not for a menu */
+const firing = new Map<Device, number>();
+/** Milliseconds: a press that is shorter is exactly one shot. A tank reloads in 140, as long as an ordinary press takes. */
+const HOLD = 250;
 
 function readDevices(): void {
   // In a visit the lobby says who has left, and a controller keeps its place in the list
@@ -113,11 +115,11 @@ function readDevices(): void {
     const shoots = S.screen === 'play' && was === 'play' && !!to && (phase === 'ready' || phase === 'play');
     if (!shoots || !i.firing) firing.delete(d);
     if (S.screen !== 'play' || was !== 'play' || !to || bot) continue;
-    if (shoots && i.fire && i.firing) firing.add(d);
+    if (shoots && i.fire && i.firing) firing.set(d, performance.now());
     to.mx = i.mx; to.my = i.my;
     if (i.aim !== null) to.aim = i.aim;
     // Only while it counts, otherwise the click that closes a card is the first shot
-    if (phase === 'play') { to.fire ||= i.fire || (firing.has(d) && !i.single); to.mine ||= i.mine; }
+    if (phase === 'play') { to.fire ||= i.fire || performance.now() - (firing.get(d) ?? Infinity) >= HOLD; to.mine ||= i.mine; }
   }
 }
 

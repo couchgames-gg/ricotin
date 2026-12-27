@@ -13,8 +13,6 @@ import { t } from './texts';
 
 /** In units: how far a stick goes, and how far a finger may tremble before it counts */
 export const STICK = { radius: 56, still: 7, full: 40, aim: 13 } as const;
-/** Milliseconds: a press that is shorter is exactly one shot. A player reloads in 140, and there are only five shells. */
-export const HOLD = 250;
 /** A shorter walk does not turn anybody around */
 const FACES = 0.2;
 /** Further than this and a touch in a menu was not a tap */
@@ -57,7 +55,6 @@ export class Touch implements Device {
   /** By the number of the pointer */
   private readonly down = new Map<number, Finger>();
   private fired = false;
-  private firedAt = 0;
   private mine = false;
   private start = false;
   /** A tap beside the buttons of a menu, which takes a seat like a click does */
@@ -84,10 +81,10 @@ export class Touch implements Device {
   }
 
   /** false if the finger does nothing: every stick and button takes one */
-  press(id: number, grip: Grip, x: number, y: number, now = performance.now()): boolean {
+  press(id: number, grip: Grip, x: number, y: number): boolean {
     if (this.of(grip)) return false;
     this.down.set(id, { grip, from: { x, y }, at: { x, y } });
-    if (grip === 'fire') { this.fired = true; this.firedAt = now; }
+    if (grip === 'fire') this.fired = true;
     if (grip === 'second') this.mine = true;
     return true;
   }
@@ -123,7 +120,6 @@ export class Touch implements Device {
     const firing = !!this.of('fire');
     const out: Intent = {
       mx, my, aim, fire: this.fired || this.tapped, mine: this.mine, firing,
-      single: firing && performance.now() - this.firedAt < HOLD,
       start: this.start, ok: false, back: false, step: 0, dir: null,
     };
     this.fired = this.mine = this.start = this.tapped = this.fresh = false;
