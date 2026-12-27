@@ -1,4 +1,7 @@
-/** Ricotin on its own page: title, seats at this screen, pause, and the run that is kept when the page is closed. */
+/**
+ * The page of Ricotin: title, seats at this screen, pause, and the run that is kept when the page is closed. Opened in the
+ * frame of a lobby it is a visit of that lobby: its people have their seats already, see lobby.ts and visit.ts.
+ */
 import './style.css';
 import { TICK, sealFor } from '../core/content';
 import { demo } from '../core/demo';
@@ -6,10 +9,13 @@ import { takeFrame, type Frame } from '../core/frame';
 import { createRun, foesLeft, isOver, stepRun, type Phase, type Run } from '../core/run';
 import { Sound } from '../core/sound';
 import { makeStage, type AnyStage } from '../scene/make';
+import { connect, type Lobby } from '../sdk/connect';
 import { Focus, type Direction } from './focus';
 import { fullscreen, keepEscape } from './fullscreen';
 import { Desk, Pad, connectedPads, forgetPresses, listen, type Device, type Intent } from './input';
-import { t } from './texts';
+import { Visit } from './lobby';
+import { setLanguage, t } from './texts';
+import { newMatch, regroup, remember, resultOf, sweep, type Change } from './visit';
 
 const COLORS = ['#3d9bff', '#ff5d5d', '#58cf6b', '#c77dff'];
 const el = (id: string) => document.getElementById(id)!;
@@ -20,18 +26,27 @@ const store = {
   raw: (key: string): string | null => { try { return localStorage.getItem(`ricotin.${key}`); } catch { return null; } },
   get: <T>(key: string): T | null => { try { return JSON.parse(store.raw(key) ?? 'null') as T | null; } catch { return null; } },
   set: (key: string, value: unknown): void => { try { localStorage.setItem(`ricotin.${key}`, JSON.stringify(value)); } catch { /* private window */ } },
+  remove: (key: string): void => { try { localStorage.removeItem(`ricotin.${key}`); } catch { /* private window */ } },
 };
 /** Raise it when a saved run no longer fits */
 const VERSION = 1;
-/** open: the run was on the screen when it was saved. owners: the device of every seat. */
-interface Saved { version: number; run: Run; open?: boolean; owners?: string[] }
+/**
+ * open: the run was on the screen when it was saved. owners: the device of every seat, in a visit the person.
+ * The rest only matters in a visit: the id of the result, whether the lobby has been told it, and everybody who has had a seat.
+ */
+interface Saved { version: number; run: Run; open?: boolean; owners?: string[]; match?: string; told?: boolean; played?: string[] }
+
+/** null alone. A visit keeps its run under its own key, the run of somebody playing alone is never touched by it. */
+let visit: Visit | null = null;
+let runKey = 'run';
 
 function readSaved(): Saved | null {
-  const s = store.get<Saved>('run');
-  if (s?.version === VERSION && !isOver(s.run)) return s;
+  const s = store.get<Saved>(runKey);
+  // A visit keeps a finished run too, so that it can show and report its end again after a reload
+  if (s?.version === VERSION && (visit || !isOver(s.run))) return s;
   // What cannot be read is put aside, a new run must not write over it
-  const raw = store.raw('run');
-  if (raw && raw !== 'null' && s?.version !== VERSION) store.set('run.backup', raw);
+  const raw = store.raw(runKey);
+  if (raw && raw !== 'null' && s?.version !== VERSION) store.set(`${runKey}.backup`, raw);
   return null;
 }
 
@@ -50,7 +65,12 @@ let seats: (Device | null)[] = [];
 let owners: string[] = [];
 let run = createRun(Date.now(), 2, 100, 5);
 let frame: Frame = takeFrame(run);
-let old = readSaved();
+let old: Saved | null = null;
+let match = '', played: string[] = [], reported = '';
+/** Who of the visit was there when the group was looked at last */
+let here: ReadonlySet<string> = new Set();
+/** Something of the lobby lies over the game. byLobby: the pause is its doing */
+let covered = false, byLobby = false;
 /** Something has happened since the run was saved. A tab that only shows it never writes over another one. */
 let dirty = false;
 let asking = false, lost = false;
@@ -61,9 +81,30 @@ const present = (): Device[] => seats.filter((d): d is Device => !!d);
 function keep(): void {
   if (mode === 'title' || bot || !dirty) return;
   dirty = false;
-  owners = run.seats.map((_, i) => seats[i]?.id ?? owners[i] ?? '');
-  old = isOver(run) ? null : { version: VERSION, run, open: true, owners };
-  store.set('run', old);
+  if (!visit) owners = run.seats.map((_, i) => seats[i]?.id ?? owners[i] ?? '');
+  const now: Saved = { version: VERSION, run, open: true, owners, ...(visit && { match, played, told: reported === match }) };
+  old = isOver(run) ? null : now;
+  store.set(runKey, visit ? now : old);
+}
+
+/** Gives every person of the visit their seat */
+function seatPeople(v: Visit): void {
+  seats = run.seats.map((_, i) => (owners[i] ? v.device(owners[i]!) : null));
+  played = Array.from(new Set([...played, ...owners.filter(Boolean)]));
+}
+/** The colours of the players by seat: those of the lobby where somebody sits, on the title those of the first people */
+function colors(): string[] {
+  return COLORS.map((c, i) => visit?.person((mode === 'title' ? visit.people[i]?.id : owners[i]) ?? '')?.color ?? c);
+}
+const paint = (): void => { if (stage) stage.colors = colors(); };
+/** Shows what has changed on the desk without time passing */
+function retake(): void {
+  frame = takeFrame(run);
+  stage?.push(frame, performance.now());
+}
+function tell(v: Visit, { joined, left }: Change): void {
+  const news = [...left.map((id) => t.departed(v.name(id))), ...joined.map((id) => t.joins(v.name(id)))];
+  if (news.length) warn(news.join(' '));
 }
 
 /** Gives a device a free seat of the run, its own from before if it is still there */
@@ -88,12 +129,11 @@ function bench(): void {
     const tank = run.world.tanks.find((x) => x.seat === i);
     if (manned && tank) tank.alive = false;
   });
-  frame = takeFrame(run);
-  stage?.push(frame, performance.now());
+  retake();
 }
 
 function goOn(): void {
-  if (!present().length) claim(desk);
+  if (!visit && !present().length) claim(desk);
   bench();
   mode = 'play';
   lost = false;
@@ -105,9 +145,15 @@ function fresh(): void {
   const who = present();
   seats = who.length ? who : [desk];
   desk.freshAim();
-  owners = [];
-  run = createRun(seed(), seats.length, 100, first);
+  owners = visit ? visit.people.map((p) => p.id) : [];
+  run = createRun(seed(), visit ? owners.length : seats.length, 100, first);
+  if (visit) {
+    played = [];
+    match = newMatch();
+    seatPeople(visit);
+  }
   mode = 'play';
+  paint();
   asking = lost = false;
   dirty = true;
   shown = '';
@@ -119,15 +165,28 @@ function open(saved: Saved): void {
   run = saved.run;
   owners = saved.owners ?? [];
   seats = run.seats.map(() => null);
-  who.forEach(claim);
   mode = 'pause';
   asking = false;
-  frame = takeFrame(run);
-  stage?.push(frame, performance.now());
+  if (visit) {
+    match = saved.match ?? newMatch();
+    reported = saved.told ? match : '';
+    played = saved.played ?? [];
+    // A finished run stays as it was
+    if (!isOver(run)) {
+      tell(visit, regroup(run, owners, visit.people, new Set(owners)));
+      dirty = true;
+    }
+    seatPeople(visit);
+    if (isOver(run)) mode = 'play';
+  } else who.forEach(claim);
+  paint();
+  retake();
 }
 function resume(): void {
   if (!old) return fresh();
   open(old);
+  // Everybody has their seat already
+  if (visit) return goOn();
   if (!present().length) claim(desk);
   dirty = true;
   // With seats to spare the pause stays, so that the others can take them
@@ -139,22 +198,27 @@ const startTitle = (): void => (old ? resume() : fresh());
 function toTitle(): void {
   dirty = true;
   keep();
-  if (old) store.set('run', (old = { ...old, open: false }));
-  seats = present();
+  if (old) store.set(runKey, (old = { ...old, open: false }));
+  // The finished run of a visit has been shown
+  else if (visit) store.set(runKey, null);
+  seats = visit ? [] : present();
   mode = 'title';
   lost = false;
   run = createRun(Date.now(), 2, 100, 5);
+  paint();
 }
 function sit(d: Device): void { if (!seats.includes(d) && seats.length < COLORS.length) { seats.push(d); sound.unlock(); } }
 
 // ---- the picture
 
 async function picture(on: HTMLCanvasElement): Promise<void> {
-  const made = await makeStage(on, COLORS, () => ({ left: 0, right: 0, top: 46, bottom: 0 }), { flat });
+  const made = await makeStage(on, colors(), () => ({ left: 0, right: 0, top: 46, bottom: 0 }), { flat });
   // What has happened in the frame has been seen and heard already
   made.push({ ...frame, events: [] }, performance.now());
   flat = made.flat;
   stage = made;
+  paint();
+  announce();
   // For the browser tests: asking the canvas for its context would give it one
   document.body.dataset.view = flat ? 'flat' : '3d';
 }
@@ -173,6 +237,15 @@ function switchView(): void {
   void picture(next).then(() => { if (!want && flat) warn(t.no3d); });
 }
 
+let announced = false;
+/** The lobby takes its curtain away as soon as there is something to see */
+function announce(): void {
+  if (announced || !visit || !stage) return;
+  announced = true;
+  stage.draw(performance.now());
+  visit.lobby.ready();
+}
+
 // ---- the screens
 
 const toast = el('toast');
@@ -181,7 +254,7 @@ function warn(text: string): void {
   toast.textContent = text;
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { toast.hidden = true; }, 5000);
+  toastTimer = window.setTimeout(() => { toast.hidden = true; toast.textContent = ''; }, 5000);
 }
 const toggleFull = (): void => fullscreen(() => warn(t.noFullscreen));
 const isFull = (): boolean => !!document.fullscreenElement;
@@ -243,16 +316,40 @@ function say(key: string, text: string): void {
 
 function title(): void {
   if (asking && old) {
-    show(`ask ${old.run.mission}`, ['h2', t.sure], ['p', t.gone(old.run.mission)], button(t.keep, () => { asking = false; }, 'keep'), button(t.restart, fresh, 'restart', true));
+    show(`ask ${old.run.mission}`, ['h2', t.sure], ['p', t.gone(old.run.mission)], button(t.keep, () => { asking = false; }, 'keep'), button(t.restart, fresh, 'restart', true), ...wayOut());
     return;
   }
   const best = store.get<number>('best') ?? 0, seal = sealFor(best), joined = seats.length;
   const labels = padInUse()?.labels ?? XBOX;
-  show(`title ${joined} ${old?.run.mission} ${best} ${isFull()} ${Object.values(labels).join()}`, ['h1', 'Ricotin'], ['p', t.claim], ['p', joined ? t.seats(joined) : t.join(labels.ok)],
+  show(`title ${joined} ${old?.run.mission} ${best} ${isFull()} ${visit?.revision} ${Object.values(labels).join()}`, ['h1', 'Ricotin'], ['p', t.claim],
+    visit ? everybody(visit) : ['p', joined ? t.seats(joined) : t.join(labels.ok)],
     ...(old ? [button(t.resume(old.run.mission), resume, 'resume')] : []),
     button(t.start, () => { if (old) { asking = true; return; } fresh(); }, 'new', !!old),
-    fullButton(),
-    ['p', t.how, 'dim'], ['p', t.howPad(labels), 'dim'], ['p', t.careful, 'dim'], ...(best ? [['p', [t.best(best), ...(seal ? [t.seal[seal]] : [])].join(', '), 'dim'] as [string, string, string]] : []));
+    ...(visit ? wayOut() : [fullButton()]),
+    ['p', visit ? t.how : `${t.how} ${t.howFull}`, 'dim'], ['p', t.howPad(labels), 'dim'], ['p', t.careful, 'dim'], ...(best ? [['p', [t.best(best), ...(seal ? [t.seal[seal]] : [])].join(', '), 'dim'] as [string, string, string]] : []));
+}
+/** Back to the lobby, in a visit only. The run stays where it is. */
+function wayOut(): HTMLButtonElement[] {
+  const v = visit;
+  return v ? [button(t.lobby, () => { keep(); v.lobby.leave(); }, 'lobby', true)] : [];
+}
+/** A coloured dot and a text. Names come from outside: textContent only */
+function marked(tag: string, color: string, ...content: [tag: string, text: string][]): HTMLElement {
+  const e = document.createElement(tag), dot = document.createElement('i');
+  e.className = 'seat';
+  dot.style.background = color;
+  e.append(dot, ...content.map(([name, text]) => {
+    const part = document.createElement(name);
+    part.textContent = text;
+    return part;
+  }));
+  return e;
+}
+function everybody(v: Visit): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'who';
+  box.append(...v.people.map((p) => marked('span', p.color, ['em', p.name])));
+  return box;
 }
 /** As long as no controller is there to say what is printed on it */
 const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', start: 'Start' };
@@ -265,20 +362,37 @@ const LAYERS: Partial<Record<Phase, () => void>> = {
   won: () => end(t.won),
   over: () => end(t.over),
 };
-const end = (text: string): void => show('end', ['h2', text], ['p', t.overAt(run.mission)], ...run.seats.map((s, i): [string, string] => ['p', `${i + 1}: ${s.kills} ${t.kills}`]),
-  button(t.start, fresh, 'new'), button(t.quit, toTitle, 'quit', true));
+function score(): (HTMLElement | [string, string])[] {
+  const v = visit;
+  if (!v) return run.seats.map((s, i): [string, string] => ['p', `${i + 1}: ${s.kills} ${t.kills}`]);
+  return run.seats.flatMap((s, i) => (owners[i] ? [marked('p', colors()[i]!, ['em', v.name(owners[i]!)], ['b', String(s.kills)], ['span', t.kills])] : []));
+}
+const end = (text: string): void => show(`end ${visit?.revision}`, ['h2', text], ['p', t.overAt(run.mission)], ...score(),
+  button(t.start, fresh, 'new'), button(t.quit, toTitle, 'quit', true), ...wayOut());
 function pause(): void {
-  const free = run.seats.filter((_, i) => !seats[i]).length;
+  // In a visit nobody takes a seat by hand
+  const free = visit ? 0 : run.seats.filter((_, i) => !seats[i]).length;
   const ok = padInUse()?.labels.ok ?? XBOX.ok;
   show(`pause ${sound.muted} ${free} ${lost} ${isFull()} ${ok} ${flat}`, ['h2', t.pause],
-    ...(lost ? [['p', t.lost] as [string, string]] : []), ...(free ? [['p', t.free(free, ok)] as [string, string]] : []),
-    button(t.go, goOn, 'go'), button(t.sound(!sound.muted), toggleSound, 'sound', true), button(t.view(flat), switchView, 'view', true), fullButton(), button(t.quit, toTitle, 'quit', true));
+    ...(lost ? [['p', visit ? t.nobody : t.lost] as [string, string]] : []), ...(free ? [['p', t.free(free, ok)] as [string, string]] : []),
+    button(t.go, goOn, 'go'), button(t.sound(!sound.muted), toggleSound, 'sound', true), button(t.view(flat), switchView, 'view', true), ...(visit ? [] : [fullButton()]), button(t.quit, toTitle, 'quit', true), ...wayOut());
 }
 
 let hudText = '';
 function drawHud(): void {
-  const html = mode === 'title' ? '' : `<span>${t.mission}<b>${run.mission}</b></span><span>${t.lives}<b>${run.lives}</b></span><span>${t.left}<b>${foesLeft(run)}</b></span>${run.seats.map((s, i) => `<span class="seat"><i style="background:${COLORS[i]}"></i>${t.kills}<b>${s.kills}</b></span>`).join('')}`;
-  if (html !== hudText) hud.innerHTML = hudText = html;
+  const shownRun = mode !== 'title';
+  const numbers: [string, number][] = shownRun ? [[t.mission, run.mission], [t.lives, run.lives], [t.left, foesLeft(run)]] : [];
+  const tint = colors();
+  const players = shownRun ? run.seats.flatMap((s, i) => (visit && !owners[i] ? [] : [{ color: tint[i]!, name: visit ? visit.name(owners[i]!) : t.kills, kills: s.kills }])) : [];
+  const key = JSON.stringify([numbers, players]);
+  if (key === hudText) return;
+  hudText = key;
+  hud.replaceChildren(...numbers.map(([text, n]) => {
+    const e = document.createElement('span'), b = document.createElement('b');
+    b.textContent = String(n);
+    e.append(text, b);
+    return e;
+  }), ...players.map((p) => marked('span', p.color, [visit ? 'em' : 'span', p.name], ['b', String(p.kills)])));
 }
 
 // ---- input
@@ -299,13 +413,15 @@ function back(): void {
 
 listen((code) => {
   sound.unlock();
-  const keys: Record<string, () => void> = { Escape: () => (asking ? back() : togglePause()), KeyP: togglePause, KeyM: toggleSound, KeyF: toggleFull };
+  if (covered) return;
+  // Fullscreen belongs to the lobby
+  const keys: Record<string, () => void> = { Escape: () => (asking ? back() : togglePause()), KeyP: togglePause, KeyM: toggleSound, ...(visit ? {} : { KeyF: toggleFull }) };
   keys[code]?.();
 }, () => { steering = false; (document.activeElement as HTMLElement | null)?.blur(); });
 
 /** Space and J are fire as well: somebody without a beetle takes one with them, where others sit already or a seat is free */
 function sitsWithFire(): boolean {
-  if (seats.includes(desk)) return false;
+  if (visit || seats.includes(desk)) return false;
   if (mode === 'title') return seats.length > 0;
   return mode === 'pause' && run.seats.some((_, i) => !seats[i]);
 }
@@ -314,7 +430,7 @@ const WAYS: Partial<Record<string, Direction>> = { ArrowUp: 'up', KeyW: 'up', Ar
 const CONFIRM: Partial<Record<string, () => void>> = { Enter: press, NumpadEnter: press, Space: fireKey, KeyJ: fireKey };
 // After listen(): what a button does forgets the press, so the key that confirms never fires as well
 addEventListener('keydown', (ev) => {
-  if (ev.ctrlKey || ev.metaKey || ev.altKey || !inMenu()) return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || covered || !inMenu()) return;
   const way = WAYS[ev.code], confirm = CONFIRM[ev.code];
   if (way) move(way);
   if (!confirm) return;
@@ -327,7 +443,7 @@ addEventListener('keyup', (ev) => { if (ev.code === 'Space') ev.preventDefault()
 /** Whoever goes through the buttons with Tab */
 layer.addEventListener('focusin', (ev) => { steering = true; focus.set(ev.target as HTMLElement); });
 /** Escape or the browser has ended fullscreen, not F or the button: a running game waits */
-keepEscape(() => { if (mode === 'play' && !isOver(run)) togglePause(); });
+keepEscape(() => { if (!visit && mode === 'play' && !isOver(run)) togglePause(); });
 addEventListener('pointerdown', () => sound.unlock());
 addEventListener('pagehide', keep);
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') { togglePause(); keep(); } });
@@ -351,7 +467,7 @@ function unplugged(pad: Pad): void {
  */
 function join(d: Device, i: Intent): boolean {
   const asks = d === desk ? i.fire : i.ok || (i.fire && !inMenu());
-  if (!asks || seats.includes(d)) return false;
+  if (visit || !asks || seats.includes(d)) return false;
   if (mode === 'title') { sit(d); return seats.includes(d); }
   return !isOver(run) && claim(d);
 }
@@ -361,8 +477,8 @@ function menu(d: Device, i: Intent): void {
   if (i.start || i.ok || i.dir || (d !== desk && i.fire)) steering = true;
   if (i.start) {
     // Start is a way to sit down as well, otherwise the own beetle would stay behind
-    if (mode === 'title') sit(d);
-    if (mode !== 'title' && !isOver(run)) claim(d);
+    if (!visit && mode === 'title') sit(d);
+    if (!visit && mode !== 'title' && !isOver(run)) claim(d);
     START[mode]();
     return;
   }
@@ -372,11 +488,20 @@ function menu(d: Device, i: Intent): void {
   if (i.back) back();
 }
 
+function padAt(index: number): Pad {
+  const pad = pads.get(index) ?? new Pad(index);
+  pads.set(index, pad);
+  return pad;
+}
+
 function readDevices(): void {
-  for (const pad of Array.from(pads.values())) if (!pad.there) unplugged(pad);
-  for (const index of connectedPads()) if (!pads.has(index)) pads.set(index, new Pad(index));
-  for (const d of [desk, ...pads.values()]) {
+  // In a visit the lobby says who has left, and a controller keeps its place in the list
+  if (!visit) for (const pad of Array.from(pads.values())) if (!pad.there) unplugged(pad);
+  for (const index of connectedPads()) padAt(index);
+  for (const d of visit ? visit.all() : [desk, ...pads.values()]) {
     const seat = seats.indexOf(d), me = run.world.tanks.find((x) => x.seat === seat && x.alive) ?? null, i = d.read(mode === 'play' && stage ? me : null);
+    // Read and thrown away, so that nothing waits until the lobby is gone
+    if (covered) continue;
     const was = mode;
     menu(d, i);
     const to = run.seats[seat]?.input;
@@ -399,6 +524,7 @@ function loop(now: number): void {
     if (mode === 'pause' || (mode === 'play' && !stage)) continue;
     if (mode === 'title' || bot) run.seats.forEach((_, i) => demo(run, i));
     const over = isOver(run);
+    if (visit && mode === 'play' && here.size) sweep(run, (i) => here.has(owners[i] ?? ''));
     stepRun(run);
     frame = takeFrame(run);
     stage?.push(frame, now);
@@ -410,17 +536,86 @@ function loop(now: number): void {
     if (run.phase === 'clear' && run.mission > (store.get<number>('best') ?? 0) && !bot) store.set('best', run.mission);
   }
   if (now - kept > 250) { kept = now; if (mode === 'play') keep(); }
+  report();
   document.body.classList.toggle('play', mode === 'play');
   document.body.classList.toggle('mouse', desk.mouseAims);
   document.body.classList.toggle('steer', steering);
   const layers = { title, pause, play: LAYERS[run.phase] ?? (() => show('')) };
   layers[mode]();
   drawHud();
-  sound.music(mode === 'play' ? frame : null);
+  if (!covered) sound.music(mode === 'play' ? frame : null);
   stage?.draw(now);
 }
 
+/** Once for every run of a visit that was played to its end. Kept with the run, so that a reload does not report it again. */
+function report(): void {
+  if (!visit || mode === 'title' || !isOver(run) || reported === match) return;
+  visit.lobby.result(resultOf(run, match, played));
+  reported = match;
+  dirty = true;
+  keep();
+}
+
+// ---- the visit
+
+/** Somebody came, left, sleeps or is back, or plays with something else. A running game never ends because of that. */
+function regrouped(v: Visit): void {
+  const before = here;
+  here = v.here();
+  v.update();
+  if (mode !== 'title' && !isOver(run)) {
+    const change = regroup(run, owners, v.people, before);
+    seatPeople(v);
+    retake();
+    tell(v, change);
+    dirty = true;
+    lost = !here.size;
+    if (lost) {
+      byLobby = false;
+      if (mode === 'play') togglePause();
+    }
+    keep();
+  } else if (mode !== 'title') seatPeople(v);
+  paint();
+}
+function cover(on: boolean): void {
+  if (on === covered) return;
+  covered = on;
+  forgetPresses();
+  if (on) {
+    byLobby = mode === 'play' && !isOver(run);
+    if (byLobby) togglePause();
+    return;
+  }
+  if (byLobby && mode === 'pause') goOn();
+  byLobby = false;
+}
+function enterVisit(lobby: Lobby): void {
+  const { visit: id, role, language, shared } = lobby.start;
+  // Everybody reads a screen, so it speaks like the group
+  setLanguage(role === 'screen' ? shared : language);
+  visit = new Visit(lobby, desk, pads, padAt);
+  here = visit.here();
+  runKey = `visit.${id}`;
+  const { visits, drop } = remember(store.get<string[]>('visits') ?? [], id);
+  store.set('visits', visits);
+  for (const v of drop) { store.remove(`visit.${v}`); store.remove(`visit.${v}.backup`); }
+  old = readSaved();
+  const v = visit;
+  lobby.on('group', () => regrouped(v));
+  lobby.on('pause', ({ on }) => cover(on));
+  lobby.on('pad', ({ person, buttons, axes }) => v.pressed(person, buttons, axes));
+  if (old && old.open !== false) {
+    // The page was reloaded in the middle of a run: it is all still there, and it waits
+    open(old);
+    if (isOver(run)) old = null;
+    keep();
+  } else if (old && isOver(old.run)) old = null;
+  cover(lobby.paused);
+}
+
 function start(): void {
+  old = readSaved();
   if (bot) {
     run = createRun(seed(), 2, 100, first);
     seats = [desk, null];
@@ -433,6 +628,13 @@ function start(): void {
   if (!owners.length || owners.includes(desk.id)) claim(desk);
   dirty = false;
 }
-start();
-requestAnimationFrame(loop);
-void picture(canvas);
+/** null: there is no lobby, the page is on its own */
+function boot(lobby: Lobby | null): void {
+  if (lobby) enterVisit(lobby);
+  else start();
+  last = performance.now();
+  requestAnimationFrame(loop);
+  void picture(canvas);
+}
+// Outside of a frame the answer is there at once
+void connect().then(boot);

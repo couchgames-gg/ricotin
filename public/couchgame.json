@@ -1,0 +1,26 @@
+{
+  "contract": 1,
+  "id": "ricotin",
+  "name": {
+    "en": "Ricotin",
+    "de": "Ricotin"
+  },
+  "about": {
+    "en": "Ricochet shots, and one hit is enough. Together against the enemy.",
+    "de": "Schüsse prallen ab, ein Treffer genügt. Zusammen gegen die Gegner."
+  },
+  "icon": "icon.svg",
+  "players": {
+    "min": 1,
+    "max": 4
+  },
+  "modes": {
+    "couch": {
+      "inputs": [
+        "controller",
+        "keyboard"
+      ]
+    }
+  },
+  "minutes": 15
+}

@@ -1,3 +1,4 @@
+/** Every visible text. t follows the language, which a lobby can set after the page has started. */
 import type { SealId } from '../core/content';
 import type { Device } from './input';
 
@@ -8,7 +9,8 @@ const en = {
   join: (ok: string) => `Click here, or press ${ok} on a controller, to take a seat`,
   seats: (n: number) => (n === 1 ? '1 player' : `${n} players`),
   start: 'New run', resume: (n: number) => `Go on with mission ${n}`, best: (n: number) => `Best: mission ${n}`,
-  how: 'Walk with WASD, aim with the mouse or the arrow keys. Shoot: left click, Space or J. Mine: right click, Alt, V or K. Fullscreen: F.',
+  how: 'Walk with WASD, aim with the mouse or the arrow keys. Shoot: left click, Space or J. Mine: right click, Alt, V or K.',
+  howFull: 'Fullscreen: F.',
   howPad: (l: Labels) => `Controller: walk with the left stick, aim with the right one. Shoot: ${l.fire}. Mine: ${l.mine}. Pause: ${l.start}. Back: ${l.back}.`,
   full: (on: boolean): string => (on ? 'Leave fullscreen' : 'Fullscreen'), noFullscreen: 'The browser only allows this with a click or a key: press F. F11 works, too.',
   careful: 'Shells bounce once. Your own can hit you.',
@@ -19,6 +21,10 @@ const en = {
   keys: { space: 'Space', left: 'Mouse L', right: 'Mouse R', alt: 'Alt', enter: 'Enter', esc: 'Esc' },
   view: (flat: boolean): string => `View: ${flat ? 'flat' : '3D'}`, no3d: '3D needs WebGL 2 with a graphics card. The flat picture stays.',
   pause: 'Pause', go: 'Go on', quit: 'To the title', sound: (on: boolean) => `Sound: ${on ? 'on' : 'off'}`,
+  lobby: 'Back to the lobby',
+  nobody: 'Nobody is there. The game waits.',
+  joins: (name: string) => `${name} joins when the beetles are set up next.`,
+  departed: (name: string) => `${name} has left.`,
   seal: { tin: 'Tin seal', copper: 'Copper seal', brass: 'Brass seal', steel: 'Steel seal' } as Record<SealId, string>,
 };
 const de: typeof en = {
@@ -26,7 +32,8 @@ const de: typeof en = {
   join: (ok) => `Hier klicken oder ${ok} am Controller drücken, um mitzuspielen`,
   seats: (n) => (n === 1 ? '1 Person' : `${n} Personen`),
   start: 'Neuer Lauf', resume: (n) => `Weiter mit Mission ${n}`, best: (n) => `Rekord: Mission ${n}`,
-  how: 'Laufen mit WASD, zielen mit der Maus oder den Pfeiltasten. Schießen: Linksklick, Leertaste oder J. Mine: Rechtsklick, Alt, V oder K. Vollbild: F.',
+  how: 'Laufen mit WASD, zielen mit der Maus oder den Pfeiltasten. Schießen: Linksklick, Leertaste oder J. Mine: Rechtsklick, Alt, V oder K.',
+  howFull: 'Vollbild: F.',
   howPad: (l) => `Controller: laufen mit dem linken Stick, zielen mit dem rechten. Schießen: ${l.fire}. Mine: ${l.mine}. Pause: ${l.start}. Zurück: ${l.back}.`,
   full: (on) => (on ? 'Vollbild verlassen' : 'Vollbild'), noFullscreen: 'Das erlaubt der Browser nur mit einem Klick oder einer Taste: F drücken. F11 geht auch.',
   careful: 'Geschosse prallen einmal ab. Auch deine eigenen treffen dich.',
@@ -37,6 +44,15 @@ const de: typeof en = {
   keys: { space: 'Leertaste', left: 'Maus L', right: 'Maus R', alt: 'Alt', enter: 'Enter', esc: 'Esc' },
   view: (flat) => `Ansicht: ${flat ? 'flach' : '3D'}`, no3d: '3D braucht WebGL 2 mit Grafikkarte. Es bleibt beim flachen Bild.',
   pause: 'Pause', go: 'Weiter', quit: 'Zum Titel', sound: (on) => `Ton: ${on ? 'an' : 'aus'}`,
+  lobby: 'Zurück zur Lobby',
+  nobody: 'Niemand ist da. Das Spiel wartet.',
+  joins: (name) => `${name} ist dabei, sobald die Käfer neu aufgestellt werden.`,
+  departed: (name) => `${name} ist gegangen.`,
   seal: { tin: 'Zinnsiegel', copper: 'Kupfersiegel', brass: 'Messingsiegel', steel: 'Stahlsiegel' },
 };
-export const t = navigator.language.startsWith('de') ? de : en;
+const of = (language: string): typeof en => (language.startsWith('de') ? de : en);
+export let t = of(navigator.language);
+export function setLanguage(language: string): void {
+  t = of(language);
+  document.documentElement.lang = t === de ? 'de' : 'en';
+}

@@ -51,6 +51,13 @@ In development, `?bot` lets the game play itself (nothing is saved), `?mission=1
 
 Ricotin is also one of the games of [Couchgames](../couchgames), where the phones are the controllers and the TV shows the desk. `node scripts/couch.mjs [path]` copies `core/` into `games/ricotin/core/` there; `--check` only says whether the copy is up to date. The copy is never edited there. Rules around it (seats, thumbs, points), the views and their texts live in Couchgames. The TV uses `Stage` and `Sound`, so their public methods and the shape of `Frame` have to stay compatible.
 
+## In the Couchgames lobby
+
+Ricotin is also a game page for the new platform of Couchgames: opened in the frame of a lobby it is a visit as its contract describes. Couch only, one screen, controllers (phones as controllers included) and keyboard, 1 to 4 people, static files. Everybody has a beetle with the name and colour of the lobby. The run of a visit is kept under the visit id, apart from the run of somebody playing alone, for the last three visits. Who comes plays along when the beetles are set up next; who leaves gives their beetle up; the game pauses only when nobody is there. Every run that is played to its end is reported, see `resultOf()` in `app/visit.ts`.
+
+- `app/lobby.ts`: who plays with what. `app/visit.ts`: seats, result and kept runs, without DOM.
+- `sdk/`: copied from Couchgames by `node scripts/sdk.mjs [path]`, never edited here; `--check` says whether it is up to date, `sdk/COMMIT` where it is from.
+
 ## From Rotbox
 
 Taken from [Rotbox](../rotbox) (MIT), each file says at the top what was changed:

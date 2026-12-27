@@ -12,7 +12,8 @@
     "test": "vitest run --dir tests",
     "test:e2e": "playwright test",
     "shots": "node scripts/shots.mjs",
-    "couch": "node scripts/couch.mjs"
+    "couch": "node scripts/couch.mjs",
+    "sdk": "node scripts/sdk.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

@@ -7,6 +7,8 @@ Read `README.md` first.
 - The state of a run is plain JSON. No clock and no `Math.random()` in the simulation: chance comes from the state.
 - Balancing lives only in `core/content.ts`.
 - Keep `Frame` and the public methods of `Stage` and `Sound` compatible.
+- `sdk/` is a copy from Couchgames: never edit it, run `scripts/sdk.mjs`.
+- In a lobby: names are textContent only, seats go by person id, a change of the group never ends a run, and a visit never writes the run of somebody playing alone.
 - No `else if` chains: tables, `switch` or early returns. No emojis.
 - Visible texts only in `app/texts.ts`, in English and German.
 - Old browsers: Safari 14 and Chrome 87 (no `roundRect`, no `Array.at`, no `structuredClone`).
