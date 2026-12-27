@@ -84,10 +84,14 @@ export function muzzle(g: Grid, t: Tank, a: number): { x: number; y: number } | 
   return { x: t.x + Math.cos(a) * MUZZLE, y: t.y + Math.sin(a) * MUZZLE };
 }
 
+/** Shells and mines of one beetle that are on the desk: only so many of them at once */
+export const flying = (w: World, owner: number): number => w.shells.filter((s) => s.owner === owner).length;
+export const laid = (w: World, owner: number): number => w.mines.filter((m) => m.owner === owner).length;
+
 function act(w: World, t: Tank, i: Input): void {
   const gun = t.kind ? kindOf(t.kind).gun : { ...PLAYER, speed: PLAYER_SHELL, dart: false }, mines = t.kind ? kindOf(t.kind).mines : PLAYER.mines;
   t.cool -= TICK;
-  if (i.fire && t.cool <= 0 && w.shells.filter((s) => s.owner === t.id).length < gun.most) {
+  if (i.fire && t.cool <= 0 && flying(w, t.id) < gun.most) {
     const at = muzzle(w.grid, t, t.horn);
     if (at) {
       w.shells.push({ id: w.nextId++, owner: t.id, ...at, vx: Math.cos(t.horn) * gun.speed, vy: Math.sin(t.horn) * gun.speed, left: gun.bounces, dart: gun.dart });
@@ -96,7 +100,7 @@ function act(w: World, t: Tank, i: Input): void {
       w.events.push([gun.dart ? 'dart' : 'shot', at.x, at.y, t.id]);
     }
   }
-  if (i.mine && w.mines.filter((m) => m.owner === t.id).length < mines && w.mines.every((m) => Math.hypot(m.x - t.x, m.y - t.y) > 0.6)) {
+  if (i.mine && laid(w, t.id) < mines && w.mines.every((m) => Math.hypot(m.x - t.x, m.y - t.y) > 0.6)) {
     w.mines.push({ id: w.nextId++, owner: t.id, x: t.x, y: t.y, t: MINE.fuse, age: 0 });
     w.events.push(['mine', t.x, t.y, t.id]);
   }

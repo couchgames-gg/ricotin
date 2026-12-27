@@ -3,6 +3,7 @@
 Read `README.md` first.
 
 - `core/` has no dependencies and no DOM, except `draw.ts` and `sound.ts`. It is copied into Couchgames by `scripts/couch.mjs`.
+- `scene/` is the 3D picture with three.js, with the public surface of `Stage` (see `scene/make.ts`). `lab.html` shows single parts of it. A canvas only has one kind of context: go on with `stage.element`.
 - The state of a run is plain JSON. No clock and no `Math.random()` in the simulation: chance comes from the state.
 - Balancing lives only in `core/content.ts`.
 - Keep `Frame` and the public methods of `Stage` and `Sound` compatible.

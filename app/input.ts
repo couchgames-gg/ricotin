@@ -1,73 +1,260 @@
-/** Keyboard with mouse, and controllers. Whoever presses fire takes a seat. */
+/**
+ * Keyboard with mouse, and controllers. Whoever presses fire takes a seat.
+ *
+ * From the zombie game Rotbox (src/input.ts), so that both games feel the same. Changed: fire and mine count once for
+ * every press instead of being held, a device hands out one Intent for the game and the menus, and there is no touch, no
+ * shop and no changing of keys. A device also turns "nothing aims" into the walking direction, which Rotbox does in its
+ * simulation.
+ */
+import { ARROWS, DEFAULTS, isMouse, type Action } from './controls';
+import { t } from './texts';
+import { inMenus, profileOf, readPad, type PadButton, type PadState, type Profile, type RawPad } from './pads';
+
 export interface Aimed { x: number; y: number }
+export type Direction = 'up' | 'down' | 'left' | 'right';
 export interface Intent {
-  mx: number; my: number; aim: number | null;
+  mx: number; my: number;
+  /** null: leave the aim as it is */
+  aim: number | null;
   /** Fresh presses since the last call */
   fire: boolean; mine: boolean;
   /** Controllers only, for the menus: Start, A, B and one step with the pad or the stick */
   start: boolean; ok: boolean; back: boolean; step: -1 | 0 | 1;
+  /** The same step with its direction, a held one comes again after a while */
+  dir: Direction | null;
 }
+/** What is printed on the buttons for these */
+export interface ButtonLabels { fire: string; mine: string; ok: string; back: string; start: string }
 export interface Device {
   readonly id: string;
   read(from: Aimed | null): Intent;
   readonly there: boolean;
+  readonly labels: ButtonLabels;
+  rumble(strength: number, ms: number): void;
 }
 
-const held = new Set<string>();
-let hits = new Set<string>();
-const mouse = { x: 0, y: 0, seen: false };
-const on = (...keys: string[]): number => (keys.some((k) => held.has(k)) ? 1 : 0);
-const take = (...keys: string[]): boolean => { const was = keys.some((k) => hits.has(k)); keys.forEach((k) => hits.delete(k)); return was; };
-const point = (e: PointerEvent): void => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; };
+/** Dead zones: up to here a stick does nothing, and from "full" on it walks at full speed. Aiming needs a clear direction. */
+export const DEAD = { walk: 0.22, full: 0.92, aim: 0.35 } as const;
+/** So many pixels without a break and the mouse takes over the aim. A bump on the table is shorter. */
+const MOUSE_WAY = 24, MOUSE_BREAK = 250;
+/** Held directions repeat in menus: milliseconds until the second time and between the further ones, and how much of a frame counts at most */
+const REPEAT = { first: 380, next: 130, frame: 50 };
+/** A shorter walk does not turn anybody around */
+const FACES = 0.2;
 
+const keys = DEFAULTS.keyboard;
+/** Names of the mouse buttons by their number in the browser */
+const MOUSE_BUTTONS = ['MouseLeft', 'MouseMiddle', 'MouseRight'] as const;
+const AIMING: readonly Action[] = ['aimUp', 'aimLeft', 'aimDown', 'aimRight'];
+/** The browser must not react to these keys, e.g. by scrolling or by going back a page with Alt and an arrow */
+const IN_USE: ReadonlySet<string> = new Set([...Object.values(ARROWS), ...Object.values(keys).flat().filter((k) => !isMouse(k))]);
+/** These open and operate the menus. The browser keeps them, Enter presses the selected button. */
+const MENU_KEYS: readonly string[] = ['Escape', 'Enter'];
+
+const held = new Set<string>();
+const tapped = new Set<string>();
+const mouse = {
+  aims: false,
+  /** A beetle of the keyboard is on the desk: only then does moving the mouse mean aiming */
+  playing: false,
+  /** In the window */
+  pointer: null as Aimed | null,
+  /** Position on the screen: now, and where the current movement has started */
+  at: null as Aimed | null,
+  from: null as Aimed | null,
+  movedAt: -1e9,
+};
+
+/** The keys aim until the mouse is used, so nobody notices one that is lying around */
+function aimByKeys(): void {
+  mouse.aims = false;
+  mouse.from = mouse.at;
+}
+function follow(e: MouseEvent, field: boolean): void {
+  const now = performance.now(), at = { x: e.screenX, y: e.screenY };
+  if (!mouse.from || now - mouse.movedAt > MOUSE_BREAK) mouse.from = mouse.at ?? at;
+  mouse.at = at;
+  mouse.movedAt = now;
+  mouse.pointer = { x: e.clientX, y: e.clientY };
+  if (field && (e.type === 'mousedown' || Math.hypot(at.x - mouse.from.x, at.y - mouse.from.y) > MOUSE_WAY)) mouse.aims = true;
+}
+const onButton = (e: Event): boolean => !!(e.target as Element | null)?.closest?.('button');
+
+/** WASD walks. Arrow keys and mouse both aim, whatever was used last counts. */
 export class Desk implements Device {
   readonly id = 'keys';
   readonly there = true;
+  private ax = 0;
+  private ay = 0;
+  private diagX = 0;
+  private diagY = 0;
+  private diagT = -1e9;
+  private aimT = -1e9;
+  private aimDiagT = -1e9;
   constructor(private readonly toDesk: (x: number, y: number) => Aimed) {}
+  /** Mouse buttons while the mouse aims, otherwise keys */
+  get labels(): ButtonLabels {
+    const k = t.keys;
+    return { fire: mouse.aims ? k.left : k.space, mine: mouse.aims ? k.right : k.alt, ok: k.enter, back: k.esc, start: k.esc };
+  }
+  get mouseAims(): boolean { return mouse.aims; }
+  /** A new run: the keys or the walking direction aim again, until the mouse is moved or clicked */
+  freshAim(): void {
+    aimByKeys();
+    mouse.movedAt = -1e9;
+    this.ax = this.ay = 0;
+    this.diagT = this.aimT = this.aimDiagT = -1e9;
+  }
+  rumble(_strength: number, _ms: number): void {}
   read(from: Aimed | null): Intent {
-    const at = this.toDesk(mouse.x, mouse.y);
-    return {
-      mx: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), my: on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'),
-      aim: from && mouse.seen ? Math.atan2(at.y - from.y, at.x - from.x) : null, fire: take('Mouse0'), mine: take('Space', 'Mouse2'),
-      start: false, ok: false, back: false, step: 0,
-    };
+    mouse.playing = !!from;
+    const now = performance.now(), walks = (a: Action) => (keys[a]!.some((k) => held.has(k)) ? 1 : 0);
+    const mx = walks('right') - walks('left'), my = walks('down') - walks('up');
+    if (mx && my) { this.diagX = mx; this.diagY = my; this.diagT = now; }
+    const fire = keys.fire!.some((k) => tapped.has(k)), mine = keys.mine!.some((k) => tapped.has(k));
+    tapped.clear();
+    return { mx, my, aim: this.aim(from, now, walks, mx, my), fire, mine, start: false, ok: false, back: false, step: 0, dir: null };
+  }
+  private aim(from: Aimed | null, now: number, walks: (a: Action) => number, mx: number, my: number): number | null {
+    if (mouse.aims) {
+      if (!from || !mouse.pointer) return null;
+      const { x, y } = mouse.pointer, at = this.toDesk(x, y), dx = at.x - from.x, dy = at.y - from.y;
+      // Right on top of the beetle there is no direction, keep the last one
+      const near = Math.abs(this.toDesk(x + 6, y).x - at.x);
+      if (Math.hypot(dx, dy) > near) { this.ax = dx; this.ay = dy; }
+    } else this.aimKeys(now, walks('aimRight') - walks('aimLeft'), walks('aimDown') - walks('aimUp'));
+    if (this.ax || this.ay) return Math.atan2(this.ay, this.ax);
+    // Two keys are never released at exactly the same time. Hold the diagonal for a moment,
+    // otherwise the aim snaps back to a straight direction.
+    if (!(mx && my) && now - this.diagT < 70) return Math.atan2(this.diagY, this.diagX);
+    return mx || my ? Math.atan2(my, mx) : null;
+  }
+  private aimKeys(now: number, x: number, y: number): void {
+    if (!x && !y) {
+      if (now - this.aimT > 200) { this.ax = 0; this.ay = 0; } // keep the aim while changing keys
+      return;
+    }
+    const diagonal = x !== 0 && y !== 0;
+    this.aimT = now;
+    if (diagonal) this.aimDiagT = now;
+    if (!diagonal && now - this.aimDiagT < 70) return; // same as for walking: hold the diagonal while letting go
+    this.ax = x; this.ay = y;
   }
 }
 
 const getPads = (): (Gamepad | null)[] => Array.from(navigator.getGamepads?.() ?? []);
 export const connectedPads = (): number[] => getPads().flatMap((p) => (p?.connected ? [p.index] : []));
 
+/** Nobody has seen it yet */
+const NO_PAD: RawPad = { id: '', mapping: 'standard', buttons: [], axes: [] };
+/** Signs for what is drawn on a button instead of written, see pads.ts */
+const SIGNS: Partial<Record<string, string>> = {
+  ArrowUp: '↑', ArrowLeft: '←', ArrowDown: '↓', ArrowRight: '→',
+  PsCross: '✕', PsSquare: '□', PsCircle: '○', PsTriangle: '△',
+};
+type Rumbling = Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } | null };
+
 export class Pad implements Device {
   readonly id: string;
-  private was = 0;
+  private before: PadState['down'] = new Set();
+  /** The kind of controller, worked out again when there is another one */
+  private known: Profile = profileOf(NO_PAD);
+  private knownFor = '';
+  private dirPrev: Direction | null = null;
+  /** Milliseconds until a held direction counts again, and when that was looked at last */
+  private dirWait = 0;
+  private dirSeen = 0;
   constructor(readonly index: number) { this.id = `pad${index}`; }
   private get pad(): Gamepad | null { return getPads()[this.index] ?? null; }
   get there(): boolean { return !!this.pad?.connected; }
-  read(): Intent {
-    const p = this.pad, down = (i: number) => !!p?.buttons[i]?.pressed, x = p?.axes[0] ?? 0, y = p?.axes[1] ?? 0, ax = p?.axes[2] ?? 0, ay = p?.axes[3] ?? 0;
-    const back = down(12) || down(14) || x < -0.6 || y < -0.6, on = down(13) || down(15) || x > 0.6 || y > 0.6;
-    const bits = [down(7) || down(0) || down(5), down(6) || down(2) || down(4), down(9), down(0), down(1), back, on];
-    const now = bits.reduce((sum, is, i) => sum | (is ? 1 << i : 0), 0), hit = now & ~this.was;
-    this.was = now;
-    const dx = (down(15) ? 1 : 0) - (down(14) ? 1 : 0), dy = (down(13) ? 1 : 0) - (down(12) ? 1 : 0), walks = Math.hypot(x, y) > 0.22;
+
+  private recognise(p: Gamepad | null): Profile {
+    if (!p) return this.known;
+    const key = `${p.mapping} ${p.buttons.length} ${p.axes.length} ${p.id}`;
+    if (key !== this.knownFor) { this.knownFor = key; this.known = profileOf(p); }
+    return this.known;
+  }
+
+  get labels(): ButtonLabels {
+    const { family, labels, missing } = this.recognise(this.pad);
+    const printed = (k: PadButton) => SIGNS[labels[k]] ?? labels[k];
+    // The first button of the action that is there: a single Joy-Con has only one trigger
+    const first = (a: 'fire' | 'mine') => { const all = DEFAULTS.pad[a] as readonly PadButton[]; return printed(all.find((k) => !missing.includes(k)) ?? all[0]!); };
+    return { fire: first('fire'), mine: first('mine'), ok: printed(inMenus(family, 'A') as PadButton), back: printed(inMenus(family, 'B') as PadButton), start: printed('Start') };
+  }
+
+  read(_from?: Aimed | null): Intent {
+    const p = this.pad, { family, mapping } = this.recognise(p), s = readPad(p ?? NO_PAD, mapping);
+    const on = (k: PadButton) => (s.down.has(k) ? 1 : 0), before = this.before;
+    const hit = (k: string) => s.down.has(k as PadButton) && !before.has(k as PadButton);
+    this.before = s.down;
+    let mx = 0, my = 0;
+    const len = Math.hypot(s.lx, s.ly);
+    if (len > DEAD.walk) { const by = Math.min(1, (len - DEAD.walk) / (DEAD.full - DEAD.walk)) / len; mx = s.lx * by; my = s.ly * by; }
+    const dx = on('Right') - on('Left'), dy = on('Down') - on('Up');
+    if (dx || dy) { const l = Math.hypot(dx, dy); mx = dx / l; my = dy / l; }
+    const walk = Math.hypot(mx, my) > FACES ? Math.atan2(my, mx) : null;
+    const aim = Math.hypot(s.rx, s.ry) > DEAD.aim ? Math.atan2(s.ry, s.rx) : walk;
+    const dir = this.repeat(direction(mx, my));
     return {
-      mx: walks ? x : dx, my: walks ? y : dy, aim: Math.hypot(ax, ay) > 0.35 ? Math.atan2(ay, ax) : null,
-      fire: !!(hit & 1), mine: !!(hit & 2), start: !!(hit & 4), ok: !!(hit & 8), back: !!(hit & 16), step: hit & 32 ? -1 : hit & 64 ? 1 : 0,
+      mx, my, aim, fire: DEFAULTS.pad.fire!.some(hit), mine: DEFAULTS.pad.mine!.some(hit),
+      start: hit('Start'), ok: hit(inMenus(family, 'A')), back: hit(inMenus(family, 'B')),
+      step: dir === 'up' || dir === 'left' ? -1 : dir ? 1 : 0, dir,
     };
   }
+
+  /** The direction that counts in this frame: a new one right away, a held one again after every wait, otherwise none */
+  private repeat(dir: Direction | null): Direction | null {
+    const now = performance.now();
+    // Nobody knows what happened during a long frame: it must not turn a short press into a held one
+    this.dirWait -= Math.min(REPEAT.frame, now - this.dirSeen);
+    this.dirSeen = now;
+    if (dir !== this.dirPrev) { this.dirPrev = dir; this.dirWait = REPEAT.first; return dir; }
+    if (!dir || this.dirWait > 0) return null;
+    this.dirWait += REPEAT.next;
+    return dir;
+  }
+
+  rumble(strength: number, ms: number): void {
+    const p = this.pad as Rumbling | null;
+    p?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.7 }).catch(() => {});
+  }
+}
+
+/** Direction in menus */
+function direction(x: number, y: number): Direction | null {
+  if (Math.hypot(x, y) < 0.5) return null;
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left';
+  return y > 0 ? 'down' : 'up';
 }
 
 export function listen(onKey: (code: string) => void, onPoint: () => void): void {
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    held.add(e.code); hits.add(e.code); onKey(e.code);
+    if (e.ctrlKey || e.metaKey) return;
+    // Left Alt drops a mine, so the other keys of the game work while it is held. Everything else with Alt is a shortcut.
+    if (e.altKey && !IN_USE.has(e.code) && !MENU_KEYS.includes(e.code)) return;
+    if (IN_USE.has(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    held.add(e.code);
+    tapped.add(e.code);
+    if (AIMING.some((a) => keys[a]!.includes(e.code))) aimByKeys();
+    onKey(e.code);
   });
-  addEventListener('keyup', (e) => held.delete(e.code));
+  addEventListener('keyup', (e) => {
+    held.delete(e.code);
+    if (e.code === 'AltLeft') e.preventDefault(); // or the browser opens its menu
+  });
   addEventListener('blur', () => held.clear());
-  addEventListener('pointermove', (e) => { point(e); onPoint(); });
-  // A click on a button is meant for the button, it is never a shot
-  addEventListener('pointerdown', (e) => { point(e); if (!(e.target as Element).closest('button')) hits.add(`Mouse${e.button}`); });
+  addEventListener('mousemove', (e) => { follow(e, mouse.playing); onPoint(); });
+  // mousedown, not pointerdown: that one stays silent for a second button while the first is held
+  addEventListener('mousedown', (e) => {
+    // A click on a button is meant for the button, it is never a shot and never aiming
+    const button = MOUSE_BUTTONS[e.button], field = !onButton(e);
+    follow(e, field && mouse.playing);
+    if (!button || !field) return;
+    if (button === 'MouseMiddle') e.preventDefault(); // no scrolling
+    tapped.add(button);
+  });
   addEventListener('contextmenu', (e) => e.preventDefault());
 }
-export const forgetPresses = (): void => { hits = new Set(); };
+export const forgetPresses = (): void => { tapped.clear(); };

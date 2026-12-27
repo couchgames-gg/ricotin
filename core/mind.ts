@@ -1,10 +1,12 @@
 /** How the enemies think. One mind for all of them, what makes them different is in content.ts. */
 import { BODY, MINE, SHELL, TICK, type Kind } from './content';
-import { COLS, cellAt, fly, stopsTank } from './map';
+import { COLS, ROWS, cellAt, fly, stopsShell, stopsTank } from './map';
 import { next, range } from './rng';
 import { angleDiff, muzzle, still, turnTo, type Input, type Tank, type World } from './world';
 
-const STEP = 0.02, FAR = 34;
+const FAR = 34;
+/** Directions of the sweep for shots over two walls, fine enough for a beetle across the desk */
+const SWEEP = 250;
 /** Room a minelayer wants around the spot, in tiles */
 const ROOM = 2.6;
 
@@ -20,8 +22,10 @@ export function wouldHit(w: World, t: Tank, a: number, k: Kind): boolean {
   if (!at) return false;
   const s = { ...at, vx: Math.cos(a), vy: Math.sin(a) };
   let left = k.gun.bounces, bounced = false;
-  for (let way = 0; way < FAR; way += STEP * 6) {
-    if (fly(w.grid, s, STEP * 6, SHELL)) { if (--left < 0) return false; bounced = true; }
+  // In the same steps as the real shell, or a long shot over a wall comes out elsewhere
+  const step = k.gun.speed * TICK;
+  for (let way = 0; way < FAR; way += step) {
+    if (fly(w.grid, s, step, SHELL)) { if (--left < 0) return false; bounced = true; }
     for (const o of up) {
       if (o === t && !bounced) continue;
       if (near(o, s, o.seat < 0 ? 0.75 : 0.5)) return o.seat >= 0;
@@ -31,18 +35,54 @@ export function wouldHit(w: World, t: Tank, a: number, k: Kind): boolean {
   return false;
 }
 
+/** Ways to the foe over one wall: the foe is mirrored in every wall face that is between the two and the right way round */
+function mirrored(w: World, t: Tank, foe: Tank): number[] {
+  const found: number[] = [];
+  for (const upright of [true, false]) {
+    const u = upright ? t.x : t.y, v = upright ? t.y : t.x, fu = upright ? foe.x : foe.y, fv = upright ? foe.y : foe.x;
+    const wall = (a: number, b: number): boolean => stopsShell(w.grid, upright ? a : b, upright ? b : a);
+    for (let line = 0; line <= (upright ? COLS : ROWS); line++)
+      // side: where the open desk is, seen from the line
+      for (const side of [-1, 1]) {
+        const at = line + side * SHELL;
+        if ((u - at) * side <= 0 || (fu - at) * side <= 0) continue;
+        const image = 2 * at - fu, hit = v + ((fv - v) * (u - at)) / (u - image);
+        if (!wall(line - side * 0.5, hit) || wall(line + side * 0.5, hit)) continue;
+        found.push(upright ? Math.atan2(fv - v, image - u) : Math.atan2(image - u, fv - v));
+      }
+  }
+  return found;
+}
+
+/** A shot around the corner, null if none turns up. One wall is worked out at once, the one closest to the horn first. More walls take a sweep that goes on where it stopped. */
+function bankShot(w: World, t: Tank & { seek?: number }, k: Kind, foe: Tank): number | null {
+  const near = mirrored(w, t, foe).sort((a, b) => Math.abs(angleDiff(a, t.horn)) - Math.abs(angleDiff(b, t.horn)));
+  for (const a of near) if (wouldHit(w, t, a, k)) return a;
+  for (let i = 0; i < k.aim.bank; i++) {
+    t.seek = ((t.seek ?? 0) + 1) % SWEEP;
+    const a = (t.seek / SWEEP) * Math.PI * 2 - Math.PI;
+    if (wouldHit(w, t, a, k)) return a;
+  }
+  return null;
+}
+
 function takeAim(w: World, t: Tank, k: Kind, foe: Tank): void {
   const d = Math.hypot(foe.x - t.x, foe.y - t.y), ahead = (d / k.gun.speed) * k.aim.lead;
   const straight = Math.atan2(foe.y + foe.vy * ahead - t.y, foe.x + foe.vx * ahead - t.x);
   const plain = Math.atan2(foe.y - t.y, foe.x - t.x), off = () => range(w, -k.aim.off, k.aim.off);
-  t.lock = true;
-  if (wouldHit(w, t, plain, k)) { t.aim = straight + off(); return; }
-  for (let i = 0; i < k.aim.bank; i++) {
-    const a = range(w, -Math.PI, Math.PI);
-    if (wouldHit(w, t, a, k)) { t.aim = a + off() * 0.3; return; }
+  if (wouldHit(w, t, plain, k)) { t.lock = true; t.aim = straight + off(); return; }
+  if (k.gun.bounces) {
+    // An aim around the corner that still works is kept
+    if (t.lock && wouldHit(w, t, t.aim, k)) return;
+    const a = bankShot(w, t, k, foe);
+    if (a !== null) {
+      // Over a long way a small error is a clean miss, and the cannon never fires at those
+      const rough = a + off() * 0.3;
+      t.lock = true;
+      t.aim = wouldHit(w, t, rough, k) ? rough : a;
+      return;
+    }
   }
-  // An aim around the corner that still works is kept
-  if (k.aim.bank && wouldHit(w, t, t.aim, k)) return;
   t.lock = false;
   t.aim = plain + range(w, -0.7, 0.7);
 }

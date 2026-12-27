@@ -63,7 +63,8 @@ export function demo(r: Run, seat: number): void {
 
   if (beat % 6 !== 3) return;
   const shells = paths(w), way = foes.length ? flow(w.grid, foes) : [];
-  const stepsAt = (x: number, y: number): number => way[Math.floor(y) * COLS + Math.floor(x)] ?? -1;
+  // Beyond the border the index would land in another row
+  const stepsAt = (x: number, y: number): number => (x < 0 || x >= COLS ? -1 : way[Math.floor(y) * COLS + Math.floor(x)] ?? -1);
   const here = stepsAt(me.x, me.y);
   let best = -1e9;
   for (let i = -1; i < 16; i++) {

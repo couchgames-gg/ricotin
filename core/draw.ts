@@ -1,6 +1,6 @@
 /** Draws one frame of the game on a canvas: a desk at night, tin beetles with a key on their back, books, sugar and ink. No files, everything is painted here. */
-import { KIND_IDS, KINDS, MINE, type KindId } from './content';
-import type { Frame, TankFrame } from './frame';
+import { KIND_IDS, KINDS, MINE, PLAYER, type KindId } from './content';
+import { MAGAZINE_FADE, minesLeft, shotsLeft, type Frame, type TankFrame } from './frame';
 import { BOOK, COLS, INK, ROWS, SUGAR } from './map';
 import type { Event, EventName } from './world';
 
@@ -34,6 +34,32 @@ export function tint(hex: string, f: number): string {
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const turn = (a: number, b: number, t: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 const chance = (n: number): number => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+// ---- what a player has left
+
+/** Around a player: one place for every shell, clockwise from the top, and below it a bottle cap for every mine. They do not turn with
+ * the beetle. flash: seconds that every place and then every cap still flashes. */
+function magazine(g: G, x: number, y: number, color: string, shots: number, mines: number, flash: readonly number[]): void {
+  const place = (Math.PI * 2) / PLAYER.most, r = 0.79, white = (i: number): number => Math.min(1, (flash[i] ?? 0) / MAGAZINE_FADE);
+  const shine = (now: number): void => { if (!now) return; g.globalAlpha = now; g.strokeStyle = '#fff'; g.stroke(); g.globalAlpha = 1; };
+  g.lineCap = 'butt';
+  for (let i = 0; i < PLAYER.most; i++) {
+    const now = white(i), full = i < shots, from = -Math.PI / 2 + i * place + 0.09, to = from + place - 0.18, wide = (full ? 0.12 : 0.085) + now * 0.06;
+    g.beginPath(); g.arc(x, y, r, from - 0.03, to + 0.03); g.lineWidth = wide + 0.05; g.strokeStyle = LINE; g.stroke();
+    g.beginPath(); g.arc(x, y, r, from, to); g.lineWidth = wide; g.strokeStyle = full ? color : tint(color, -0.65); g.stroke();
+    shine(now);
+  }
+  for (let i = 0; i < PLAYER.mines; i++) {
+    const now = white(PLAYER.most + i), full = i < mines, size = 0.14 * (1 + now * 0.35), cx = x + (i - (PLAYER.mines - 1) / 2) * 0.34, cy = y + 1.07;
+    g.beginPath();
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2, out = k % 2 ? size * 0.86 : size; g.lineTo(cx + Math.cos(a) * out, cy + Math.sin(a) * out); }
+    g.closePath();
+    if (full) { g.fillStyle = LINE; g.fill(); oval(g, cx, cy, size * 0.76, size * 0.76, '#e2452c'); oval(g, cx, cy, size * 0.34, size * 0.34, '#ffd9a0'); }
+    g.beginPath(); g.arc(cx, cy, size * 0.72, 0, 7);
+    if (!full) { g.lineWidth = 0.07; g.strokeStyle = LINE; g.stroke(); g.lineWidth = 0.035; g.strokeStyle = '#8a3327'; g.stroke(); }
+    shine(now);
+  }
+}
 
 // ---- beetles
 
@@ -206,6 +232,8 @@ export class Stage {
   private ox = 0;
   private oy = 0;
   private walked = new Map<number, { d: number; x: number; y: number; mark: number }>();
+  /** By player: shells and mines left as last drawn, and the seconds every place and cap still flashes */
+  private magazines = new Map<number, { shots: number; mines: number; flash: number[] }>();
   /** Seats whose aim is shown as a dotted line, all if it is null */
   aims: ReadonlySet<number> | null = null;
 
@@ -220,7 +248,7 @@ export class Stage {
   push(f: Frame, now: number): void {
     // A new desk is a clean one. After a beetle is down the same desk goes on, with what lies on it
     const was = this.next, other = !!was && (f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card' && was.phase !== 'down'));
-    if (other) { this.m.clearRect(0, 0, this.marks.width, this.marks.height); this.walked.clear(); this.bits = []; this.rings = []; this.grid = ''; }
+    if (other) { this.m.clearRect(0, 0, this.marks.width, this.marks.height); this.walked.clear(); this.magazines.clear(); this.bits = []; this.rings = []; this.grid = ''; }
     const wait = now - this.at;
     if (wait > 0 && wait < 250) this.gap = lerp(this.gap, Math.max(16, wait), 0.15);
     this.prev = was && !other ? was : f;
@@ -364,9 +392,6 @@ export class Stage {
     for (const { x, y, t } of tanks) {
       if (t[6]) continue;
       oval(g, x + 0.08, y + 0.12, 0.5, 0.43, 'rgba(0,0,0,.35)');
-      if (t[1] >= 0) continue;
-      // A ring in the colour of the seat: one's own beetle is found at a glance
-      g.beginPath(); g.arc(x, y, 0.66, 0, 7); g.lineWidth = 0.07; g.strokeStyle = this.colorOf(t[1]); g.stroke();
     }
     this.drawAims(tanks);
 
@@ -377,6 +402,8 @@ export class Stage {
       things.push([y, () => { g.save(); g.translate(x, y); g.scale(1.12, 1.12); beetle(g, t[1] < 0 ? 'player' : KIND_IDS[t[1]]!, this.colorOf(t[1]), hull, horn, walked, time + t[0]); g.restore(); }]);
     }
     for (const [, show] of things.sort((a, b) => a[0] - b[0])) show();
+    // Over books and sugar: what is left can always be counted
+    this.drawMagazines(tanks, dt);
     this.drawShells(f, prev, k, dt);
     this.drawBits(dt);
     this.drawRings(dt);
@@ -396,6 +423,19 @@ export class Stage {
     g.globalAlpha = 1;
   }
 
+  private drawMagazines(tanks: readonly { t: TankFrame; x: number; y: number }[], dt: number): void {
+    for (const { t, x, y } of tanks) {
+      if (t[1] >= 0 || t[6]) continue;
+      const shots = shotsLeft(t), mines = minesLeft(t), m = this.magazines.get(t[0]) ?? { shots, mines, flash: new Array<number>(PLAYER.most + PLAYER.mines).fill(0) };
+      this.magazines.set(t[0], m);
+      for (let i = Math.min(shots, m.shots); i < Math.max(shots, m.shots); i++) m.flash[i] = MAGAZINE_FADE + dt;
+      for (let i = Math.min(mines, m.mines); i < Math.max(mines, m.mines); i++) m.flash[PLAYER.most + i] = MAGAZINE_FADE + dt;
+      m.shots = shots;
+      m.mines = mines;
+      for (let i = 0; i < m.flash.length; i++) m.flash[i] = Math.max(0, m.flash[i]! - dt);
+      magazine(this.g, x, y, this.colorOf(t[1]), shots, mines, m.flash);
+    }
+  }
   private drawAims(tanks: readonly { t: TankFrame; x: number; y: number; horn: number }[]): void {
     const { g } = this;
     for (const { t, x, y, horn } of tanks) {
