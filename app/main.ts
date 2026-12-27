@@ -89,6 +89,9 @@ function from(seat: number) {
   return worldOf(S.game).tanks.find((x) => x.seat === seat && x.alive) ?? null;
 }
 
+/** Devices whose fire is held since a press that was meant as a shot, and not for a menu */
+const firing = new Set<Device>();
+
 function readDevices(): void {
   // In a visit the lobby says who has left, and a controller keeps its place in the list
   if (!S.visit) for (const pad of Array.from(pads.values())) if (!pad.there) unplugged(pad);
@@ -100,11 +103,14 @@ function readDevices(): void {
     const was = S.screen, phase = coreOf(S.game).phase;
     handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire });
     const to = seat >= 0 && inGame() ? inputOf(S.game, seat) : undefined;
+    const shoots = S.screen === 'play' && was === 'play' && !!to && (phase === 'ready' || phase === 'play');
+    if (!shoots || !i.firing) firing.delete(d);
     if (S.screen !== 'play' || was !== 'play' || !to || bot) continue;
+    if (shoots && i.fire && i.firing) firing.add(d);
     to.mx = i.mx; to.my = i.my;
     if (i.aim !== null) to.aim = i.aim;
     // Only while it counts, otherwise the click that closes a card is the first shot
-    if (phase === 'play') { to.fire ||= i.fire; to.mine ||= i.mine; }
+    if (phase === 'play') { to.fire ||= i.fire || firing.has(d); to.mine ||= i.mine; }
   }
 }
 

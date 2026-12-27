@@ -101,6 +101,40 @@ test('start, drive, shoot and pause with keyboard and mouse', async ({ page }) =
   await expect(heading(page, 'Pause')).toBeHidden();
 });
 
+test('holding the left button or Space keeps shooting, holding what closed a menu does not', async ({ page }) => {
+  await page.goto('/?flat&seed=1');
+  await button(page, /^Campaign/).click();
+  // Space presses the button and stays down
+  await button(page, 'Start').focus();
+  await page.waitForTimeout(700);
+  await page.keyboard.down('Space');
+  await playing(page);
+  const shells = async () => (await saved(page))!.run.world.shells.filter((s) => s.owner >= 100).length;
+  await page.waitForTimeout(700);
+  expect(await shells()).toBe(0);
+  await page.keyboard.up('Space');
+  // An enemy that holds still, and an aim that does not bring the own shells back
+  await page.evaluate(async () => {
+    const path = '/core/run.ts', core = (await import(path)) as typeof import('../../core/run');
+    const run = core.createRun(3, 1);
+    run.phase = 'play';
+    for (const t of run.world.tanks) if (t.seat < 0) { t.cool = t.mineIn = 1e9; }
+    localStorage.setItem('ricotin.run', JSON.stringify({ version: 1, open: true, owners: ['keys'], run }));
+    // What is played now must not be written over it on the way out
+    Storage.prototype.setItem = () => undefined;
+  });
+  await page.reload();
+  await button(page, 'Go on').click();
+  await page.mouse.move(500, 400);
+  await page.mouse.move(420, 200, { steps: 5 });
+  for (const [press, release] of [[() => page.keyboard.down('Space'), () => page.keyboard.up('Space')], [() => page.mouse.down(), () => page.mouse.up()]] as const) {
+    await press();
+    await expect.poll(shells, { intervals: [60] }).toBeGreaterThanOrEqual(3);
+    await release();
+    await expect.poll(shells, { intervals: [60] }).toBe(0);
+  }
+});
+
 test('a reload brings the run back as it was, paused', async ({ page }) => {
   await page.goto('/?flat&seed=1');
   await campaign(page);

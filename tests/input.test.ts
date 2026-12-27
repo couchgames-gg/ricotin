@@ -61,6 +61,18 @@ describe('Keyboard', () => {
     expect(keyed).toEqual(['Space', 'Space', 'Space']);
   });
 
+  it('says that fire is held until it is let go, or the window is left', () => {
+    const d = desk();
+    down('Space'); d.read(me);
+    expect(d.read(me)).toMatchObject({ fire: false, firing: true });
+    up('Space'); expect(d.read(me).firing).toBe(false);
+    mouseAt('mousedown', 5, 5); d.read(me);
+    expect(d.read(me)).toMatchObject({ fire: false, firing: true });
+    mouseAt('mouseup', 5, 5); expect(d.read(me).firing).toBe(false);
+    mouseAt('mousedown', 5, 5); fire('blur', {});
+    expect(d.read(me).firing).toBe(false);
+  });
+
   it('a click on a button is not a shot', () => {
     const d = desk();
     mouseAt('mousedown', 5, 5, 0, { target: { closest: () => ({}) } });
@@ -170,6 +182,16 @@ describe('Controller', () => {
     const i = d.read();
     expect(i.mx).toBeCloseTo(Math.SQRT1_2);
     expect(i.my).toBeCloseTo(Math.SQRT1_2);
+  });
+
+  it('says that RT or A is held', () => {
+    const { raw, d } = pad();
+    for (const n of [7, 0]) {
+      raw.buttons[n]!.pressed = true; d.read();
+      expect(d.read()).toMatchObject({ fire: false, firing: true });
+      raw.buttons[n]!.pressed = false;
+      expect(d.read().firing).toBe(false);
+    }
   });
 
   it('fires with RT or A, drops mines with LT or X, once per press', () => {

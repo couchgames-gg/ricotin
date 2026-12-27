@@ -4,7 +4,7 @@ import type { Person, Seat } from '../sdk/contract';
 import { PhonePad, type Aimed, type ButtonLabels, type Desk, type Device, type Intent, type Pad } from './input';
 import { MOST, able } from './visit';
 
-const nothing = (): Intent => ({ mx: 0, my: 0, aim: null, fire: false, mine: false, start: false, ok: false, back: false, step: 0, dir: null });
+const nothing = (): Intent => ({ mx: 0, my: 0, aim: null, fire: false, mine: false, firing: false, start: false, ok: false, back: false, step: 0, dir: null });
 const busy = (i: Intent): boolean => !!(i.mx || i.my || i.aim !== null || i.fire || i.mine || i.start || i.ok || i.back || i.dir);
 
 /** For somebody who has nothing to steer with at the moment */
@@ -32,7 +32,7 @@ export class Any implements Device {
     if (used) this.last = used[0];
     const out = { ...(read.find(([d]) => d === this.current)?.[1] ?? nothing()) };
     // No press is lost, whichever it came from
-    for (const [, i] of read) for (const k of ['fire', 'mine', 'start', 'ok', 'back'] as const) out[k] ||= i[k];
+    for (const [, i] of read) for (const k of ['fire', 'firing', 'mine', 'start', 'ok', 'back'] as const) out[k] ||= i[k];
     return out;
   }
 }

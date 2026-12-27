@@ -20,7 +20,7 @@ The tanks differ in speed, turning, shells, reload and their second weapon: mine
 | Take a seat | click beside the buttons, or Space | A (the right button on Nintendo controllers) or Start |
 | Drive | WASD | left stick or d-pad |
 | Aim | mouse or arrow keys | right stick |
-| Shoot | left click, Space or J | RT or A (by place: the lower button) |
+| Shoot, hold to keep shooting | left click, Space or J | RT or A (by place: the lower button) |
 | Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) |
 | Pause | Esc or P | Start |
 | Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, A to confirm, B to go back |
