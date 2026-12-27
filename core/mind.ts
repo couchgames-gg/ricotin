@@ -48,7 +48,7 @@ export function trace(w: World, t: Tank, a: number, k: Kind): -1 | 0 | 1 {
 export const wouldHit = (w: World, t: Tank, a: number, k: Kind): boolean => trace(w, t, a, k) === 1;
 
 /** Ways to the foe over one wall: the foe is mirrored in every wall face that is between the two and the right way round */
-function mirrored(w: World, t: Tank, foe: Tank): number[] {
+export function mirrored(w: World, t: Tank, foe: Tank): number[] {
   const found: number[] = [];
   for (const upright of [true, false]) {
     const u = upright ? t.x : t.y, v = upright ? t.y : t.x, fu = upright ? foe.x : foe.y, fv = upright ? foe.y : foe.x;

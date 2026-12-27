@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { createBattle, stepBattle, type BattleSetup } from '../core/battle';
 import { type BotLevel } from '../core/content';
 import { TEAM_IDS } from '../core/roster';
+import { duel } from './bot-harness';
 
 const TABLE = !!process.env.TABLE, ROUNDS = Number(process.env.ROUNDS ?? (TABLE ? 1500 : 300));
 
@@ -63,13 +64,16 @@ test.each([['1 v 1', 2, 1], ['2 v 2', 2, 2], ['three teams', 3, 1], ['four teams
   expect(t.seconds / t.rounds).toBeLessThan(90);
 }, 600_000);
 
-// Against the stand-in for an average person, see PERSON in content.ts: the levels are tuned to about 27, 48 and 67 of 100
-test.each([['easy', 0.18, 0.34], ['normal', 0.4, 0.57], ['hard', 0.58, 0.75]] as const)('%s against somebody of average skill', (level, least, most) => {
-  const t = fight([level, 'person'], 1, Math.max(ROUNDS, 600), 7);
-  show(`${level} against the stand-in`, t);
-  const share = t.team[0]! / (t.rounds - t.draws);
-  expect(share).toBeGreaterThan(least);
-  expect(share).toBeLessThan(most);
+// Against the bot of old (old-bot.ts) as a yardstick, PERSON being its stand-in for somebody of average skill. The new levels
+// are tuned to about 34, 80 and 90 of 100 against PERSON, and normal and hard to about 62 and 80 against the old hard.
+test.each([
+  ['easy', 'person', 0.26, 0.43], ['normal', 'person', 0.72, 0.88], ['hard', 'person', 0.85, 0.97],
+  ['easy', 'old-normal', 0.2, 0.5], ['normal', 'old-hard', 0.55, 0.72], ['hard', 'old-hard', 0.75, 0.9],
+] as const)('%s against %s', (level, other, least, most) => {
+  const t = duel(level, other, Math.max(ROUNDS, 600), 7);
+  if (TABLE) console.log(`${level} against ${other}: ${percent(t.won[0]!, t.won[0]! + t.won[1]!)}`);
+  expect(t.share).toBeGreaterThan(least);
+  expect(t.share).toBeLessThan(most);
 }, 600_000);
 
 test('a step with eight bots is well within a frame', () => {

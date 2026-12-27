@@ -31,11 +31,11 @@ test('improvements end at the same limits for every tank', () => {
   }
 });
 
-/** Share of rounds the first tank wins, both driven by the stand-in */
+/** Share of rounds the first tank wins, both driven by bots */
 function duel(a: TankId, c: TankId, rounds: number): number {
   let won = 0, decided = 0;
   for (let k = 0; k < rounds / 4; k++) {
-    const b = createBattle(k * 104729 + 3, { wins: 1e9, reward: 'none', seats: [{ tank: a, team: 'germany', bot: true, level: 'person' }, { tank: c, team: 'usa', bot: true, level: 'person' }] });
+    const b = createBattle(k * 104729 + 3, { wins: 1e9, reward: 'none', seats: [{ tank: a, team: 'germany', bot: true, level: 'normal' }, { tank: c, team: 'usa', bot: true, level: 'normal' }] });
     for (let r = 0; r < 4; r++) {
       while (b.phase !== 'play') { b.t = 99; stepBattle(b); }
       for (let i = 0; b.phase === 'play' && i < 100 / TICK; i++) { stepBattle(b); b.events = []; }

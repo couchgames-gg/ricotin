@@ -59,10 +59,10 @@ const tankOf = (change: Partial<Build>): Build => ({ ...BUILD, ...change });
 export const TANKS: Record<TankId, Build> = {
   sherman: BUILD,
   t34: tankOf({ speed: 2.9, shellSpeed: 5.4, magazine: 3 }),
-  tiger: tankOf({ speed: 2, shellSpeed: 6.1, turret: 5 }),
-  panzer3: tankOf({ turn: 11, shellSpeed: 6, magazine: 3, cooldown: 0.25 }),
-  panzer4: tankOf({ shellSpeed: 5.7, speed: 2.2 }),
-  panther: tankOf({ speed: 2.8, shellSpeed: 6.8, cooldown: 0.35 }),
+  tiger: tankOf({ speed: 2, shellSpeed: 5.4, turret: 5 }),
+  panzer3: tankOf({ turn: 11, shellSpeed: 6.15, magazine: 3, cooldown: 0.2 }),
+  panzer4: tankOf({ shellSpeed: 5.5, speed: 2.2 }),
+  panther: tankOf({ speed: 2.8, shellSpeed: 6.8, cooldown: 0.2 }),
   churchill: tankOf({ speed: 2, bounces: 2, mines: 3 }),
   cromwell: tankOf({ speed: 3.2, turn: 9, shellSpeed: 5.45, magazine: 2 }),
   kv1: tankOf({ speed: 2, magazine: 8, shellSpeed: 5.5, turret: 6 }),
@@ -209,28 +209,39 @@ export const kindOf = (id: KindId): Kind => KINDS[id];
 export const BATTLE = { wins: 3, card: 2, ready: 1.2, end: 2.6, limit: 60, shrink: 0.25 };
 
 /**
- * Bots at the seats, held to what somebody at the screen can do. These numbers and PERSON are the place to tune from real games.
- * react, spread: seconds until a new shell is seen, plus or minus that share. track: shells followed at once. miss: share never seen.
- * aside, bounced: extra seconds for one from behind the aim, and after a bounce. skew: error in judging where one goes (rad).
+ * Bots at the seats, held to what somebody at the screen can do. These numbers are the place to tune from real games.
+ * react, spread: seconds until something new is noticed, plus or minus that share; also how late it sees the target turn.
+ * miss: share whose way it misjudges. aside, bounced: extra seconds for one from behind the aim, and after a bounce. skew: error in
+ * judging where one goes (rad). parry: share of the shells coming at it that it tries to shoot down.
  * hand: how fast the turret is turned (rad/s). error: of a shot (rad), grown by moving and by hurry (times it).
- * every, lead: how often it takes aim, how much ahead. bank: seconds without a straight shot before it works out one off a wall,
- * sweep: directions it tries for two walls. rest: pause between shots on top of the reload. steer: seconds between choices of way.
- * lapse: chance per second to stop paying attention for half a second.
+ * every, lead: how often it takes aim, how much ahead. guess: seconds it gives the target to react, when it weighs a shot.
+ * sure: share of the ways out a shot has to close. reserve: shells kept back for defence. bank: seconds without a shot before it
+ * looks for one off a wall, 9 and more: never. rest: pause between shots on top of the reload.
+ * steer: seconds between choices while dodging. plan: seconds it stays with a place it wants to be at. cover: how much it minds
+ * being seen. team: how much it minds its own side. whim: chance in the choice of places. range, push: preferred way to the
+ * target in tiles, and how much it wants that.
  */
 export interface Profile {
-  react: number; spread: number; track: number; miss: number; aside: number; bounced: number; skew: number;
-  hand: number; error: number; moving: number; hurry: number; every: number; lead: number; bank: number; sweep: number;
-  rest: number; steer: number; lapse: number; range: number; push: number; mineEvery: number; wary: number;
+  react: number; spread: number; miss: number; aside: number; bounced: number; skew: number; parry: number;
+  hand: number; error: number; moving: number; hurry: number; every: number; lead: number; guess: number; sure: number; reserve: number; bank: number;
+  rest: number; steer: number; plan: number; cover: number; team: number; whim: number; range: number; push: number; mineEvery: number;
+  /** 1: stands still while it takes aim */
+  halt: number;
+  /** Only the yardstick of the tests has these */
+  track?: number; sweep?: number; lapse?: number; wary?: number;
 }
 export const BOTS = {
-  easy: { react: 0.5, spread: 0.35, track: 2, miss: 0.21, aside: 0.3, bounced: 0.2, skew: 0.16, hand: 3.8, error: 0.085, moving: 0.8, hurry: 1, every: 0.4, lead: 0.15, bank: 3, sweep: 0, rest: 0.75, steer: 0.32, lapse: 0.16, range: 6, push: 0.6, mineEvery: 12, wary: 0.6 },
-  normal: { react: 0.32, spread: 0.3, track: 2, miss: 0.11, aside: 0.2, bounced: 0.15, skew: 0.1, hand: 5.8, error: 0.054, moving: 0.6, hurry: 0.8, every: 0.3, lead: 0.45, bank: 1.5, sweep: 0, rest: 0.42, steer: 0.21, lapse: 0.08, range: 6, push: 0.8, mineEvery: 10, wary: 1 },
-  hard: { react: 0.25, spread: 0.25, track: 3, miss: 0.06, aside: 0.15, bounced: 0.1, skew: 0.07, hand: 7, error: 0.035, moving: 0.4, hurry: 0.5, every: 0.18, lead: 0.7, bank: 0.7, sweep: 20, rest: 0.15, steer: 0.15, lapse: 0.03, range: 6, push: 1, mineEvery: 8, wary: 1.2 },
+  easy: { react: 0.45, spread: 0.3, miss: 0.6, aside: 0.25, bounced: 0.2, skew: 0.16, parry: 0.1, hand: 3.6, error: 0.085, moving: 0.8, hurry: 1, every: 0.4, lead: 0.3, guess: 0.6, sure: 0.2, reserve: 0, bank: 9, rest: 0.75, steer: 0.3, plan: 1.5, cover: 0.2, team: 0.3, whim: 1.5, range: 6, push: 0.7, mineEvery: 12, halt: 1 },
+  normal: { react: 0.28, spread: 0.25, miss: 0.55, aside: 0.17, bounced: 0.13, skew: 0.09, parry: 0.5, hand: 5.8, error: 0.045, moving: 0.5, hurry: 0.7, every: 0.17, lead: 0.7, guess: 0.4, sure: 0.22, reserve: 1, bank: 2, rest: 0.08, steer: 0.18, plan: 1.1, cover: 0.55, team: 0.7, whim: 0.8, range: 5, push: 0.3, mineEvery: 9, halt: 0 },
+  hard: { react: 0.23, spread: 0.2, miss: 0.25, aside: 0.12, bounced: 0.1, skew: 0.05, parry: 0.9, hand: 7, error: 0.028, moving: 0.35, hurry: 0.4, every: 0.08, lead: 0.9, guess: 0.3, sure: 0.3, reserve: 1, bank: 0.6, rest: 0, steer: 0.1, plan: 0.9, cover: 0.6, team: 1, whim: 0.4, range: 4.5, push: 0.3, mineEvery: 7, halt: 0 },
 } satisfies Record<string, Profile>;
 export type BotLevel = keyof typeof BOTS | 'person';
 export const BOT_LEVELS = ['easy', 'normal', 'hard'] as const;
-/** A stand-in for somebody of average skill, for tests only. A guess until real people have played. */
-export const PERSON: Profile = { react: 0.3, spread: 0.3, track: 2, miss: 0.12, aside: 0.2, bounced: 0.15, skew: 0.1, hand: 6, error: 0.06, moving: 0.6, hurry: 0.8, every: 0.25, lead: 0.45, bank: 1.5, sweep: 0, rest: 0.4, steer: 0.2, lapse: 0.08, range: 6, push: 0.8, mineEvery: 10, wary: 1 };
+/**
+ * A stand-in for somebody of average skill, a guess until real people have played. The tests drive it with the bot of old
+ * (tests/old-bot.ts) as a yardstick, so its old numbers stay as they were.
+ */
+export const PERSON: Profile = { react: 0.3, spread: 0.3, track: 2, miss: 0.12, aside: 0.2, bounced: 0.15, skew: 0.1, hand: 6, error: 0.06, moving: 0.6, hurry: 0.8, every: 0.25, lead: 0.45, bank: 1.5, sweep: 0, rest: 0.4, steer: 0.2, lapse: 0.08, range: 6, push: 0.8, mineEvery: 10, wary: 1, halt: 0, parry: 0.5, guess: 0.4, sure: 0.3, reserve: 1, plan: 1.1, cover: 0.7, team: 0.7, whim: 0.8 };
 export const profileOf = (level: BotLevel): Profile => (level === 'person' ? PERSON : BOTS[level]);
 
 /** Best mission that was cleared, for the title */
