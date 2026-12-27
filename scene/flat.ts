@@ -3,11 +3,11 @@
  * above, with the same map and simple tanks. What does not move is painted once.
  */
 import { ARMOUR_FRONT, KIND_IDS, MINE, ROCKET } from '../core/content';
-import { kitOf, minesLeft, shotsLeft, MAGAZINE_FADE, type Frame, type TankFrame } from '../core/frame';
+import { kitOf, loadedOf, minesLeft, shotsLeft, MAGAZINE_FADE, type Frame, type TankFrame } from '../core/frame';
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_OF, type Crew, type TankId } from '../core/roster';
 import { drawFlag } from '../look/flags';
-import { placeAngle, UPRIGHT, warning } from '../look/plain';
+import { LOAD, MISSILE, placeAngle, UPRIGHT, warning } from '../look/plain';
 import { EDGE, type Room } from './parts';
 
 type G = CanvasRenderingContext2D;
@@ -87,10 +87,8 @@ function plate(g: G, x: number, y: number, hull: number, from: number, to: numbe
 
 /** A small wire guided rocket from above, at 0/0, nose along +x, or its sign beside a tank */
 function missile(g: G, color: string, hollow = false): void {
-  const outline: readonly (readonly [number, number])[] = [
-    [0.2, 0], [0.12, 0.055], [0.02, 0.055], [-0.07, 0.15], [-0.13, 0.15], [-0.1, 0.055], [-0.19, 0.075], [-0.19, -0.075], [-0.1, -0.055], [-0.13, -0.15], [-0.07, -0.15], [0.02, -0.055], [0.12, -0.055]];
   g.beginPath();
-  outline.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  MISSILE.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
   g.closePath();
   g.fillStyle = hollow ? DARK : color; g.fill();
   g.lineWidth = hollow ? 0.035 : 0.045; g.strokeStyle = hollow ? color : DARK; g.stroke();
@@ -103,6 +101,36 @@ function upright(g: G, color: string, hollow = false): void {
   g.closePath();
   g.fillStyle = hollow ? DARK : color; g.fill();
   g.lineWidth = hollow ? 0.035 : 0.045; g.strokeStyle = hollow ? color : DARK; g.stroke();
+}
+
+/** The round sign of a person's rocket below the tank, see LOAD. ready: seconds it still flashes */
+function loadSign(g: G, x: number, y: number, color: string, second: 'rocket' | 'straight', loaded: number, ready: number): void {
+  const now = ready > 0 ? Math.abs(Math.sin((ready / LOAD.flash) * Math.PI * 3)) : 0, { r, band } = LOAD;
+  g.save();
+  g.translate(x, y + LOAD.z);
+  if (ready > 0) {
+    g.beginPath(); g.arc(0, 0, r * (1.2 + (1 - ready / LOAD.flash) * 1.1), 0, Math.PI * 2);
+    g.lineWidth = 0.045; g.strokeStyle = '#ffffff'; g.stroke();
+  }
+  g.scale(1 + now * 0.35, 1 + now * 0.35);
+  dot(g, 0, 0, r + 0.035, DARK);
+  if (loaded >= 1) {
+    dot(g, 0, 0, r, now > 0.5 ? '#ffffff' : color);
+    g.beginPath(); g.arc(0, 0, r + 0.03, 0, Math.PI * 2);
+    g.lineWidth = 0.035; g.strokeStyle = '#ffffff'; g.stroke();
+  } else {
+    // The dim track, and on it what has loaded, paler than the sign so that it stands out
+    for (const [share, style, alpha] of [[1, color, 0.25], [loaded, color, 1], [loaded, '#ffffff', 0.45]] as const) {
+      g.globalAlpha = alpha;
+      g.beginPath(); g.arc(0, 0, r - band / 2, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
+      g.lineWidth = band; g.strokeStyle = style; g.stroke();
+    }
+    g.globalAlpha = 0.75;
+  }
+  g.scale(1.15, 1.15);
+  if (second === 'rocket') g.rotate(-Math.PI / 2);
+  (second === 'straight' ? upright : missile)(g, loaded >= 1 ? DARK : color, loaded < 1);
+  g.restore();
 }
 
 /** A straight rocket in flight, nose along +x: olive body, red nose, fins and a flame that flickers */
@@ -123,7 +151,7 @@ interface Blast { x: number; y: number; t: number; size: number; color: string }
 /** A splinter or a loose cube that flies off */
 interface Chip { x: number; y: number; vx: number; vy: number; t: number; color: string }
 /** What is remembered about the marks of one tank */
-interface Kept { shots: number; mines: number; t: number; armoured: boolean; broke: number }
+interface Kept { shots: number; mines: number; t: number; armoured: boolean; broke: number; /** Seconds the rocket that has just become ready still flashes */ ready: number }
 
 export class FlatStage {
   readonly flat = true;
@@ -474,13 +502,17 @@ export class FlatStage {
       if (t[1] >= 0) continue;
       const seat = -1 - t[1], color = this.colors[seat % this.colors.length] ?? '#ffffff', load = kitOf(f, seat), bot = !!f.crew?.[seat]?.bot;
       const shots = shotsLeft(t), mines = minesLeft(t), held = !!f.armoured?.includes(t[0]), second = load.second ?? 'mine', rocket = second !== 'mine';
-      const m = this.flashes.get(t[0]) ?? { shots, mines, t: 0, armoured: held, broke: 0 };
+      const m = this.flashes.get(t[0]) ?? { shots, mines, t: 0, armoured: held, broke: 0, ready: 0 };
+      if (rocket && m.mines === 0 && mines > 0) m.ready = LOAD.flash;
+      m.ready = mines ? Math.max(0, m.ready - dt) : 0;
       if (m.shots !== shots || m.mines !== mines) m.t = MAGAZINE_FADE;
       if (m.armoured && !held) m.broke = BREAK;
       if (held) m.broke = 0;
       m.shots = shots; m.mines = mines; m.armoured = held; m.t = Math.max(0, m.t - dt);
       this.flashes.set(t[0], m);
-      const most = Math.max(1, load.shots, shots), places = rocket ? 1 : Math.max(load.mines, mines), half = (Math.PI / most) - 0.09;
+      // People get the large round sign for their rocket, bots keep the small one
+      const large = second !== 'mine' && !bot;
+      const most = Math.max(1, load.shots, shots), places = large ? 0 : rocket ? 1 : Math.max(load.mines, mines), half = (Math.PI / most) - 0.09;
       const faint = bot ? QUIET : 1, thin = bot ? 0.6 : 1;
       for (let i = 0; i < most; i++) {
         const a = placeAngle(i, most), full = i < shots;
@@ -504,6 +536,9 @@ export class FlatStage {
         dot(g, px, y + 1.01, 0.125 * (bot ? 0.8 : 1), DARK); dot(g, px, y + 1.01, 0.095 * (bot ? 0.8 : 1), color);
         if (i >= mines) dot(g, px, y + 1.01, 0.075 * (bot ? 0.8 : 1), DARK);
       }
+      g.globalAlpha = 1;
+      if (large) loadSign(g, x, y, color, second, loadedOf(f, seat) ?? mines, m.ready);
+      g.globalAlpha = faint;
       if (held) plate(g, x, y, hull, -ARMOUR_FRONT, ARMOUR_FRONT);
       if (m.broke > 0) {
         const gone = 1 - m.broke / BREAK;

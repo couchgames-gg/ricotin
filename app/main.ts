@@ -8,7 +8,7 @@ import { TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { connect, type Lobby } from '../sdk/connect';
 import { hooks } from './dom';
-import { kitOf } from '../core/frame';
+import { kitOf, loadedOf, minesLeft } from '../core/frame';
 import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
 import { drawHud } from './hud';
@@ -28,6 +28,7 @@ import { store } from './store';
 import { t } from './texts';
 import { keepSounding } from './sounding';
 import { sweep } from './visit';
+import type { Readiness } from './touch';
 
 const canvas = document.getElementById('desk') as HTMLCanvasElement, way = document.getElementById('way') as HTMLButtonElement;
 hooks.press = () => sound.unlock();
@@ -91,8 +92,10 @@ function from(seat: number) {
   return worldOf(S.game).tanks.find((x) => x.seat === seat && x.alive) ?? null;
 }
 
-/** Devices whose fire is held since a press that was meant as a shot, and not for a menu */
-const firing = new Set<Device>();
+/** Devices whose fire is held, and since when: a press that was meant as a shot, and not for a menu */
+const firing = new Map<Device, number>();
+/** Milliseconds: a press that is shorter is exactly one shot. A tank reloads in 140, as long as an ordinary press takes. */
+const HOLD = 250;
 
 function readDevices(): void {
   // In a visit the lobby says who has left, and a controller keeps its place in the list
@@ -112,11 +115,11 @@ function readDevices(): void {
     const shoots = S.screen === 'play' && was === 'play' && !!to && (phase === 'ready' || phase === 'play');
     if (!shoots || !i.firing) firing.delete(d);
     if (S.screen !== 'play' || was !== 'play' || !to || bot) continue;
-    if (shoots && i.fire && i.firing) firing.add(d);
+    if (shoots && i.fire && i.firing) firing.set(d, performance.now());
     to.mx = i.mx; to.my = i.my;
     if (i.aim !== null) to.aim = i.aim;
     // Only while it counts, otherwise the click that closes a card is the first shot
-    if (phase === 'play') { to.fire ||= i.fire || (firing.has(d) && !i.single); to.mine ||= i.mine; }
+    if (phase === 'play') { to.fire ||= i.fire || performance.now() - (firing.get(d) ?? Infinity) >= HOLD; to.mine ||= i.mine; }
   }
 }
 
@@ -124,7 +127,13 @@ function readDevices(): void {
 function drawThumbs(): void {
   const seat = S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered;
   const flying = S.frame.rockets?.some((r) => r[4] === seat);
-  thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, Math.max(0, seat)).second ?? 'mine');
+  const own = Math.max(0, seat);
+  thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, own).second ?? 'mine', flying ? { state: '' } : readiness(own));
+}
+function readiness(seat: number): Readiness {
+  const loaded = loadedOf(S.frame, seat), tank = S.frame.tanks.find((t) => t[1] === -1 - seat);
+  if (loaded !== null) return loaded >= 1 ? { state: 'ready' } : { state: 'wait', loaded };
+  return { state: tank && !minesLeft(tank) ? 'empty' : '' };
 }
 
 // ---- time

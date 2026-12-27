@@ -13,8 +13,6 @@ import { t } from './texts';
 
 /** In units: how far a stick goes, and how far a finger may tremble before it counts */
 export const STICK = { radius: 56, still: 7, full: 40, aim: 13 } as const;
-/** Milliseconds: a press that is shorter is exactly one shot. A player reloads in 140, and there are only five shells. */
-export const HOLD = 250;
 /** A shorter walk does not turn anybody around */
 const FACES = 0.2;
 /** Further than this and a touch in a menu was not a tap */
@@ -24,6 +22,8 @@ const TAP = 12;
 export type Grip = 'walk' | 'look' | 'fire' | 'second' | 'pause';
 /** What the second weapon is called at this moment */
 export type Second = 'mine' | 'rocket' | 'straight' | 'detonate';
+/** How the button of the second weapon looks. wait: loaded says how far, 0 to 1. empty: no mine is left. '': as ever. */
+export interface Readiness { state: '' | 'ready' | 'wait' | 'empty'; loaded?: number }
 interface Finger { grip: Grip; /** Middle of its stick, follows when the finger goes too far */ from: Aimed; at: Aimed }
 
 /** A stick is dragged along when the finger goes further than its radius */
@@ -55,7 +55,6 @@ export class Touch implements Device {
   /** By the number of the pointer */
   private readonly down = new Map<number, Finger>();
   private fired = false;
-  private firedAt = 0;
   private mine = false;
   private start = false;
   /** A tap beside the buttons of a menu, which takes a seat like a click does */
@@ -82,10 +81,10 @@ export class Touch implements Device {
   }
 
   /** false if the finger does nothing: every stick and button takes one */
-  press(id: number, grip: Grip, x: number, y: number, now = performance.now()): boolean {
+  press(id: number, grip: Grip, x: number, y: number): boolean {
     if (this.of(grip)) return false;
     this.down.set(id, { grip, from: { x, y }, at: { x, y } });
-    if (grip === 'fire') { this.fired = true; this.firedAt = now; }
+    if (grip === 'fire') this.fired = true;
     if (grip === 'second') this.mine = true;
     return true;
   }
@@ -121,7 +120,6 @@ export class Touch implements Device {
     const firing = !!this.of('fire');
     const out: Intent = {
       mx, my, aim, fire: this.fired || this.tapped, mine: this.mine, firing,
-      single: firing && performance.now() - this.firedAt < HOLD,
       start: this.start, ok: false, back: false, step: 0, dir: null,
     };
     this.fired = this.mine = this.start = this.tapped = this.fresh = false;
@@ -193,7 +191,7 @@ export class Touch implements Device {
   }
 
   /** Once per picture. playing: a game is running. second: what the own tank has there. */
-  show(playing: boolean, second: Second): void {
+  show(playing: boolean, second: Second, is: Readiness = { state: '' }): void {
     const { root } = this, on = playing && this.active;
     if (!root) return;
     if (this.playing !== on) {
@@ -212,6 +210,8 @@ export class Touch implements Device {
     root.querySelector('.pause')!.setAttribute('aria-label', t.pause);
     fire.classList.toggle('down', !!this.of('fire'));
     other.classList.toggle('down', !!this.of('second'));
+    for (const state of ['ready', 'wait', 'empty'] as const) other.classList.toggle(state, is.state === state);
+    if (is.state === 'wait') other.style.setProperty('--fill', `${Math.round((is.loaded ?? 0) * 360)}deg`);
     this.stick(root.querySelector('.walk')!, this.of('walk'));
     this.stick(root.querySelector('.look')!, this.of('look'));
   }
