@@ -8,7 +8,7 @@ import { buttons, focus, justShown, layer } from './layer';
 import { steps } from './dom';
 import { keepEscape } from './fullscreen';
 import { choosers } from './pick';
-import { S, act, claim, covered, desk, inGame, inMenu, leader, present, sit, sound, standUp, togglePause } from './session';
+import { S, act, claim, covered, desk, inGame, inMenu, leader, present, sit, sound, standUp, thumbs, togglePause } from './session';
 
 export interface Press { dir: Direction | null; ok: boolean; back: boolean; start: boolean; fire: boolean }
 
@@ -81,7 +81,7 @@ function choosing(d: Device, i: Press): void {
 /** true: the press has been used to sit down. A controller joins with the button that confirms. */
 function join(d: Device, i: Press): boolean {
   // Not with fire in a menu: on a Nintendo controller the lower button is fire and goes back
-  const asks = d === desk ? i.fire : i.ok || (i.fire && !inMenu());
+  const asks = d === desk || d === thumbs ? i.fire : i.ok || (i.fire && !inMenu());
   if (S.visit || !asks || S.seats.includes(d)) return false;
   if (S.screen === 'title' || S.screen === 'setup') return !S.asking && sit(d);
   return !isOver(S.game) && claim(d);
@@ -104,7 +104,7 @@ function start(d: Device): void {
 
 export function handle(d: Device, i: Press): void {
   // Whoever holds a controller needs to see which button is theirs
-  if (i.start || i.ok || i.dir || (d !== desk && i.fire)) S.steering = true;
+  if (d !== thumbs && (i.start || i.ok || i.dir || (d !== desk && i.fire))) S.steering = true;
   if (i.start) return start(d);
   if (join(d, i) || !inMenu()) return;
   if (picking()) return choosing(d, i);

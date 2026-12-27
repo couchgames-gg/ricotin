@@ -15,23 +15,25 @@ The tanks differ in speed, turning, shells, reload and their second weapon: mine
 
 ## Controls
 
-| | Keyboard and mouse | Controller |
-|---|---|---|
-| Take a seat | click beside the buttons, or Space | A (the right button on Nintendo controllers) or Start |
-| Drive | WASD | left stick or d-pad |
-| Aim | mouse or arrow keys | right stick |
-| Shoot, hold to keep shooting | left click, Space or J | RT or A (by place: the lower button) |
-| Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) |
-| Pause | Esc or P | Start |
-| Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, A to confirm, B to go back |
-| Fullscreen | F, or the button in the title and the pause menu | the same button, but see below |
-| Sound on or off | M | in the pause menu |
+| | Keyboard and mouse | Controller | Touch |
+|---|---|---|---|
+| Take a seat | click beside the buttons, or Space | A (the right button on Nintendo controllers) or Start | tap beside the buttons |
+| Drive | WASD | left stick or d-pad | stick under the left thumb |
+| Aim | mouse or arrow keys | right stick | stick under the right thumb, or drag on a button |
+| Shoot, hold to keep shooting | left click, Space or J | RT or A (by place: the lower button) | the fire button: a short tap is one shot |
+| Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) | the button beside fire |
+| Pause | Esc or P | Start | the button at the top right |
+| Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, A to confirm, B to go back | tap |
+| Fullscreen | F, or the button in the title and the pause menu | the same button, but see below | the button in the title and the pause menu |
+| Sound on or off | M | in the pause menu | in the pause menu |
 
 Mouse and arrow keys both aim, whatever was used last counts. Every new run starts with the keys until the mouse is moved or clicked, and a small bump does not count. While nothing aims, the tank aims where it drives. The cursor shows while the mouse aims. A controller rumbles when its tank is hit.
 
 In Chrome and Edge `Esc` opens the menu in fullscreen as well, holding it leaves fullscreen. In other browsers it leaves right away, and a running game pauses. Browsers only open fullscreen after a click or a key, so the button cannot do it from a controller alone: the page then says so. Leaving works with a controller.
 
 In the menus the first one at the table goes over every button, the others move on their own card. While a guided missile flies, the mouse aims from the missile and a stick gives its direction.
+
+The controls for the thumbs appear with the first touch and go away when a key, the mouse or a controller is used. Both sticks appear where the thumb lands, in the left and the right half. Aiming never shoots; an aim that was given stays, so: aim, let go, tap fire. The keyboard and the touch screen share one seat, further players join with controllers. In a visit of a lobby there are no touch controls yet.
 
 A campaign and a battle are saved while you play, each on its own. After a reload or a closed tab the game comes back paused, exactly where it was. A controller that is unplugged pauses the game; any controller can take its tank. Going on without enough devices takes the spare tanks off the table until somebody claims them again, from the next placement on.
 
@@ -74,7 +76,7 @@ Taken from [Rotbox](../rotbox) (MIT), each file says at the top what was changed
 
 - copied unchanged: the audio mixer (`core/mixer.ts`);
 - adapted: the random generator (`core/rng.ts`), collision and path finding on the grid (`core/map.ts`);
-- adapted: keys and buttons (`app/controls.ts`), keyboard, mouse and controller reading (`app/input.ts`), recognising controllers (`app/pads.ts`, only its opening comment differs), moving through menus (`app/focus.ts`) and fullscreen (`app/fullscreen.ts`).
+- adapted: keys and buttons (`app/controls.ts`), keyboard, mouse and controller reading (`app/input.ts`), playing by touch (`app/touch.ts`), recognising controllers (`app/pads.ts`, only its opening comment differs), moving through menus (`app/focus.ts`) and fullscreen (`app/fullscreen.ts`).
 
 Everything else, including characters, maps, drawing and music, is our own.
 
