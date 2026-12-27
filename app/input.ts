@@ -8,7 +8,7 @@
  */
 import { ARROWS, DEFAULTS, isMouse, type Action } from './controls';
 import { t } from './texts';
-import { inMenus, profileOf, readPad, type PadButton, type PadState, type Profile, type RawPad } from './pads';
+import { PAD_BUTTONS, inMenus, profileOf, readPad, type PadButton, type PadState, type Profile, type RawPad } from './pads';
 
 export interface Aimed { x: number; y: number }
 export type Direction = 'up' | 'down' | 'left' | 'right';
@@ -55,7 +55,9 @@ const held = new Set<string>();
 const tapped = new Set<string>();
 const mouse = {
   aims: false,
-  /** A beetle of the keyboard is on the desk: only then does moving the mouse mean aiming */
+  /** A key or the mouse since Desk.takeUsed() was asked */
+  used: false,
+  /** A tank of the keyboard is on the table: only then does moving the mouse mean aiming */
   playing: false,
   /** In the window */
   pointer: null as Aimed | null,
@@ -98,6 +100,11 @@ export class Desk implements Device {
     return { fire: mouse.aims ? k.left : k.space, mine: mouse.aims ? k.right : k.alt, ok: k.enter, back: k.esc, start: k.esc };
   }
   get mouseAims(): boolean { return mouse.aims; }
+  takeUsed(): boolean {
+    const used = mouse.used || held.size > 0;
+    mouse.used = false;
+    return used;
+  }
   /** A new run: the keys or the walking direction aim again, until the mouse is moved or clicked */
   freshAim(): void {
     aimByKeys();
@@ -119,7 +126,7 @@ export class Desk implements Device {
     if (mouse.aims) {
       if (!from || !mouse.pointer) return null;
       const { x, y } = mouse.pointer, at = this.toDesk(x, y), dx = at.x - from.x, dy = at.y - from.y;
-      // Right on top of the beetle there is no direction, keep the last one
+      // Right on top of the tank there is no direction, keep the last one
       const near = Math.abs(this.toDesk(x + 6, y).x - at.x);
       if (Math.hypot(dx, dy) > near) { this.ax = dx; this.ay = dy; }
     } else this.aimKeys(now, walks('aimRight') - walks('aimLeft'), walks('aimDown') - walks('aimUp'));
@@ -156,7 +163,7 @@ type Rumbling = Gamepad & { vibrationActuator?: { playEffect(t: string, o: objec
 
 export class Pad implements Device {
   readonly id: string;
-  private before: PadState['down'] = new Set();
+  protected before: PadState['down'] = new Set();
   /** The kind of controller, worked out again when there is another one */
   private known: Profile = profileOf(NO_PAD);
   private knownFor = '';
@@ -164,11 +171,11 @@ export class Pad implements Device {
   /** Milliseconds until a held direction counts again, and when that was looked at last */
   private dirWait = 0;
   private dirSeen = 0;
-  constructor(readonly index: number) { this.id = `pad${index}`; }
-  private get pad(): Gamepad | null { return getPads()[this.index] ?? null; }
-  get there(): boolean { return !!this.pad?.connected; }
+  constructor(readonly index: number, id = `pad${index}`) { this.id = id; }
+  protected get pad(): RawPad | null { return getPads()[this.index] ?? null; }
+  get there(): boolean { return !!getPads()[this.index]?.connected; }
 
-  private recognise(p: Gamepad | null): Profile {
+  private recognise(p: RawPad | null): Profile {
     if (!p) return this.known;
     const key = `${p.mapping} ${p.buttons.length} ${p.axes.length} ${p.id}`;
     if (key !== this.knownFor) { this.knownFor = key; this.known = profileOf(p); }
@@ -216,8 +223,38 @@ export class Pad implements Device {
   }
 
   rumble(strength: number, ms: number): void {
-    const p = this.pad as Rumbling | null;
+    const p = getPads()[this.index] as Rumbling | null | undefined;
     p?.vibrationActuator?.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.7 }).catch(() => {});
+  }
+}
+
+/**
+ * A phone that the lobby makes a controller of: the same as a standard controller, but its buttons come in messages.
+ * A press that is over before the next frame still counts.
+ */
+export class PhonePad extends Pad {
+  private state: RawPad = NO_PAD;
+  private readonly taps = new Set<number>();
+  constructor(person: string) { super(-1, `phone-${person}`); }
+  set(buttons: readonly number[], axes: readonly number[]): void {
+    const next = buttons.map((value) => ({ value, pressed: value > 0.5 }));
+    next.forEach((b, i) => { if (b.pressed && !this.state.buttons[i]?.pressed) this.taps.add(i); });
+    this.state = { id: 'phone', mapping: 'standard', buttons: next, axes };
+  }
+  /** Its person is away: nothing stays pressed */
+  clear(): void { this.state = NO_PAD; this.taps.clear(); }
+  protected override get pad(): RawPad {
+    const { state, taps } = this;
+    return { ...state, buttons: state.buttons.map((b, i) => (taps.has(i) ? { value: 1, pressed: true } : b)) };
+  }
+  override get there(): boolean { return true; }
+  override rumble(): void {}
+  override read(): Intent {
+    // Let go and pressed again between two frames is a new press as well
+    this.before = new Set([...this.before].filter((k) => !this.taps.has(PAD_BUTTONS.indexOf(k))));
+    const out = super.read();
+    this.taps.clear();
+    return out;
   }
 }
 
@@ -237,6 +274,7 @@ export function listen(onKey: (code: string) => void, onPoint: () => void): void
     if (e.repeat) return;
     held.add(e.code);
     tapped.add(e.code);
+    mouse.used = true;
     if (AIMING.some((a) => keys[a]!.includes(e.code))) aimByKeys();
     onKey(e.code);
   });
@@ -245,7 +283,7 @@ export function listen(onKey: (code: string) => void, onPoint: () => void): void
     if (e.code === 'AltLeft') e.preventDefault(); // or the browser opens its menu
   });
   addEventListener('blur', () => held.clear());
-  addEventListener('mousemove', (e) => { follow(e, mouse.playing); onPoint(); });
+  addEventListener('mousemove', (e) => { follow(e, mouse.playing); mouse.used = true; onPoint(); });
   // mousedown, not pointerdown: that one stays silent for a second button while the first is held
   addEventListener('mousedown', (e) => {
     // A click on a button is meant for the button, it is never a shot and never aiming
@@ -254,6 +292,7 @@ export function listen(onKey: (code: string) => void, onPoint: () => void): void
     if (!button || !field) return;
     if (button === 'MouseMiddle') e.preventDefault(); // no scrolling
     tapped.add(button);
+    mouse.used = true;
   });
   addEventListener('contextmenu', (e) => e.preventDefault());
 }

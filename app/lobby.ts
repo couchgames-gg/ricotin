@@ -1,0 +1,102 @@
+/** Who plays with what during a visit of a lobby. Seats are found by the id of the person, never by their order. */
+import type { Lobby } from '../sdk/connect';
+import type { Person, Seat } from '../sdk/contract';
+import { PhonePad, type Aimed, type ButtonLabels, type Desk, type Device, type Intent, type Pad } from './input';
+import { MOST } from './visit';
+
+const nothing = (): Intent => ({ mx: 0, my: 0, aim: null, fire: false, mine: false, start: false, ok: false, back: false, step: 0, dir: null });
+const busy = (i: Intent): boolean => !!(i.mx || i.my || i.aim !== null || i.fire || i.mine || i.start || i.ok || i.back || i.dir);
+
+/** For somebody who has nothing to steer with at the moment */
+class Idle implements Device {
+  readonly there = true;
+  constructor(readonly id: string, readonly labels: ButtonLabels) {}
+  read(): Intent { return nothing(); }
+  rumble(): void {}
+}
+
+/** Somebody alone at the device picks up whatever they like: the one used last counts */
+export class Any implements Device {
+  readonly there = true;
+  private last: Device | null = null;
+  /** own: what the lobby says they play with. parts: everything at this device, the keyboard last so that a bumped mouse does not beat a controller. */
+  constructor(readonly id: string, private readonly desk: Desk, private readonly own: Device, private readonly parts: () => Device[]) {}
+  private get current(): Device { return this.last ?? this.own; }
+  get labels(): ButtonLabels { return this.current.labels; }
+  rumble(strength: number, ms: number): void { this.current.rumble(strength, ms); }
+  read(from: Aimed | null): Intent {
+    const read = this.parts().map((d) => [d, d.read(from)] as const);
+    // The pointer alone says where the mouse aims, so the keyboard also counts as used when only the mouse moves
+    const desk = this.desk.takeUsed();
+    const used = read.find(([d, i]) => (d === this.desk ? desk : busy(i)));
+    if (used) this.last = used[0];
+    const out = { ...(read.find(([d]) => d === this.current)?.[1] ?? nothing()) };
+    // No press is lost, whichever it came from
+    for (const [, i] of read) for (const k of ['fire', 'mine', 'start', 'ok', 'back'] as const) out[k] ||= i[k];
+    return out;
+  }
+}
+
+export class Visit {
+  private readonly phones = new Map<string, PhonePad>();
+  private devices = new Map<string, Device>();
+  /** Also of those who have left, for the end of a run */
+  private readonly names = new Map<string, string>();
+
+  /** pads: the controllers of this device by their index, filled by the page. padAt: the same, made if it is not there yet */
+  constructor(readonly lobby: Lobby, private readonly desk: Desk, private readonly pads: ReadonlyMap<number, Pad>, private readonly padAt: (index: number) => Pad) {
+    this.update();
+  }
+
+  get people(): Person[] { return this.lobby.group.people.slice(0, MOST); }
+  get revision(): number { return this.lobby.group.revision; }
+  person(id: string): Person | undefined { return this.people.find((p) => p.id === id); }
+  name(id: string): string { return this.names.get(id) ?? ''; }
+  here(): Set<string> { return new Set(this.people.filter((p) => p.here).map((p) => p.id)); }
+
+  private phone(person: string): PhonePad {
+    const phone = this.phones.get(person) ?? new PhonePad(person);
+    this.phones.set(person, phone);
+    return phone;
+  }
+
+  pressed(person: string, buttons: readonly number[], axes: readonly number[]): void { this.phone(person).set(buttons, axes); }
+
+  private own(seat: Seat): Device | null {
+    if (seat.input === 'keyboard') return this.desk;
+    if (seat.input !== 'controller') return null;
+    return typeof seat.pad === 'number' ? this.padAt(seat.pad) : this.phone(seat.person);
+  }
+
+  /** After the group or the inputs have changed */
+  update(): void {
+    const { seats } = this.lobby, taken = new Set<Device>(), next = new Map<string, Device>();
+    for (const p of this.people) {
+      this.names.set(p.id, p.name);
+      if (!p.here) this.phones.get(p.id)?.clear();
+      const seat = seats.find((s) => s.person === p.id), own = seat ? this.own(seat) : null;
+      const alone = !!seat && seats.length === 1;
+      const parts = (): Device[] => Array.from(new Set([...(own && own !== this.desk ? [own] : []), ...this.pads.values(), this.desk]));
+      const device = alone ? new Any(p.id, this.desk, own ?? this.desk, parts)
+        : own && !taken.has(own) ? own : new Idle(p.id, this.desk.labels);
+      taken.add(device);
+      next.set(p.id, device);
+    }
+    this.devices = next;
+  }
+
+  device(person: string): Device {
+    const known = this.devices.get(person);
+    if (known) return known;
+    const idle = new Idle(person, this.desk.labels);
+    this.devices.set(person, idle);
+    return idle;
+  }
+
+  /** Everything that is read in a frame: what people hold, and what only moves through the menus */
+  all(): Device[] {
+    const held = Array.from(this.devices.values());
+    if (held.some((d) => d instanceof Any)) return held;
+    return Array.from(new Set([...held, this.desk, ...this.pads.values()]));
+  }
+}

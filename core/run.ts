@@ -1,12 +1,17 @@
 /** A whole evening at the desk: missions one after the other, lives, kills. Plain JSON as well, so it can be saved and sent. */
-import { RUN, TICK } from './content';
+import { DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, type Build, type Difficulty } from './content';
 import { mission, type Level } from './levels';
+import type { Dice } from './rng';
+import type { TankId } from './roster';
+import { picked, startPicking, type Picking } from './upgrades';
 import { createWorld, still, stepWorld, type Event, type Input, type World } from './world';
 
-export type Phase = 'card' | 'ready' | 'play' | 'clear' | 'down' | 'won' | 'over';
+export type Phase = 'card' | 'ready' | 'play' | 'clear' | 'down' | 'pick' | 'won' | 'over';
 /** How long a press of fire waits for the cannon */
 const HOLD = 0.2;
-export interface Seat { active: boolean; kills: number; /** Kills in this mission, counted when it is cleared or lost */ now: number; points: number; input: Input; /** Seconds a press of fire is still good for */ press: number }
+export interface Seat { active: boolean; kills: number; /** Kills in this mission, counted when it is cleared or lost */ now: number; points: number; input: Input; /** Seconds a press of fire is still good for */ press: number; /** Hardcore: destroyed, and out for the rest of the run */ out?: boolean }
+/** difficulty: medium if missing. upgrades: false for a run without choices. pickTime: seconds to choose. */
+export interface RunOptions { difficulty?: Difficulty; upgrades?: boolean; pickTime?: number }
 export interface Run {
   rng: number;
   mission: number;
@@ -18,19 +23,36 @@ export interface Run {
   t: number;
   seats: Seat[];
   level: Level;
+  /** Tank by seat, sherman for seats without one */
+  tanks?: TankId[];
   /** Enemies of this mission that stay destroyed */
   fallen: number[];
   world: World;
   events: Event[];
+  /** All missing in a run saved before they existed: medium, with choices from then on */
+  difficulty?: Difficulty;
+  upgrades?: boolean;
+  pickTime?: number;
+  /** What the tank of a seat has been built to, PLAYER's numbers if missing */
+  builds?: (Build | undefined)[];
+  pick?: Picking;
+  /** Chance for the offers, apart from that of the desks */
+  luck?: Dice;
+  /** Tries that have gone wrong */
+  lost?: number;
 }
 
+export const difficultyOf = (r: Run) => DIFFICULTIES[r.difficulty ?? 'medium'];
 const seat = (): Seat => ({ active: true, kills: 0, now: 0, points: 0, input: still(), press: 0 });
-const active = (r: Run): number[] => r.seats.flatMap((s, i) => (s.active ? [i] : []));
+/** Who gets a tank */
+const active = (r: Run): number[] => r.seats.flatMap((s, i) => (s.active && !s.out ? [i] : []));
 
 function place(r: Run): void {
   const grid = r.world.grid;
   r.rng = (Math.imul(r.rng, 1664525) + 1013904223) >>> 0;
-  r.world = createWorld(r.fallen.length || grid.length === 0 ? { ...r.level, grid: grid.length ? grid : r.level.grid } : r.level, active(r), r.fallen, r.rng);
+  r.world = createWorld(r.fallen.length || grid.length === 0 ? { ...r.level, grid: grid.length ? grid : r.level.grid } : r.level, active(r), r.fallen, r.rng, r.seats.map((_, i) => r.builds?.[i] ?? TANKS[r.tanks?.[i] ?? 'sherman']));
+  const { react } = difficultyOf(r);
+  if (react) r.world.slow = react;
   for (const s of r.seats) { s.input = still(); s.press = 0; }
 }
 function open(r: Run, n: number): void {
@@ -43,9 +65,11 @@ function open(r: Run, n: number): void {
 }
 function enter(r: Run, phase: Phase): void { r.phase = phase; r.t = 0; }
 
-export function createRun(seed: number, players: number, last: number = RUN.last, first = 1): Run {
+export function createRun(seed: number, players: number, last: number = RUN.last, first = 1, tanks?: readonly TankId[], options: RunOptions = {}): Run {
   const r = {
-    rng: seed >>> 0, mission: first, last, lives: RUN.lives, cleared: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
+    ...(tanks && { tanks: [...tanks] }),
+    ...options,
+    rng: seed >>> 0, mission: first, last, lives: DIFFICULTIES[options.difficulty ?? 'medium'].outForGood ? 1 : RUN.lives, cleared: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
     fallen: [], world: { grid: [] as number[] }, events: [],
   } as unknown as Run;
   open(r, first);
@@ -53,6 +77,11 @@ export function createRun(seed: number, players: number, last: number = RUN.last
 }
 /** Somebody who comes later plays from the next mission on */
 export function addSeat(r: Run): number { r.seats.push(seat()); return r.seats.length - 1; }
+/** For a seat that goes to somebody else: what the one before has built or lost does not come with it */
+export function resetSeat(r: Run, i: number): void {
+  delete r.seats[i]!.out;
+  if (r.builds) r.builds[i] = undefined;
+}
 
 export const foesLeft = (r: Run): number => r.world.tanks.filter((t) => t.seat < 0 && t.alive).length;
 
@@ -62,8 +91,19 @@ export function missionPoints(kills: number, foes: number, players: number, clea
   return Math.round((cleared ? 30 : 0) + (70 * share) / (1 + share));
 }
 function count(r: Run, cleared: boolean): void {
-  const n = Math.max(1, active(r).length);
-  for (const s of r.seats) if (s.active) s.points += missionPoints(s.now, r.level.foes.length, n, cleared);
+  // Whoever has been out since an earlier mission had no part in this one
+  const part = r.seats.filter((s, i) => s.active && (!s.out || r.world.tanks.some((t) => t.seat === i)));
+  for (const s of part) s.points += missionPoints(s.now, r.level.foes.length, Math.max(1, part.length), cleared);
+}
+function end(r: Run): void {
+  count(r, false);
+  enter(r, 'over');
+}
+/** After a mission that was cleared, when its choices are made */
+function onward(r: Run): void {
+  delete r.pick;
+  if (!active(r).length) { enter(r, 'over'); return; }
+  open(r, r.mission + 1);
 }
 
 const NEXT: Partial<Record<Phase, (r: Run) => void>> = {
@@ -73,33 +113,44 @@ const NEXT: Partial<Record<Phase, (r: Run) => void>> = {
   clear: (r) => {
     if (r.t < RUN.end) return;
     if (r.mission >= r.last) { enter(r, 'won'); return; }
-    open(r, r.mission + 1);
+    if (r.upgrades === false || !pickAfter(r.mission) || !active(r).length) { onward(r); return; }
+    r.pick = startPicking(r, r.seats.map((s) => (s.active && !s.out ? 1 : 0)));
+    enter(r, 'pick');
   },
+  pick: (r) => { if (picked(r, r.t, r.pickTime ?? PICK.time)) onward(r); },
   down: (r) => {
     if (r.t < RUN.end) return;
-    if (r.lives <= 0) { count(r, false); enter(r, 'over'); return; }
+    if (difficultyOf(r).outForGood ? !active(r).length : !difficultyOf(r).endless && r.lives <= 0) { end(r); return; }
     place(r);
     enter(r, 'card');
   },
 };
 
-function play(r: Run): void {
-  const { world } = r;
+/** One step of the world under the inputs of the seats. others: inputs that do not come from a seat's own, by seat. */
+export function stepSeats(world: World, seats: readonly Pick<Seat, 'input' | 'press'>[], others: readonly (Input | undefined)[] = []): void {
   // One press is kept for a moment, never more than one
-  for (const s of r.seats) {
+  for (const s of seats) {
     if (s.input.fire) s.press = HOLD;
     s.input.fire = s.press > 0;
   }
-  stepWorld(world, r.seats.map((s) => s.input));
+  stepWorld(world, seats.map((s, i) => others[i] ?? s.input));
   // A shot is one press, moving and aiming go on
-  r.seats.forEach((s, i) => {
+  seats.forEach((s, i) => {
     const shot = world.events.some(([name, , , id]) => (name === 'shot' || name === 'dart') && id === 100 + i);
     s.press = shot ? 0 : Math.max(0, s.press - TICK);
     s.input.fire = false;
     s.input.mine = false;
   });
+}
+
+function play(r: Run): void {
+  const { world } = r;
+  stepSeats(world, r.seats);
   for (const [by, id] of world.kills) {
-    if (id >= 100) continue;
+    if (id >= 100) {
+      if (difficultyOf(r).outForGood) r.seats[id - 100]!.out = true;
+      continue;
+    }
     r.fallen.push(id);
     const s = r.seats[by];
     if (s) { s.kills++; s.now++; }
@@ -111,12 +162,14 @@ function play(r: Run): void {
     r.cleared++;
     count(r, true);
     r.events.push(['clear', 0, 0, -1]);
-    if (r.cleared % RUN.lifeEvery === 0) { r.lives++; r.events.push(['life', 0, 0, -1]); }
+    const { endless, outForGood } = difficultyOf(r);
+    if (r.cleared % RUN.lifeEvery === 0 && !endless && !outForGood) { r.lives++; r.events.push(['life', 0, 0, -1]); }
     enter(r, 'clear');
     return;
   }
   if (alive) return;
-  r.lives--;
+  r.lost = (r.lost ?? 0) + 1;
+  if (!difficultyOf(r).endless && !difficultyOf(r).outForGood) r.lives--;
   r.events.push(['down', 0, 0, -1]);
   enter(r, 'down');
 }

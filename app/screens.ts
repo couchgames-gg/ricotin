@@ -1,0 +1,91 @@
+/** What lies over the picture: title, cards between, pause and the ends. The setup and the choices have files of their own. */
+import { ENDLESS, sealFor } from '../core/content';
+import { flag, button, h } from './dom';
+import type { Mode } from './game';
+import type { Device } from './input';
+import { reached } from './visit';
+import { colorOf, isFull, type Actions, type State } from './state';
+import { store } from './store';
+import { t } from './texts';
+
+const p = (css: string, text: string): HTMLElement => h('p', css, text);
+const first = <T extends HTMLElement>(e: T): T => { e.dataset.first = ''; return e; };
+
+/** A coloured dot and what belongs to it. Names come from outside: textContent only */
+export function marked(tag: 'p' | 'span', color: string, ...content: (Node | string)[]): HTMLElement {
+  const dot = h('i', 'dot');
+  dot.style.background = color;
+  return h(tag, 'seat', dot, ...content);
+}
+/** Back to the lobby, in a visit only. The game stays where it is. */
+const wayOut = (s: State, act: Actions): HTMLButtonElement[] => (s.visit ? [button('lobby', act.leave, 'second', t.lobby)] : []);
+const full = (act: Actions): HTMLButtonElement => button('full', act.toggleFull, 'second', t.full(isFull()));
+const label = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
+
+const resumeText = (mode: Mode, s: State): string => (mode === 'campaign' ? t.resume(s.old.campaign!.run!.mission) : t.resumeBattle(s.old.battle!.battle!.round));
+export const titleKey = (s: State, labels: Device['labels']): string =>
+  JSON.stringify([s.seats.length, s.old.campaign?.run?.mission, s.old.battle?.battle?.round, store.get('best'), isFull(), s.visit?.revision, Object.values(labels)]);
+
+export function titleScreen(s: State, act: Actions, labels: Device['labels']): HTMLElement[] {
+  const best = store.get<number>('best') ?? 0, seal = sealFor(best), v = s.visit;
+  const who = v ? h('div', 'who', ...v.people.map((person) => marked('span', person.color, h('em', '', person.name))))
+    : p('', s.seats.length ? t.seats(s.seats.length) : t.join(labels.ok));
+  const kept = (['campaign', 'battle'] as const).filter((mode) => s.old[mode]);
+  const go = kept.map((mode) => button(`resume-${mode}`, () => act.resume(mode), 'big', resumeText(mode, s)));
+  const mode = (id: Mode, name: string, line: string): HTMLButtonElement => button(id, () => act.openSetup(id), kept.length ? 'mode second' : 'mode', h('strong', '', name), h('small', '', line));
+  return [
+    h('h1', '', 'Ricotin'), p('', t.claim), who,
+    ...(go.length ? [h('div', 'row', ...go)] : []),
+    h('div', 'row', mode('campaign', t.campaign, t.campaignLine), mode('battle', t.battle, t.battleLine)),
+    ...(v ? wayOut(s, act) : [full(act)]),
+    p('dim', v ? t.how : `${t.how} ${t.howFull}`), p('dim', t.howPad(labels)), p('dim', t.careful),
+    ...(best ? [p('dim', [t.best(best), ...(seal ? [t.seal[seal]] : [])].join(', '))] : []),
+  ];
+}
+
+/** A kept game would be thrown away by a new one */
+export function askScreen(s: State, act: Actions): HTMLElement[] {
+  const old = s.old[s.mode]!;
+  return [
+    h('h2', '', t.sure), p('', s.mode === 'campaign' ? t.gone(old.run!.mission) : t.goneBattle(old.battle!.round)),
+    h('div', 'row', button('keep', () => { s.asking = false; }, '', t.keep), button('restart', () => act.start(true), 'second', t.restart)),
+    ...wayOut(s, act),
+  ];
+}
+
+export function cardScreen(s: State): HTMLElement[] {
+  const f = s.frame, b = f.battle;
+  if (b) return [h('h2', '', t.round(b.round)), p('', t.maps[t.mapIds.indexOf(b.map)] ?? b.map), p('', t.firstTo(b.need))];
+  const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
+  return [h('h2', '', `${t.mission} ${f.mission}`), p('', t.foes(f.foes)), ...(lives ? [p('', lives)] : [])];
+}
+
+export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.muted, free, s.lost, isFull(), ok, s.flat]);
+export function pauseScreen(s: State, act: Actions, free: number, ok: string): HTMLElement[] {
+  return [
+    h('h2', '', t.pause),
+    ...(s.lost ? [p('', s.visit ? t.nobody : t.lost)] : []),
+    ...(free ? [p('', s.game.mode === 'battle' ? t.freeBattle(free, ok) : t.free(free, ok))] : []),
+    button('go', act.goOn, '', t.go), button('sound', act.toggleSound, 'second', t.sound(!s.muted)), button('view', act.switchView, 'second', t.view(s.flat)),
+    ...(s.visit ? [] : [full(act)]), button('quit', act.toTitle, 'second', t.quit), ...wayOut(s, act),
+  ];
+}
+
+export function endScreen(s: State, act: Actions): HTMLElement[] {
+  const game = s.game, quit = button('quit', act.toTitle, 'second', t.quit);
+  if (game.mode === 'campaign') {
+    const run = game.run, seats = run.seats.map((seat, i) => ({ seat, i })).filter(({ i }) => !s.visit || s.owners[i]);
+    return [
+      h('h2', '', run.phase === 'won' ? t.won : reached(run) ? t.wonEnough : t.over), p('', t.overAt(run.mission)),
+      h('div', 'scores', ...seats.map(({ seat, i }) => marked('p', colorOf(s, i), h('em', '', label(s, i)), h('b', '', String(seat.kills)), h('span', '', t.kills)))),
+      h('div', 'row', first(button('again', () => act.start(true), '', t.again)), quit), ...wayOut(s, act),
+    ];
+  }
+  const b = game.battle, winner = b.winner!;
+  return [
+    h('div', 'trophy', flag(winner)), h('h2', '', t.winner(t.teams[winner])),
+    h('div', 'standing', ...b.teams.map((team, i) => h('span', team === winner ? 'took' : '', flag(team), ` ${t.teams[team]} `, h('b', '', String(b.wins[i]))))),
+    h('div', 'scores', ...b.seats.map((seat, i) => marked('p', colorOf(s, i), h('em', '', seat.crew.bot && !s.owners[i] ? t.bot : label(s, i)), flag(seat.crew.team!), h('b', '', String(seat.kills)), h('span', '', t.kills)))),
+    h('div', 'row', first(button('again', () => act.start(true), '', t.rematch)), button('change', () => act.openSetup('battle'), 'second', t.change), quit), ...wayOut(s, act),
+  ];
+}

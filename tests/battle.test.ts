@@ -1,0 +1,130 @@
+import { expect, test } from 'vitest';
+import { ARENAS } from '../core/arenas';
+import { createBattle, setBuild, stepBattle, type Battle, type BattleSetup } from '../core/battle';
+import { BATTLE, BUILD, MINE, PICK, TICK, type BotLevel } from '../core/content';
+import { takeBattleFrame, takeFrame } from '../core/frame';
+import { COLS, ROWS } from '../core/map';
+import { TEAM_IDS, TANK_IDS, type TeamId } from '../core/roster';
+import { createRun } from '../core/run';
+import { still, stepWorld, type World } from '../core/world';
+
+/** One seat per letter, a team per letter */
+const setup = (teams: string, bot = true, level: BotLevel = 'normal'): BattleSetup => ({
+  seats: [...teams].map((t, i) => ({ tank: TANK_IDS[i]!, team: TEAM_IDS['abcd'.indexOf(t)] as TeamId, bot, level })),
+});
+const until = (b: Battle, done: () => boolean, seconds = 400): void => {
+  for (let i = 0; i < seconds / TICK && !done(); i++) stepBattle(b);
+  expect(done()).toBe(true);
+};
+const playing = (b: Battle): Battle => { until(b, () => b.phase === 'play'); return b; };
+/** An empty field with the tanks where a test wants them */
+const field = (b: Battle, ...at: [number, number][]): World => {
+  const w = playing(b).world;
+  w.grid.fill(0);
+  at.forEach(([x, y], i) => Object.assign(w.tanks[i]!, { x, y, cool: 0 }));
+  return w;
+};
+const run = (w: World, seconds: number): void => { for (let i = 0; i < seconds / TICK; i++) stepWorld(w, []); };
+
+test('takes 2 to 8 seats in 2 to 4 teams', () => {
+  for (const bad of ['a', 'aa', 'abcdabcda']) expect(() => createBattle(1, setup(bad)), bad).toThrow();
+  for (const good of ['ab', 'aabb', 'abcd', 'aaaaaaab', 'abc']) expect(createBattle(1, setup(good)).world.tanks).toHaveLength(good.length);
+});
+
+test.each(['ab', 'aabb', 'abc', 'abcd', 'aaaaaaab'])('bots alone fight a whole match: %s', (teams) => {
+  const b = createBattle(5, { ...setup(teams), wins: 2 }), maps: number[] = [];
+  let round = 0;
+  until(b, () => {
+    if (b.round !== round) { round = b.round; maps.push(b.map); }
+    return b.phase === 'won';
+  }, 1200);
+  expect(Math.max(...b.wins)).toBe(2);
+  expect(b.winner).toBe(b.teams[b.wins.indexOf(2)]);
+  // One map for the whole battle
+  expect(new Set(maps).size).toBe(1);
+  expect(ARENAS[maps[0]!]).toBeDefined();
+});
+
+test('a round ends even if nobody does anything, and nobody takes it if all go at once', () => {
+  const b = createBattle(2, setup('ab', false));
+  playing(b);
+  // The same distance from the edge
+  const [a, c] = b.world.tanks as [World['tanks'][number], World['tanks'][number]];
+  Object.assign(a, { x: 7.5, y: 7.5 }); Object.assign(c, { x: 14.5, y: 7.5 });
+  until(b, () => b.phase !== 'play', BATTLE.limit + ROWS / 2 / BATTLE.shrink + 1);
+  expect([b.phase, b.taker, b.wins]).toEqual(['down', null, [0, 0]]);
+  until(b, () => b.phase === 'pick', 5);
+  until(b, () => b.round === 2, PICK.time + 1);
+});
+
+test('the closing field takes whoever is further out first', () => {
+  const b = createBattle(2, setup('ab', false));
+  playing(b);
+  Object.assign(b.world.tanks[0]!, { x: 1.5, y: 7.5 }); Object.assign(b.world.tanks[1]!, { x: COLS / 2, y: 7.5 });
+  b.t = BATTLE.limit - TICK;
+  until(b, () => b.phase !== 'play', 20);
+  expect([b.phase, b.taker]).toEqual(['clear', b.teams[1]]);
+});
+
+test('a battle is plain JSON and goes on the same after a reload', () => {
+  const a = createBattle(9, setup('abcd', true, 'hard'));
+  for (let i = 0; i < 900; i++) stepBattle(a);
+  const c = JSON.parse(JSON.stringify(a)) as Battle;
+  for (let i = 0; i < 900; i++) { stepBattle(a); stepBattle(c); }
+  expect(JSON.stringify(c)).toBe(JSON.stringify(a));
+});
+
+test.each([[true, false], [false, true]])('friendly fire %s: the team mate lives %s', (friendly, lives) => {
+  const b = createBattle(1, { ...setup('aab', false), friendly }), w = field(b, [3.5, 3.5], [7.5, 3.5], [18.5, 12.5]);
+  b.seats[0]!.input = { ...still(), aim: 0, fire: true };
+  for (let i = 0; i < 90; i++) stepBattle(b);
+  expect(w.tanks[1]!.alive).toBe(lives);
+});
+
+test('the own ricochet is deadly without friendly fire too', () => {
+  const w = field(createBattle(1, { ...setup('ab', false), friendly: false }), [3.5, 3.5], [18.5, 12.5]);
+  stepWorld(w, [{ ...still(), aim: Math.PI, fire: true }]);
+  run(w, 2);
+  expect(w.tanks[0]!.alive).toBe(false);
+});
+
+test('a seat drives what it is built to, from the next round on', () => {
+  const b = createBattle(1, { ...setup('ab', false), reward: 'none' });
+  setBuild(b, 0, { ...BUILD, magazine: 2, mines: 1, mineRadius: 3.5, shellSpeed: 8, bounces: 3, cooldown: 0, armour: true });
+  expect(b.world.tanks[0]!.build!.magazine).toBe(BUILD.magazine);
+  playing(b);
+  Object.assign(b.world.tanks[1]!, { alive: false });
+  until(b, () => b.round === 2);
+  const w = field(b, [3.5, 3.5], [18.5, 12.5]);
+  // Apart in time, or the shells meet and cancel each other out
+  for (let i = 0; i < 5; i++) { stepWorld(w, [{ ...still(), aim: Math.PI / 2, fire: true, mine: true }]); run(w, 0.05); }
+  expect(w.shells).toHaveLength(2);
+  expect([w.mines.length, w.mines[0]!.reach, w.shells[0]!.left]).toEqual([1, 3.5, 3]);
+  expect(Math.hypot(w.shells[0]!.vx, w.shells[0]!.vy)).toBeCloseTo(8);
+  const f = takeBattleFrame(b);
+  expect(f.kit![0]).toEqual({ shots: 2, mines: 1, blast: 3.5, second: 'mine' });
+  expect(f.tanks[0]!.slice(7)).toEqual([0, 0]);
+  expect(f.armoured).toEqual([100]);
+});
+
+test('armour takes one hit, the whole of a blast counting as one', () => {
+  const b = createBattle(1, { seats: setup('ab', false).seats.map((s) => ({ ...s, build: { ...BUILD, armour: true } })) });
+  const w = field(b, [3.5, 3.5], [18.5, 12.5]), me = w.tanks[0]!;
+  me.hull = 0;
+  const boom = () => { w.mines.push({ id: 1, owner: 101, x: me.x, y: me.y, t: TICK, age: 0 }); run(w, MINE.lasts + 0.2); };
+  boom();
+  expect([me.alive, me.armoured]).toEqual([true, false]);
+  boom();
+  expect(me.alive).toBe(false);
+});
+
+test('the frame tells both modes apart', () => {
+  const b = createBattle(3, setup('abc')), f = takeBattleFrame(b);
+  expect(f.crew!.map((c) => [c.tank, c.team, c.bot])).toEqual(b.seats.map((s) => [s.crew.tank, s.crew.team, true]));
+  expect(f.battle).toMatchObject({ round: 1, need: BATTLE.wins, taker: null, winner: null, left: BATTLE.limit, close: 0 });
+  expect(f.battle!.teams.map((t) => t.up)).toEqual([1, 1, 1]);
+  expect(f.tanks.map((t) => t[1])).toEqual([-1, -2, -3]);
+  const g = takeFrame(createRun(1, 2, 100, 1, ['tiger']));
+  expect(g.battle).toBeUndefined();
+  expect(g.crew).toEqual([{ tank: 'tiger', team: null, bot: false }, { tank: 'sherman', team: null, bot: false }]);
+});

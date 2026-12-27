@@ -1,0 +1,26 @@
+{
+  "contract": 1,
+  "id": "ricotin",
+  "name": {
+    "en": "Ricotin",
+    "de": "Ricotin"
+  },
+  "about": {
+    "en": "Tanks with ricochets: a campaign together, or battles in teams with bots.",
+    "de": "Panzer mit Abprallern: gemeinsam gegen den Computer oder Team gegen Team."
+  },
+  "icon": "icon.svg",
+  "players": {
+    "min": 1,
+    "max": 4
+  },
+  "modes": {
+    "couch": {
+      "inputs": [
+        "controller",
+        "keyboard"
+      ]
+    }
+  },
+  "minutes": 15
+}
