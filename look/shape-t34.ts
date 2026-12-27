@@ -9,8 +9,9 @@
  * Not found in a source and taken from the look of drawings: height of the gun (1.90), sizes of sprocket (about 0.63) and
  * idler (0.50), place of the turret and its plan.
  */
-import { Bin, box, decal, lathe, pipe, prism, rod, slab, solid, v, wedge } from './shape-kit';
+import { Bin, box, lathe, pipe, prism, rod, slab, solid, wedge } from './shape-kit';
 import type { V3 } from './shape-kit';
+import { onWall, wallOf } from './shape-parts';
 import { disc, linkT34, pair, spareLink, trackWay } from './shape-track';
 import type { Wheel } from './shape-track';
 import type { Model } from './shape-model';
@@ -138,30 +139,9 @@ function turret(full: boolean): Piece {
     box(0.45, ROOF + 0.02, s * 0.4, 0.14, 0.05, 0.04),
   ]);
   bin.add('steel', rod([-1.02, 2.0, 0.2], [-1.07, 2.0, 0.2], 0.05, 8));
-  // Number on the long rear wall, star on the front one
-  for (const s of [1, -1]) {
-    const sheet = (a: number, b: number, from: number, to: number, half: 0 | 1) => {
-      const at = (i: number, high: boolean): [number, number, number] => {
-        const p = (high ? HIGH : LOW)[i]!;
-        return [p[0], high ? ROOF : FLOOR, p[1]];
-      };
-      const b0 = v(...at(a, false)), b1 = v(...at(b, false)), t0 = v(...at(a, true)), t1 = v(...at(b, true));
-      const n = b1.clone().sub(b0).cross(t0.clone().sub(b0)).normalize();
-      if (n.z * s < 0) n.negate();
-      bin.add('decal', decal(half, (u, w) => {
-        const k = from + u * (to - from), high = 0.14 + w * 0.68;
-        return b0.clone().lerp(b1, k).lerp(t0.clone().lerp(t1, k), high);
-      }, n));
-    };
-    // a to b runs towards the right of whoever looks at that wall
-    if (s > 0) {
-      sheet(3, 2, 0.3, 0.73, 0);
-      sheet(2, 1, 0.14, 0.82, 1);
-    } else {
-      sheet(5, 4, 0.27, 0.7, 0);
-      sheet(0, 5, 0.18, 0.86, 1);
-    }
-  }
+  // Number on the long rear wall, the small flag on the front one
+  onWall(bin, 0, wallOf(3, 2, LOW, HIGH, FLOOR, ROOF), 0.5, 0.48, 0.42);
+  onWall(bin, 1, wallOf(2, 1, LOW, HIGH, FLOOR, ROOF), 0.48, 0.48, 0.3);
   return bin.piece();
 }
 
@@ -217,7 +197,7 @@ export function t34(detail: number): Model {
     wheels: wheels(full), link: linkT34(), pitch: 0.172, trackAt: TRACK,
     // No return rollers: the upper run lies on the road wheels
     way: trackWay([round(SPROCKET), ...[...road].reverse(), round(IDLER), ...road], 6, 0.028),
-    muzzle: 2.62, muzzleY: GUN,
+    muzzle: 2.62, muzzleY: GUN, deck: [-2.55, -1.2, 0.9],
     facts: { name: 'T-34/76 model 1942', year: 1942, country: 'USSR', length: 5.92, width: 3.0, height: 2.45, tons: 28.5, gun: '76.2 mm F-34 L/41.5' },
   };
 }

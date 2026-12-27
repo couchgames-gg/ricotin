@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../core/frame';
 import { mission } from '../core/levels';
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
-import { LOOKS, type LookId } from '../look/kit';
+import { LOOKS as ALL } from '../look/kit';
 import { settings } from '../look/settings';
 import type { Around, Part } from '../scene/parts';
 
@@ -20,10 +20,10 @@ const frame = (grid: string): Frame => ({ phase: 'play', t: 0, mission: 1, last:
 const tilesOf = (grid: string, what: number): number[] => [...grid].flatMap((c, i) => (Number(c) === what ? [i] : []));
 const mesh = (part: Part, name: string): Mesh => part.group.getObjectByName(name) as Mesh;
 /** Where the walls and the liquid are, by look */
-const NAMES: Record<LookId, { walls: string; wet: string; height: [number, number] }> = {
+const LOOKS = ALL.filter((l) => l !== 'diorama');
+const NAMES: Record<keyof typeof settings, { walls: string; wet: string; height: [number, number] }> = {
   table: { walls: 'blocks', wet: 'ink', height: [0.45, 0.6] },
   kit: { walls: 'books', wet: 'ink', height: [0.53, 0.57] },
-  diorama: { walls: 'walls', wet: 'water', height: [0.45, 0.6] },
 };
 
 /** The tiles the stacks of sugar stand on, sorted */
@@ -58,10 +58,9 @@ describe.each(LOOKS)('the %s setting', (look) => {
       const grid = gridOf(n);
       part.push(frame(grid), true);
       expect(stacks(part), `mission ${n}`).toEqual(tilesOf(grid, SUGAR));
-      // Wall tops: in the diorama the face mesh has none, the broken tops are their own
-      const tops = look === 'diorama' ? covered(part, 'wall-tops', 0.4) : covered(part, names.walls, 0.5);
+      const tops = covered(part, names.walls, 0.5);
       expect(tops, `mission ${n}`).toEqual(tilesOf(grid, BOOK));
-      const wet = covered(part, names.wet, { table: 0.039, kit: 0.04, diorama: -1 }[look]);
+      const wet = covered(part, names.wet, { table: 0.039, kit: 0.04 }[look]);
       expect(wet, `mission ${n}`).toEqual(tilesOf(grid, INK));
       expect(mesh(part, names.wet).visible).toBe(tilesOf(grid, INK).length > 0);
     }

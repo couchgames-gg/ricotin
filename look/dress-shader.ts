@@ -6,6 +6,9 @@ import type { WebGLProgramParametersWithUniforms } from 'three';
 
 export type Kind = 'paint' | 'steel' | 'rubber' | 'wood' | 'cloth' | 'dark' | 'decal';
 
+/** What uKind says to the one program of all surfaces that are not decals */
+export const SURFACES = ['paint', 'steel', 'rubber', 'wood', 'cloth', 'dark'] as const;
+
 const VERTEX_PARS = /* glsl */`
 #ifndef USE_COLOR
   attribute vec3 color;
@@ -29,6 +32,7 @@ uniform vec3 uBase;
 uniform vec3 uCamoA;
 uniform vec3 uCamoB;
 uniform float uCamo;
+uniform vec2 uCover;
 uniform vec3 uSeat;
 uniform float uSeated;
 uniform vec4 uBand;
@@ -123,8 +127,8 @@ const KINDS: Record<Kind, string> = {
       float one = texture2D(uNoise, across + bend * 0.12, 1.5).b;
       float two = texture2D(uNoise, across * vec2(1.1, 1.2) - bend * 0.14 + vec2(0.43, 0.77), 1.5).b;
       float overspray = (fine.r - 0.5) * 0.07 * near;
-      dSurface = mix(dSurface, uCamoA, smoothstep(0.66, 0.75, one + overspray));
-      dSurface = mix(dSurface, uCamoB, smoothstep(0.69, 0.78, two + overspray));
+      dSurface = mix(dSurface, uCamoA, smoothstep(uCover.x, uCover.x + 0.09, one + overspray));
+      dSurface = mix(dSurface, uCamoB, smoothstep(uCover.y, uCover.y + 0.09, two + overspray));
     }
     /* A recognition panel on the roof and a band around the barrel in the colour of the player */
     if (uSeated > 0.5) {
@@ -229,7 +233,7 @@ const KINDS: Record<Kind, string> = {
     mid = texture2D(uNoise, nuv * 1.9 + 0.3);
     vec4 ink = texture2D(map, vUv);
     dSurface = ink.rgb * (1.0 + (fine.r - 0.5) * 0.08);
-    dRough = uWorn > 0.5 ? 0.7 : 0.3;
+    dRough = uWorn > 0.5 ? 0.8 : 0.62;
     float there = ink.a;
     if (uWorn > 0.5) {
       dSurface = mix(dSurface, dSurface * 0.72 + vec3(0.05, 0.042, 0.022), smoothstep(0.3, 0.9, mid.g));
@@ -249,15 +253,20 @@ dMix(dSign * 0.94, dSignColor * 0.85 * (1.0 - uWorn * (0.22 * smoothstep(0.4, 0.
 /** Kinds that take dust: the dark holes stay as they are */
 const SOILED: Record<Kind, boolean> = { paint: true, steel: true, rubber: true, wood: true, cloth: true, dark: false, decal: true };
 
+const surface = (kind: Kind): string => [KINDS[kind], SOILED[kind] ? SOIL : '', kind === 'paint' ? SIGN : ''].join('\n');
+/** All of them in one program, each in braces of its own: a program for every kind costs several times as long to compile */
+const surfaces = (): string => SURFACES.map((kind, i) => `if (uKind == ${i}) {\n${surface(kind)}\n}`).join('\n');
+
 export function patch(shader: WebGLProgramParametersWithUniforms, kind: Kind): void {
+  const decal = kind === 'decal';
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\n' + VERTEX_PARS)
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
   // The decals keep their map for its uniform and uv, but it is read here
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\n' + PARS)
+    .replace('#include <common>', '#include <common>\n' + PARS + (decal ? '' : 'uniform int uKind;\n'))
     .replace('#include <map_fragment>', '')
-    .replace('#include <color_fragment>', [BEGIN, KINDS[kind], SOILED[kind] ? SOIL : '', kind === 'paint' ? SIGN : '', 'diffuseColor.rgb = dSurface;'].join('\n'))
+    .replace('#include <color_fragment>', [BEGIN, decal ? surface(kind) : surfaces(), 'diffuseColor.rgb = dSurface;'].join('\n'))
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(dRough, 0.05, 1.0);')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(dMetal, 0.0, 1.0);')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = dBump(-vViewPosition, normal, dHeight * near, faceDirection);')

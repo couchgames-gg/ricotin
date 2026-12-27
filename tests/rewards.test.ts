@@ -1,0 +1,49 @@
+import { expect, test } from 'vitest';
+import { createBattle, stepBattle, type Battle } from '../core/battle';
+import { PICK, REWARDS, type RewardId } from '../core/content';
+import { takeBattleFrame } from '../core/frame';
+import { pick } from '../core/upgrades';
+
+const make = (reward: RewardId): Battle => createBattle(1, { reward, wins: 5, seats: [{ tank: 'sherman', team: 'germany', bot: false }, { tank: 'tiger', team: 'usa', bot: false }] });
+/** The first seat takes the round */
+function won(b: Battle): Battle {
+  while (b.phase !== 'play') stepBattle(b);
+  b.world.tanks[1]!.alive = false;
+  b.seats[0]!.now = 1;
+  stepBattle(b);
+  while ((b.phase as string) === 'clear') stepBattle(b);
+  return b;
+}
+
+test.each([['even', [1, 1]], ['winners', [2, 1]], ['choice', [1, 1]], ['losers', [1, 2]], ['best', [2, 1]], ['loan', [1, 1]]] as [RewardId, number[]][])('%s', (reward, left) => {
+  const b = won(make(reward));
+  expect(b.phase).toBe('pick');
+  expect(b.pick!.left).toEqual(left);
+  expect(b.pick!.offers.map((o) => o.length)).toEqual([PICK.offers, PICK.offers + ('more' in REWARDS[reward] ? 2 : 0)]);
+  for (const seat of [0, 1]) while (pick(b, seat, 0));
+  expect(takeBattleFrame(b).pick!.taken.map((t) => t.length)).toEqual(left);
+  expect(!!b.loan).toBe(reward === 'loan');
+});
+test('without rewards the next round starts at once', () => {
+  expect(won(make('none')).round).toBe(2);
+});
+test('with three teams each of them sits between the others in turn', () => {
+  const b = createBattle(1, { reward: 'none', wins: 20, seats: (['germany', 'usa', 'britain'] as const).map((team) => ({ tank: 'sherman' as const, team, bot: false })) });
+  const between = [0, 0, 0];
+  for (let i = 0; i < 12; i++) {
+    const at = b.world.tanks.map((t) => [t.x > 11, t.y > 7.5]);
+    // Shares a side of the field with both others
+    at.forEach(([x, y], team) => { if (at.every(([u, v], o) => o === team || u === x || v === y)) between[team]!++; });
+    while (b.phase !== 'play') stepBattle(b);
+    b.world.tanks[1]!.alive = b.world.tanks[2]!.alive = false;
+    stepBattle(b);
+    while ((b.phase as string) === 'clear') stepBattle(b);
+  }
+  expect(between).toEqual([4, 4, 4]);
+});
+test('the map stays and the corners move on', () => {
+  const b = make('none'), at: string[] = [], map = b.map;
+  for (let i = 0; i < 4; i++) { at.push(`${b.world.tanks[0]!.x},${b.world.tanks[0]!.y}`); won(b); }
+  expect(b.map).toBe(map);
+  expect(new Set(at).size).toBe(4);
+});

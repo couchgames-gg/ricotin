@@ -2,14 +2,15 @@ import { BoxGeometry, BufferAttribute, type BufferGeometry, InstancedMesh, Matri
 import { expect, test } from 'vitest';
 import type { Frame } from '../core/frame';
 import { SLOTS, TANKS, type Dress, type MakeShape, type Slot, type TankId, type TankShape } from '../look/kit';
-import { createTanks, ENEMY_TANKS, fromMuzzles, muzzleAhead, recoil, rollSign, SIZE, tankMap, type TankParts } from '../look/tanks';
+import { createTanks, fromMuzzles, muzzleAhead, recoil, rollSign, SIZE, tankMap, type TankParts } from '../look/tanks';
 import { KIND_IDS, MUZZLE } from '../core/content';
+import { TANK_OF } from '../core/roster';
 import { makeShape } from '../look/shapes';
 import type { Around, Moment, Pose } from '../scene/parts';
 
 const around: Around = { colors: () => ['#3d9bff', '#ff5d5d'], aims: () => null, shake: () => {}, low: () => false };
 const frame = (events: Frame['events'] = []): Frame => ({ phase: 'play', t: 0, mission: 1, last: 100, lives: 3, foes: 1, grid: '', tanks: [], shells: [], mines: [], events });
-const pose = (id: number, who: number, more: Partial<Pose> = {}): Pose => ({ id, who, x: 3, z: 4, hull: 0, horn: 0, walked: 0, hidden: false, ...more });
+const pose = (id: number, who: number, more: Partial<Pose> = {}): Pose => ({ id, who, x: 3, z: 4, hull: 0, horn: 0, hidden: false, ...more });
 const moment = (poses: Pose[], dt = 1 / 60): Moment => ({ frame: frame(), prev: frame(), k: 1, dt, time: 2, poses });
 
 const made = { geometries: [] as BufferGeometry[], gone: new Set<object>(), dresses: 0, freed: 0 };
@@ -51,7 +52,7 @@ const dress: Dress = () => {
 };
 const build = (more: Partial<TankParts> = {}) => createTanks('kit', { shape: shape(), dress, tankOf: () => 'sherman', size: 1, ...more })(around);
 
-const batches = (group: Object3D): InstancedMesh[] => group.children.filter((c): c is InstancedMesh => c instanceof InstancedMesh && c.name !== 'rings' && c.name !== 'caps');
+const batches = (group: Object3D): InstancedMesh[] => group.children.filter((c): c is InstancedMesh => c instanceof InstancedMesh && !/^(rings|mines|badge|armour)/.test(c.name));
 const batch = (group: Object3D, name: string): InstancedMesh => batches(group).find((b) => b.name.startsWith(name))!;
 /** Where copy i of a batch is, and how it is turned */
 function copy(group: Object3D, name: string, i: number): { at: Vector3; turn: Euler } {
@@ -70,15 +71,11 @@ function grounded(group: Object3D): number {
   return -1;
 }
 
-test('every kind of enemy has a tank, all three are used, players have the chosen one', () => {
-  expect(KIND_IDS.every((k) => TANKS.includes(ENEMY_TANKS[k]))).toBe(true);
-  expect(new Set(Object.values(ENEMY_TANKS)).size).toBe(3);
-  let chosen: TankId = 'tiger';
-  const of = tankMap(() => chosen);
-  expect(of(-1)).toBe('tiger');
-  chosen = 't34';
-  expect(of(-2)).toBe('t34');
-  expect(of(KIND_IDS.indexOf('needle'))).toBe(ENEMY_TANKS.needle);
+test('every kind of enemy has the tank of the roster, players the one they are asked for', () => {
+  const of = tankMap((seat) => (seat ? 't34' : 'tiger'));
+  expect([of(-1), of(-2)]).toEqual(['tiger', 't34']);
+  for (const [i, kind] of KIND_IDS.entries()) expect(of(i)).toBe(TANK_OF[kind]);
+  expect(new Set(Object.values(TANK_OF)).size).toBe(KIND_IDS.length);
 });
 
 test('the hull follows the hull, turret and gun the horn', () => {
@@ -213,18 +210,36 @@ test('far away: the light model, no wheels of their own, and only the paint thro
   part.dispose();
 });
 
-test('players have their marks, enemies none, and a tank on show none either', () => {
+/** How many copies of the marks of a name are drawn */
+const marks = (group: Object3D, name: string): number => group.children.filter((c): c is InstancedMesh => c instanceof InstancedMesh && c.name.startsWith(name)).reduce((n, c) => n + c.count, 0);
+const numbers = (group: Object3D): number[] => ['rings', 'mines', 'badge', 'armour'].map((n) => marks(group, n));
+
+test('players have their marks, numbers only when there are several, enemies and a tank on show none', () => {
   const part = build();
-  const count = (name: string): number => (part.group.getObjectByName(name) as InstancedMesh).count;
   part.update(moment([pose(0, 0), pose(100, -1), pose(101, -2)]));
-  expect([count('rings'), count('caps')]).toEqual([10, 4]);
+  expect(numbers(part.group)).toEqual([10, 4, 0, 0]);
+  // Who is a player is read from the frame
+  const two: Frame = { ...frame(), armoured: [101], tanks: [[100, -1, 3, 4, 0, 0, 0], [101, -2, 5, 4, 0, 0, 0]] };
+  part.update({ ...moment([pose(100, -1), pose(101, -2)]), frame: two, prev: two });
+  expect(numbers(part.group)).toEqual([10, 4, 2, 1]);
   part.update(moment([pose(0, 0)]));
-  expect([count('rings'), count('caps')]).toEqual([0, 0]);
+  expect(numbers(part.group)).toEqual([0, 0, 0, 0]);
   part.dispose();
   const bare = build({ marks: false });
   bare.update(moment([pose(100, -1)]));
-  expect(bare.group.getObjectByName('rings')).toBeUndefined();
+  expect(bare.group.getObjectByName('mines')).toBeUndefined();
   bare.dispose();
+});
+
+test('the ring works for magazines of 1 to 8 shells, the mines for 0 to 4', () => {
+  const part = build();
+  for (let shots = 1; shots <= 8; shots++) {
+    const mines = shots % 5, f: Frame = { ...frame(), kit: [{ shots, mines, blast: 2 }], tanks: [[100, -1, 3, 4, 0, 0, 0, shots - 1, mines]] };
+    part.update({ ...moment([pose(100, -1)]), frame: f, prev: f });
+    expect([marks(part.group, 'rings'), marks(part.group, 'mines')], `${shots} shells, ${mines} mines`).toEqual([shots, mines]);
+    expect(marks(part.group, `rings-${shots}`)).toBe(shots);
+  }
+  part.dispose();
 });
 
 test('another chosen tank is built anew', () => {

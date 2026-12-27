@@ -1,0 +1,186 @@
+/** A battle of teams: rounds on changing maps until one team has enough wins. Plain JSON like a run, people and bots alike at the seats. */
+import { ARENAS, CORNERS, TEAM_MOST, arena } from './arenas';
+import { botInput } from './bot';
+import { BATTLE, PICK, REWARDS, TANKS, TICK, profileOf, type BotLevel, type Build, type Reward, type RewardId, type UpgradeId } from './content';
+import { COLS, ROWS, flow } from './map';
+import { next } from './rng';
+import { TEAM_IDS, type Crew, type TeamId } from './roster';
+import { stepSeats, type Phase } from './run';
+import { botPick, open as raisable, picked, raised, startPicking, type Picking } from './upgrades';
+import { buildOf, destroy, fit, sideOf, still, tank, type Event, type Input, type World } from './world';
+
+export const BATTLE_LIMITS = { seats: [2, 8], teams: [2, 4] } as const;
+
+export interface BattleSetup {
+  /** level: bots only, normal if missing */
+  seats: readonly (Crew & { team: TeamId; level?: BotLevel; build?: Build })[];
+  wins?: number;
+  /** false: shells and mines spare the own team */
+  friendly?: boolean;
+  /** Index into ARENAS, by chance if missing. The same for the whole battle. */
+  map?: number;
+  /** Who chooses how much after a round, even if missing */
+  reward?: RewardId;
+  /** Seconds to choose */
+  pickTime?: number;
+}
+export interface BattleSeat { crew: Crew; level: BotLevel; build: Build; /** Foes destroyed in the whole match */ kills: number; /** In this round */ now: number; input: Input; press: number }
+export interface Battle {
+  rng: number;
+  seats: BattleSeat[];
+  /** A team's side on the field is its place in here */
+  teams: TeamId[];
+  wins: number[];
+  need: number;
+  friendly: boolean;
+  round: number;
+  phase: Phase;
+  t: number;
+  /** Index into ARENAS */
+  map: number;
+  /** Where the round of corners starts */
+  turn: number;
+  reward: RewardId;
+  pickTime: number;
+  pick?: Picking;
+  /** An improvement the team that has won the last round has for this one */
+  loan?: { team: TeamId; id: UpgradeId };
+  world: World;
+  /** Steps to the closest foe by side, and to the middle of the field */
+  ways: number[][];
+  middle: number[];
+  taker: TeamId | null;
+  winner: TeamId | null;
+  events: Event[];
+}
+
+/** Tiles the field has closed in, negative while there is time left */
+export const closed = (b: Battle): number => (b.phase === 'card' || b.phase === 'ready' || b.phase === 'pick' ? -BATTLE.limit : b.t - BATTLE.limit) * BATTLE.shrink;
+export const teamsUp = (b: Battle): number[] => [...new Set(b.world.tanks.filter((t) => t.alive).map(sideOf))];
+export const isDecided = (b: Battle): boolean => b.phase === 'won';
+
+/** Corners for the teams, moving on every round so that nobody keeps the better one. Two teams always sit across from each other. */
+const ACROSS = [[0, 3], [2, 1], [3, 0], [1, 2]], AROUND = [0, 1, 3, 2];
+function corners(b: Battle): number[] {
+  const k = (b.turn + b.round) % CORNERS, n = b.teams.length;
+  if (n === 2) return ACROSS[k]!;
+  // Who is whose neighbour changes too: with three, one of them sits between the others
+  return b.teams.map((_, i) => AROUND[(((i + b.round) % n) + b.turn + Math.floor(b.round / n)) % CORNERS]!);
+}
+
+function open(b: Battle): void {
+  b.round++;
+  delete b.pick;
+  const { grid, starts } = arena(b.map), where = corners(b), taken = b.teams.map(() => 0);
+  const tanks = b.seats.map((s, i) => {
+    const side = b.teams.indexOf(s.crew.team!), corner = where[side]!, at = starts[corner]![taken[side]!++]!;
+    const build = b.loan?.team === s.crew.team ? raised(s.build, b.loan!.id) : s.build;
+    return { ...fit(tank(100 + i, i, null, at.x, at.y, corner % 2 ? Math.PI : 0), build), side };
+  });
+  b.world = { rng: Math.floor(next(b) * 4294967296), time: 0, nextId: 1000, grid, tanks, shells: [], mines: [], blasts: [], flow: [], kills: [], events: [], friendly: b.friendly };
+  b.ways = [];
+  b.middle = flow(grid, [-1.5, -0.5, 0.5, 1.5].flatMap((x) => [-1, 0, 1].map((y) => ({ x: COLS / 2 + x, y: ROWS / 2 + y }))));
+  b.taker = null;
+  for (const s of b.seats) { s.input = still(); s.press = 0; s.now = 0; }
+  enter(b, 'card');
+}
+
+/** One improvement that everybody of the team can still take */
+function lend(b: Battle, team: TeamId): void {
+  const [first = [], ...rest] = b.seats.filter((s) => s.crew.team === team).map((s) => raisable(s.build));
+  const common = first.filter((id) => rest.every((ids) => ids.includes(id)));
+  if (common.length) b.loan = { team, id: common[Math.floor(next(b) * common.length)]! };
+}
+
+/** After a round: who chooses how much, after the rule of the match */
+function reward(b: Battle): void {
+  const rule: Reward = REWARDS[b.reward], most = Math.max(0, ...b.seats.map((s) => s.now));
+  delete b.loan;
+  const won = b.seats.map((s) => s.crew.team === b.taker);
+  const count = b.seats.map((s, i) => (!b.taker ? rule.draw : won[i] ? rule.win : rule.lose) + (rule.best && most && s.now === most ? 1 : 0));
+  if (rule.loan && b.taker) lend(b, b.taker);
+  b.pick = startPicking(b, count, won.map((w) => (b.taker && !w ? rule.more ?? 0 : 0)));
+  if (b.pick.left.every((n) => !n)) { open(b); return; }
+  enter(b, 'pick');
+  b.seats.forEach((s, i) => { if (s.crew.bot) botPick(b, i, s.level === 'easy'); });
+}
+function enter(b: Battle, phase: Phase): void { b.phase = phase; b.t = 0; }
+
+export function createBattle(seed: number, setup: BattleSetup): Battle {
+  const teams = [...new Set(setup.seats.map((s) => s.team))];
+  const within = (n: number, [least, most]: readonly [number, number]): boolean => n >= least && n <= most;
+  if (!within(setup.seats.length, BATTLE_LIMITS.seats) || !within(teams.length, BATTLE_LIMITS.teams) || teams.some((t) => !TEAM_IDS.includes(t)))
+    throw new Error('a battle takes 2 to 8 seats in 2 to 4 teams');
+  if (teams.some((t) => setup.seats.filter((s) => s.team === t).length > TEAM_MOST)) throw new Error('a team is too large');
+  const b: Battle = {
+    rng: seed >>> 0,
+    seats: setup.seats.map((s) => ({ crew: { tank: s.tank, team: s.team, bot: s.bot }, level: s.level ?? 'normal', build: { ...(s.build ?? TANKS[s.tank]) }, kills: 0, now: 0, input: still(), press: 0 })),
+    teams, wins: teams.map(() => 0), need: setup.wins ?? BATTLE.wins, friendly: setup.friendly ?? true,
+    reward: setup.reward ?? 'even', pickTime: setup.pickTime ?? PICK.time,
+    round: 0, phase: 'card', t: 0, map: setup.map ?? 0, turn: 0, world: undefined as unknown as World, ways: [], middle: [], taker: null, winner: null, events: [],
+  };
+  if (setup.map === undefined) b.map = Math.floor(next(b) * ARENAS.length);
+  if (!ARENAS[b.map]) throw new Error('there is no such map');
+  b.turn = Math.floor(next(b) * CORNERS);
+  open(b);
+  return b;
+}
+
+/** Counts from the next round on */
+export function setBuild(b: Battle, seat: number, build: Build): void { b.seats[seat]!.build = { ...build }; }
+
+function botInputs(b: Battle): (Input | undefined)[] {
+  const w = b.world;
+  // Once for every side, a few times a second
+  if (!b.ways.length || Math.round(w.time / TICK) % 20 === 0)
+    b.ways = b.teams.map((_, side) => flow(w.grid, w.tanks.filter((t) => t.alive && sideOf(t) !== side)));
+  return b.seats.map((s, i) => {
+    const t = w.tanks[i]!;
+    return s.crew.bot && t.alive ? botInput(w, t, s.level, b.ways[sideOf(t)]!, b.middle, closed(b)) : undefined;
+  });
+}
+
+function play(b: Battle): void {
+  const w = b.world;
+  stepSeats(w, b.seats, botInputs(b));
+  for (const [name, , , id] of w.events) {
+    const s = b.seats[id - 100];
+    // Their pause comes on top of the reload, and a reload that has been improved shortens it as it does the hurry of a person
+    if (s?.crew.bot && name === 'shot') { const t = w.tanks[id - 100]!; t.cool += profileOf(s.level).rest * Math.min(1, buildOf(t).cooldown / TANKS[s.crew.tank].cooldown); }
+  }
+  const close = closed(b);
+  for (const t of w.tanks) if (close > 0 && Math.min(t.x, COLS - t.x, t.y, ROWS - t.y) < close) destroy(w, t, t.id);
+  for (const [by, id] of w.kills) {
+    const s = b.seats[by];
+    if (s && sideOf(w.tanks[by]!) !== sideOf(w.tanks[id - 100]!)) { s.kills++; s.now++; }
+  }
+  w.kills = [];
+  const up = teamsUp(b);
+  if (up.length > 1) return;
+  const side = up[0];
+  b.taker = side === undefined ? null : b.teams[side]!;
+  if (side !== undefined && ++b.wins[side]! >= b.need) b.winner = b.taker;
+  b.events.push([side === undefined ? 'down' : 'clear', 0, 0, -1]);
+  enter(b, side === undefined ? 'down' : 'clear');
+}
+
+function after(b: Battle): void {
+  if (b.t < BATTLE.end) return;
+  if (b.winner) { enter(b, 'won'); return; }
+  reward(b);
+}
+
+const NEXT: Partial<Record<Phase, (b: Battle) => void>> = {
+  card: (b) => { if (b.t >= BATTLE.card) enter(b, 'ready'); },
+  ready: (b) => { if (b.t >= BATTLE.ready) { enter(b, 'play'); b.events.push(['go', 0, 0, -1]); } },
+  play,
+  clear: after,
+  down: after,
+  pick: (b) => { if (picked(b, b.t, b.pickTime)) open(b); },
+};
+
+export function stepBattle(b: Battle): void {
+  b.t += TICK;
+  NEXT[b.phase]?.(b);
+  if (b.world.events.length) { b.events.push(...b.world.events); b.world.events = []; }
+}

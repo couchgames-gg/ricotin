@@ -4,9 +4,10 @@
  */
 import type { BufferGeometry, Color, Fog, Light, Material, Object3D } from 'three';
 import type { MakePart } from '../scene/parts';
+import type { TankId, TeamId } from '../core/roster';
 
-export const TANKS = ['sherman', 't34', 'tiger'] as const;
-export type TankId = (typeof TANKS)[number];
+export { TANK_IDS, TANK_IDS as TANKS, TEAM_IDS } from '../core/roster';
+export type { TankId, TeamId };
 /** table: miniatures on the map table of a planning room. kit: painted plastic models on the desk. diorama: weathered miniatures in a landscape, no longer wanted and not in the page. */
 export const LOOKS = ['table', 'kit', 'diorama'] as const;
 export type LookId = (typeof LOOKS)[number];
@@ -46,8 +47,11 @@ export interface TankShape {
 }
 export type MakeShape = (id: TankId) => TankShape;
 
-/** Colours and textures of a tank in one look. dispose frees textures and materials. seat: a small sign in the colour of the player, or null. */
-export type Dress = (id: TankId, look: LookId, seat: string | null) => { materials: Record<Slot, Material>; dispose(): void };
+/**
+ * Colours and textures of a tank in one look. dispose frees textures and materials. seat: a small sign in the colour of the
+ * player, or null. team: whose flag the tank carries, null or left out for none.
+ */
+export type Dress = (id: TankId, look: LookId, seat: string | null, team?: TeamId | null) => { materials: Record<Slot, Material>; dispose(): void };
 
 /** Everything around the tanks in one look: field, walls, light, sky */
 export interface Setting {

@@ -4,7 +4,7 @@
  */
 import './lab.css';
 import {
-  BoxGeometry, CylinderGeometry, DirectionalLight, HemisphereLight, TorusGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial,
+  CylinderGeometry, DirectionalLight, HemisphereLight, TorusGeometry, Group, Mesh, MeshStandardMaterial,
   MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer, type Light,
 } from 'three';
 import { fullscreen, keepEscape } from '../app/fullscreen';
@@ -15,10 +15,13 @@ import { takeFrame, type Frame } from '../core/frame';
 import { COLS, ROWS } from '../core/map';
 import { createRun, isOver, stepRun, type Run } from '../core/run';
 import { AIM_Y, applyView, fitView, unproject, type View } from '../scene/camera';
-import { createEffects } from '../scene/effects';
-import type { Around, MakePart, Moment, Part, Pose } from '../scene/parts';
-import { TANKS, type Dress, type LookId, type MakeShape, type Setting, type TankId, type TankShape } from './kit';
-import { createTanks, fromMuzzles, tankMap } from './tanks';
+import type { Around, Moment, Part, Pose } from '../scene/parts';
+import { dress } from './dress';
+import { createGameEffects } from './effects';
+import { TANKS, type Setting, type TankId, type TankShape } from './kit';
+import { settings } from './settings';
+import { makeShape } from './shapes';
+import { createTanks, tankMap } from './tanks';
 import { german, t, type PageLook, type ViewId } from './texts';
 
 /** The looks of this page, the first one is the usual one */
@@ -74,7 +77,7 @@ document.documentElement.lang = german ? 'de' : 'en';
 
 const said = new Set<string>();
 /** A short line about something that does not work, once each */
-function complain(look: LookId | null, text: string): void {
+function complain(look: PageLook | null, text: string): void {
   if (said.has(text)) return;
   said.add(text);
   const line = document.createElement('p');
@@ -83,115 +86,6 @@ function complain(look: LookId | null, text: string): void {
   errorBox.append(line);
 }
 const why = (error: unknown): string => String(error instanceof Error ? error.message : error).slice(0, 160);
-
-// ---- the parts of the others, with stand-ins
-
-const files = import.meta.glob<Record<string, unknown>>(['./shapes.ts', './dress.ts', './settings.ts', './effects.ts']);
-interface Loaded { value: unknown; error: string }
-async function load(file: string, name: string): Promise<Loaded> {
-  const get = files[`./${file}.ts`];
-  if (!get) return { value: null, error: t.missing };
-  try {
-    const value = (await get())[name];
-    return { value: value ?? null, error: value ? '' : `${file}.ts: ${name}` };
-  } catch (error) {
-    console.warn(error);
-    return { value: null, error: why(error) };
-  }
-}
-
-/** A box with what every geometry of the kit has */
-function block(x: number, y: number, z: number, at: readonly [number, number, number] = [0, 0, 0]): BufferGeometry {
-  const g = new BoxGeometry(x, y, z).translate(...at);
-  g.setAttribute('color', new BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
-  return g;
-}
-const stubShape: MakeShape = (id) => {
-  const size = id === 'tiger' ? 1.12 : id === 't34' ? 1 : 0.94, half = 0.3 * size, r = 0.09, around = half * 4 + Math.PI * r * 2;
-  // Clockwise: forward on top, down at the front, back on the ground
-  const path: TankShape['path'] = (way) => {
-    let s = ((way % around) + around) % around;
-    if (s < half * 2) return { x: -half + s, y: r * 2, angle: 0 };
-    s -= half * 2;
-    if (s < Math.PI * r) return { x: half + Math.sin(s / r) * r, y: r + Math.cos(s / r) * r, angle: -s / r };
-    s -= Math.PI * r;
-    if (s < half * 2) return { x: half - s, y: 0.005, angle: Math.PI };
-    s -= half * 2;
-    return { x: -half - Math.sin(s / r) * r, y: r - Math.cos(s / r) * r, angle: Math.PI - s / r };
-  };
-  return {
-    hull: { paint: block(0.8 * size, 0.14, 0.34, [0, 0.21, 0]) },
-    turret: { paint: block(0.34 * size, 0.13, 0.28, [0, 0.35, 0]) },
-    turretAt: 0.02,
-    gun: { steel: block(0.45, 0.05, 0.05, [0.375, 0.34, 0]) },
-    wheels: [{ piece: { rubber: block(r * 1.5, r * 1.5, 0.08) }, radius: r, at: [-half, 0, half].flatMap((x) => [[x, r, -0.23], [x, r, 0.23]] as const) }],
-    link: { dark: block(0.05, 0.018, 0.11) },
-    links: 30, path, around, trackAt: 0.23, muzzle: 0.6, muzzleY: 0.34,
-    facts: { name: t.tanks[id], year: 0, country: '-', length: 0, width: 0, height: 0, tons: 0, gun: '-' },
-  };
-};
-const stubDress: Dress = (id, look, seat) => {
-  const tone: Record<TankId, string> = { sherman: '#5d6b3a', t34: '#3f5b3d', tiger: '#b09a62' };
-  const make = (color: string, rough = 0.75): MeshStandardMaterial => new MeshStandardMaterial({ color, roughness: look === 'kit' ? rough * 0.7 : rough });
-  const materials = {
-    paint: make(seat ? new Color(tone[id]).lerp(new Color(seat), 0.3).getStyle() : tone[id]), steel: make('#565a60', 0.4), rubber: make('#222226'),
-    wood: make('#7a5a38'), cloth: make('#8d8362'), dark: make('#2c2a2a'), decal: make('#e8e4d8'),
-  };
-  return { materials, dispose: () => Object.values(materials).forEach((m) => m.dispose()) };
-};
-function stubSetting(look: LookId): Setting {
-  const paper = look === 'table';
-  return {
-    field: () => {
-      const group = new Group(), ground = new Mesh(new PlaneGeometry(COLS + 1, ROWS + 1).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: paper ? '#cdbf98' : '#6d6450' }));
-      ground.position.set(COLS / 2, 0, ROWS / 2);
-      ground.receiveShadow = true;
-      const box = new BoxGeometry(0.98, 0.55, 0.98).translate(0, 0.275, 0), wall = new MeshStandardMaterial({ color: paper ? '#a57a4c' : '#8a5f45' });
-      group.add(ground);
-      let grid = '';
-      const walls = new Group();
-      group.add(walls);
-      return {
-        group,
-        push(frame) {
-          if (frame.grid === grid) return;
-          grid = frame.grid;
-          walls.clear();
-          Array.from(grid).forEach((c, i) => {
-            if (c === '0') return;
-            const m = new Mesh(box, wall);
-            m.position.set((i % COLS) + 0.5, 0, Math.floor(i / COLS) + 0.5);
-            m.castShadow = m.receiveShadow = true;
-            walls.add(m);
-          });
-        },
-        update() {},
-        dispose() { group.clear(); ground.geometry.dispose(); ground.material.dispose(); box.dispose(); wall.dispose(); },
-      };
-    },
-    lights: () => {
-      const key = new DirectionalLight('#ffe6c4', 2.6), fill = new DirectionalLight('#8fa4ff', 0.9);
-      key.position.set(COLS / 2 - 6, 14, ROWS / 2 - 5);
-      key.target.position.set(COLS / 2, 0, ROWS / 2);
-      fill.position.set(COLS / 2 + 4, 6, ROWS / 2 + 12);
-      fill.target.position.copy(key.target.position);
-      Object.assign(key.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 40 });
-      key.shadow.mapSize.set(2048, 2048);
-      return { objects: [key, key.target, fill, fill.target], key };
-    },
-    background: new Color('#17111f'),
-    fog: null,
-    exposure: 1,
-  };
-}
-
-/** settings.ts may give a table or a function, of settings or of functions that make one */
-function settingFrom(value: unknown, look: LookId): Setting {
-  const found = typeof value === 'function' ? (value as (l: LookId) => unknown)(look) : (value as Record<LookId, unknown>)[look];
-  const made = (typeof found === 'function' ? (found as () => unknown)() : found) as Setting | undefined;
-  if (!made?.field || !made.lights) throw new Error('settings.ts: ' + look);
-  return made;
-}
 
 // ---- the looks
 
@@ -209,15 +103,11 @@ interface LookStage extends Shown {
   id: PageLook;
   parts: Part[];
   tanks: Part;
-  shape: MakeShape;
-  dress: Dress;
-  setting: unknown;
   /** Made when the showcase is opened */
   show: (Shown & { spin: Group; tank: TankId; part: Part; facts: TankShape['facts'] }) | null;
   dead: boolean;
 }
 
-let sources: { shape: Loaded; dress: Loaded; setting: Loaded; effects: Loaded };
 const stages: LookStage[] = [];
 
 function lit(scene: Scene, setting: Setting): { key: Light; home: Home | null } {
@@ -247,100 +137,20 @@ function focus(shown: Shown, at: { x: number; z: number } | null, span = 3.5): v
   c.updateProjectionMatrix();
 }
 
-/** The shells and explosions of the tin beetles, for as long as look/effects.ts is not there or does not work */
-const tinEffects: MakePart = (to) => {
-  const part = createEffects(to);
-  // Springs and clockwork keys belong to the beetles
-  for (const name of ['springs', 'keys']) { const o = part.group.getObjectByName(name); if (o) o.visible = false; }
-  return part;
-};
-/** look/effects.ts, and the old one from the moment it fails */
-function effectsOf(id: LookId, fail: (error: string) => void, shape: MakeShape): Part {
-  // The effects get the shells as they are seen to leave the guns
-  const sizes = new Map<TankId, { muzzle: number; turretAt: number }>();
-  const shift = fromMuzzles(tankMap(() => state.tank), (tank) => {
-    let found = sizes.get(tank);
-    if (found) return found;
-    const made = shape(tank);
-    for (const piece of [made.hull, made.turret, made.gun, made.link, ...made.wheels.map((w) => w.piece)]) for (const g of Object.values(piece)) g.dispose();
-    sizes.set(tank, (found = { muzzle: made.muzzle, turretAt: made.turretAt }));
-    return found;
-  });
-  const group = new Group();
-  let part: Part | null = null, clean = true;
-  const fallBack = (error: unknown): Part => {
-    console.warn(error);
-    fail(why(error));
-    part?.group.removeFromParent();
-    try { part?.dispose(); } catch { /* it is broken */ }
-    part = tinEffects(around);
-    group.add(part.group);
-    return part;
-  };
-  try {
-    if (!sources.effects.value) throw new Error(sources.effects.error);
-    part = (sources.effects.value as (look: LookId, tankOf: (who: number) => TankId) => MakePart)(id, tankMap(() => state.tank))(around);
-    group.add(part.group);
-    clean = false;
-  } catch (error) {
-    fallBack(error);
-  }
-  const safely = (what: (p: Part) => void): void => {
-    try { what(part!); } catch (error) {
-      if (clean) throw error;
-      clean = true;
-      what(fallBack(error));
-    }
-  };
-  const seen = (m: Moment): Moment => {
-    const prev = shift(m.prev);
-    return { ...m, prev, frame: shift(m.frame) };
-  };
-  return { group, push: (f, fresh) => safely((p) => p.push(f, fresh)), update: (m) => { const moved = seen(m); safely((p) => p.update(moved)); }, dispose: () => part!.dispose() };
-}
-
 function makeLook(id: PageLook): LookStage {
-  const scene = new Scene(), name = t.looks[id];
-  const fail = (what: string, error: string): void => complain(id, t.failed(name, what, error));
-  if (sources.shape.error) fail('shapes.ts', sources.shape.error);
-  if (sources.dress.error) fail('dress.ts', sources.dress.error);
-  const shape: MakeShape = (tank) => {
-    try { if (sources.shape.value) return (sources.shape.value as MakeShape)(tank); } catch (error) { console.warn(error); fail('shapes.ts', why(error)); }
-    return stubShape(tank);
-  };
-  const dress: Dress = (tank, look, seat) => {
-    try { if (sources.dress.value) return (sources.dress.value as Dress)(tank, look, seat); } catch (error) { console.warn(error); fail('dress.ts', why(error)); }
-    return stubDress(tank, look, seat);
-  };
-  let setting: unknown = sources.setting.value, made: Setting, field: Part;
-  try {
-    if (!setting) throw new Error(sources.setting.error);
-    made = settingFrom(setting, id);
-    field = made.field(around);
-  } catch (error) {
-    console.warn(error);
-    fail('settings.ts', why(error));
-    setting = null;
-    made = stubSetting(id);
-    field = made.field(around);
-  }
-  const coarse: MakeShape = (tank) => {
-    try { if (sources.shape.value) return (sources.shape.value as (t: TankId, detail: number) => TankShape)(tank, 0.5); } catch (error) { console.warn(error); fail('shapes.ts', why(error)); }
-    return stubShape(tank);
-  };
+  const scene = new Scene(), made = settings[id](), tankOf = tankMap(() => state.tank);
   // In the view of the game a tank is a few dozen pixels long
-  const tanks = createTanks(id, { shape, coarse, far: () => state.view === 'game', dress, tankOf: tankMap(() => state.tank) })(around);
-  const effects = effectsOf(id, (error) => fail('effects.ts', error), shape);
-  const parts = [field, tanks, effects];
+  const tanks = createTanks(id, { shape: makeShape, coarse: (tank) => makeShape(tank, 0.5), far: () => state.view === 'game', dress, tankOf })(around);
+  const parts = [made.field(around), tanks, createGameEffects(id, tankOf)(around)];
   for (const p of parts) scene.add(p.group);
-  return { id, scene, ...lit(scene, made), exposure: made.exposure, parts, tanks, shape, dress, setting, show: null, dead: false };
+  return { id, scene, ...lit(scene, made), exposure: made.exposure, parts, tanks, show: null, dead: false };
 }
 
 /** One tank on a turntable in the light of the look */
 function showroom(stage: LookStage): NonNullable<LookStage['show']> {
   if (stage.show?.tank === state.tank) return stage.show;
   stage.show?.part.dispose();
-  const made = stage.show ? null : stage.setting ? settingFrom(stage.setting, stage.id) : stubSetting(stage.id);
+  const made = stage.show ? null : settings[stage.id]();
   const scene = stage.show?.scene ?? new Scene(), spin = new Group();
   let key = stage.show?.key ?? null, home = stage.show?.home ?? null;
   if (made) {
@@ -364,10 +174,10 @@ function showroom(stage: LookStage): NonNullable<LookStage['show']> {
   }
   stage.show?.spin.removeFromParent();
   spin.position.set(COLS / 2, 0, ROWS / 2);
-  const tank = state.tank, part = createTanks(stage.id, { shape: stage.shape, dress: stage.dress, tankOf: () => tank, marks: false, size: 1 })(around);
+  const tank = state.tank, part = createTanks(stage.id, { shape: makeShape, dress, tankOf: () => tank, marks: false, size: 1 })(around);
   spin.add(part.group);
   scene.add(spin);
-  const info = stage.shape(tank).facts;
+  const info = makeShape(tank).facts;
   return (stage.show = { scene, key, home, exposure: stage.exposure, spin, tank, part, facts: info });
 }
 
@@ -423,7 +233,7 @@ function poses(k: number): Pose[] {
   const old = new Map(prev.tanks.map((x) => [x[0], x]));
   return frame.tanks.map((now) => {
     const [id, who, , , , , flags] = now, o = old.get(id) ?? now, near = Math.hypot(o[2] - now[2], o[3] - now[3]) < 1.5 ? k : 1;
-    return { id, who, x: lerp(o[2], now[2], near), z: lerp(o[3], now[3], near), hull: turn(o[4], now[4], near), horn: turn(o[5], now[5], near), walked: 0, hidden: flags === 1 };
+    return { id, who, x: lerp(o[2], now[2], near), z: lerp(o[3], now[3], near), hull: turn(o[4], now[4], near), horn: turn(o[5], now[5], near), hidden: flags === 1 };
   });
 }
 function moment(k: number, dt: number): Moment { return { frame, prev, k, dt, time, poses: poses(k) }; }
@@ -773,7 +583,7 @@ function loop(now: number): void {
     spin += dt * 0.35;
     // Starts with a look at the front and one side
     shown.spin.rotation.y = spin - 0.35;
-    const still: Pose = { id: 1, who: -1, x: 0, z: 0, hull: 0, horn: 0, walked: 0, hidden: false };
+    const still: Pose = { id: 1, who: -1, x: 0, z: 0, hull: 0, horn: 0, hidden: false };
     shown.part.update({ ...m, poses: [still] });
     focus(shown, { x: COLS / 2, z: ROWS / 2 }, 1.3);
     render(shown, w, h);
@@ -811,13 +621,11 @@ async function start(): Promise<void> {
   renderer.shadowMap.type = PCFShadowMap;
   renderer.info.autoReset = false;
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  const [shape, dress, setting, effects] = await Promise.all([load('shapes', 'makeShape'), load('dress', 'dress'), load('settings', 'settings'), load('effects', 'createLookEffects')]);
-  sources = { shape, dress, setting, effects };
   for (const id of LOOKS) {
     try { stages.push(makeLook(id)); } catch (error) {
       console.error(error);
       complain(id, t.broken(t.looks[id], why(error)));
-      stages.push({ id, scene: new Scene(), key: null, home: null, exposure: 1, parts: [], tanks: null as never, shape: stubShape, dress: stubDress, setting: null, show: null, dead: true });
+      stages.push({ id, scene: new Scene(), key: null, home: null, exposure: 1, parts: [], tanks: null as never, show: null, dead: true });
     }
   }
   const at = num('at', 0);

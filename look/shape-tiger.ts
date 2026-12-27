@@ -90,7 +90,7 @@ function hull(full: boolean): Piece {
   // Tow cables along both edges of the roof, their eyes in front
   bin.both('steel', (s) => [
     pipe([[2.13, ROOF + 0.04, s * 1.36], [1.8, ROOF + 0.035, s * 1.45], [0.6, ROOF + 0.035, s * 1.48], [-0.6, ROOF + 0.035, s * 1.38], [-1.1, ROOF + 0.035, s * 1.48], [-1.3, ROOF + 0.035, s * 1.4]], 0.025, 5),
-    pipe([[2.13, ROOF + 0.04, s * 1.36], [2.18, ROOF + 0.04, s * 1.29], [2.1, ROOF + 0.04, s * 1.25], [2.04, ROOF + 0.04, s * 1.34], [2.13, ROOF + 0.04, s * 1.36]], 0.02, 4),
+    ...(full ? [pipe([[2.13, ROOF + 0.04, s * 1.36], [2.18, ROOF + 0.04, s * 1.29], [2.1, ROOF + 0.04, s * 1.25], [2.04, ROOF + 0.04, s * 1.34], [2.13, ROOF + 0.04, s * 1.36]], 0.02, 4)] : []),
   ]);
   // Pioneer tools
   bin.add('wood', rod([2.4, 1.36, -0.45], [2.4, 1.36, 0.45], 0.024, 5), rod([-0.9, ROOF + 0.035, 1.3], [0.4, ROOF + 0.035, 1.3], 0.025, 5),
@@ -98,11 +98,6 @@ function hull(full: boolean): Piece {
   bin.add('steel', box(2.4, 1.36, 0.56, 0.2, 0.025, 0.2), box(0.45, ROOF + 0.05, 1.3, 0.09, 0.09, 0.22), box(-1.02, ROOF + 0.035, -1.3, 0.09, 0.05, 0.22),
     box(1.45, ROOF + 0.035, 1.34, 0.24, 0.025, 0.17), rod([-1.0, ROOF + 0.05, -1.14], [0.7, ROOF + 0.05, -1.14], 0.05, 7));
 
-  // The cross on both flanks
-  for (const s of [1, -1]) {
-    const size = 0.46;
-    bin.add('decal', decal(1, (u, t) => v(-0.15 + s * (u - 0.5) * size, 1.525 + (t - 0.5) * size, s * SIDE), v(0, 0, s)));
-  }
   return bin.piece();
 }
 /** A thin sheet from one side view point to another */
@@ -179,13 +174,13 @@ function turret(full: boolean): Piece {
       spareLink(bin, 0.13, 0.52, (g) => g.rotateX(Math.PI / 2).rotateY(Math.PI / 2 - t).translate(MIDDLE + Math.cos(t) * out, 2.2, Math.sin(t) * out));
     }
   bin.both('steel', (s) => pipe([[-0.15, 1.91, s * 1.075], [-0.9, 1.91, s * 0.94]], 0.018, 4));
-  // Turret number
+  // Turret number and the small flag of the team
   for (const s of [1, -1]) {
-    const size = 0.62;
-    bin.add('decal', decal(0, (u, t) => {
-      const x = -0.1 + s * (u - 0.5) * size;
-      return v(x, 2.22 + (t - 0.5) * size, s * (wall(x) + 0.004));
-    }, v(0, 0, s), 8));
+    for (const [half, at, wide, high] of [[0, -0.38, 0.54, 0.54], [1, 0.26, 0.48, 0.32]] as const)
+      bin.add('decal', decal(half, (u, t) => {
+        const x = at + s * (u - 0.5) * wide;
+        return v(x, 2.22 + (t - 0.5) * high, s * (wall(x) + 0.004));
+      }, v(0, 0, s), 5));
   }
   return bin.piece();
 }
@@ -232,7 +227,7 @@ function wheels(full: boolean): Wheel[] {
   };
   const even = AXLES.filter((_, i) => i % 2 === 0), odd = AXLES.filter((_, i) => i % 2 === 1);
   return [
-    ...pair(road(0.25, seg, full ? 6 : 0), ROAD, even.map((x) => [x, AXLE] as const), TRACK),
+    ...pair(road(0.25, seg - 1, full ? 6 : 0), ROAD, even.map((x) => [x, AXLE] as const), TRACK),
     ...pair(road(0.09, seg - 3, 0), ROAD, odd.map((x) => [x, AXLE] as const), TRACK),
     ...pair(sprocket, SPROCKET.r, [[SPROCKET.x, SPROCKET.y]], TRACK),
     ...pair(idler, IDLER.r, [[IDLER.x, IDLER.y]], TRACK),
@@ -247,7 +242,7 @@ export function tiger(detail: number): Model {
     hull: hull(full), turret: turret(full), gun: gun(full), turretAt: AT,
     wheels: wheels(full), link: linkTiger(), pitch: 0.13, trackAt: TRACK,
     way: trackWay([round(IDLER), ...[...road].reverse(), round(SPROCKET), ...road], 9, 0.02),
-    muzzle: 5.14, muzzleY: GUN,
+    muzzle: 5.14, muzzleY: GUN, deck: [-2.85, -1.4, 1.1],
     facts: { name: 'Tiger I Ausf. E', year: 1943, country: 'Germany', length: 6.316, width: 3.56, height: 3.0, tons: 57, gun: '8.8 cm KwK 36 L/56' },
   };
 }

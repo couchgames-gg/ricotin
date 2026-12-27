@@ -1,5 +1,6 @@
 /** What one tank module hands to shapes.ts: everything in real metres */
 import type { Piece, TankShape } from './kit';
+import type { Deck } from './shape-parts';
 import type { Way, Wheel } from './shape-track';
 
 export interface Model {
@@ -15,5 +16,7 @@ export interface Model {
   way: Way;
   muzzle: number;
   muzzleY: number;
+  /** Where the flag of the team lies on the rear deck */
+  deck: Deck;
   facts: TankShape['facts'];
 }

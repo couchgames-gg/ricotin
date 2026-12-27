@@ -5,7 +5,9 @@
  */
 import { CustomBlending, DoubleSide, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
 
-export const SOFT = 0, DOT = 1, RING = 2, FLASH = 3, PUFF = 4, TREAD = 5, SCORCH = 6, STREAK = 7, DASH = 8, SCRATCH = 9, PENCIL = 10, WAX = 11;
+export const SOFT = 0, DOT = 1, RING = 2, FLASH = 3, PUFF = 4, TREAD = 5, SCORCH = 6, STREAK = 7, DASH = 8, SCRATCH = 9, PENCIL = 10, WAX = 11, ARC = 12;
+/** An ARC shows so much of its circle, 0 to 1: added to its shape number */
+export const arcOf = (part: number): number => ARC + Math.min(1, Math.max(0, part)) * 0.48;
 /** How a sprite is turned: towards the camera, flat in the x/z plane, upright along a wall that runs in the direction of its angle */
 export const FACING = 0, FLAT = 1, WALL = 2;
 /** x y z, half width, half height, angle, shape, r g b a, additive, turned, born, life (0: stays) */
@@ -119,6 +121,15 @@ void main() {
     float e = length(q) + (grain - 0.5) * 0.3;
     a = (1.0 - smoothstep(0.82, 1.0, e)) * (0.68 + 0.32 * smoothstep(0.2, 0.55, grain));
     color *= 1.0 - 0.55 * smoothstep(0.55, 0.85, abs(vUv.y));
+  }
+  if (shape == 12) {
+    // Clockwise from the top of the screen: what is left is bright between dark edges, what is gone only a trace
+    float turn = fract(atan(vUv.x, -vUv.y) / 6.2831853 + 1.0);
+    float left = step(turn, (vShape - 12.0) / 0.48);
+    float band = smoothstep(0.7, 0.74, d) * (1.0 - smoothstep(0.97, 1.0, d));
+    float face = smoothstep(0.76, 0.8, d) * (1.0 - smoothstep(0.91, 0.95, d));
+    a = band * mix(0.22, 1.0, left);
+    color *= mix(0.15, 1.0, face * left);
   }
   a = clamp(a * vTone.a, 0.0, 1.0);
   if (a < 0.004) discard;

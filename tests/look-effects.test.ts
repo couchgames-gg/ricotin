@@ -8,13 +8,14 @@ import { createRun, isOver, stepRun } from '../core/run';
 import type { EventName } from '../core/world';
 import { createLookEffects } from '../look/effects';
 import { PENCIL, RING, STREAK, STRIDE, WAX } from '../look/effects-sprites';
-import { LOOKS, type LookId } from '../look/kit';
+import { LOOKS as ALL } from '../look/kit';
 import type { Around, Moment } from '../scene/parts';
 
 const NAMES: Record<EventName, true> = { shot: true, dart: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true };
 const HEAPS = ['chips', 'clods', 'wheels', 'links', 'hatches', 'turrets'], MESHES = ['shells', 'mines', ...HEAPS];
 
-const make = (look: LookId = 'diorama', low = false) => {
+const LOOKS = ALL.filter((l) => l !== 'diorama');
+const make = (look: (typeof LOOKS)[number] = 'table', low = false) => {
   const shakes: number[] = [];
   const around: Around = { colors: () => ['#3d9bff', '#ff5d5d'], aims: () => null, shake: (s) => shakes.push(s), low: () => low };
   const part = createLookEffects(look)(around);
@@ -31,11 +32,11 @@ const frame = (more: Partial<Frame> = {}): Frame => ({
   tanks: [[100, -1, 5, 5, 0, 0, 0], [1, 1, 10, 5, 3, 3, 0]], shells: [], mines: [], events: [], ...more,
 });
 const moment = (f: Frame, prev = f, dt = TICK, k = 1): Moment =>
-  ({ frame: f, prev, k, dt, time: 1, poses: f.tanks.map(([id, who, x, z, hull, horn]) => ({ id, who, x, z, hull, horn, walked: 0, hidden: false })) });
+  ({ frame: f, prev, k, dt, time: 1, poses: f.tanks.map(([id, who, x, z, hull, horn]) => ({ id, who, x, z, hull, horn, hidden: false })) });
 const everything = (): Frame => frame({ events: (Object.keys(NAMES) as EventName[]).map((n) => [n, 6, 6, n === 'dead' ? 1 : 100]) });
 const place = (mesh: InstancedMesh, i: number): Vector3 => { const m = new Matrix4(); mesh.getMatrixAt(i, m); return new Vector3().setFromMatrixPosition(m); };
 
-test('both looks handle every event, the explosions shake, at most 14 draw calls', () => {
+test('both looks handle every event, the explosions shake, at most 15 draw calls', () => {
   for (const look of LOOKS) {
     const { part, mesh, sprites, shakes } = make(look);
     part.push(everything(), true);
@@ -47,7 +48,7 @@ test('both looks handle every event, the explosions shake, at most 14 draw calls
     // One call for every mesh, one more for each that throws a shadow
     let calls = 0;
     part.group.traverse((o) => { if (o instanceof Mesh) calls += o.castShadow ? 2 : 1; });
-    expect(calls).toBeLessThanOrEqual(14);
+    expect(calls).toBeLessThanOrEqual(15);
     part.dispose();
   }
 });
@@ -66,8 +67,11 @@ test('a whole run goes through without an error', () => {
   }
 });
 
-test('the pools never grow', () => {
-  const { part, mesh, sprites } = make();
+/** The table throws the cubes of its stacks, the others clods */
+const meshes = (look: (typeof LOOKS)[number]): string[] => MESHES.map((n) => (n === 'clods' && look === 'table' ? 'cubes' : n));
+
+test.each(LOOKS)('the pools never grow (%s)', (look) => {
+  const { part, mesh, sprites } = make(look), MESHES = meshes(look);
   const rooms = () => [...MESHES.map((n) => mesh(n).instanceMatrix.array.length), sprites('bits').room, sprites('marks').room];
   const before = rooms(), children = part.group.children.length;
   const many = Array.from({ length: 300 }, (_, i): [number, number, number, number, number] => [i, 3, 3, 0, i % 2]);
@@ -94,8 +98,8 @@ test('a weak device gets half the pieces', () => {
   expect(count(true)).toBeLessThan(count(false) * 0.7);
 });
 
-test('pause holds still', () => {
-  const { part, mesh, sprites } = make(), f = { ...everything(), shells: [[7, 4, 4, 0, 1] as Frame['shells'][number]] };
+test.each(LOOKS)('pause holds still (%s)', (look) => {
+  const { part, mesh, sprites } = make(look), MESHES = meshes(look), f = { ...everything(), shells: [[7, 4, 4, 0, 1] as Frame['shells'][number]] };
   part.push(f, true);
   for (let i = 0; i < 5; i++) part.update(moment(f));
   const clock = () => (part.group.getObjectByName('marks') as Mesh<InstancedBufferGeometry, import('three').ShaderMaterial>).material.uniforms.clock!.value as number;
@@ -108,8 +112,8 @@ test('pause holds still', () => {
   expect(seen()).not.toBe(held);
 });
 
-test('driving leaves two tracks, and a clean desk has nothing on it', () => {
-  const { part, mesh, sprites } = make();
+test('model kit: driving leaves two tracks, and a clean desk has nothing on it', () => {
+  const { part, mesh, sprites } = make('kit');
   part.push(frame({ tanks: [[2, 8, 3, 4, 0, 0, 1]] }), true);
   for (let i = 1; i < 30; i++) part.push(frame({ tanks: [[2, 8, 3 + i * 0.05, 4, 0, 0, 1]] }), false);
   part.update(moment(frame({ tanks: [] })));
@@ -189,4 +193,24 @@ test('one instance for every shell and mine, where it is', () => {
   // Lying on the mat, not sunk into it
   expect([place(mesh('mines'), 1).x, place(mesh('mines'), 1).z]).toEqual([12, 2]);
   expect(place(mesh('mines'), 1).y).toBeCloseTo(0);
+});
+
+test('a rocket flies with its wire and the ring of its time, and goes off as small as its charge', () => {
+  const { part, mesh, sprites, shakes } = make('table');
+  const at = (x: number, left: number): Frame => frame({ tanks: [[1, -1, 3, 5, 0, 0, 0]], rockets: [[7, x, 5, 0, 0, left]], steering: [1] });
+  part.push(at(3.5, 3), true);
+  for (let i = 0; i < 20; i++) { const f = at(3.5 + i * 0.2, 3 - i * 0.1); part.push(f, false); part.update(moment(f)); }
+  expect(mesh('rockets').count).toBe(1);
+  // The wire: several pieces from the tank to the tail
+  expect(shaped(sprites('bits'), PENCIL).length).toBeGreaterThan(5);
+  // No dashes of an aim line while the crew steers
+  expect(shaped(sprites('bits'), WAX)).toHaveLength(0);
+  const gone = frame({ tanks: [], events: [['boom', 12, 12, 100, 0.8]] });
+  part.push(gone, false);
+  for (let i = 0; i < 25; i++) part.update(moment(frame({ tanks: [] })));
+  expect(mesh('rockets').count).toBe(0);
+  expect(shakes).toEqual([0.15]);
+  let widest = 0;
+  for (const one of shaped(sprites('bits'), RING)) widest = Math.max(widest, one[3]!);
+  expect(widest).toBeCloseTo(0.8, 2);
 });

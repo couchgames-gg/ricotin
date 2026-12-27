@@ -2,7 +2,7 @@ import { MeshStandardMaterial, ShaderLib, type Texture, type WebGLProgramParamet
 import { describe, expect, it } from 'vitest';
 import { noiseTexture } from '../look/dress-textures';
 import { dress } from '../look/dress';
-import { LOOKS, SLOTS, TANKS, type Slot } from '../look/kit';
+import { LOOKS, SLOTS, TANKS, TEAM_IDS, type Slot } from '../look/kit';
 
 const standard = (m: unknown): MeshStandardMaterial => m as MeshStandardMaterial;
 function compile(m: MeshStandardMaterial): WebGLProgramParametersWithUniforms {
@@ -34,11 +34,13 @@ describe('dress', () => {
     d.dispose();
   });
 
-  it('shares one program for each kind of surface between tanks and looks', () => {
+  it('shares one program for the decals and one for all other surfaces, between tanks and looks', () => {
     const a = dress('sherman', 'kit', null), b = dress('tiger', 'diorama', '#00f');
     const keys = (d: typeof a): string[] => SLOTS.map((s: Slot) => d.materials[s].customProgramCacheKey());
     expect(keys(a)).toEqual(keys(b));
-    expect(new Set(keys(a)).size).toBe(SLOTS.length);
+    expect(new Set(keys(a)).size).toBe(2);
+    // Which surface it is has to arrive in the program
+    expect(SLOTS.filter((s) => s !== 'decal').map((s) => compile(standard(a.materials[s])).uniforms.uKind!.value)).toEqual([0, 1, 2, 3, 4, 5]);
     a.dispose();
     b.dispose();
   });
@@ -56,11 +58,25 @@ describe('dress', () => {
     expect(freed).toBe(1);
   });
 
-  it('paints the three types of the table in colours of their own, without the camouflage and the dust', () => {
+  it('paints every type of the table in a colour of its own, without the dust', () => {
     const all = TANKS.map((id) => dress(id, 'table', null)), seen = all.map((d) => compile(standard(d.materials.paint)).uniforms);
     expect(new Set(seen.map((u) => (u.uBase!.value as { getHexString(): string }).getHexString())).size).toBe(TANKS.length);
-    for (const u of seen) expect([u.uGaming!.value, u.uCamo!.value, u.uWorn!.value]).toEqual([1, 0, 0]);
+    for (const u of seen) expect([u.uGaming!.value, u.uWorn!.value]).toEqual([1, 0]);
     all.forEach((d) => d.dispose());
+  });
+
+  it('gives every team a sheet of its own and frees it with its last tank', () => {
+    const sheet = (d: ReturnType<typeof dress>): Texture => (standard(d.materials.decal) as MeshStandardMaterial).map!;
+    const none = dress('kv1', 'table', null), teams = TEAM_IDS.map((team) => dress('kv1', 'table', null, team));
+    expect(new Set([none, ...teams].map(sheet)).size).toBe(TEAM_IDS.length + 1);
+    const again = dress('kv1', 'kit', '#f00', 'poland');
+    let freed = 0;
+    sheet(again).addEventListener('dispose', () => freed++);
+    teams.forEach((d) => d.dispose());
+    expect(freed).toBe(0);
+    again.dispose();
+    expect(freed).toBe(1);
+    none.dispose();
   });
 
   it('puts the sign of the player on only when there is one', () => {

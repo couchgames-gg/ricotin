@@ -2,7 +2,7 @@
 import { BufferAttribute, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SpotLight, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { COLS, INK, ROWS } from '../core/map';
-import { boxesOf } from '../scene/desk';
+import { boxesOf } from './setting-boxes';
 import { EDGE, HEIGHT, type Around } from '../scene/parts';
 import type { Setting } from './kit';
 import { createBooks } from './setting-kit-books';

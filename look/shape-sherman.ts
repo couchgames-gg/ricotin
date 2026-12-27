@@ -126,12 +126,6 @@ function hull(full: boolean): Piece {
   // Idler arm
   bin.both('paint', (s) => [rod([IDLER.x + 0.2, 0.7, s * 0.82], [IDLER.x, IDLER.y, s * 0.95], 0.08, 8), rod([IDLER.x, IDLER.y, s * 0.8], [IDLER.x, IDLER.y, s * 1.1], 0.05, 8)]);
 
-  // The star on the upper front plate
-  const n = v(1, 1, 0).normalize(), size = 0.5;
-  bin.add('decal', decal(1, (s, t) => {
-    const y = 1.66 - size * 0.354 + t * size * 0.707;
-    return v(glacis(y), y, size / 2 - s * size);
-  }, n));
   return bin.piece();
 }
 const mudguard = (s: number): V3[][] => {
@@ -208,11 +202,11 @@ function turret(full: boolean): Piece {
   for (const s of [1, -1]) {
     const side = v(0, 0, s);
     // To the viewer's right is forwards on the right side and backwards on the left
-    const sheet = (x: number, y: number, size: number) => (u: number, t: number) => {
-      const px = x + s * (u - 0.5) * size, py = y + (t - 0.5) * size;
+    const sheet = (x: number, y: number, wide: number, high: number) => (u: number, t: number) => {
+      const px = x + s * (u - 0.5) * wide, py = y + (t - 0.5) * high;
       return v(px, py, s * (wall(px, py) + 0.004));
     };
-    bin.add('decal', decal(0, sheet(-0.55, 2.3, 0.44), side, 3, 4), decal(1, sheet(0.14, 2.3, 0.44), side, 3, 4));
+    bin.add('decal', decal(0, sheet(-0.55, 2.3, 0.42, 0.42), side, 3, 4), decal(1, sheet(0.14, 2.3, 0.42, 0.28), side, 3, 4));
   }
   return bin.piece();
 }
@@ -276,7 +270,7 @@ export function sherman(detail: number): Model {
     hull: hull(full), turret: turret(full), gun: gun(full), turretAt: AT,
     wheels: wheels(full), link: linkSherman(), pitch: 0.152, trackAt: TRACK,
     way: trackWay([round(IDLER), ...rollers, round(SPROCKET), ...road], 4, 0.018),
-    muzzle: 2.85, muzzleY: GUN,
+    muzzle: 2.85, muzzleY: GUN, deck: [-2.5, -1.2, 0.95],
     facts: { name: 'M4A3 (75) W Sherman', year: 1944, country: 'USA', length: 6.27, width: 2.67, height: 2.94, tons: 31.6, gun: '75 mm M3 L/40' },
   };
 }

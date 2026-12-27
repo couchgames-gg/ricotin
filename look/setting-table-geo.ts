@@ -1,7 +1,7 @@
 /** The pieces that are laid on the map: blocks of hardwood with bevelled edges, stacks of small cubes and puddles of ink */
 import { BufferGeometry, Color } from 'three';
 import { INK } from '../core/map';
-import { boxesOf } from '../scene/desk';
+import { boxesOf } from './setting-boxes';
 import { HEIGHT } from '../scene/parts';
 import { Geo, hash, noise, type P } from './setting-util';
 

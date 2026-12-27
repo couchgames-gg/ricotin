@@ -14,7 +14,7 @@ const SIDE = 2.7, END = MARGIN + 0.03, RIM = 0.75;
 /** The map lies on the cloth */
 const CLOTH = -0.02;
 
-export function createSurround(group: Group, wood: Texture, grain: Texture, mirror: Texture): { casting: Mesh[] } {
+export function createSurround(group: Group, wood: Texture, grain: Texture, mirror: Texture, pixel: Texture, even: Texture): { casting: Mesh[] } {
   const rim = new Geo(), matte = new Geo(), metal = new Geo(), UP = new Vector3(0, 1, 0);
   const c = (hex: string): Color => new Color(hex);
   const rod = (geo: Geo, a: readonly [number, number, number], b: readonly [number, number, number], r0: number, r1: number, color: string, parts = 7): void => {
@@ -124,8 +124,8 @@ export function createSurround(group: Group, wood: Texture, grain: Texture, mirr
   const rimMesh = make(rim, new MeshStandardMaterial({ map: wood, normalMap: grain, normalScale: new Vector2(0.12, 0.12), vertexColors: true, roughness: 0.4, envMap: mirror, envMapIntensity: 0.55 }), 'rim', true);
   const casting = [
     rimMesh,
-    make(matte, new MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), 'things', true),
+    make(matte, new MeshStandardMaterial({ map: pixel, normalMap: even, vertexColors: true, roughness: 0.82, envMap: mirror, envMapIntensity: 0 }), 'things', true),
   ];
-  make(metal, new MeshStandardMaterial({ vertexColors: true, metalness: 0.8, roughness: 0.32, envMap: mirror, envMapIntensity: 1.1 }), 'metal', false);
+  make(metal, new MeshStandardMaterial({ map: pixel, normalMap: even, vertexColors: true, metalness: 0.8, roughness: 0.32, envMap: mirror, envMapIntensity: 1.1 }), 'metal', false);
   return { casting };
 }

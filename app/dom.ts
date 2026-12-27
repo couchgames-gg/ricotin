@@ -1,0 +1,60 @@
+/** The small parts that every screen is made of. Names from outside only ever become textContent. */
+import type { TeamId } from '../core/roster';
+import { drawFlag } from '../look/flags';
+
+export type Child = Node | string | null | undefined | false;
+/** An element of a tag, with a class and children */
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, css = '', ...children: Child[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (css) e.className = css;
+  for (const c of children) if (c || c === '') e.append(c);
+  return e;
+}
+
+export function flag(team: TeamId): HTMLCanvasElement {
+  const c = h('canvas', 'flag');
+  c.width = 48; c.height = 32;
+  drawFlag(c.getContext('2d')!, team, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** Set by the page: what every press on a button does first */
+export const hooks = { press: (): void => {} };
+
+/** id: keeps the selection on the button when the screen is built again */
+export function button(id: string, onPress: () => void, css: string, ...content: Child[]): HTMLButtonElement {
+  const b = h('button', css, ...content);
+  b.type = 'button';
+  b.dataset.id = id;
+  b.onclick = () => { hooks.press(); b.blur(); onPress(); };
+  return b;
+}
+
+/** How a button that goes through values is stepped with left and right */
+export const steps = new WeakMap<Element, (by: 1 | -1) => void>();
+/**
+ * One value out of several. A press goes on to the next one, a click on the left edge goes back. own: the seat whose card it
+ * is on, so that left and right of that device change it.
+ */
+export function spin(id: string, label: string, onStep: (by: 1 | -1) => void, value: Child[], own?: number): HTMLButtonElement {
+  const b = h('button', 'spin', label ? h('small', '', label) : null, h('i', 'back', '‹'), h('span', '', ...value), h('i', 'on', '›'));
+  b.type = 'button';
+  b.dataset.id = id;
+  if (own !== undefined) b.dataset.own = String(own);
+  steps.set(b, onStep);
+  b.onclick = (e) => {
+    hooks.press();
+    b.blur();
+    // A press from a key or a controller has no place
+    const at = b.getBoundingClientRect();
+    onStep(e.detail && e.clientX < at.left + at.width * 0.3 ? -1 : 1);
+  };
+  return b;
+}
+
+/** Makes what does not fit onto the screen smaller as a whole */
+export function fit(box: HTMLElement): void {
+  box.style.transform = '';
+  const scale = Math.min(1, (innerWidth - 24) / box.offsetWidth, (innerHeight - 24) / box.offsetHeight);
+  if (scale < 1) box.style.transform = `scale(${scale})`;
+}

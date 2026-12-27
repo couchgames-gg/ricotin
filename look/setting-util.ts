@@ -143,6 +143,13 @@ export class Geo {
     return g;
   }
 }
+/**
+ * A white picture and a level normal map of one pixel. A material without them would need a shader program of its own, with
+ * them it shares that of a textured one and looks the same. Geometry without uv reads the one pixel.
+ */
+export const blank = (): DataTexture => dataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, true);
+export const level = (): DataTexture => dataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1, false);
+
 const UP = new Vector3(0, 1, 0);
 /** A move to x, y, z after a turn around the upright axis */
 export const place = (x: number, y: number, z: number, turn = 0): Matrix4 => new Matrix4().makeRotationAxis(UP, turn).setPosition(x, y, z);

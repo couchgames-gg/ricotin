@@ -186,3 +186,14 @@ export function linkTiger(): Piece {
   pins(bin, p * 0.48, 0.72, 0.02);
   return bin.piece();
 }
+
+/** A plain single pin link: cleats across and one or two rows of horns, for the other tracks */
+export function linkPlain(pitch: number, wide: number, horns: 1 | 2, cleats: 1 | 2): Piece {
+  const bin = new Bin();
+  plate(bin, pitch * 0.84, wide);
+  if (cleats === 1) bar(bin, 0, 0.032, 0, pitch * 0.24, 0.022, wide * 0.92);
+  else for (const x of [-pitch * 0.24, pitch * 0.24]) bar(bin, x, 0.032, 0, pitch * 0.16, 0.022, wide * 0.94);
+  for (const z of horns === 1 ? [0] : [-wide * 0.24, wide * 0.24]) horn(bin, z, pitch * 0.6, 0.075, 0.03);
+  pins(bin, pitch * 0.46, wide, 0.016);
+  return bin.piece();
+}

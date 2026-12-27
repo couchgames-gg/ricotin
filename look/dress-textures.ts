@@ -2,7 +2,8 @@
 import {
   CanvasTexture, DataTexture, EquirectangularReflectionMapping, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, type Texture,
 } from 'three';
-import type { TankId } from './kit';
+import { drawFlag } from './flags';
+import type { TankId, TeamId } from './kit';
 
 const SIZE = 256;
 
@@ -97,7 +98,10 @@ const DIGITS: Record<string, Line[]> = {
   '3': [[[0.4, 0], [5.4, 0], [2.6, 3.9], [4.4, 3.9], [5.7, 5.6], [5.7, 8.2], [4.2, 10], [1.8, 10], [0.3, 8.4]]],
   '4': [[[4.4, 10], [4.4, 0], [0.2, 6.8], [6, 6.8]]],
   '5': [[[5.4, 0], [0.8, 0], [0.6, 4.3], [4.2, 4.1], [5.7, 5.8], [5.7, 8.2], [4.2, 10], [1.6, 10], [0.3, 8.6]]],
+  '6': [[[5, 0], [1.6, 2.8], [0.4, 6], [0.4, 8.2], [1.8, 10], [4.2, 10], [5.7, 8.3], [5.7, 6.4], [4.2, 4.9], [0.8, 5.2]]],
   '7': [[[0.2, 0], [5.8, 0], [2.2, 10]]],
+  '8': [[[1.8, 0], [4.2, 0], [5.4, 1.4], [5.4, 3.2], [4.2, 4.6], [1.8, 4.6], [0.6, 3.2], [0.6, 1.4], [1.8, 0]], [[1.8, 4.6], [0.3, 6.2], [0.3, 8.5], [1.8, 10], [4.2, 10], [5.7, 8.5], [5.7, 6.2], [4.2, 4.6]]],
+  '9': [[[1, 10], [4.4, 7.2], [5.6, 4], [5.6, 1.8], [4.2, 0], [1.8, 0], [0.3, 1.7], [0.3, 3.6], [1.8, 5.1], [5.2, 4.8]]],
 };
 
 function digits(g: Pen, text: string, x: number, y: number, high: number, layers: readonly (readonly [color: string, width: number])[]): void {
@@ -121,43 +125,16 @@ function digits(g: Pen, text: string, x: number, y: number, high: number, layers
   }
 }
 
-function star(g: Pen, x: number, y: number, r: number, color: string): void {
-  g.fillStyle = color;
-  g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = (i * Math.PI) / 5, d = i % 2 ? r * 0.382 : r;
-    g.lineTo(x + Math.sin(a) * d, y - Math.cos(a) * d);
-  }
-  g.closePath();
-  g.fill();
-}
-
-function plus(g: Pen, x: number, y: number, long: number, wide: number, color: string): void {
-  g.fillStyle = color;
-  g.fillRect(x - long / 2, y - wide / 2, long, wide);
-  g.fillRect(x - wide / 2, y - long / 2, wide, long);
-}
-
-/** What is on each half of the sheet, each half a square of side h around x/y */
-const SHEETS: Record<TankId, (g: Pen, h: number) => void> = {
-  sherman: (g, h) => {
-    digits(g, '14', h / 2, h / 2, h * 0.5, [['#e9e6d8', 1.7]]);
-    star(g, h * 1.5, h * 0.53, h * 0.46, '#e9e6d8');
-  },
-  t34: (g, h) => {
-    digits(g, '217', h / 2, h / 2, h * 0.44, [['#e9e6da', 1.6]]);
-    star(g, h * 1.5, h * 0.53, h * 0.47, '#e9e6da');
-    star(g, h * 1.5, h * 0.53, h * 0.38, '#a8231c');
-  },
-  tiger: (g, h) => {
-    digits(g, '131', h / 2, h / 2, h * 0.46, [['#e9e6da', 2.8], ['#1b1a18', 1.3]]);
-    plus(g, h * 1.5, h / 2, h * 0.86, h * 0.4, '#e9e6da');
-    plus(g, h * 1.5, h / 2, h * 0.86, h * 0.22, '#151412');
-  },
+/** A plain number for each type, only to tell the models apart: none is that of a certain real tank */
+const NUMBERS: Record<TankId, string> = {
+  sherman: '14', t34: '27', tiger: '52', panzer3: '38', panzer4: '46', panther: '63', churchill: '75', cromwell: '86', kv1: '93',
 };
 
-/** Left half the turret number, right half the national sign, transparent around. Without a page (tests) an empty sheet. */
-export function decalTexture(id: TankId): Texture {
+/**
+ * Left half the number, right half the flag of the team stretched over the square, transparent around. Without a page (tests)
+ * an empty sheet.
+ */
+export function decalTexture(id: TankId, team: TeamId | null = null): Texture {
   if (typeof document === 'undefined') {
     const empty = new DataTexture(new Uint8Array(8), 2, 1, RGBAFormat);
     empty.needsUpdate = true;
@@ -166,7 +143,18 @@ export function decalTexture(id: TankId): Texture {
   const h = 256, canvas = document.createElement('canvas');
   canvas.width = h * 2;
   canvas.height = h;
-  SHEETS[id](canvas.getContext('2d')!, h);
+  const g = canvas.getContext('2d')!;
+  digits(g, NUMBERS[id], h / 2, h / 2, h * 0.62, [['#1b1a18', 2.8], ['#efece0', 1.5]]);
+  if (team) {
+    // Drawn as 3:2 and squeezed: the sheets on the tank are 3:2 again
+    g.translate(h, 0);
+    g.scale(2 / 3, 1);
+    drawFlag(g, team, 0, 0, h * 1.5, h);
+    // A dark seam, so that white ends somewhere on the cream paper
+    g.strokeStyle = '#1b1a18';
+    g.lineWidth = h * 0.05;
+    g.strokeRect(0, 0, h * 1.5, h);
+  }
   const t = new CanvasTexture(canvas);
   t.colorSpace = SRGBColorSpace;
   t.anisotropy = 8;

@@ -5,23 +5,45 @@
  */
 import { Color, FrontSide, MeshStandardMaterial, Vector2, Vector4, type Material, type Texture } from 'three';
 import { decalTexture, noiseTexture, roomTexture } from './dress-textures';
-import { patch, type Kind } from './dress-shader';
-import { SLOTS, type Dress, type LookId, type Slot, type TankId } from './kit';
+import { patch, SURFACES, type Kind } from './dress-shader';
+import { SCALE } from './shapes';
+import { SLOTS, type Dress, type LookId, type Slot, type TankId, type TeamId } from './kit';
 
 /** Historical paints, a little lighter than on the real vehicle, as model builders mix them for the small scale */
 const PAINT: Record<TankId, string> = {
   sherman: '#69653f', // US olive drab, lustreless No. 9, about FS 34087
   t34: '#4d5f36', // Soviet green 4BO
   tiger: '#b49d68', // Dunkelgelb RAL 7028
+  panzer3: '#a8844e', // Gelbbraun RAL 8000, as sent to Africa
+  panzer4: '#aa9a62', // Dunkelgelb with patches
+  panther: '#a8915e', // Dunkelgelb with patches
+  churchill: '#545a34', // British SCC 15 olive drab
+  cromwell: '#5c6038', // SCC 15 with black disruptive patches
+  kv1: '#4c5c38', // 4BO
 };
 /**
- * On the table: darker and further apart than on the real vehicles, against cream paper and at the size of a fingernail.
- * The Sherman a brown olive drab, the T-34 a full green, the Tiger in the grey it first went out in (Panzergrau RAL 7021).
+ * On the table: further apart than on the real vehicles, against cream paper and at the size of a fingernail. All are paints of
+ * the time: olive drab, 4BO green, Panzergrau RAL 7021, the sand of the desert, Dunkelgelb, red brown RAL 8017 as the primer
+ * of late Panthers, the dark bronze green of British tanks, olive with black patches and the whitewash of the Soviet winter.
  */
-const GAMING: Record<TankId, string> = { sherman: '#69582a', t34: '#29633a', tiger: '#59616c' };
-/** The sprayed stripes of the Tiger: red brown RAL 8017 and olive green RAL 6003 */
-const STRIPES = ['#6e3f31', '#566238'] as const;
-
+const GAMING: Record<TankId, string> = {
+  sherman: '#6b5126', t34: '#29633a', tiger: '#59616c', panzer3: '#c08a46', panzer4: '#b5a64e', panther: '#7e3b2c',
+  churchill: '#3a4534', cromwell: '#848a52', kv1: '#bcc4c6',
+};
+/**
+ * Camouflage: two colours, how much of the noise each has to reach, and on which looks it is painted. Where the threshold of the
+ * second is 1 there is none.
+ */
+interface Camo { a: string; b: string; over: readonly [number, number]; table: boolean; kit: boolean }
+const CAMO: Partial<Record<TankId, Camo>> = {
+  // The sprayed stripes of the Tiger: red brown RAL 8017 and olive green RAL 6003
+  tiger: { a: '#6e3f31', b: '#566238', over: [0.66, 0.69], table: false, kit: true },
+  panzer4: { a: '#4f6134', b: '#7a4632', over: [0.66, 0.73], table: true, kit: true },
+  panther: { a: '#56622f', b: '#bfa160', over: [0.67, 0.67], table: true, kit: true },
+  cromwell: { a: '#1f201d', b: '#1f201d', over: [0.62, 1], table: true, kit: true },
+  // Where the whitewash has worn off, the green shows
+  kv1: { a: '#4c5c38', b: '#4c5c38', over: [0.76, 1], table: true, kit: false },
+};
 const PLAIN: Record<Exclude<Slot, 'paint' | 'decal'>, string> = {
   steel: '#4a423a', rubber: '#22201e', wood: '#80603a', cloth: '#77704c', dark: '#171511',
 };
@@ -33,14 +55,28 @@ const MIRROR: Record<Kind, number> = { paint: 0.22, steel: 0.9, rubber: 0.08, wo
 interface Marks { band: Vector4; panel: Vector4; panelAt: Vector2; deck: Vector2 }
 
 /**
- * band: x of its middle, half its length, height of the barrel and half its width. panel: across the rear of the turret roof, half
- * length, half width, from and to which height. deck: behind which x and below which height the engine deck lies.
- * Measured on the models of look/shapes.ts.
+ * From metres of the models in look/shapes.ts: where the band sits on the barrel, the rear part of the turret roof between two
+ * x and as wide and high, and the engine deck behind which oil stains lie.
  */
+function marksOf(bandAt: number, gun: number, rear: number, front: number, half: number, roof: number, deck: number, deckTop: number): Marks {
+  const k = SCALE;
+  return {
+    band: new Vector4(bandAt * k, 0.033, gun * k, 0.033),
+    panel: new Vector4(((front - rear) / 2) * k, half * k, (roof - 0.05) * k, (roof + 0.75) * k),
+    panelAt: new Vector2(((front + rear) / 2) * k, 0),
+    deck: new Vector2(deck * k, deckTop * k),
+  };
+}
 const MARKS: Record<TankId, Marks> = {
-  sherman: { band: new Vector4(0.445, 0.032, 0.407, 0.03), panel: new Vector4(0.03, 0.095, 0.445, 0.6), panelAt: new Vector2(-0.135, 0), deck: new Vector2(-0.24, 0.39) },
-  t34: { band: new Vector4(0.403, 0.032, 0.346, 0.03), panel: new Vector4(0.03, 0.085, 0.395, 0.55), panelAt: new Vector2(-0.105, 0), deck: new Vector2(-0.19, 0.33) },
-  tiger: { band: new Vector4(0.83, 0.035, 0.4, 0.035), panel: new Vector4(0.032, 0.105, 0.455, 0.6), panelAt: new Vector2(-0.125, 0), deck: new Vector2(-0.24, 0.36) },
+  sherman: marksOf(2.44, 2.235, -0.95, -0.55, 0.55, 2.66, -1.3, 2.15),
+  t34: marksOf(2.2, 1.9, -0.82, -0.48, 0.5, 2.36, -1.05, 1.82),
+  tiger: marksOf(4.55, 2.195, -1.05, -0.6, 0.6, 2.6, -1.3, 1.98),
+  panzer3: marksOf(2.8, 1.95, -0.92, -0.55, 0.5, 2.3, -1.25, 1.65),
+  panzer4: marksOf(3.0, 2.06, -0.98, -0.62, 0.46, 2.44, -1.35, 1.75),
+  panther: marksOf(4.3, 2.3, -1.12, -0.7, 0.6, 2.72, -1.3, 2.0),
+  churchill: marksOf(2.75, 1.96, -0.98, -0.6, 0.56, 2.32, -1.3, 1.75),
+  cromwell: marksOf(2.6, 1.96, -1.05, -0.68, 0.85, 2.38, -1.25, 1.68),
+  kv1: marksOf(2.9, 2.16, -1.38, -0.95, 0.46, 2.6, -1.2, 1.8),
 };
 
 /** Textures that several tanks use, freed when the last of them goes */
@@ -60,9 +96,9 @@ function giveBack(key: string): void {
   shared.delete(key);
 }
 
-export const dress: Dress = (id: TankId, look: LookId, seat: string | null) => {
-  const sheet = 'decal-' + id;
-  const noise = borrow('noise', noiseTexture), room = borrow('room', roomTexture), decals = borrow(sheet, () => decalTexture(id));
+export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team: TeamId | null = null) => {
+  const sheet = 'decal-' + id + '-' + team, camo = CAMO[id];
+  const noise = borrow('noise', noiseTexture), room = borrow('room', roomTexture), decals = borrow(sheet, () => decalTexture(id, team));
   const marks = MARKS[id], worn = look === 'diorama' ? 1 : 0, gaming = look === 'table' ? 1 : 0;
   const make = (kind: Slot): Material => {
     const color = kind === 'paint' ? (gaming ? GAMING : PAINT)[id] : kind === 'decal' ? '#ffffff' : PLAIN[kind];
@@ -75,23 +111,25 @@ export const dress: Dress = (id: TankId, look: LookId, seat: string | null) => {
       uWorn: { value: worn },
       uGaming: { value: gaming },
       uBase: { value: new Color(color) },
-      uCamoA: { value: new Color(STRIPES[0]) },
-      uCamoB: { value: new Color(STRIPES[1]) },
-      uCamo: { value: id === 'tiger' && !gaming ? 1 : 0 },
+      uCamoA: { value: new Color(camo?.a ?? '#000000') },
+      uCamoB: { value: new Color(camo?.b ?? '#000000') },
+      uCamo: { value: camo && (gaming ? camo.table : camo.kit) ? 1 : 0 },
+      uCover: { value: new Vector2(...(camo?.over ?? [1, 1])) },
       uSeat: { value: new Color(seat ?? '#000000') },
       uSeated: { value: seat === null ? 0 : 1 },
       uBand: { value: marks.band },
       uPanel: { value: marks.panel },
       uPanelAt: { value: marks.panelAt },
       uDeck: { value: marks.deck },
+      ...(kind !== 'decal' && { uKind: { value: SURFACES.indexOf(kind) } }),
     };
     m.userData.uniforms = uniforms;
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       patch(shader, kind);
     };
-    // One program for each kind: what differs between tanks and looks is in the uniforms
-    m.customProgramCacheKey = () => 'dress-' + kind;
+    // One program for the decals and one for all else: what differs between surfaces, tanks and looks is in the uniforms
+    m.customProgramCacheKey = () => (kind === 'decal' ? 'dress-decal' : 'dress');
     m.name = id + '-' + look + '-' + kind;
     return m;
   };

@@ -14,7 +14,7 @@ import { checkDescription, fromGame, problemsOfResult, type Group, type Person, 
 const PORT = Number(process.env.E2E_PORT) || 5330;
 const GAME = `http://localhost:${PORT}/`, LOBBY = `http://localhost:${PORT + 10}/?bare`, FOREIGN = `http://127.0.0.2:${PORT + 10}/?bare`;
 const NAMES = ['Ada', 'Bruno', 'Cleo', 'Dora'], COLORS = ['#2463d6', '#d62f45', '#16834a', '#8a3fd1'];
-const WAY_BACK = /lobby/i, NEW_RUN = /^(New run|Neuer Lauf)$/, GO_ON = /^(Go on|Weiter)/, PAUSE = /^Pause$/;
+const WAY_BACK = /lobby/i, NEW_RUN = /^(New run|Neuer Lauf)$/, CAMPAIGN = /^(Campaign|Kampagne)/, START_GAME = /^(Start|Los)$/, GO_ON = /^(Go on|Weiter)/, PAUSE = /^Pause$/;
 const JOIN = /take a seat|mitzuspielen/i, FULLSCREEN = /full ?screen|Vollbild/i;
 const A = 0, B = 1, RT = 7, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 
@@ -122,7 +122,8 @@ async function rewrite(page: Page, v: Visit, change: Partial<Run>): Promise<void
 }
 
 async function begin(v: Visit): Promise<void> {
-  await v.game().getByRole('button', { name: NEW_RUN }).click();
+  await v.game().getByRole('button', { name: CAMPAIGN }).click();
+  await v.game().getByRole('button', { name: START_GAME }).click();
   await playing(v);
 }
 async function pauseMenu(page: Page, v: Visit): Promise<void> {
@@ -191,7 +192,7 @@ test('says hello and ready, answers a ping, and everybody is there with nobody a
   for (const name of NAMES.slice(0, 3)) await expect(v.game().getByText(name).first()).toBeVisible();
   await expect(v.game().getByText(NAMES[3]!)).toHaveCount(0);
   await expect(v.game().getByText(JOIN)).toHaveCount(0);
-  await expect(v.game().getByRole('button', { name: NEW_RUN })).toBeVisible();
+  await expect(v.game().getByRole('button', { name: CAMPAIGN })).toBeVisible();
 });
 
 test('keyboard drives and shoots', async ({ page }) => {
@@ -207,7 +208,11 @@ test('keyboard drives and shoots', async ({ page }) => {
 test('a phone works the menu alone, drives, aims and shoots, also with a very short press', async ({ page }) => {
   const v = await enter(page, [{ who: 0, input: 'phone' }]), hand = phone(page, 0);
   await page.waitForTimeout(700);
+  // A opens the page for setting up, Start begins
   await hand.flick(A);
+  await expect(v.game().getByRole('heading', { name: 'Campaign' })).toBeVisible();
+  await page.waitForTimeout(700);
+  await hand.flick(START);
   await playing(v);
   const before = await mine(v);
   await hand.stick(0, 0, 1);
@@ -360,7 +365,8 @@ test('a reload of the frame, and closing and opening it again, go on with the sa
 
 test('a run that was played alone before is untouched by a visit', async ({ page }) => {
   await page.goto(`${GAME}?flat&seed=7`);
-  await page.getByRole('button', { name: NEW_RUN }).click();
+  await page.getByRole('button', { name: CAMPAIGN }).click();
+  await page.getByRole('button', { name: START_GAME }).click();
   await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), OWN_RUN)).not.toBeNull();
   await page.keyboard.press('Escape');
   // Leaving the page writes the last time
@@ -403,12 +409,69 @@ test('every run reports its result once, and there is a way back', async ({ page
     await expect.poll(async () => (await v.said('hello')).length).toBeGreaterThan(2);
     await page.waitForTimeout(1500);
     expect(await v.said('result')).toHaveLength(nth);
-    await begin(v);
+    await v.game().getByRole('button', { name: NEW_RUN }).click();
+    await playing(v);
   }
   expect(new Set(matches).size).toBe(2);
   expect(await v.said('leave')).toHaveLength(0);
   await v.game().getByRole('button', { name: WAY_BACK }).click();
   await expect.poll(async () => (await v.said('leave')).length).toBe(1);
+});
+
+test('a battle in a visit: the people are in their teams, bots fill up, and the result names the winners', async ({ page }) => {
+  test.slow();
+  const v = await enter(page, [ADA, BRUNO]);
+  await v.game().getByRole('button', { name: /^Battle/ }).click();
+  await v.game().getByRole('button', { name: START_GAME }).click();
+  const key = async () => (await v.frame()).evaluate(() => Object.keys(localStorage).find((k) => k.endsWith('.battle') && !k.includes('backup')) ?? null);
+  await expect.poll(key).not.toBeNull();
+  await pauseMenu(page, v);
+  const name = (await key())!;
+  // One round short of the end, and the other side is off the table
+  await (await v.frame()).evaluate((name) => {
+    const saved = JSON.parse(localStorage.getItem(name)!) as { battle: { need: number; round: number; wins: number[]; world: { tanks: { alive: boolean }[] } } };
+    saved.battle.wins[0] = saved.battle.need - 1;
+    saved.battle.round = saved.battle.need;
+    saved.battle.world.tanks[1]!.alive = false;
+    localStorage.setItem(name, JSON.stringify(saved));
+    addEventListener('pagehide', (e) => e.stopImmediatePropagation(), true);
+  }, name);
+  await page.evaluate(() => (window as unknown as Lobbied).lobby.reopen());
+  await expect.poll(async () => (await v.said('ready')).length).toBe(2);
+  await page.waitForTimeout(650);
+  await v.game().getByRole('button', { name: GO_ON }).click();
+  await expect.poll(async () => (await v.said('result')).length, { timeout: 30_000 }).toBe(1);
+  const result = (await v.said('result'))[0]! as Message & { together: boolean; winners: string[]; points: Record<string, number> };
+  expect(problemsOfResult(result)).toEqual([]);
+  expect(result.together).toBe(false);
+  expect(result.winners).toEqual(['p1']);
+  expect(result.points.p1).toBeGreaterThan(result.points.p2!);
+  await expect(v.game().getByRole('heading', { name: 'Germany wins' })).toBeVisible();
+});
+
+test('while a mission runs a small button opens the menu, and a click on it is no shot', async ({ page }) => {
+  const v = await enter(page, [ADA]);
+  const menu = v.game().getByRole('button', { name: 'Menu' });
+  await expect(menu).toBeHidden();
+  await begin(v);
+  await expect(menu).toBeVisible();
+  // No key reaches it: it is not one of the buttons of a menu
+  await expect(menu).toHaveAttribute('tabindex', '-1');
+  await menu.click();
+  await expect(v.game().getByRole('heading', { name: PAUSE })).toBeVisible();
+  await expect(menu).toBeHidden();
+  await expect(v.game().getByRole('button', { name: WAY_BACK })).toBeVisible();
+  expect(await shells(v, 0)).toBe(0);
+});
+
+test('in a frame that no lobby answers, the title is there while it waits', async ({ page }) => {
+  await page.goto(FOREIGN);
+  await page.evaluate((url) => (window as unknown as Lobbied).lobby.open(url, {}), `${GAME}?flat`);
+  const game = page.frameLocator('iframe');
+  await expect(game.getByText('Waiting for the lobby')).toBeVisible({ timeout: 5000 });
+  await expect(game.getByRole('button')).toHaveCount(0);
+  // Then it goes on on its own
+  await expect(game.getByRole('button', { name: CAMPAIGN })).toBeVisible({ timeout: 15_000 });
 });
 
 test('no fullscreen in the frame, neither as a button nor in a text', async ({ page }) => {
@@ -422,12 +485,12 @@ test('no fullscreen in the frame, neither as a button nor in a text', async ({ p
   expect(await (await v.frame()).evaluate(() => !!document.fullscreenElement)).toBe(false);
 });
 
-for (const [language, locale, start] of [['de', 'en-US', 'Neuer Lauf'], ['en', 'de-DE', 'New run']] as const) {
+for (const [language, locale, start] of [['de', 'en-US', /^Kampagne/], ['en', 'de-DE', /^Campaign/]] as const) {
   test.describe(`a browser in ${locale}`, () => {
     test.use({ locale });
     test(`speaks the language of the group (${language})`, async ({ page }) => {
       const v = await enter(page, [ADA], { language });
-      await expect(v.game().getByRole('button', { name: start, exact: true })).toBeVisible();
+      await expect(v.game().getByRole('button', { name: start })).toBeVisible();
     });
   });
 }

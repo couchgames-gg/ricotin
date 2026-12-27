@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BufferGeometry } from 'three';
 import { TANKS } from '../look/kit';
+import { TANK_IDS } from '../core/roster';
 import type { Piece, TankId, TankShape } from '../look/kit';
 import { makeShape, SCALE } from '../look/shapes';
 
@@ -9,6 +10,12 @@ const REAL = {
   sherman: { length: 6.27, width: 2.67, height: 2.94, tracks: 2.108, shoe: 0.421, links: 79, road: 0.254, wheels: 6, gunAt: 2.235, barrel: 2.85 },
   t34: { length: 5.92, width: 3.0, height: 2.45, tracks: 2.45, shoe: 0.5, links: 72, road: 0.415, wheels: 5, gunAt: 1.9, barrel: 2.62 },
   tiger: { length: 6.316, width: 3.705, height: 3.0, tracks: 2.82, shoe: 0.725, links: 96, road: 0.4, wheels: 8, gunAt: 2.195, barrel: 5.14 },
+  panzer3: { length: 5.56, width: 2.9, height: 2.5, tracks: 2.49, shoe: 0.4, links: 93, road: 0.26, wheels: 6, gunAt: 1.95, barrel: 3.45 },
+  panzer4: { length: 5.92, width: 3.33, height: 2.68, tracks: 2.45, shoe: 0.4, links: 99, road: 0.235, wheels: 8, gunAt: 2.06, barrel: 4.06 },
+  panther: { length: 6.87, width: 3.42, height: 2.99, tracks: 2.61, shoe: 0.66, links: 87, road: 0.43, wheels: 8, gunAt: 2.3, barrel: 5.22 },
+  churchill: { length: 7.44, width: 3.25, height: 2.49, tracks: 2.32, shoe: 0.56, links: 80, road: 0.127, wheels: 22, gunAt: 1.96, barrel: 3.55 },
+  cromwell: { length: 6.35, width: 2.91, height: 2.49, tracks: 2.51, shoe: 0.39, links: 94, road: 0.405, wheels: 5, gunAt: 1.96, barrel: 3.3 },
+  kv1: { length: 6.75, width: 3.32, height: 2.71, tracks: 2.62, shoe: 0.7, links: 85, road: 0.3, wheels: 6, gunAt: 2.16, barrel: 3.7 },
 } as const;
 
 const shapes = Object.fromEntries(TANKS.map((id) => [id, makeShape(id)])) as Record<TankId, TankShape>;
@@ -53,7 +60,7 @@ describe.each(TANKS)('the %s', (id) => {
     const road = s.wheels[0]!;
     near(road.radius / SCALE, real.road);
     // The first two kinds, or four for interleaved wheels, carry the road wheels of both sides
-    const kinds = id === 'tiger' ? 4 : 2;
+    const kinds = id === 'tiger' || id === 'panther' ? 4 : 2;
     expect(s.wheels.slice(0, kinds).reduce((n, w) => n + w.at.length, 0)).toBe(real.wheels * 2);
   });
 
@@ -101,15 +108,21 @@ describe.each(TANKS)('the %s', (id) => {
       }
   });
 
-  it('puts number and sign on both sides of the turret, each in its half of the sheet', () => {
-    const g = s.turret.decal!, p = g.getAttribute('position'), uv = g.getAttribute('uv');
-    const found = new Set<string>();
-    for (let i = 0; i < p.count; i += 3) {
-      const u = (uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2)) / 3;
-      found.add(`${Math.sign(p.getZ(i))} ${u < 0.5 ? 'number' : 'sign'}`);
-    }
-    expect([...found].sort()).toEqual(id === 'tiger' ? ['-1 number', '1 number'] : ['-1 number', '-1 sign', '1 number', '1 sign']);
-    expect(Boolean(s.hull.decal)).toBe(id !== 't34');
+  it('puts number and flag on both sides of the turret and a large flag on the rear deck, each in its half of the sheet', () => {
+    const found = (g: BufferGeometry): string[] => {
+      const p = g.getAttribute('position'), uv = g.getAttribute('uv'), seen = new Set<string>();
+      for (let i = 0; i < p.count; i += 3) {
+        const u = (uv.getX(i) + uv.getX(i + 1) + uv.getX(i + 2)) / 3;
+        seen.add(`${Math.sign(p.getZ(i))} ${u < 0.5 ? 'number' : 'flag'}`);
+      }
+      return [...seen].sort();
+    };
+    expect(found(s.turret.decal!)).toEqual(['-1 flag', '-1 number', '1 flag', '1 number']);
+    // Nothing on the hull but the flag: no emblem
+    const deck = s.hull.decal!, uv = deck.getAttribute('uv').array;
+    for (let i = 0; i < uv.length; i += 2) expect(uv[i]!).toBeGreaterThanOrEqual(0.5);
+    expect(span([deck], 0)[1]).toBeLessThan(-1);
+    expect(span([deck], 2)[1] - span([deck], 2)[0]).toBeGreaterThan(1.6);
   });
 
   it('stays in its budget of triangles', () => {
@@ -122,7 +135,10 @@ describe.each(TANKS)('the %s', (id) => {
   });
 });
 
-describe('the three together', () => {
+describe('all of them together', () => {
+  it('are the tanks of the roster', () => {
+    expect(Object.keys(REAL).sort()).toEqual([...TANK_IDS].sort());
+  });
   it('have one scale, the Tiger hull 1.15 tiles long', () => {
     const x = shapes.tiger.hull.paint!;
     x.computeBoundingBox();
@@ -132,6 +148,6 @@ describe('the three together', () => {
     for (const id of TANKS) makeShape(id);
     const start = performance.now();
     for (const id of TANKS) makeShape(id);
-    expect((performance.now() - start) / 3).toBeLessThan(100);
+    expect((performance.now() - start) / TANKS.length).toBeLessThan(100);
   });
 });

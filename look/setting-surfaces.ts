@@ -1,5 +1,5 @@
 /** Surfaces both settings use: wood, the blurred room around, ripples, and the dark at the foot of the blocks */
-import { Mesh, MeshBasicMaterial, PlaneGeometry, type DataTexture, type Group } from 'three';
+import { InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, type DataTexture, type Group } from 'three';
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { blend, canvasTexture, fbm, hash, heights, Kept, noise, normalMap, pixels, rgb, sheet, smooth, solid, type Rgb } from './setting-util';
 
@@ -68,7 +68,9 @@ export function createContact(kept: Kept, group: Group, color: string, strength:
   const px = 40, rim = 0.5, { canvas, g } = sheet((COLS + 2 * rim) * px, (ROWS + 2 * rim) * px);
   const map = kept.keep(canvasTexture(canvas));
   const plane = new PlaneGeometry(COLS + 2 * rim, ROWS + 2 * rim).rotateX(-Math.PI / 2).translate(COLS / 2, 0.003, ROWS / 2);
-  const mesh = solid(new Mesh(plane, new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 'contact', group, false, false);
+  // One instance only: so it shares the program of the shade under the tanks
+  const mesh = solid(new InstancedMesh(plane, new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1), 'contact', group, false, false);
+  mesh.setMatrixAt(0, new Matrix4());
   // Below everything else that is see-through: tracks and soot of others lie on top
   mesh.renderOrder = -1;
   return (grid) => {

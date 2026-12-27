@@ -1,23 +1,25 @@
 /** Plays by itself: behind the title, in tests and for pictures. A decent player, not a perfect one: it looks a moment ahead, tries a few banks and misses a little. */
-import { BODY, MINE, PLAYER, PLAYER_SHELL, SHELL, TICK } from './content';
+import { BODY, SHELL, TICK } from './content';
 import { COLS, collide, flow, fly, stopsTank } from './map';
 import type { Run } from './run';
-import { muzzle, type Tank, type World } from './world';
+import { buildOf, muzzle, reachOf, sideOf, type Tank, type World } from './world';
 
 const AHEAD = 12, SPAN = 0.08;
 
-/** true: a shell fired this way gets an enemy before it gets anybody at the desk */
+/** true: a shell fired this way gets a foe before it gets anybody of the own side */
 function lands(w: World, me: Tank, a: number): boolean {
   const at = muzzle(w.grid, me, a);
   if (!at) return false;
   const s = { ...at, vx: Math.cos(a), vy: Math.sin(a) };
-  let left = PLAYER.bounces;
+  const bounces = buildOf(me).bounces;
+  let left = bounces;
   for (let way = 0; way < 24; way += 0.12) {
     if (fly(w.grid, s, 0.12, SHELL) && --left < 0) return false;
     for (const o of w.tanks) {
-      if (!o.alive || (o === me && left === PLAYER.bounces)) continue;
+      if (!o.alive || (o === me && left === bounces)) continue;
       const dx = o.x - s.x, dy = o.y - s.y;
-      if (dx * dx + dy * dy < (o.seat < 0 ? 0.25 : 0.6)) return o.seat < 0;
+      const foe = sideOf(o) !== sideOf(me);
+      if (dx * dx + dy * dy < (foe ? 0.25 : 0.6)) return foe;
     }
   }
   return false;
@@ -37,7 +39,8 @@ const paths = (w: World): number[][] => w.shells.map((shell) => {
 export function demo(r: Run, seat: number): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
   if (!me || !input) return;
-  const foes = w.tanks.filter((t) => t.seat < 0 && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+  const build = buildOf(me), side = sideOf(me);
+  const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
   const beat = Math.round(w.time / TICK) + seat * 3;
 
   // Aim, a few times a second
@@ -45,7 +48,7 @@ export function demo(r: Run, seat: number): void {
     const wobble = Math.sin(beat * 12.9898 + seat) * 0.04;
     let shot: number | null = null;
     for (const foe of foes) {
-      const t = (Math.hypot(foe.x - me.x, foe.y - me.y) / PLAYER_SHELL) * 0.8;
+      const t = (Math.hypot(foe.x - me.x, foe.y - me.y) / build.shellSpeed) * 0.8;
       const a = Math.atan2(foe.y + foe.vy * t - me.y, foe.x + foe.vx * t - me.x);
       if (lands(w, me, a)) { shot = a; break; }
     }
@@ -74,14 +77,14 @@ export function demo(r: Run, seat: number): void {
     let score = i < 0 ? 0 : 0.3 * Math.cos(a - Math.sin(w.time * 0.6 + seat) * 3);
     for (const path of shells)
       for (let j = 0; j < path.length; j += 2) {
-        const far = (j / 2 + 1) * SPAN * PLAYER.speed;
+        const far = (j / 2 + 1) * SPAN * build.speed;
         const [px, py] = collide(w.grid, me.x + dx * far, me.y + dy * far, BODY);
         const d = Math.hypot(path[j]! - px, path[j + 1]! - py);
         if (d < BODY + SHELL + 0.3) { score -= (d < BODY + SHELL + 0.08 ? 20 : 6) * (1 - (j / 2) / (AHEAD + 2)); break; }
       }
-    for (const m of w.mines) score -= 8 * Math.max(0, 1 - Math.hypot(m.x - x, m.y - y) / (MINE.blast + 0.8));
+    for (const m of w.mines) score -= 8 * Math.max(0, 1 - Math.hypot(m.x - x, m.y - y) / (reachOf(m) + 0.8));
     for (const f of foes) score -= 3 * Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / 5);
-    for (const o of w.tanks) if (o !== me && o.alive && o.seat >= 0) score -= Math.max(0, 1 - Math.hypot(o.x - x, o.y - y) / 2);
+    for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - Math.hypot(o.x - x, o.y - y) / 2);
     // Goes looking for them
     const there = stepsAt(x, y);
     if (here > 6 && there >= 0) score += (here - there) * 0.9;

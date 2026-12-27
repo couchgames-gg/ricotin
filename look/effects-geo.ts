@@ -1,7 +1,43 @@
-/** The solid things of the realistic looks: shell, anti-tank mine and what a tank comes apart into. White parts take the colour of the instance. */
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, IcosahedronGeometry, LatheGeometry, TorusGeometry, Vector2 } from 'three';
+/** The solid things of the effects: shell, anti-tank mine and what a tank comes apart into. White parts take the colour of the instance. */
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, LatheGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { join, type Piece } from '../scene/effects-geo';
+
+interface Piece {
+  g: BufferGeometry;
+  color: string;
+  /** Turned inside out: only what sticks out behind the others is seen, a dark rim */
+  inside?: boolean;
+  /** Shines by itself, no shading */
+  flat?: boolean;
+}
+
+/** One geometry out of several. bake: paint the light into the colours, else normals are kept for a lit material. */
+function join(pieces: readonly Piece[], bake: boolean): BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], light = new Vector3(-0.35, 1, -0.15).normalize(), n = new Vector3(), c = new Color();
+  for (const { g, color, inside, flat } of pieces) {
+    const one = g.index ? g.toNonIndexed() : g, p = one.getAttribute('position'), q = one.getAttribute('normal');
+    for (let i = 0; i < p.count; i++) {
+      // Two corners of every triangle change places for what is inside out
+      const at = inside && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i;
+      pos.push(p.getX(at), p.getY(at), p.getZ(at));
+      nor.push(q.getX(at), q.getY(at), q.getZ(at));
+      n.set(q.getX(at), q.getY(at), q.getZ(at));
+      c.set(color);
+      if (bake && !inside && !flat) {
+        const lit = Math.max(0, n.dot(light));
+        c.multiplyScalar(0.42 + 0.58 * lit).addScalar(0.3 * lit ** 24);
+      }
+      col.push(c.r, c.g, c.b);
+    }
+    if (one !== g) one.dispose();
+    g.dispose();
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  if (!bake) out.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  out.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  return out;
+}
 
 /** A tube or cone along x, from radius r0 at from to r1 at to */
 const along = (from: number, to: number, r0: number, r1: number, sides = 12): BufferGeometry =>
@@ -29,6 +65,36 @@ export function shell(): BufferGeometry {
   ], true);
 }
 
+/**
+ * A small wire guided anti-tank rocket in the manner of the X-7, along +x: a short body, two swept wings, a tail fin and the
+ * nozzle. White parts take the colour of the player, with the same dark rim as a shell.
+ */
+export function rocket(): BufferGeometry {
+  const wing = (side: 1 | -1, grow: number): BufferGeometry => {
+    const g = new BoxGeometry(0.09 + grow, 0.014 + grow, 0.17 + grow), p = g.getAttribute('position') as BufferAttribute;
+    // Swept: the further out, the further back
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - (p.getZ(i) * side + 0.085) * 0.55);
+    return g.translate(0.02, 0, side * 0.12);
+  };
+  const body = (grow: number): BufferGeometry => along(-0.17 - grow, 0.11, 0.05 + grow, 0.056 + grow);
+  const nose = (grow: number): BufferGeometry => along(0.11, 0.2 + grow, 0.056 + grow, 0.012 + grow);
+  const dark = '#14100c';
+  return join([
+    { g: body(0.016), color: dark, inside: true },
+    { g: nose(0.016), color: dark, inside: true },
+    { g: wing(1, 0.024), color: dark, inside: true },
+    { g: wing(-1, 0.024), color: dark, inside: true },
+    { g: body(0), color: '#e8e8e4' },
+    { g: nose(0), color: '#5a5a52' },
+    { g: along(0.04, 0.07, 0.059, 0.059), color: '#3c3c36' },
+    { g: wing(1, 0), color: '#ffffff' },
+    { g: wing(-1, 0), color: '#ffffff' },
+    { g: new BoxGeometry(0.07, 0.085, 0.012).translate(-0.15, 0.045, 0), color: '#ffffff' },
+    { g: new BoxGeometry(0.04, 0.012, 0.11).translate(-0.135, 0.085, 0), color: '#b8b8b0' },
+    { g: along(-0.2, -0.17, 0.03, 0.036), color: '#2b2d24' },
+  ], true);
+}
+
 /** A German plate mine as seen on the desk: rimmed steel plate, pressure plate with its fuze, carrying handle and a painted ring */
 export function mine(): BufferGeometry {
   return join([
@@ -43,6 +109,18 @@ export function mine(): BufferGeometry {
   ], false);
 }
 
+/**
+ * Flat faces and white all over, baked into the geometry: so the broken pieces need no shader of their own, and the colour of
+ * the instance tints them.
+ */
+function faceted(source: BufferGeometry): BufferGeometry {
+  const g = source.index ? source.toNonIndexed() : source;
+  if (g !== source) source.dispose();
+  g.computeVertexNormals();
+  g.setAttribute('color', new BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
+  return g;
+}
+
 /** A broken piece of plate, brick, paper or sugar: a box, not quite regular */
 export function chip(): BufferGeometry {
   const g = new BoxGeometry(1, 1, 1), p = g.getAttribute('position') as BufferAttribute;
@@ -50,12 +128,12 @@ export function chip(): BufferGeometry {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.35 * Math.sin(x * 17 + y * 29 + z * 43);
     p.setXYZ(i, x * k, y, z * k);
   }
-  return g;
+  return faceted(g);
 }
 
 /** One of the small wooden cubes of a stack, its corners just broken */
 export function cube(): BufferGeometry {
-  return new RoundedBoxGeometry(1, 1, 1, 1, 0.08);
+  return faceted(new RoundedBoxGeometry(1, 1, 1, 1, 0.08));
 }
 
 /** A clod of earth or a torn sandbag */
@@ -65,8 +143,7 @@ export function clod(): BufferGeometry {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.28 * Math.sin(x * 11 + y * 7 + z * 5);
     p.setXYZ(i, x * k, y * k, z * k);
   }
-  g.computeVertexNormals();
-  return g;
+  return faceted(g);
 }
 
 /** A road wheel lying on its side: rubber tyre, painted disc and hub with bolts */

@@ -1,5 +1,5 @@
 /**
- * Three real tanks as miniatures, built from plain geometry. Dimensions and sources are at the top of each shape-*.ts.
+ * Nine real tanks as miniatures, built from plain geometry. Dimensions and sources are at the top of each shape-*.ts.
  *
  * One scale for all: the hull of the Tiger, without its gun, is 1.15 tiles long. x forward, y up, +z the right side of the tank.
  *
@@ -8,29 +8,50 @@
  * rotation.z = angle. In a link +x is that way, +y points out of the loop (grousers), -y to the wheels (guide horns).
  * Wheels: rotation.z = -travelled / radius. Every kind exists once per side.
  *
- * Slot decal: one texture of 2:1 for the whole tank. Its left half (u 0 to 0.5) is the turret number, its right half
- * (u 0.5 to 1) the national sign; each half is laid on a square, v 0 to 1, upright and not mirrored. Number and sign are on both
- * turret sides; the Sherman has a second star on the front plate; the Tiger has the cross on the hull sides, the T-34 nothing on
- * the hull. Parts without a sheet have no decal geometry.
+ * Slot decal: one texture of 2:1 for the whole tank. Its left half (u 0 to 0.5) is the number, its right half (u 0.5 to 1)
+ * the flag of the team, stretched over a square; v 0 to 1, upright and not mirrored. Number and small flag are on both sides of
+ * the turret, the large flag lies on the rear deck. No tank carries any other sign.
  *
  * makeShape(id, detail): detail below 1 gives fewer segments and leaves small things off, for the game.
  */
 import { lighten, Shade } from './shape-kit';
+import { churchill } from './shape-churchill';
+import { cromwell } from './shape-cromwell';
+import { kv1 } from './shape-kv1';
+import { panther } from './shape-panther';
+import { panzer3 } from './shape-panzer3';
+import { panzer4 } from './shape-panzer4';
+import { deckFlag } from './shape-parts';
 import { sherman } from './shape-sherman';
 import { t34 } from './shape-t34';
 import { tiger } from './shape-tiger';
 import type { Model } from './shape-model';
-import type { TankId, TankShape } from './kit';
+import type { BufferGeometry } from 'three';
+import type { Piece, TankId, TankShape } from './kit';
 
-const MODELS: Record<TankId, (detail: number) => Model> = { sherman, t34, tiger };
+const MODELS: Record<TankId, (detail: number) => Model> = { sherman, t34, tiger, panzer3, panzer4, panther, churchill, cromwell, kv1 };
 
 /** Tiles per metre */
 export const SCALE = 1.15 / 6.316;
+
+function thicken(gun: Piece, axis: number): void {
+  for (const g of Object.values(gun)) {
+    const p = (g as BufferGeometry).getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) - axis, z = p.getZ(i);
+      if (Math.hypot(y, z) < 0.21) p.setXYZ(i, p.getX(i), axis + y * 1.5, z * 1.5);
+    }
+  }
+}
 
 export function makeShape(id: TankId, detail = 1): TankShape {
   lighten(detail < 1);
   const m = MODELS[id](detail), k = SCALE;
 
+  // The large flag of the team, draped while everything still is in metres
+  m.hull.decal = deckFlag(m.hull, m.deck, detail >= 1);
+  // In the game a barrel is less than a pixel wide: the light model has a thicker one, the mantlet stays
+  if (detail < 1) thicken(m.gun, m.muzzleY);
   // Shade is found while everything still is in metres. The turret is left out of the hull's: it turns.
   const low = new Shade();
   low.add(m.hull);

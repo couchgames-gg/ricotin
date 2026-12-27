@@ -1,7 +1,7 @@
 /** What BOOK is on the desk: hardbacks lying flat, cloth boards, paper edges and a little gilt */
 import { BoxGeometry, Color, Mesh, MeshStandardMaterial, type DataTexture, type Group, type Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { boxesOf } from '../scene/desk';
+import { boxesOf } from './setting-boxes';
 import { BOOK } from '../core/map';
 import { HEIGHT } from '../scene/parts';
 import { blend, Geo, hash, heights, Kept, noise, normalMap, pixels, place, refill, rgb, solid } from './setting-util';
