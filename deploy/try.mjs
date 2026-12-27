@@ -109,7 +109,7 @@ const ownLobby = `<!doctype html><iframe width="1200" height="700"></iframe><scr
 const who = location.hash.slice(1), frame = document.querySelector('iframe');
 const person = (id) => ({ id, name: id, color: '#2463d6', figure: 'cat', picture: 'data:image/svg+xml,%3Csvg/%3E', here: true });
 addEventListener('message', (e) => { if (e.data?.t === 'hello') frame.contentWindow.postMessage({ couchgames: 1, t: 'start', enter: 'menu', mode: 'own', role: 'own', visit: 'try-own-0123456789abcdef', group: { revision: 1, host: 'a', people: [person('a'), person('b')] }, seats: [{ person: who, key: 'key-' + who + '-0123456789abcdef', input: 'keyboard' }], language: 'en', shared: 'en' }, '${GAME}'); });
-frame.src = '${GAME}/?flat';
+frame.src = '${GAME}/?blind';
 </script>`;
 
 /** The built pages play with each other: the first one leads and starts, both get the game from the server */
