@@ -1,13 +1,13 @@
 /**
- * Around the tank of a player: shells left as a ring, mines left or the sign of the rocket below it, the armour as a plate before the hull,
+ * Around the tank of a player: shells left as a ring, mines left or the sign of the rocket below it (for people as a round sign that fills while the rocket loads), the armour as a plate before the hull,
  * and with several players the number of the seat above it. Those of bots are thinner and fainter, so that people find theirs.
  */
 import { BufferAttribute, type BufferGeometry, CircleGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOUR_FRONT } from '../core/content';
-import { kitOf, MAGAZINE_FADE, minesLeft, shotsLeft, type Frame } from '../core/frame';
+import { kitOf, loadedOf, MAGAZINE_FADE, minesLeft, shotsLeft, type Frame } from '../core/frame';
 import type { Pose } from '../scene/parts';
-import { placeAngle, UPRIGHT } from './plain';
+import { LOAD, MISSILE, placeAngle, UPRIGHT } from './plain';
 
 /** How far the ring is from the middle of the tank, beyond its gun */
 export const MID = 0.75;
@@ -54,9 +54,8 @@ const buildMine = (used: boolean): BufferGeometry => join([disc(CAP, 0, 0), disc
 /** A small wire guided rocket seen from above, nose to the right: ready in the colour of the player, otherwise hollow */
 function buildSign(used: boolean): BufferGeometry {
   const outline = (grow: number, shade: number, y: number): BufferGeometry => {
-    const shape = new Shape(), at: readonly (readonly [number, number])[] = [
-      [0.2, 0], [0.12, 0.055], [0.02, 0.055], [-0.07, 0.15], [-0.13, 0.15], [-0.1, 0.055], [-0.19, 0.075], [-0.19, -0.075], [-0.1, -0.055], [-0.13, -0.15], [-0.07, -0.15], [0.02, -0.055], [0.12, -0.055]];
-    at.forEach(([x, z], i) => (i ? shape.lineTo(x * grow, z * grow) : shape.moveTo(x * grow, z * grow)));
+    const shape = new Shape();
+    MISSILE.forEach(([x, z], i) => (i ? shape.lineTo(x * grow, z * grow) : shape.moveTo(x * grow, z * grow)));
     shape.closePath();
     return tint(new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y, 0), shade);
   };
@@ -74,6 +73,24 @@ function buildUpright(used: boolean): BufferGeometry {
   };
   return join([outline(1.22, 0, 0), outline(1, 1, 0.0005), ...(used ? [outline(0.58, 0, 0.001)] : [])]);
 }
+
+/** The sign inside the round one, nose away from the camera. ready: black on the filled disc, otherwise a dim outline */
+function buildInside(second: 'rocket' | 'straight', ready: boolean): BufferGeometry {
+  const g = second === 'rocket' ? buildSign(!ready).rotateY(Math.PI / 2) : buildUpright(!ready);
+  const colors = g.getAttribute('color') as BufferAttribute;
+  for (let i = 0; i < colors.array.length; i++) colors.array[i] = colors.array[i]! * (ready ? 0 : 0.8);
+  return g.scale(1.15, 1, 1.15).translate(0, 0.002, 0);
+}
+/** Loading or in flight: a dark disc with a dim track around it */
+const buildWaiting = (second: 'rocket' | 'straight'): BufferGeometry =>
+  join([disc(LOAD.r + 0.035, 0, 0), disc(LOAD.r, 0.16, 0.0005), disc(LOAD.r - LOAD.band, 0, 0.001), buildInside(second, false)]);
+/** Ready: the whole disc in the colour of the player */
+const buildReady = (second: 'rocket' | 'straight'): BufferGeometry => join([disc(LOAD.r + 0.035, 0, 0), disc(LOAD.r, 1, 0.0005), buildInside(second, true)]);
+const circle = (from: number, to: number): BufferGeometry => tint(new RingGeometry(from, to, 32).rotateX(-Math.PI / 2), 1);
+/** One step of the ring that fills, the first one clockwise from the top */
+const STEPS = 24;
+const buildStep = (): BufferGeometry =>
+  tint(new RingGeometry(LOAD.r - LOAD.band, LOAD.r, 3, 1, Math.PI / 2 - (Math.PI * 2) / STEPS, (Math.PI * 2) / STEPS).rotateX(-Math.PI / 2).translate(0, 0.003, 0), 1);
 
 /** A plate that covers the front of the hull as far as the armour holds, or one half of it. Looks along +x. */
 function buildPlate(from: number, to: number): BufferGeometry {
@@ -106,9 +123,9 @@ function buildBadge(n: number): BufferGeometry {
 }
 
 /** What is remembered about the marks of one tank, to flash what changes */
-export interface Marked { shots: number; mines: number; flash: Float32Array; armoured: boolean; /** Seconds the plate still flies, and which way the hull looked */ broke: number; hull: number; idle: number }
+export interface Marked { shots: number; mines: number; flash: Float32Array; armoured: boolean; /** Seconds the plate still flies, and which way the hull looked */ broke: number; hull: number; idle: number; /** Seconds the rocket that has just become ready still flashes */ ready: number }
 const FLASHES = 16;
-export const marked = (): Marked => ({ shots: -1, mines: -1, flash: new Float32Array(FLASHES + MOST_MINES), armoured: false, broke: 0, hull: 0, idle: 0 });
+export const marked = (): Marked => ({ shots: -1, mines: -1, flash: new Float32Array(FLASHES + MOST_MINES), armoured: false, broke: 0, hull: 0, idle: 0, ready: 0 });
 
 export function createMarks(group: Group) {
   const full = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
@@ -170,16 +187,42 @@ export function createMarks(group: Group) {
     }
   }
 
+  /** The round sign of a person's rocket: filling while it loads, filled and rimmed once ready, with a short flash */
+  function sign(v: Marked, p: Pose, color: Color, second: 'rocket' | 'straight', loaded: number, dt: number): void {
+    const now = v.ready > 0 ? Math.abs(Math.sin((v.ready / LOAD.flash) * Math.PI * 3)) : 0, grown = 1 + now * 0.35;
+    const at = (s: number): Matrix4 => spot.makeScale(s, 1, s).setPosition(p.x, 0.017, p.z + LOAD.z);
+    at(grown);
+    if (loaded < 1) {
+      put(many('load-wait-' + second, () => buildWaiting(second), SEATS), color);
+      const steps = many('load-steps', buildStep, SEATS * STEPS);
+      steps.renderOrder = 12;
+      for (let i = 0; i < Math.floor(loaded * STEPS); i++) {
+        spot.makeRotationY((-i * Math.PI * 2) / STEPS).setPosition(p.x, 0.017, p.z + LOAD.z);
+        // Paler than the sign, so that it stands out on the dark disc
+        put(steps, shade.copy(color).lerp(WHITE, 0.45));
+      }
+      return;
+    }
+    put(many('load-ready-' + second, () => buildReady(second), SEATS), shade.copy(color).lerp(WHITE, now));
+    put(many('load-rim', () => circle(LOAD.r + 0.012, LOAD.r + 0.045), SEATS), WHITE);
+    if (v.ready <= 0) return;
+    at(1.2 + (1 - v.ready / LOAD.flash) * 1.1);
+    put(many('load-burst', () => circle(LOAD.r, LOAD.r + 0.035), SEATS), WHITE);
+    v.ready -= dt;
+  }
+
   return {
     start(): void { for (const mesh of made.values()) mesh.count = 0; },
     add(v: Marked, p: Pose, color: Color, frame: Frame, dt: number): void {
       const seat = -1 - p.who, load = kitOf(frame, seat), bot = !!frame.crew?.[seat]?.bot;
       const material = bot ? faint : full, q = bot ? '-quiet' : '', second = load.second ?? 'mine', rocket = second !== 'mine';
-      const sign = { mine: buildMine, rocket: buildSign, straight: buildUpright }[second];
+      const small = { mine: buildMine, rocket: buildSign, straight: buildUpright }[second];
       let shots = load.shots, left = load.mines;
       for (const t of frame.tanks) if (t[0] === p.id) { shots = shotsLeft(t); left = minesLeft(t); }
       changed(v, 0, v.shots, shots, dt);
       changed(v, FLASHES, v.mines, left, dt);
+      if (rocket && v.mines === 0 && left > 0) v.ready = LOAD.flash;
+      if (!left) v.ready = 0;
       v.shots = shots;
       v.mines = left;
       const most = Math.max(1, load.shots, shots), rings = many('rings' + q + '-' + most, () => buildPlace(most, bot ? QUIET_BAND : 1), SEATS * most, material);
@@ -190,14 +233,17 @@ export function createMarks(group: Group) {
         if (!ready_) shade.multiplyScalar(DIM);
         put(rings, shade.lerp(WHITE, now));
       }
-      const places = rocket ? 1 : Math.min(MOST_MINES, Math.max(load.mines, left));
+      // People get the large round sign for their rocket, bots keep the small one
+      const large = second !== 'mine' && !bot;
+      if (large) sign(v, p, color, second, loadedOf(frame, seat) ?? left, dt);
+      const places = large ? 0 : rocket ? 1 : Math.min(MOST_MINES, Math.max(load.mines, left));
       for (let i = 0; i < places; i++) {
         const now = flashing(v, FLASHES + i, dt), ready = i < left, s = (1 + now * POP) * (bot ? 0.8 : 1);
         spot.makeScale(s, 1, s).setPosition(p.x + (i - (places - 1) / 2) * CAP_APART, 0.016, p.z + CAP_Z);
         shade.copy(color);
         if (!ready) shade.multiplyScalar(SPENT);
         const name = 'mines' + (rocket ? '-' + second : '') + (ready ? '' : '-used') + q;
-        put(many(name, () => sign(!ready), SEATS * MOST_MINES, material), shade.lerp(WHITE, now));
+        put(many(name, () => small(!ready), SEATS * MOST_MINES, material), shade.lerp(WHITE, now));
       }
       armour(v, p, !!frame.armoured?.includes(p.id), bot, dt);
       if (frame.steering?.includes(p.id)) {

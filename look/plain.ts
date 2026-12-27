@@ -8,6 +8,16 @@ export const placeAngle = (i: number, n: number): number => -Math.PI / 2 + ((i +
 export const UPRIGHT: readonly (readonly [x: number, y: number])[] = [
   [0, -0.21], [0.075, -0.09], [0.075, 0.07], [0.155, 0.17], [0.155, 0.2], [0.05, 0.18], [-0.05, 0.18], [-0.155, 0.2], [-0.155, 0.17], [-0.075, 0.07], [-0.075, -0.09]];
 
+/** The guided missile from above, nose along +x, in tiles */
+export const MISSILE: readonly (readonly [x: number, y: number])[] = [
+  [0.2, 0], [0.12, 0.055], [0.02, 0.055], [-0.07, 0.15], [-0.13, 0.15], [-0.1, 0.055], [-0.19, 0.075], [-0.19, -0.075], [-0.1, -0.055], [-0.13, -0.15], [-0.07, -0.15], [0.02, -0.055], [0.12, -0.055]];
+
+/**
+ * The round sign below a tank of a person with a rocket: how far below the middle of the tank, its radius, the width of the
+ * ring that fills, and the seconds it flashes once it is ready. All lengths in tiles.
+ */
+export const LOAD = { z: 1.13, r: 0.29, band: 0.11, flash: 0.7 } as const;
+
 /** So many seconds before the field closes it is announced */
 export const WARNING = 8;
 /** Seconds until it closes while that is announced, otherwise 0 */

@@ -1,7 +1,7 @@
 /** The line at the top: how the game stands, and for everybody who plays their hits and second weapon. */
 import { ENDLESS } from '../core/content';
-import { kitOf } from '../core/frame';
-import { warning } from '../look/plain';
+import { kitOf, loadedOf } from '../core/frame';
+import { MISSILE, UPRIGHT, warning } from '../look/plain';
 import { flag, h } from './dom';
 import { tickClock } from './pick';
 import { marked } from './screens';
@@ -10,24 +10,65 @@ import { t } from './texts';
 
 const hud = document.getElementById('hud')!;
 
-/** What a player has as second weapon and whether it is there, empty without a tank */
-function second(s: State, seat: number): string {
+/** A rocket in the line at the top: its sign, how it is, and how far it has loaded */
+interface Rocket { sign: 'rocket' | 'straight'; state: 'ready' | 'wait' | 'fly'; loaded: number }
+/** What a player has as second weapon: the words about it and, for a rocket, the rest. Empty without a tank. */
+function second(s: State, seat: number): { extra: string; rocket?: Rocket } {
   const tank = s.frame.tanks.find((x) => x[1] === -1 - seat);
-  if (!tank) return '';
-  const left = tank[8] ?? 0;
-  const says = { mine: () => t.minesLeft(left), rocket: () => (left ? t.guidedReady : t.guidedWaits), straight: () => (left ? t.rocketReady : t.rocketWaits) };
-  return says[kitOf(s.frame, seat).second ?? 'mine']();
+  if (!tank) return { extra: '' };
+  const kit = kitOf(s.frame, seat), sign = kit.second ?? 'mine';
+  if (sign === 'mine') return { extra: t.minesLeft(tank[8] ?? 0) };
+  const loaded = loadedOf(s.frame, seat) ?? 0;
+  const state = loaded >= 1 ? 'ready' : sign === 'rocket' && s.frame.rockets?.some((r) => r[4] === seat) ? 'fly' : 'wait';
+  // Whole seconds, so that the line is built again once a second only
+  const seconds = kit.wait && s.frame.loaded ? Math.max(1, Math.ceil((1 - loaded) * kit.wait - 0.05)) : undefined;
+  const says = {
+    rocket: { ready: () => t.guidedReady, wait: () => t.guidedWaits(seconds), fly: () => t.guidedFlies },
+    straight: { ready: () => t.rocketReady, wait: () => t.rocketWaits(seconds), fly: () => t.rocketWaits(seconds) },
+  };
+  return { extra: says[sign][state](), rocket: { sign, state, loaded } };
 }
 
-interface Chip { color: string; name: string; kills: number; extra: string }
+/** The same shapes as around the tanks, nose up */
+function signOf(sign: Rocket['sign']): SVGSVGElement {
+  const points = sign === 'straight' ? UPRIGHT : MISSILE.map(([x, y]) => [y, -x] as const);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), shape = document.createElementNS(svg.namespaceURI, 'polygon');
+  svg.setAttribute('viewBox', '-0.22 -0.22 0.44 0.44');
+  svg.setAttribute('aria-hidden', 'true');
+  shape.setAttribute('points', points.map((p) => p.join(',')).join(' '));
+  svg.append(shape);
+  return svg;
+}
+
+interface Chip { color: string; name: string; kills: number; extra: string; rocket?: Rocket }
 function chips(s: State): Chip[] {
   const game = s.game;
-  const chip = (seat: number, kills: number, extra: string): Chip => ({ color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, extra });
-  if (game.mode === 'campaign') return game.run.seats.flatMap((x, i) => (s.visit && !s.owners[i] ? [] : [chip(i, x.kills, x.out ? t.out : second(s, i))]));
+  const chip = (seat: number, kills: number, has: { extra: string; rocket?: Rocket }): Chip => ({ color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, ...has });
+  if (game.mode === 'campaign') return game.run.seats.flatMap((x, i) => (s.visit && !s.owners[i] ? [] : [chip(i, x.kills, x.out ? { extra: t.out } : second(s, i))]));
   return game.battle.seats.flatMap((x, i) => (x.crew.bot ? [] : [chip(i, x.kills, second(s, i))]));
 }
 
 let shown = '';
+/** The bars of the rockets that load, in the order of the chips. They move without the line being built again. */
+let bars: (HTMLElement | null)[] = [];
+/** The words about the second weapon of a chip, with a rocket its sign and while it loads a bar */
+function words(c: Chip): HTMLElement {
+  if (!c.rocket) return h('small', c.extra === t.out ? 'out' : '', c.extra);
+  const e = h('small', `load ${c.rocket.state}`, h('span', '', c.extra));
+  e.prepend(signOf(c.rocket.sign));
+  if (c.rocket.state === 'wait') {
+    const bar = h('s');
+    bars.push(bar);
+    e.append(h('u', '', bar));
+  }
+  return e;
+}
+function fill(players: readonly Chip[]): void {
+  players.filter((c) => c.rocket?.state === 'wait').forEach((c, i) => {
+    const bar = bars[i];
+    if (bar) bar.style.transform = `scaleX(${c.rocket!.loaded})`;
+  });
+}
 export function drawHud(s: State): void {
   tickClock(s);
   const on = s.screen === 'play' || s.screen === 'pause', f = s.frame, b = f.battle;
@@ -37,15 +78,18 @@ export function drawHud(s: State): void {
   const note = closing ? t.closing(Math.ceil(closing)) : on && b && b.close > 0 && f.phase === 'play' ? t.closed : '';
   const teams = on && b ? b.teams.map((x) => [x.team, x.wins] as const) : [];
   const players = on ? chips(s) : [];
-  const key = JSON.stringify([numbers, teams, note, players, on && b?.round, t.mission]);
-  if (key === shown) return;
+  // How far a rocket has loaded is no reason to build anything again
+  const key = JSON.stringify([numbers, teams, note, players, on && b?.round, t.mission], (name, value: unknown) => (name === 'loaded' ? undefined : value));
+  if (key === shown) return fill(players);
   shown = key;
+  bars = [];
   hud.classList.toggle('many', teams.length + players.length > 5);
   hud.replaceChildren(
     ...numbers.map(([text, n]) => h('span', '', text, h('b', '', n))),
     ...(on && b ? [h('span', '', t.round(b.round))] : []),
     ...teams.map(([team, wins]) => h('span', 'team', flag(team), t.teams[team], h('b', '', String(wins)))),
-    ...players.map((c) => marked('span', c.color, c.name ? h('em', '', c.name) : h('span', '', t.kills), h('b', '', String(c.kills)), h('small', c.extra === t.out ? 'out' : '', c.extra))),
+    ...players.map((c) => marked('span', c.color, c.name ? h('em', '', c.name) : h('span', '', t.kills), h('b', '', String(c.kills)), words(c))),
     ...(note ? [h('em', 'warning', note)] : []),
   );
+  fill(players);
 }
