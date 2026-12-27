@@ -492,8 +492,14 @@ test('in 3D the mouse aims exactly where it points, near all four corners, also 
     await page.setViewportSize(size);
     for (const [x, y] of [[1, 1], [21, 1], [21, 14], [1, 14]] as const) {
       const at = await me(page), pointer = await onPage(page, x, y);
-      await page.mouse.move(pointer.x, pointer.y, { steps: 4 });
-      await expect.poll(async () => (await me(page)).horn, { message: `${x},${y} at ${size.width}`, timeout: 40_000 }).toBeCloseTo(Math.atan2(y - at.y, x - at.x), 2);
+      // Moved again and again, as a hand does: what comes before the first picture does not count as aiming
+      const aimed = async () => {
+        await page.mouse.move(640, 400);
+        await page.mouse.move(pointer.x, pointer.y, { steps: 4 });
+        await page.waitForTimeout(1500);
+        return (await me(page)).horn;
+      };
+      await expect.poll(aimed, { message: `${x},${y} at ${size.width}`, timeout: 40_000 }).toBeCloseTo(Math.atan2(y - at.y, x - at.x), 2);
     }
   }
 });
