@@ -20,8 +20,6 @@ export interface Intent {
   fire: boolean; mine: boolean;
   /** Fire is held down, also right after the press */
   firing: boolean;
-  /** Fire is held, but so far only the shot of the press counts, see touch.ts */
-  single?: boolean;
   /** Controllers only, for the menus: Start, A, B and one step with the pad or the stick */
   start: boolean; ok: boolean; back: boolean; step: -1 | 0 | 1;
   /** The same step with its direction, a held one comes again after a while */

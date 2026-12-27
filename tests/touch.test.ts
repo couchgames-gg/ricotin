@@ -1,6 +1,6 @@
 /** The thumbs without a page. Sticks as in Rotbox (tests/unit/touch.test.ts). The page itself: tests/e2e/touch.spec.ts. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOLD, STICK, Touch, follow, push } from '../app/touch';
+import { STICK, Touch, follow, push } from '../app/touch';
 
 let clock = 1000;
 beforeEach(() => { clock = 1000; vi.spyOn(performance, 'now').mockImplementation(() => clock); });
@@ -48,19 +48,16 @@ describe('Thumbs', () => {
     expect(d.read().aim).toBeCloseTo(Math.PI / 2);
   });
 
-  it('a short press is one shot, a held one keeps shooting', () => {
+  it('a press is one shot, and says as long as it is held', () => {
     const d = new Touch();
     d.press(1, 'fire', 700, 300); d.lift(1);
     expect(d.read()).toMatchObject({ fire: true, firing: false });
     expect(d.read().fire).toBe(false);
     d.press(1, 'fire', 700, 300);
-    expect(d.read()).toMatchObject({ fire: true, firing: true, single: true });
-    clock += HOLD - 1;
-    expect(d.read()).toMatchObject({ fire: false, firing: true, single: true });
-    clock += 2;
-    expect(d.read()).toMatchObject({ fire: false, firing: true, single: false });
+    expect(d.read()).toMatchObject({ fire: true, firing: true });
+    expect(d.read()).toMatchObject({ fire: false, firing: true });
     d.lift(1);
-    expect(d.read()).toMatchObject({ fire: false, firing: false, single: false });
+    expect(d.read()).toMatchObject({ fire: false, firing: false });
   });
 
   it('the fire button and the second one aim while they are dragged, each press counts once', () => {

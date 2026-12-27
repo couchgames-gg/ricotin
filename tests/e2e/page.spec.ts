@@ -101,7 +101,7 @@ test('start, drive, shoot and pause with keyboard and mouse', async ({ page }) =
   await expect(heading(page, 'Pause')).toBeHidden();
 });
 
-test('holding the left button or Space keeps shooting, holding what closed a menu does not', async ({ page }) => {
+test('an ordinary press is one shot, holding the left button or Space keeps shooting, holding what closed a menu does not', async ({ page }) => {
   await page.goto('/?flat&seed=1');
   await button(page, /^Campaign/).click();
   // Space presses the button and stays down
@@ -109,6 +109,7 @@ test('holding the left button or Space keeps shooting, holding what closed a men
   await page.waitForTimeout(700);
   await page.keyboard.down('Space');
   await playing(page);
+  const fired = async () => (await saved(page))!.run.world.nextId;
   const shells = async () => (await saved(page))!.run.world.shells.filter((s) => s.owner >= 100).length;
   await page.waitForTimeout(700);
   expect(await shells()).toBe(0);
@@ -127,7 +128,17 @@ test('holding the left button or Space keeps shooting, holding what closed a men
   await button(page, 'Go on').click();
   await page.mouse.move(500, 400);
   await page.mouse.move(420, 200, { steps: 5 });
+  // At the start of a mission the gun waits for half a second
+  await page.waitForTimeout(900);
   for (const [press, release] of [[() => page.keyboard.down('Space'), () => page.keyboard.up('Space')], [() => page.mouse.down(), () => page.mouse.up()]] as const) {
+    // Every shell gets a number, also one that is gone before the run is saved again. Longer than the gun takes to reload.
+    const before = await fired();
+    await press();
+    await page.waitForTimeout(170);
+    await release();
+    await page.waitForTimeout(1500);
+    expect(await fired() - before).toBe(1);
+    await expect.poll(shells, { intervals: [60] }).toBe(0);
     await press();
     await expect.poll(shells, { intervals: [60] }).toBeGreaterThanOrEqual(3);
     await release();
