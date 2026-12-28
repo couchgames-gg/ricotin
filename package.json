@@ -27,6 +27,7 @@
     "ws": "^8.23.4"
   },
   "dependencies": {
+    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.15/couchgames-sdk-1.0.0-beta.15.tgz",
     "three": "0.188.0"
   }
 }

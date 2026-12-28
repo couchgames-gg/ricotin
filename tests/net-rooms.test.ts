@@ -310,3 +310,38 @@ describe('a battle online', () => {
     expect(b.results).toEqual(a.results);
   });
 });
+
+describe('local host handoff and state serialization', () => {
+  it('saves and loads a running campaign without exposing raw keys', () => {
+    const { net, a, b } = two();
+    net.run(1000);
+    const before = room(net);
+    const bytes = before.save();
+    const raw = new TextDecoder().decode(bytes);
+    expect(raw).not.toContain(keyFor('p1'));
+    expect(raw).not.toContain(keyFor('p2'));
+    const copy = new (before.constructor as typeof Room)({ send: () => undefined, backlog: () => 0 });
+    copy.load(bytes);
+    expect(copy.stage).toBe(before.stage);
+    expect(copy.owners).toEqual(before.owners);
+    expect((copy.game as { run: Run }).run.mission).toBe((before.game as { run: Run }).run.mission);
+    expect(() => copy.load(new TextEncoder().encode('{"v":1,"stage":"nope"}'))).toThrow();
+    expect(a.client.state).toBe('playing');
+    expect(b.client.state).toBe('playing');
+  });
+
+  it('hands off to a local desktop host on the same LAN and switches back when disabled', () => {
+    const net = new Net(25, 0), group = groupOfAll(['p1', 'p2']);
+    const a = net.join(['p1'], group, VISIT, claim('p1'), 'test', { score: 100, inside: true });
+    const b = net.join(['p2'], group, VISIT, claim('p2'), 'test', { score: 0, inside: true });
+    expect(net.until(() => a.client.computes === 'me' && b.client.computes === 'page', 15_000)).toBe(true);
+    expect(a.client.way).toBe(0);
+    expect(b.client.way!).toBeLessThan(20);
+    a.client.start();
+    expect(net.until(() => !!a.client.frame() && !!b.client.frame(), 5000)).toBe(true);
+    b.client.allowDirect(false);
+    expect(net.until(() => a.client.computes === 'server' && b.client.computes === 'server', 5000)).toBe(true);
+    expect(a.client.frame()).not.toBeNull();
+    expect(b.client.frame()).not.toBeNull();
+  });
+});

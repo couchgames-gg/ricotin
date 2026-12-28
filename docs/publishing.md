@@ -22,8 +22,9 @@ Every push to `main` is built by `.github/workflows/publish.yml`. GitHub only bu
 `server/` with `net/`, built into one file `release/server.mjs` without node_modules (Node 22 or newer). It keeps everything in memory: no database, no files, nothing to back up.
 
 - Run it with `SOCKET=<path of a Unix socket>` and `ORIGINS=https://ricotin.maxkroner.de`, it needs no network. Without `ORIGINS` nobody may connect to the socket.
+- Optional `STUN=stun:host:3478` (comma-separated URLs) advertises a self-hosted STUN server to joining clients so devices across subnets or routers can connect directly over WebRTC as well; without it, direct hosting stays strictly LAN-only with no external requests.
 - The web server passes `/ws` on to it as a WebSocket, everything else are the files. It has to add the address of the browser as the last entry of `X-Forwarded-For`: connections and rooms are counted by it.
-- `/healthz` answers `{ "ok": true, "build": ..., "playing": n }`. A new version only goes online while `playing` is 0, or after some hours of waiting. `build` is the one in `version.json`. If it does not answer with its build within a few seconds, the version before comes back, server and page.
+- `/healthz` answers `{ "ok": true, "build": ..., "playing": n, "rooms": n, "hosted": n, ... }`. A new version only goes online while `playing` is 0, or after some hours of waiting. `build` is the one in `version.json`. If it does not answer with its build within a few seconds, the version before comes back, server and page.
 - Page and server are swapped together. A page that is still open is told that its version is old and loads itself again.
 - A new start of the server ends every game, also one that somebody means to go on with.
 - It takes 30 rooms and 200 connections at most (`server/server.ts`). A step of a full room takes well under a millisecond, a device gets about 4 kB a second.

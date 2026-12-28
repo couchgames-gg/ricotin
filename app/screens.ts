@@ -99,6 +99,7 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
     ...(s.lost ? [p('', s.visit ? t.nobody : t.lost)] : []),
     ...(free ? [p('', s.game.mode === 'battle' ? t.freeBattle(free, ok) : t.free(free, ok))] : []),
     ...(go ? [button('go', act.goOn, '', t.go)] : []), button('sound', act.toggleSound, 'second', t.sound(!s.muted)), button('fps', act.toggleFps, 'second', t.showFps(s.fps)),
+    ...(s.online ? [button('direct', act.toggleDirect, 'second', t.localHost(s.online.client.directAllowed))] : []),
     ...(s.visit ? [] : full(act)), ...(decides(s) ? [button('quit', act.toTitle, 'second', t.quit)] : []), ...wayOut(s, act), turn(),
   ];
 }

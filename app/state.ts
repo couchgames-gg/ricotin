@@ -56,6 +56,7 @@ export interface Actions {
   goOn(): void;
   toggleSound(): void;
   toggleFps(): void;
+  toggleDirect(): void;
   toggleFull(): void;
   /** Back to the lobby, in a visit */
   leave(): void;

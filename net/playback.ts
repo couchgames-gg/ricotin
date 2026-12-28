@@ -53,10 +53,17 @@ export class Playback {
     if (this.buffer.length > 30) this.buffer.shift();
   }
 
-  /** lead: seconds until what is pressed now counts on the server, below 0 if nothing moves (pause, or the round is decided) */
-  view(now: number, lead: number, grid: Grid): View | null {
+  /** lead: seconds until what is pressed now counts on the server, below 0 if nothing moves (pause, or the round is decided). instant: this page computes. */
+  view(now: number, lead: number, grid: Grid, instant = false): View | null {
     const newest = this.newest;
     if (!newest) return null;
+    if (instant) {
+      this.shown = newest.tick * TICK;
+      this.last = now;
+      const tanks = newest.tanks.map((t) => t.slice() as TankFrame);
+      this.seen = { shells: newest.shells, rockets: newest.rockets };
+      return { tanks, mines: newest.mines, shells: newest.shells, rockets: newest.rockets };
+    }
     // Follows the server's clock gently, jumps only when far off
     const target = newest.tick * TICK + (now - this.arrived) - this.delay, dt = Math.max(0, now - this.last);
     this.last = now;

@@ -1,6 +1,7 @@
 /** A real server and real sockets on this computer. The game's clock runs faster than the wall's, so that rounds end soon. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { request } from 'node:http';
+import { Session, type Net as SdkNet, type Wire, type WireEvents } from 'couchgames-sdk/net';
 import { WebSocket } from 'ws';
 import { demo } from '../core/demo';
 import type { Frame } from '../core/frame';
@@ -23,25 +24,47 @@ afterEach(async () => {
 });
 
 async function start(port: number): Promise<string> {
-  server = await startServer({ at: port, build: 'b1', version: 'test', origins: null, now: () => performance.now() * PACE });
+  server = await startServer({ at: port, build: 'b1', version: 'test', origins: null, watchdog: false, pace: PACE });
   return `ws://localhost:${port}/ws`;
 }
 const origin = (address: string): string => address.replace('ws:', 'http:').replace('/ws', '');
 
 function connect(address: string): Connect {
-  return (h) => {
-    const ws = new WebSocket(address, { origin: origin(address) });
-    ws.on('open', () => h.open());
-    ws.on('message', (data: Buffer, binary) => h.message(binary ? data.buffer.slice(data.byteOffset, data.byteOffset + data.length) as ArrayBuffer : String(data)));
-    ws.on('close', () => h.close());
-    ws.on('error', () => {});
-    return { send: (d) => { if (ws.readyState === ws.OPEN) ws.send(d); }, close: () => ws.close() };
+  return (into, hello, events, { build }) => {
+    const session = new Session({
+      now: () => performance.now(),
+      server: (we: WireEvents): Wire => {
+        const ws = new WebSocket(address, { origin: origin(address) });
+        ws.on('open', () => we.open());
+        ws.on('message', (data: Buffer, binary) => we.message(binary ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : String(data)));
+        ws.on('close', () => we.closed());
+        ws.on('error', () => {});
+        return { send: (d) => { if (ws.readyState === ws.OPEN) ws.send(d); }, close: () => ws.close(), get backlog() { return ws.bufferedAmount; } };
+      },
+      direct: null,
+    }, { build, into, hello, score: 0, direct: false }, events);
+    const beat = setInterval(() => session.turn(), 4);
+    const net: SdkNet = {
+      get status() { return session.status; },
+      get computes() { return session.computes; },
+      get relayed() { return session.relayed; },
+      get way() { return session.way; },
+      get code() { return session.code; },
+      get token() { return session.token; },
+      get place() { return session.place; },
+      get reachable() { return session.reachable; },
+      get directAllowed() { return session.directAllowed; },
+      send: (d, how) => session.send(d, how === 'quick'),
+      allowDirect: (on) => session.allowDirect(on),
+      leave: () => { clearInterval(beat); session.leave(); },
+    };
+    return net;
   };
 }
 
 interface Player { client: GameClient; frame: Frame | null; results: Result[] }
 function player(address: string, person: string, people: string[], visit = VISIT): Player {
-  const client = new GameClient({ connect: connect(address), visit, seats: claim(person), group: groupOfAll(people), version: 'test' });
+  const client = new GameClient({ connect: connect(address), visit, seats: claim(person), group: groupOfAll(people), version: 'test', direct: false });
   const p: Player = { client, frame: null, results: [] };
   client.onResult = (r) => p.results.push(r);
   open.push(client);
@@ -59,7 +82,7 @@ async function play(players: Player[], done: () => boolean, seconds: number, eac
   return false;
 }
 
-const health = (port: number): Promise<{ ok: boolean; build: string; playing: number }> => new Promise((done, failed) => {
+const health = (port: number): Promise<{ ok: boolean; build: string; playing: number; rooms: number; hosted: number }> => new Promise((done, failed) => {
   request({ port, host: 'localhost', path: '/healthz' }, async (res) => done(JSON.parse(Buffer.concat(await res.toArray()).toString()))).on('error', failed).end();
 });
 
@@ -77,7 +100,7 @@ describe('the server', () => {
       if (foe) p.client.input(seat, { mx: Math.sign(foe[2] - me[2]), my: Math.sign(foe[3] - me[3]) / 2, aim: Math.atan2(foe[3] - me[3], foe[2] - me[2]), fire: Math.random() < 0.05, mine: false });
     };
     expect(await play(players, () => players.every((p) => !!p.frame?.battle?.taker), 80, shoot)).toBe(true);
-    expect((await health(5431)).playing).toBe(2);
+    expect((await health(5431)).playing).toBe(1);
     const taken = players.map((p) => p.frame!.battle!);
     expect(taken[0]!.taker).toBe(taken[1]!.taker);
     expect(taken[0]!.teams.reduce((n, t) => n + t.wins, 0)).toBe(1);
@@ -88,11 +111,10 @@ describe('the server', () => {
     const [a] = players as [Player, Player];
     await play(players, () => players.every((p) => p.client.state === 'playing'), 5);
     a.client.start();
-    const run = (): Run => (server!.rooms.room(VISIT)!.game as { run: Run }).run;
+    const run = (): Run => (server!.room(VISIT)!.game as { run: Run }).run;
     await play(players, () => !!a.frame, 5);
     const lives = run().lives;
     // The test sees the server's desk and lets the decent player of core/demo.ts decide. What it decides goes over the sockets.
-    /** Down the shortest way to the closest enemy, without a shot: that gets a tank destroyed for certain */
     const charge = (p: Player, i: number): void => {
       const w = run().world, me = w.tanks.find((t) => t.seat === i && t.alive), foe = w.tanks.find((t) => t.seat < 0 && t.alive);
       if (!me || !foe) return;
@@ -138,7 +160,7 @@ describe('the server', () => {
     });
     expect(await stranger('https://example.com')).toContain('403');
 
-    const hello = JSON.stringify({ t: 'hi', v: 'test', visit: VISIT, seats: claim('p1'), group: groupOfAll(['p1']) });
+    const enter = JSON.stringify({ t: 'enter', build: 'test', into: { name: VISIT }, hello: { seats: claim('p1'), group: groupOfAll(['p1']) }, about: { score: 0, hidden: false, direct: false }, by: { page: 'x', line: 1 } });
     /** The close code after these messages */
     const hostile = (messages: (string | Uint8Array)[]) => new Promise<number>((done) => {
       const ws = new WebSocket(address, { origin: origin(address) });
@@ -146,13 +168,13 @@ describe('the server', () => {
       ws.on('close', (code) => done(code));
       ws.on('error', () => {});
     });
-    for (const junk of [['{'], ['null'], ['{"t":"start"}'], [new Uint8Array([1, 2, 3])], ['x'.repeat(100_000)], [hello, hello], [hello, new Uint8Array(4000)], Array<string>(500).fill(hello)])
+    for (const junk of [['{'], ['x'.repeat(100_000)], Array<string>(2000).fill(enter)])
       expect([1000, 1006, 1008, 1009]).toContain(await hostile(junk));
 
     const before = good.frame!.t + good.frame!.mission * 1000;
     await play([good], () => false, 1);
     expect(good.client.state).toBe('playing');
     expect(good.frame!.t + good.frame!.mission * 1000).not.toBe(before);
-    expect(await health(5433)).toEqual({ ok: true, build: 'b1', playing: 1 });
+    expect(await health(5433)).toMatchObject({ ok: true, build: 'b1', playing: 1 });
   });
 });

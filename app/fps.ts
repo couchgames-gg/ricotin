@@ -20,9 +20,11 @@ export class Rate {
   }
 }
 
+export interface NetReadout { computes: 'server' | 'page' | 'me'; relayed: boolean; way: number | null }
+
 let box: HTMLElement | null = null, rate = new Rate();
 /** Call once for every picture */
-export function drawFps(on: boolean, now: number): void {
+export function drawFps(on: boolean, now: number, net?: NetReadout): void {
   if (!on) {
     if (box) { box.remove(); box = null; rate = new Rate(); }
     return;
@@ -33,5 +35,9 @@ export function drawFps(on: boolean, now: number): void {
     document.body.append(box);
   }
   const n = rate.next(now);
-  if (n !== null) box.textContent = t.fps(n);
+  if (n === null) return;
+  if (!net) { box.textContent = t.fps(n); return; }
+  const kind = net.computes === 'me' ? t.hostMe : net.computes === 'server' ? t.hostServer : net.relayed ? t.hostRelay : t.hostLan;
+  const ping = net.way === null ? '' : ` · ${Math.round(net.way)} ms`;
+  box.textContent = `${t.fps(n)}${ping} (${kind})`;
 }

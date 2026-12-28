@@ -48,10 +48,16 @@ async function playing(server) {
   const { build } = JSON.parse(readFileSync(join(WEB, 'version.json'), 'utf8'));
   check(state?.ok === true && state.build === build && state.playing === 0, `/healthz says ${JSON.stringify(state)} with the build ${build}`);
   const group = { revision: 1, host: 'a', people: [{ id: 'a', here: true }, { id: 'b', here: true }] };
-  const device = (person, v = rulesNow(), origin = GAME) => {
+  const device = (person, build = rulesNow(), origin = GAME) => {
     const d = { news: [], snapshots: 0, closed: '', ws: new WebSocket(address, { origin }) };
+    const encode = (text) => {
+      const body = new TextEncoder().encode(text), out = new Uint8Array(9 + body.length), view = new DataView(out.buffer);
+      out[0] = 1; view.setUint32(1, 1); view.setUint32(5, 1); out.set(body, 9);
+      return out;
+    };
     d.send = (message) => d.ws.send(JSON.stringify(message));
-    d.ws.on('open', () => d.send({ t: 'hi', v, visit: 'try-0123456789abcdef', seats: [{ person, key: `key-${person}-0123456789abcdef` }], group }));
+    d.game = (message) => d.ws.send(encode(JSON.stringify(message)));
+    d.ws.on('open', () => d.send({ t: 'enter', build, into: { name: 'try-0123456789abcdef' }, hello: { seats: [{ person, key: `key-${person}-0123456789abcdef` }], group }, about: { score: 0, hidden: false, direct: false }, by: { page: person, line: 1 } }));
     d.ws.on('message', (data, binary) => { if (binary) d.snapshots++; else d.news.push(JSON.parse(String(data))); });
     d.ws.on('error', (e) => { d.closed = e.message; });
     return d;
@@ -59,13 +65,13 @@ async function playing(server) {
   if (state) {
     const a = device('a'), b = device('b'), old = device('a', 'older'), stranger = device('b', rulesNow(), 'https://example.com');
     await sleep(500);
-    check(old.news.some((m) => m.why === 'version'), 'a page with other rules is not told so');
+    check(old.news.some((m) => m.t === 'error' && m.code === 'version'), 'a page with other rules is not told so');
     check(stranger.closed.includes('403'), 'a page from elsewhere may connect');
-    a.send({ t: 'start' });
+    a.game({ t: 'start' });
     await sleep(1500);
     check(a.snapshots > 20 && b.snapshots > 20, `after 1.5 seconds the two have ${a.snapshots} and ${b.snapshots} snapshots`);
     state = await healthy();
-    check(state?.playing === 2, `/healthz says that ${state?.playing} play instead of 2`);
+    check(state?.playing === 1, `/healthz says that ${state?.playing} rooms play instead of 1`);
     for (const d of [a, b, old]) d.ws.close();
   }
   return { address, stop() { child.kill(); rmSync(folder, { recursive: true, force: true }); } };
@@ -138,8 +144,12 @@ async function together(address) {
     await second.game.getByText(/a chooses/).waitFor(WAIT);
     await first.game.locator('button[data-id="campaign"]').click(WAIT);
     await first.game.locator('button[data-id="start"]').click(WAIT);
-    for (let i = 0; i < 600 && !devices.every((d) => d.seen.snapshots > 20); i++) await sleep(100);
-    if (!devices.every((d) => d.seen.snapshots > 20)) wrong.add(`own devices: ${devices.map((d) => d.seen.snapshots).join(' and ')} snapshots`);
+    const playing = async (d) => {
+      const f = await (await d.page.locator('iframe').elementHandle())?.contentFrame();
+      return f ? await f.evaluate(() => { const v = window.__online?.(); return v?.room?.stage === 'play' && !!v?.now; }) : false;
+    };
+    for (let i = 0; i < 600 && !(await Promise.all(devices.map(playing))).every(Boolean); i++) await sleep(100);
+    if (!(await Promise.all(devices.map(playing))).every(Boolean)) wrong.add('own devices: did not receive game frames');
   } catch (error) {
     wrong.add(`failed (own devices): ${String(error).split('\n')[0]}`);
   }

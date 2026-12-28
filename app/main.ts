@@ -201,7 +201,7 @@ function loop(now: number): void {
   drawThumbs();
   if (!covered) sound.music(S.screen === 'play' ? S.frame : null);
   stage?.draw(now);
-  drawFps(S.fps, now);
+  drawFps(S.fps, now, S.online?.netStatus());
 }
 
 listenToKeys();

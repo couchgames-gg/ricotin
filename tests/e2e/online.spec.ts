@@ -10,7 +10,7 @@ import { expect, test, type Browser, type BrowserContext, type Frame, type Page 
 import { COLS, flow, stopsShell } from '../../core/map';
 import type { TankFrame } from '../../core/frame';
 import type { RoomNews } from '../../net/protocol';
-import { decodeSnapshot, type Slow, type Snapshot } from '../../net/snapshot';
+import type { Slow, Snapshot } from '../../net/snapshot';
 import { serveGame, startGameServer, type Served } from '../../scripts/online-serve.mjs';
 import type { Group, Person, Seat } from '../../sdk/contract';
 
@@ -45,6 +45,8 @@ const person = (who: number): Person => ({ id: `p${who + 1}`, name: NAMES[who]!,
 const seat = (who: number): Seat => ({ person: `p${who + 1}`, key: `key-of-${who}-0123456789abcdef`, input: KINDS[who] === 'pad' ? 'controller' : (KINDS[who] as 'keyboard' | 'touch'), ...(KINDS[who] === 'pad' && { pad: 0 }) });
 const group = (revision: number, members: number[]): Group => ({ revision, host: `p${members[0]! + 1}`, people: members.map(person) });
 
+interface OnlineView { room: RoomNews | null; slow: Slow | null; now: Snapshot | null; computes: 'server' | 'page' | 'me'; relayed: boolean; way: number | null }
+
 interface Device {
   who: number;
   page: Page;
@@ -54,9 +56,10 @@ interface Device {
   /** A button of the game by its id, the same in every language */
   button(id: string): ReturnType<Page['locator']>;
   said(t: string): Promise<number>;
-  room(): RoomNews | null;
-  slow(): Slow | null;
-  now(): Snapshot | null;
+  view(): Promise<OnlineView | null>;
+  room(): Promise<RoomNews | null>;
+  slow(): Promise<Slow | null>;
+  now(): Promise<Snapshot | null>;
   group(members: number[]): Promise<void>;
   errors: string[];
 }
@@ -82,28 +85,26 @@ async function device(browser: Browser, who: number, members: number[], visit: s
     navigator.getGamepads = () => [pad] as unknown as Gamepad[];
   });
   const page = await context.newPage(), errors: string[] = [];
-  let room: RoomNews | null = null, slow: Slow | null = null, now: Snapshot | null = null;
   page.on('pageerror', (e) => errors.push(String(e)));
   // A line that cannot be opened is reported by the browser itself, the tests of that expect it. And Chrome refuses to
   // shake a phone before the first touch inside of the game.
   page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|navigator\.vibrate/.test(m.text())) errors.push(m.text()); });
-  page.on('websocket', (ws) => ws.on('framereceived', ({ payload }) => {
-    if (typeof payload !== 'string') { now = decodeSnapshot(new Uint8Array(payload)) ?? now; return; }
-    const m = JSON.parse(payload) as { t: string; slow?: Slow };
-    if (m.t === 'room') room = m as unknown as RoomNews;
-    if (m.t === 'slow') slow = m.slow!;
-  }));
   await page.goto(`${LOBBY}/?bare`);
   let revision = 1;
   const first = { visit, mode: 'own', role: 'own', group: group(revision, members), seats: here.map(seat), language: 'en', shared: 'en' };
   await page.evaluate(([url, first]) => (window as never as { lobby: { open(u: unknown, f: unknown): void } }).lobby.open(url, first), [`${GAME}?blind`, first] as const);
+  const frame = async (): Promise<Frame> => (await (await page.locator('iframe').elementHandle())!.contentFrame())!;
+  const view = async (): Promise<OnlineView | null> => {
+    try { return await (await frame()).evaluate(() => (window as never as { __online?: () => OnlineView }).__online?.() ?? null); } catch { return null; }
+  };
   const d: Device = {
-    who, page, context, errors,
-    frame: async () => (await (await page.locator('iframe').elementHandle())!.contentFrame())!,
+    who, page, context, errors, frame, view,
     game: () => page.frameLocator('iframe'),
     button: (id) => page.frameLocator('iframe').locator(`#layer button[data-id="${id}"]`),
     said: (t) => page.evaluate((t) => (window as never as { lobby: { said: { t: string }[] } }).lobby.said.filter((m) => m.t === t).length, t),
-    room: () => room, slow: () => slow, now: () => now,
+    room: async () => (await view())?.room ?? null,
+    slow: async () => (await view())?.slow ?? null,
+    now: async () => (await view())?.now ?? null,
     group: (next) => page.evaluate(([g, s]) => (window as never as { lobby: { group(g: unknown, s: unknown): void } }).lobby.group(g, s), [group(++revision, next), here.map(seat)] as const),
   };
   open.push(d);
@@ -114,26 +115,27 @@ async function device(browser: Browser, who: number, members: number[], visit: s
 async function visitOf(browser: Browser, members: number[]): Promise<{ id: string; all: Device[] }> {
   const id = `visit-${Date.now()}-${++visits}-0123456789abcdef`, all: Device[] = [];
   for (const who of members) all.push(await device(browser, who, members, id));
-  for (const d of all) await expect.poll(() => d.room()?.people.filter((p) => p.here).length, { message: `${NAMES[d.who]} is in the room` }).toBe(members.length);
+  for (const d of all) await expect.poll(async () => (await d.room())?.people.filter((p) => p.here).length, { message: `${NAMES[d.who]} is in the room` }).toBe(members.length);
   return { id, all };
 }
 
 // ---- what is on the table
 
-/** The tank of a person, as the server said it to this device */
-function tankOf(d: Device, who: number) {
-  const at = d.room()?.owners.indexOf(`p${who + 1}`) ?? -1;
-  return at < 0 ? undefined : d.now()?.tanks.find((t) => t[1] === -1 - at);
+/** The tank of a person, as the host said it to this device */
+async function tankOf(d: Device, who: number) {
+  const v = await d.view();
+  const at = v?.room?.owners.indexOf(`p${who + 1}`) ?? -1;
+  return at < 0 ? undefined : v?.now?.tanks.find((t) => t[1] === -1 - at);
 }
 const way = (a: TankFrame, b: TankFrame) => Math.hypot(a[2] - b[2], a[3] - b[3]);
-const phase = (d: Device) => d.slow()?.phase;
-const playing = (d: Device) => expect.poll(() => [d.room()?.stage, phase(d)], { timeout: 30_000, message: `${NAMES[d.who]} plays` }).toEqual(['play', 'play']);
+const phase = async (d: Device) => (await d.slow())?.phase;
+const playing = (d: Device) => expect.poll(async () => [(await d.room())?.stage, await phase(d)], { timeout: 30_000, message: `${NAMES[d.who]} plays` }).toEqual(['play', 'play']);
 
 /** The leader opens the setup of a mode and starts it */
 async function begin(all: Device[], mode: 'campaign' | 'battle', easy = false): Promise<void> {
   const lead = all[0]!;
   await lead.button(mode).click();
-  await expect.poll(() => lead.room()?.open).toBe(true);
+  await expect.poll(async () => (await lead.room())?.open).toBe(true);
   await expect(lead.button('start')).toBeVisible();
   // A press on the left edge of a field goes back: from medium to easy
   if (easy) await lead.button('difficulty').click({ position: { x: 6, y: 12 } });
@@ -158,8 +160,8 @@ async function thumb(d: Device, from: [number, number], by: [number, number], ms
   await cdp.detach();
 }
 
-/** Drives a controller towards the others and shoots them, by what the server says */
-async function hunt(d: Device, until: () => boolean): Promise<void> {
+/** Drives a controller towards the others and shoots them, by what the host says */
+async function hunt(d: Device, until: () => Promise<boolean>): Promise<void> {
   const frame = await d.frame();
   const stick = (walk: [number, number], look: [number, number], fire: boolean) => frame.evaluate(([walk, look, fire]) => {
     const pad = (window as never as { pad: { axes: number[]; buttons: { pressed: boolean; value: number }[] } }).pad;
@@ -167,9 +169,9 @@ async function hunt(d: Device, until: () => boolean): Promise<void> {
     pad.buttons[7] = { pressed: !!fire, value: fire ? 1 : 0 };
   }, [walk, look, fire] as const);
   let shot = 0;
-  while (!until()) {
+  while (!(await until())) {
     await d.page.waitForTimeout(60);
-    const me = tankOf(d, d.who), slow = d.slow(), now = d.now();
+    const v = await d.view(), me = await tankOf(d, d.who), slow = v?.slow, now = v?.now;
     if (!me || !slow || !now || slow.phase !== 'play') { await stick([0, 0], [0, 0], false); continue; }
     const grid = Array.from(slow.grid, Number), enemies = now.tanks.filter((t) => (slow.battle ? t[1] !== me[1] : t[1] >= 0));
     if (!enemies.length) continue;
@@ -207,28 +209,28 @@ test('two devices reach the menu, only the leader starts, and each drives their 
   await ada.button('campaign').click();
   await expect(bruno.game().getByText(/Ada starts/)).toBeVisible();
   await expect(bruno.button('start')).toHaveCount(0);
-  expect(bruno.room()!.stage).toBe('setup');
+  expect((await bruno.room())!.stage).toBe('setup');
   await ada.button('start').click();
   for (const d of all) await playing(d);
-  for (const d of all) for (const who of [ADA, BRUNO]) await expect.poll(() => !!tankOf(d, who), { message: `${NAMES[d.who]} sees the tank of ${NAMES[who]}` }).toBe(true);
+  for (const d of all) for (const who of [ADA, BRUNO]) await expect.poll(async () => !!(await tankOf(d, who)), { message: `${NAMES[d.who]} sees the tank of ${NAMES[who]}` }).toBe(true);
 
   // Ada with the keyboard, seen on the phone
-  let before = tankOf(bruno, ADA)!;
+  let before = (await tankOf(bruno, ADA))!;
   await hold(ada, 'KeyS', 500);
-  await expect.poll(() => way(tankOf(bruno, ADA)!, before)).toBeGreaterThan(0.25);
+  await expect.poll(async () => way((await tankOf(bruno, ADA))!, before)).toBeGreaterThan(0.25);
   // Bruno with the left thumb, seen on the computer
   await expect(bruno.game().locator('body')).toHaveClass(/\btouch\b/);
-  before = tankOf(ada, BRUNO)!;
+  before = (await tankOf(ada, BRUNO))!;
   await thumb(bruno, [150, 250], [0, -60], 600);
-  await expect.poll(() => way(tankOf(ada, BRUNO)!, before)).toBeGreaterThan(0.25);
+  await expect.poll(async () => way((await tankOf(ada, BRUNO))!, before)).toBeGreaterThan(0.25);
   // The fire button under the right thumb
   const fire = (await bruno.game().locator('#thumbs .fire').boundingBox())!;
-  const mag = () => tankOf(ada, BRUNO)![7]!;
-  const full = mag();
+  const mag = async () => (await tankOf(ada, BRUNO))![7]!;
+  const full = await mag();
   await bruno.page.touchscreen.tap(fire.x + fire.width / 2, fire.y + fire.height / 2);
   await expect.poll(mag, { intervals: [30] }).toBeLessThan(full);
   await ada.page.keyboard.press('Space');
-  await expect.poll(() => tankOf(bruno, ADA)?.[7] ?? full, { intervals: [30] }).toBeLessThan(full);
+  await expect.poll(async () => (await tankOf(bruno, ADA))?.[7] ?? full, { intervals: [30] }).toBeLessThan(full);
 
   // Held upright the controls are still there and drive
   await bruno.page.setViewportSize(UPRIGHT);
@@ -242,68 +244,68 @@ test('three play two missions: kills are counted, everybody chooses an improveme
   test.setTimeout(240_000);
   const { all } = await visitOf(browser, [ADA, BRUNO, CLEO]), [ada, , cleo] = all as [Device, Device, Device];
   await begin(all, 'campaign', true);
-  for (const d of all) await expect.poll(() => d.now()?.tanks.filter((t) => t[1] < 0).length).toBe(3);
-  const foes = cleo.slow()!.foes;
-  await hunt(cleo, () => (cleo.slow()?.mission ?? 1) > 1);
-  const mine = () => ada.room()!.owners.indexOf('p3');
+  for (const d of all) await expect.poll(async () => (await d.now())?.tanks.filter((t) => t[1] < 0).length).toBe(3);
+  const foes = (await cleo.slow())!.foes;
+  await hunt(cleo, async () => ((await cleo.slow())?.mission ?? 1) > 1);
+  const mine = async () => (await ada.room())!.owners.indexOf('p3');
   // Counted for whoever shot, on every device and in the line at the top
-  for (const d of all) await expect.poll(() => d.slow()!.kills!.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(Math.min(1, foes));
-  expect(ada.slow()!.kills![mine()]).toBeGreaterThan(0);
+  for (const d of all) await expect.poll(async () => (await d.slow())!.kills!.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(Math.min(1, foes));
+  expect((await ada.slow())!.kills![await mine()]).toBeGreaterThan(0);
 
   // Something to choose comes after the second mission
-  await hunt(cleo, () => cleo.slow()?.phase === 'pick');
+  await hunt(cleo, async () => (await cleo.slow())?.phase === 'pick');
   for (const d of all) await expect(d.game().getByRole('heading', { name: 'Choose an improvement' })).toBeVisible({ timeout: 30_000 });
   for (const d of all) {
-    const own = d.room()!.owners.indexOf(`p${d.who + 1}`), other = (own + 1) % 3;
+    const own = (await d.room())!.owners.indexOf(`p${d.who + 1}`), other = (own + 1) % 3;
     // Online only the own card is shown
     await expect(d.button(`offer${other}-0`)).toHaveCount(0);
     await d.page.waitForTimeout(600);
-    while (d.slow()?.pick && d.slow()!.pick!.left[own]! > 0) {
+    while ((await d.slow())?.pick && (await d.slow())!.pick!.left[own]! > 0) {
       await d.button(`offer${own}-0`).click();
       await d.page.waitForTimeout(700);
     }
   }
-  for (const d of all) await expect.poll(() => d.slow()?.mission, { timeout: 30_000 }).toBe(3);
+  for (const d of all) await expect.poll(async () => (await d.slow())?.mission, { timeout: 30_000 }).toBe(3);
   for (const d of all) await playing(d);
 });
 
 test('two people at one device and one elsewhere, each with a tank of their own', async ({ browser }) => {
   const id = `visit-shared-${Date.now()}-0123456789abcdef`, members = [ADA, CLEO, BRUNO];
   const ada = await device(browser, ADA, members, id, [CLEO]), bruno = await device(browser, BRUNO, members, id);
-  await expect.poll(() => ada.room()?.people.filter((p) => p.here).length).toBe(3);
+  await expect.poll(async () => (await ada.room())?.people.filter((p) => p.here).length).toBe(3);
   await begin([ada, bruno], 'campaign', true);
-  for (const who of members) await expect.poll(() => !!tankOf(bruno, who)).toBe(true);
+  for (const who of members) await expect.poll(async () => !!(await tankOf(bruno, who))).toBe(true);
   // The keyboard moves Ada's tank, the stick of the controller Cleo's
-  const first = tankOf(bruno, ADA)!, second = tankOf(bruno, CLEO)!;
+  const first = (await tankOf(bruno, ADA))!, second = (await tankOf(bruno, CLEO))!;
   await hold(ada, 'KeyS', 500);
-  await expect.poll(() => way(tankOf(bruno, ADA)!, first)).toBeGreaterThan(0.25);
+  await expect.poll(async () => way((await tankOf(bruno, ADA))!, first)).toBeGreaterThan(0.25);
   await (await ada.frame()).evaluate(() => { (window as never as { pad: { axes: number[] } }).pad.axes[1] = -1; });
-  await expect.poll(() => way(tankOf(bruno, CLEO)!, second)).toBeGreaterThan(0.25);
+  await expect.poll(async () => way((await tankOf(bruno, CLEO))!, second)).toBeGreaterThan(0.25);
 });
 
 test('a battle in two teams is played until a round is won', async ({ browser }) => {
   test.setTimeout(240_000);
   const { all } = await visitOf(browser, [ADA, CLEO]), [ada, cleo] = all as [Device, Device];
   await begin(all, 'battle');
-  expect(new Set(ada.slow()!.crew!.map((c) => c.team)).size).toBe(2);
-  const wins = (d: Device) => d.slow()?.battle?.teams.reduce((n, t) => n + t.wins, 0) ?? 0;
-  await hunt(cleo, () => wins(cleo) > 0);
+  expect(new Set((await ada.slow())!.crew!.map((c) => c.team)).size).toBe(2);
+  const wins = async (d: Device) => (await d.slow())?.battle?.teams.reduce((n, t) => n + t.wins, 0) ?? 0;
+  await hunt(cleo, async () => (await wins(cleo)) > 0);
   await expect.poll(() => wins(ada)).toBeGreaterThan(0);
-  expect(ada.slow()!.battle!.teams.map((t) => [t.team, t.wins])).toEqual(cleo.slow()!.battle!.teams.map((t) => [t.team, t.wins]));
+  expect((await ada.slow())!.battle!.teams.map((t) => [t.team, t.wins])).toEqual((await cleo.slow())!.battle!.teams.map((t) => [t.team, t.wins]));
 });
 
 test('a reload comes back to the same seat, and after somebody has left the game goes on', async ({ browser }) => {
   const { all } = await visitOf(browser, [ADA, BRUNO]), [ada, bruno] = all as [Device, Device];
   await begin(all, 'campaign', true);
-  const owners = ada.room()!.owners.slice();
+  const owners = (await ada.room())!.owners.slice();
   await (await bruno.frame()).evaluate(() => location.reload());
   await expect.poll(() => bruno.said('ready')).toBe(2);
   await playing(bruno);
-  expect(bruno.room()!.owners).toEqual(owners);
-  await expect.poll(() => !!tankOf(ada, BRUNO)).toBe(true);
-  const before = tankOf(ada, BRUNO)!;
+  expect((await bruno.room())!.owners).toEqual(owners);
+  await expect.poll(async () => !!(await tankOf(ada, BRUNO))).toBe(true);
+  const before = (await tankOf(ada, BRUNO))!;
   await thumb(bruno, [150, 250], [0, -60], 600);
-  await expect.poll(() => way(tankOf(ada, BRUNO)!, before)).toBeGreaterThan(0.25);
+  await expect.poll(async () => way((await tankOf(ada, BRUNO))!, before)).toBeGreaterThan(0.25);
 
   // Bruno goes back to the lobby: the phone says so, and the lobby tells the others
   await bruno.game().locator('#thumbs .pause').tap();
@@ -312,10 +314,10 @@ test('a reload comes back to the same seat, and after somebody has left the game
   await bruno.page.evaluate(() => (window as never as { lobby: { close(): void } }).lobby.close());
   await ada.group([ADA]);
   await expect(ada.game().getByText(/Bruno has left/)).toBeVisible();
-  await expect.poll(() => ada.now()?.tanks.filter((t) => t[1] < 0).length, { timeout: 30_000 }).toBe(1);
-  const alone = tankOf(ada, ADA)!;
+  await expect.poll(async () => (await ada.now())?.tanks.filter((t) => t[1] < 0).length, { timeout: 30_000 }).toBe(1);
+  const alone = (await tankOf(ada, ADA))!;
   await hold(ada, 'KeyS', 500);
-  await expect.poll(() => way(tankOf(ada, ADA)!, alone)).toBeGreaterThan(0.25);
+  await expect.poll(async () => way((await tankOf(ada, ADA))!, alone)).toBeGreaterThan(0.25);
 });
 
 test('a line that breaks is said, and comes back by itself', async ({ browser }) => {
@@ -326,9 +328,9 @@ test('a line that breaks is said, and comes back by itself', async ({ browser })
   web.mend();
   for (const d of all) await expect(d.game().getByText(/The connection is gone/)).toBeHidden({ timeout: 20_000 });
   for (const d of all) await playing(d);
-  const before = tankOf(bruno, ADA)!;
+  const before = (await tankOf(bruno, ADA))!;
   await hold(ada, 'KeyS', 500);
-  await expect.poll(() => way(tankOf(bruno, ADA)!, before)).toBeGreaterThan(0.25);
+  await expect.poll(async () => way((await tankOf(bruno, ADA))!, before)).toBeGreaterThan(0.25);
 });
 
 test('without a server the page says so and has a way back to the lobby', async ({ browser }) => {
@@ -337,4 +339,16 @@ test('without a server the page says so and has a way back to the lobby', async 
   await expect(d.game().getByText(/cannot be reached/)).toBeVisible({ timeout: 20_000 });
   await d.button('lobby').tap();
   await expect.poll(() => d.said('leave')).toBe(1);
+});
+
+test('local host toggle in the pause menu switches hosting off and back on', async ({ browser }) => {
+  const { all } = await visitOf(browser, [ADA, BRUNO]), [ada, bruno] = all as [Device, Device];
+  await begin(all, 'campaign', true);
+  await ada.page.keyboard.press('Escape');
+  await expect(ada.button('direct')).toHaveText(/Local host: on/);
+  await ada.button('direct').click();
+  await expect(ada.button('direct')).toHaveText(/Local host: off/);
+  await expect.poll(async () => [(await ada.view())?.computes, (await bruno.view())?.computes]).toEqual(['server', 'server']);
+  await ada.button('direct').click();
+  await expect(ada.button('direct')).toHaveText(/Local host: on/);
 });

@@ -356,6 +356,7 @@ export const act: Actions = {
   changed: () => (S.online ? S.online.changed() : store.set('setup', S.setup)),
   toggleSound: () => { sound.mute(!sound.muted); S.muted = sound.muted; store.set('muted', sound.muted); },
   toggleFps: () => { S.fps = !S.fps; store.set('fps', S.fps); },
+  toggleDirect: () => { S.online?.toggleDirect(); },
   toggleFull: () => fullscreen(() => warn(t.noFullscreen)),
   leave: () => {
     if (S.online) return S.online.leave();
