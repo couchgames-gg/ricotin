@@ -49,7 +49,8 @@ export class Online {
   constructor(private readonly s: State, private readonly v: Visit, private readonly thumbs: Touch, private readonly hooks: Hooks) {
     const { lobby } = v;
     this.people = this.names();
-    this.client = new GameClient({ connect: webSocketConnect(ownAddress(location)), visit: lobby.start.visit, seats: this.claims(), group: groupOf(lobby.group) });
+    const direct = store.get<boolean>('direct') !== false;
+    this.client = new GameClient({ connect: webSocketConnect(ownAddress(location)), visit: lobby.start.visit, seats: this.claims(), group: groupOf(lobby.group), direct });
     this.client.onResult = (result) => {
       if (result.match !== this.sent) lobby.result(result);
       this.sent = result.match;
@@ -58,6 +59,12 @@ export class Online {
     this.client.onRefused = () => warn(t.problem.teams);
     lobby.on('group', () => this.regrouped());
     if (lobby.seats.some((x) => x.input === 'touch')) thumbs.use(true);
+    Object.assign(window, {
+      __online: () => ({
+        room: this.client.room, slow: this.client.table, now: this.client.latest,
+        computes: this.client.computes, relayed: this.client.relayed, way: this.client.way,
+      }),
+    });
   }
 
   private claims() { return this.v.lobby.seats.map(({ person, key }) => ({ person, key })); }
@@ -106,7 +113,15 @@ export class Online {
   /** Everything that changes what a screen offers */
   key(): string {
     const r = this.client.room;
-    return JSON.stringify([this.leads, r?.leader, r?.stage, r?.open, r?.keptAt, this.menu]);
+    return JSON.stringify([this.leads, r?.leader, r?.stage, r?.open, r?.keptAt, this.menu, this.client.directAllowed]);
+  }
+  toggleDirect(): void {
+    const next = !this.client.directAllowed;
+    store.set('direct', next);
+    this.client.allowDirect(next);
+  }
+  netStatus(): { computes: 'server' | 'page' | 'me'; relayed: boolean; way: number | null } {
+    return { computes: this.client.computes, relayed: this.client.relayed, way: this.client.way };
   }
 
   // ---- wishes

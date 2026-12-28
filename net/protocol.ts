@@ -39,6 +39,8 @@ export type Stage = 'setup' | 'play' | 'pause';
 
 export type ToServer =
   | { t: 'hi'; v: string; visit: string; seats: Claim[]; group: Group }
+  /** Updated seats and group of this device without reconnecting */
+  | { t: 'seats'; seats: Claim[]; group: Group }
   | { t: 'group'; group: Group }
   /** In the setup: what a person at this device has picked for themselves */
   | { t: 'choice'; person: string; tank: TankId; team?: TeamId }
@@ -108,6 +110,13 @@ function group(v: unknown): Group | null {
   const people = list(v.people, GROUP, member);
   return people && unique(people.map((p) => p.id)) ? { revision: v.revision, host: v.host, people } : null;
 }
+export const parseGroup = group;
+export function parseHello(v: unknown): { seats: Claim[]; group: Group } | null {
+  if (!isObject(v)) return null;
+  const seats = list(v.seats, PEOPLE, claim), g = group(v.group);
+  if (!seats?.length || !g || !unique(seats.map((s) => s.person)) || !seats.every((s) => g.people.some((p) => p.id === s.person))) return null;
+  return { seats, group: g };
+}
 const isMode = (v: unknown): v is Mode => v === 'campaign' || v === 'battle';
 
 const PARSE: Record<ToServer['t'], (v: Fields) => ToServer | null> = {
@@ -117,6 +126,7 @@ const PARSE: Record<ToServer['t'], (v: Fields) => ToServer | null> = {
     if (!unique(seats.map((s) => s.person)) || !seats.every((s) => g.people.some((p) => p.id === s.person))) return null;
     return { t: 'hi', v: v.v, visit: v.visit, seats, group: g };
   },
+  seats: (v) => { const h = parseHello(v); return h && { t: 'seats', ...h }; },
   choice: (v) => {
     const { person, tank, team } = v;
     if (!isLike(person, ID) || !TANK_IDS.includes(tank as TankId) || (team !== undefined && !TEAM_IDS.includes(team as TeamId))) return null;

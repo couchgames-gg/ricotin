@@ -1,28 +1,9 @@
 /**
- * An online game for the page, in the place of its local Game. No DOM: the socket is handed in (socket.ts has the one of the
- * browser). Reconnecting and reading snapshots follow Rotbox (src/net/client.ts).
- *
- *   const game = new GameClient({ connect: webSocketConnect(ownAddress(location)), visit, seats, group });
- *     visit: start.visit. seats: [{ person, key }] of this device. group: { revision, host, people: [{ id, here, choosing? }] }.
- *     groupOf() below makes both out of what the lobby says.
- *
- * Every animation frame:
- *   game.input(seat, input)   the Input of core for each own seat, as main.ts builds it. fire and mine: true once for a press
- *                             (or as long as fire is held), it is kept until it has been sent.
- *   const f = game.frame()    the Frame to draw, null while there is no game. Its events are those since the last call, so
- *                             sound and rumble get each once. Own tanks and missiles are predicted.
- *
- * Read at any time:
- *   game.state    'connecting' | 'playing' (in the room, whether in the setup or in a game) | 'lost' | 'version' | 'full'
- *   game.why      with 'lost': 'moved' or 'key' if it will not try again, else null. With 'version' load the page anew.
- *   game.room     RoomNews: stage, mode, setup, leader, people, owners, kept. null until connected.
- *   game.seats    own seats of the running game: [{ person, seat }]
- *   game.leads    whether this device has the leader
- *
- * Choices: choose(person, tank, team) in the setup, pick(seat, index) for upgrades. Wishes of the leader: settings(mode, setup), start(), pause(on), again(), stop(), resume(mode).
- * group(group) whenever the lobby says a new one. onNews(): room or state changed. onResult(result): hand it to
- * lobby.result(). onRefused(): a battle with these teams cannot start. close() at the end.
+ * An online game for the page, in the place of its local Game, built on couchgames-sdk/net.
+ * No DOM: the connection factory is handed in (socket.ts has the one of the browser).
+ * Whoever is best placed computes (the server, or a local desktop page via WebRTC LAN / STUN / hybrid relay).
  */
+import { Inputs, type Net, type NetError, type OpenOptions, type SessionEvents } from 'couchgames-sdk/net';
 import { TICK } from '../core/content';
 import type { Frame } from '../core/frame';
 import { angleDiff, still, type Event, type Input, type World } from '../core/world';
@@ -36,9 +17,8 @@ import { encodeInput, quantize, toDevice, type Claim, type Group, type No, type 
 import { decodeSnapshot, frameOfParts, type Slow, type Snapshot } from './snapshot';
 import { VERSION } from './version';
 
-export interface Socket { send(data: string | Uint8Array<ArrayBuffer>): void; close(): void }
-export interface SocketHandlers { open(): void; message(data: string | ArrayBuffer): void; close(): void }
-export type Connect = (handlers: SocketHandlers) => Socket;
+export interface ConnectOptions { build: string; direct: boolean; score?: number }
+export type Connect = (into: OpenOptions['into'], hello: unknown, events: SessionEvents, options: ConnectOptions) => Net;
 export type State = 'connecting' | 'playing' | 'lost' | 'version' | 'full';
 
 export interface ClientOptions {
@@ -47,12 +27,14 @@ export interface ClientOptions {
   seats: Claim[];
   group: Group;
   version?: string;
+  direct?: boolean;
+  score?: number;
   /** Milliseconds */
   now?: () => number;
   later?: (fn: () => void, ms: number) => void;
 }
 
-/** What the lobby says, in the form that the server takes */
+/** What the lobby says, in the form that the room takes */
 export const groupOf = (g: Start['group']): Group =>
   ({ revision: g.revision, host: g.host, people: g.people.slice(0, 16).map(({ id, here, choosing }) => ({ id, here, ...(choosing && { choosing }) })) });
 
@@ -78,12 +60,14 @@ export class GameClient {
   onResult: (result: Result) => void = () => {};
   onRefused: () => void = () => {};
 
-  private socket: Socket | null = null;
+  private net: Net | null = null;
   private ended = false;
   private tries = 0;
+  private direct: boolean;
   private slow: Slow | null = null;
   private snapshot: Snapshot | null = null;
   private readonly playback = new Playback();
+  private readonly inputs = new Inputs();
   private events: Event[] = [];
   private readonly wanted = new Map<number, Input>();
   private readonly own = new Map<number, Own>();
@@ -99,6 +83,7 @@ export class GameClient {
   constructor(private readonly options: ClientOptions) {
     this.claims = options.seats;
     this.people = options.group;
+    this.direct = options.direct ?? true;
     this.now = options.now ?? (() => performance.now());
     this.later = options.later ?? ((fn, ms) => { setTimeout(fn, ms); });
     this.open();
@@ -110,14 +95,26 @@ export class GameClient {
   }
   /** What changes rarely in the frames of the running game, a new object each time it does */
   get table(): Slow | null { return this.slow; }
+  /** Latest decoded snapshot, for diagnostics and tests */
+  get latest(): Snapshot | null { return this.snapshot; }
   get leads(): boolean { return !!this.room && this.claims.some((c) => c.person === this.room!.leader); }
+  get computes(): Net['computes'] { return this.net?.computes ?? 'server'; }
+  get relayed(): boolean { return this.net?.relayed ?? false; }
+  get way(): number | null { return this.net?.way ?? null; }
+  get directAllowed(): boolean { return this.direct; }
 
-  /** The lobby has a new group. seats: if who sits at this device has changed, which takes a new hello. */
+  allowDirect(on: boolean): void {
+    this.direct = on;
+    this.net?.allowDirect(on);
+    this.onNews();
+  }
+
+  /** The lobby has a new group. seats: if who sits at this device has changed. */
   group(group: Group, seats?: Claim[]): void {
     this.people = group;
     const changed = !!seats && seats.map((s) => s.person).join() !== this.claims.map((s) => s.person).join();
     if (seats) this.claims = seats;
-    if (changed) this.socket?.close();
+    if (changed) this.send({ t: 'seats', seats: this.claims, group });
     else this.send({ t: 'group', group });
   }
   settings(mode: Mode, setup: Setup, open = false): void { this.send({ t: 'settings', mode, setup, ...(open && { open }) }); }
@@ -137,7 +134,9 @@ export class GameClient {
 
   close(): void {
     this.ended = true;
-    this.socket?.close();
+    const { net } = this;
+    this.net = null;
+    net?.leave();
   }
 
   /** Call once for every picture */
@@ -147,20 +146,23 @@ export class GameClient {
     for (this.behind += dt; this.behind >= TICK; this.behind -= TICK) this.tick();
     const slow = this.slow, newest = this.snapshot;
     if (!slow || !newest || !this.room || this.room.stage === 'setup') return null;
+    const mine = this.computes === 'me';
     // After a win or a loss the world stands still as well, although the game goes on
     const running = this.room.stage === 'play' && slow.phase === 'play';
-    const view = this.playback.view(now / 1000, running ? Math.max(0, this.delay - 0.025) : -1, Array.from(slow.grid, Number));
+    const view = this.playback.view(now / 1000, running ? Math.max(0, this.delay - 0.025) : -1, Array.from(slow.grid, Number), mine);
     if (!view) return null;
-    for (const [seat, own] of this.own) {
-      const tank = view.tanks.find((t) => t[0] === 100 + seat);
-      if (!own.world || !tank) continue;
-      const p = predicted(own.world);
-      tank[2] = p.x + own.off.x;
-      tank[3] = p.y + own.off.y;
-      tank[4] = p.hull + own.off.hull;
-      tank[5] = p.horn + own.off.horn;
-      const rocket = running && p.rocket && view.rockets.find((r) => r[0] === p.rocket!.id);
-      if (rocket) { rocket[1] = p.rocket!.x; rocket[2] = p.rocket!.y; rocket[3] = p.rocket!.angle; rocket[5] = p.rocket!.left; }
+    if (!mine) {
+      for (const [seat, own] of this.own) {
+        const tank = view.tanks.find((t) => t[0] === 100 + seat);
+        if (!own.world || !tank) continue;
+        const p = predicted(own.world);
+        tank[2] = p.x + own.off.x;
+        tank[3] = p.y + own.off.y;
+        tank[4] = p.hull + own.off.hull;
+        tank[5] = p.horn + own.off.horn;
+        const rocket = running && p.rocket && view.rockets.find((r) => r[0] === p.rocket!.id);
+        if (rocket) { rocket[1] = p.rocket!.x; rocket[2] = p.rocket!.y; rocket[3] = p.rocket!.angle; rocket[5] = p.rocket!.left; }
+      }
     }
     const events = this.events;
     this.events = [];
@@ -175,9 +177,10 @@ export class GameClient {
     for (const w of this.wanted.values()) w.fire = w.mine = false;
     const moving = this.slow?.phase === 'play';
     const sent: Sent = { seq: ++this.seq, at: this.now(), seats, moving };
-    this.socket?.send(encodeInput(sent));
+    this.net?.send(this.inputs.next(encodeInput(sent)), 'quick');
     this.pending.push(sent);
     if (this.pending.length > PENDING) this.pending.shift();
+    if (this.computes === 'me') return;
     for (const { seat, input } of seats) {
       const own = this.own.get(seat);
       if (!own) continue;
@@ -186,8 +189,13 @@ export class GameClient {
     }
   }
 
-  /** Takes the server's state for the own tanks and drives the inputs again that it has not seen yet */
+  /** Takes the host's state for the own tanks and drives the inputs again that it has not seen yet */
   private reconcile(s: Snapshot): void {
+    if (this.computes === 'me') {
+      this.delay = 0;
+      this.pending = this.pending.filter((p) => p.seq > s.ack);
+      return;
+    }
     const answered = this.pending.find((p) => p.seq === s.ack);
     if (answered) this.delay += (Math.min(1, (this.now() - answered.at) / 1000) - this.delay) * 0.1;
     this.pending = this.pending.filter((p) => p.seq > s.ack);
@@ -219,7 +227,7 @@ export class GameClient {
   }
 
   private send(message: ToServer): void {
-    if (this.state === 'playing') this.socket?.send(JSON.stringify(message));
+    if (this.state === 'playing') this.net?.send(JSON.stringify(message));
   }
 
   private become(state: State, why: No | null = null): void {
@@ -230,17 +238,43 @@ export class GameClient {
 
   private open(): void {
     if (this.ended) return;
-    const socket: Socket = this.options.connect({
-      open: () => socket.send(JSON.stringify({ t: 'hi', v: this.options.version ?? VERSION, visit: this.options.visit, seats: this.claims, group: this.people } satisfies ToServer)),
-      message: (data) => { if (socket === this.socket && !this.ended) this.receive(data); },
-      close: () => {
-        if (this.ended || socket !== this.socket) return;
-        this.forget();
-        if (this.state !== 'connecting') this.become('lost');
-        this.later(() => this.open(), RETRY[Math.min(this.tries++, RETRY.length - 1)]!);
+    const hello = { seats: this.claims, group: this.people };
+    const ours = () => !this.ended && this.net === net;
+    const net: Net = this.net = this.options.connect(
+      { name: this.options.visit },
+      hello,
+      {
+        message: (data) => { if (ours()) this.receive(data); },
+        changed: () => { if (ours()) this.follow(net); },
+        anew: () => { if (ours()) { this.pending = []; this.own.clear(); } },
+        ended: (why, words) => { if (ours()) { this.net = null; this.onEnded(why, words); } },
       },
-    });
-    this.socket = socket;
+      { build: this.options.version ?? VERSION, direct: this.direct, score: this.options.score },
+    );
+  }
+
+  private follow(net: Net): void {
+    if (net.status === 'away') {
+      this.forget();
+      if (this.state !== 'connecting') this.become('lost');
+      return;
+    }
+    if (net.status === 'on' && this.room && this.state === 'lost' && !this.why) {
+      this.become('playing');
+      return;
+    }
+    this.onNews();
+  }
+
+  private onEnded(code: NetError, words?: string): void {
+    if (code === 'version') { this.ended = true; this.become('version'); return; }
+    if (code === 'full' || code === 'busy') { this.ended = true; this.become('full'); return; }
+    if (code === 'moved') { this.ended = true; this.become('lost', 'moved'); return; }
+    if (code === 'refused' && words === 'key') { this.ended = true; this.become('lost', 'key'); return; }
+    // A broken room or lost connection: reconnect automatically
+    this.forget();
+    if (this.state !== 'connecting') this.become('lost');
+    this.later(() => this.open(), RETRY[Math.min(this.tries++, RETRY.length - 1)]!);
   }
 
   private forget(): void {
@@ -251,9 +285,9 @@ export class GameClient {
     this.playback.clear();
   }
 
-  private receive(data: string | ArrayBuffer): void {
+  private receive(data: string | Uint8Array): void {
     if (typeof data !== 'string') {
-      const s = decodeSnapshot(new Uint8Array(data));
+      const s = decodeSnapshot(data);
       if (!s || !this.slow) return;
       this.events.push(...s.events);
       // Nobody has asked for a long time: what is old is not played all at once
@@ -283,10 +317,11 @@ export class GameClient {
   }
 
   private refused(why: No): void {
-    // A broken room is made anew when we come back, the close that follows does that
     if (why === 'broken') return;
     this.ended = true;
-    this.socket?.close();
+    const { net } = this;
+    this.net = null;
+    net?.leave();
     const state: Record<Exclude<No, 'broken'>, State> = { full: 'full', version: 'version', key: 'lost', moved: 'lost' };
     this.become(state[why], why);
   }
