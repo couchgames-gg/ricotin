@@ -1,0 +1,146 @@
+/* B, the drawing board. Two materials: the blueprint (all information, white lines) and the slip of tracing paper (what is selected).
+   The red pencil shows where somebody is and what they have decided. No boxes: corner marks say that something can be chosen. */
+:root {
+  --blue: #17426f; --deep: #0f3055; --fine: rgba(214, 232, 250, .3); --chalk: #f1f7fd; --soft: #b9d1ea; --slip: #f6f9fb; --ink: #0f3055; --quiet: #44617f; --red: #c5281c; --pencil: #ff8d7c;
+  --s1: 19px; --s2: 22px; --s3: 28px; --s4: 40px; --s5: 60px;
+  --title: 'National Park', 'Segoe UI', sans-serif; --plain: Barlow, 'Segoe UI', sans-serif;
+}
+body { font: 500 var(--s2)/1.25 var(--plain); color: var(--chalk); --under: var(--blue); }
+.dim { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10, 12, 18, .4); }
+h1 { font: 800 var(--s5)/1 var(--title); letter-spacing: -.5px; }
+h2, .name { font: 700 var(--s3)/1.1 var(--title); }
+small { font-size: var(--s1); color: var(--soft); }
+
+/* The sheet, held with tape. The line around it is that of every technical drawing. */
+.plan { position: absolute; left: 64px; top: 62px; width: 1792px; height: 990px; background: var(--blue); box-shadow: 4px 22px 30px rgba(0, 0, 0, .55), 0 0 0 1px #2d5c8d; }
+.frame { position: absolute; left: 28px; right: 28px; top: 28px; bottom: 28px; border: 3px solid var(--chalk); }
+.tape { position: absolute; width: 118px; height: 40px; background: #e4d9b4; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); -webkit-clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 100% 100%, 97% 80%, 100% 60%, 97% 40%, 100% 20%, 97% 0); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 3% 100%, 100% 100%, 97% 80%, 100% 60%, 97% 40%, 100% 20%, 97% 0); }
+.tape.lt { left: -44px; top: 0; transform: rotate(-42deg); } .tape.rt { right: -44px; top: 0; transform: rotate(42deg); } .tape.lb { left: -44px; bottom: 0; transform: rotate(42deg); } .tape.rb { right: -44px; bottom: 0; transform: rotate(-42deg); }
+.head { height: 84px; padding: 4px 30px 0; display: flex; align-items: center; }
+.head h1 { flex: 1; }
+.zones { position: absolute; left: 0; right: 0; top: 84px; bottom: 82px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 2px solid var(--chalk); }
+.zone { position: relative; padding: 0 22px; }
+.zone + .zone { border-left: 2px solid var(--fine); }
+/* The block of a drawing with what it is called and how it stands */
+.block { position: absolute; left: 0; right: 0; bottom: 0; height: 82px; border-top: 3px solid var(--chalk); display: flex; font: 700 var(--s3)/1 var(--title); }
+.block > * { display: flex; align-items: center; padding: 0 26px; white-space: nowrap; }
+.block > * + * { border-left: 2px solid var(--chalk); }
+.block .flag { margin-right: 14px; } .block b { font-size: var(--s4); margin-left: 18px; font-weight: 800; }
+.block .grow { flex: 1; }
+.block .watch { font: 800 var(--s5)/1 var(--title); background: var(--chalk); color: var(--ink); }
+.block .watch .icon { width: 44px; height: 44px; margin-right: 14px; }
+
+.who { display: flex; align-items: center; height: 66px; font: 800 var(--s4)/1 var(--title); white-space: nowrap; }
+.who i { font-style: normal; width: 44px; height: 44px; margin-right: 14px; text-align: center; font-size: var(--s3); line-height: 44px; background: var(--seat); color: var(--on); box-shadow: 0 0 0 2px var(--chalk); }
+.who small { margin-left: auto; display: flex; align-items: center; font: 500 var(--s2)/1 var(--plain); }
+.who .flag { width: 30px; height: 20px; margin-left: 12px; }
+.drawing { position: relative; width: calc(384px * var(--k)); height: calc(176px * var(--k)); margin: -4px 0 4px; }
+.drawing img, .drawing i { position: absolute; left: 1.6%; top: 11.4%; width: 96.9%; height: 81.8%; }
+.drawing i { background: var(--pencil); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+.drawing svg.leads { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* What can be chosen has the marks of a cut at its corners. Selected: a slip of tracing paper, and the red pencil around its number. */
+.pick { position: relative; display: block; width: 100%; color: var(--chalk); background: linear-gradient(var(--chalk), var(--chalk)) 0 0 / 16px 2px, linear-gradient(var(--chalk), var(--chalk)) 0 0 / 2px 16px, linear-gradient(var(--chalk), var(--chalk)) 100% 0 / 16px 2px, linear-gradient(var(--chalk), var(--chalk)) 100% 0 / 2px 16px, linear-gradient(var(--chalk), var(--chalk)) 0 100% / 16px 2px, linear-gradient(var(--chalk), var(--chalk)) 0 100% / 2px 16px, linear-gradient(var(--chalk), var(--chalk)) 100% 100% / 16px 2px, linear-gradient(var(--chalk), var(--chalk)) 100% 100% / 2px 16px; background-repeat: no-repeat; }
+.offer { height: 154px; margin-top: 12px; padding: 14px 14px 0 64px; display: flex; flex-direction: column; justify-content: flex-start; }
+.offer p { font-size: var(--s1); color: var(--soft); margin-top: 3px; height: 48px; }
+.ball { position: absolute; left: 12px; top: 14px; width: 38px; height: 38px; border: 2px solid currentColor; border-radius: 50%; font: 700 var(--s2)/36px var(--title); text-align: center; }
+.change { display: flex; align-items: center; margin-top: 6px; font: 500 var(--s3)/1 var(--title); white-space: nowrap; }
+.change b { font-weight: 800; font-size: 32px; }
+.change > svg { flex: 0 1 62px; min-width: 40px; height: 22px; margin: 0 12px; }
+.at { background: var(--slip); color: var(--ink); --under: var(--slip); box-shadow: 0 0 0 1px #fff, 2px 14px 16px rgba(4, 16, 32, .5); }
+.at p, .at small { color: var(--quiet); }
+.offer.at { margin-left: -10px; width: calc(100% + 20px); padding-left: 74px; }
+.offer.at .ball { left: 22px; }
+.loop { position: absolute; overflow: visible; color: var(--red); pointer-events: none; }
+.offer .loop { left: 10px; top: 4px; width: 62px; height: 58px; }
+.at .loop.free { color: var(--red); }
+.under { position: absolute; left: -4px; bottom: -11px; width: calc(100% + 10px); height: 12px; color: var(--red); overflow: visible; }
+.change b { position: relative; }
+.fallen { color: #8fb0d3; background: none; } .fallen p { color: #8fb0d3; }
+.fallen .cut { position: absolute; left: 56px; right: 30px; top: 18px; width: 270px; height: 24px; color: var(--pencil); overflow: visible; }
+.ready { position: absolute; right: 16px; bottom: 12px; display: flex; align-items: center; color: var(--red); font: 800 var(--s3)/1 var(--title); }
+.ready .icon { width: 58px; height: 58px; margin: -22px 4px 0 0; }
+
+/* Before a game */
+.page-setup .zone { padding: 0 20px; }
+.page-setup .zones { bottom: 104px; }
+.views { position: relative; height: 262px; }
+.views img { position: absolute; left: 50%; width: 310px; margin-left: -155px; } .views img:first-child { top: 0; height: 120px; } .views img:last-child { top: 124px; height: 142px; }
+.field { display: flex; align-items: center; height: 52px; margin-top: 10px; padding: 0 8px; font-size: var(--s2); }
+.field span { flex: 1; display: flex; align-items: center; justify-content: center; }
+.field .flag { width: 30px; height: 20px; margin-right: 10px; }
+.field .icon { width: 28px; height: 28px; }
+.field .loop { left: -8px; top: -7px; width: calc(100% + 16px); height: calc(100% + 14px); color: var(--pencil); }
+.bars { display: grid; grid-template-columns: max-content 1fr; grid-gap: 8px 16px; align-items: center; margin-top: 18px; font-size: var(--s1); }
+.bars svg { width: 100%; height: 22px; }
+.vacant { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+.vacant:before { content: ''; position: absolute; left: 50%; top: 24px; bottom: 24px; border-left: 2px dashed var(--fine); } .vacant:after { content: ''; position: absolute; left: 24px; right: 24px; top: 146px; border-top: 2px dashed var(--fine); }
+.vacant > * { position: relative; z-index: 1; background-color: var(--blue); }
+.vacant p { display: flex; align-items: center; margin: 14px 0 24px; padding: 4px 0; }
+.vacant .pick { width: auto; padding: 16px 24px 16px 16px; display: flex; align-items: center; font: 700 var(--s3)/1 var(--title); } .vacant .icon { margin-right: 12px; }
+.page-setup .block { height: 104px; align-items: stretch; }
+.page-setup .block .field { margin: 14px 0 14px 22px; height: 73px; border: 0; padding: 0 12px; width: auto; font: 700 var(--s3)/1 var(--title); }
+.block .field small { font: 500 var(--s1)/1 var(--plain); margin-right: 14px; } .block .field span { min-width: 110px; padding: 0 10px; }
+.block .field .map { width: 98px; height: 68px; margin-right: 12px; }
+.block .go { margin-left: auto; border: 0; padding: 0 22px; }
+.remove { position: absolute; right: 20px; top: 12px; height: 44px; padding: 0 14px; font-size: var(--s1); width: auto; }
+
+.button { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 62px; padding: 0 30px; border: 2px solid var(--chalk); background: var(--blue); font: 700 var(--s3)/1 var(--title); white-space: nowrap; }
+.button.main { background: #cde1f5; border-color: #cde1f5; color: var(--ink); }
+.button.at { background: var(--slip); border-color: var(--slip); color: var(--ink); }
+.button.down { background: var(--deep); color: var(--chalk); border-color: var(--soft); box-shadow: 0 5px 0 rgba(0, 0, 0, .35) inset; }
+.button.off { border: 2px dashed var(--soft); color: var(--soft); background: none; }
+.button .loop { left: -13px; top: -11px; width: calc(100% + 26px); height: calc(100% + 22px); color: var(--pencil); }
+.key { display: inline-block; min-width: 42px; height: 40px; padding: 0 10px; margin-right: 10px; border: 2px solid var(--chalk); border-radius: 8px; box-shadow: 0 4px 0 -1px var(--chalk); font: 700 var(--s2)/38px var(--title); text-align: center; background: var(--blue); }
+.key .icon { width: 22px; height: 36px; } .hint { display: flex; align-items: center; }
+
+/* In the fight: a strip of the same drawing along the edge of the table */
+.line { position: absolute; left: 0; right: 0; top: 0; height: 48px; display: flex; justify-content: center; background: var(--blue); border-bottom: 3px solid var(--chalk); box-shadow: 0 4px 8px rgba(0, 0, 0, .5); font: 700 var(--s2)/1 var(--title); }
+.line > div { display: flex; align-items: center; padding: 0 16px; white-space: nowrap; border-right: 2px solid var(--fine); }
+.line > div:first-child { border-left: 2px solid var(--fine); }
+.line .flag { width: 30px; height: 20px; margin-right: 10px; } .line .flag + b { margin-right: 18px; } .line b:last-child { margin: 0; }
+.line b { font-size: var(--s3); font-weight: 800; }
+.line .seat { padding: 0 12px 0 0; }
+.seat > i { font-style: normal; align-self: stretch; width: 40px; line-height: 45px; text-align: center; margin-right: 12px; font-size: 26px; background: var(--seat); color: var(--on); }
+.seat > em { position: relative; font-style: normal; font-size: 24px; } .seat .n { display: flex; align-items: center; margin: 0 14px 0 12px; font-size: 24px; } .seat .n .icon { width: 23px; height: 23px; margin-right: 5px; }
+.seat em svg { position: absolute; left: -4px; top: 0; width: calc(100% + 8px); height: 24px; color: var(--pencil); overflow: visible; }
+.arm { position: relative; display: flex; align-items: center; height: 34px; padding: 0 10px 0 6px; font-size: 20px; } .arm .icon { width: 26px; height: 26px; margin-right: 5px; }
+.arm.ready { position: relative; right: auto; bottom: auto; background: var(--chalk); color: var(--ink); font: 700 20px/1 var(--title); } .arm.ready .icon { width: 26px; height: 26px; margin: 0 5px 0 0; }
+.arm.fly { border: 2px dashed var(--chalk); }
+.arm.wait { padding-bottom: 9px; color: var(--soft); } .arm.wait svg.load { position: absolute; left: 0; bottom: -2px; width: 100%; height: 12px; color: var(--chalk); }
+.arm.gone { color: var(--pencil); font-size: 24px; }
+.notice { position: absolute; display: flex; align-items: center; height: 66px; padding: 0 28px 0 20px; background: var(--slip); color: var(--ink); font: 700 var(--s3)/1 var(--title); box-shadow: 2px 7px 10px rgba(0, 0, 0, .5); white-space: nowrap; }
+.notice .icon { width: 38px; height: 38px; margin-right: 14px; color: var(--red); }
+.notice .tape { width: 84px; height: 26px; left: 50%; top: -15px; margin-left: -42px; transform: rotate(-2deg); }
+
+/* The menu over a paused fight: a detail on a sheet of its own */
+.detail { position: absolute; background: var(--blue); box-shadow: 4px 22px 30px rgba(0, 0, 0, .6); }
+.detail .frame { left: 18px; right: 18px; top: 18px; bottom: 18px; border-width: 2px; }
+.detail .body { position: absolute; left: 52px; right: 52px; top: 50px; }
+.detail .two { display: grid; grid-template-columns: 350px 1fr; grid-gap: 54px; margin-top: 34px; }
+.detail .row { display: flex; align-items: center; height: 62px; margin-bottom: 16px; padding: 0 22px; font: 700 var(--s3)/1 var(--title); }
+.detail .row.at { height: 78px; font-size: var(--s4); margin-bottom: 26px; }
+.row .loop { left: -14px; top: -10px; width: calc(100% + 28px); height: calc(100% + 20px); color: var(--pencil); }
+.tally { width: 100%; border-collapse: collapse; font: 700 var(--s2)/1 var(--title); } .tally td { height: 50px; border-bottom: 2px solid var(--fine); } .tally td:last-child { text-align: right; font-size: var(--s3); }
+.chip { display: inline-block; width: 30px; height: 30px; margin-right: 12px; line-height: 30px; text-align: center; background: var(--seat); color: var(--on); box-shadow: 0 0 0 2px var(--chalk); }
+.detail .map { width: 100%; height: 170px; margin-top: 26px; }
+
+/* Phone */
+.page-phone { --s1: 14px; --s2: 16px; --s3: 19px; --s4: 23px; --s5: 27px; }
+.page-phone .plan { left: 10px; top: 8px; width: 895px; height: 396px; } .page-phone .frame { left: 9px; right: 9px; top: 9px; bottom: 9px; border-width: 2px; }
+.page-phone .tape { width: 56px; height: 20px; } .page-phone .tape.lt, .page-phone .tape.lb { left: -20px; } .page-phone .tape.rt, .page-phone .tape.rb { right: -20px; }
+.page-phone .head { height: 48px; padding: 2px 16px 0; } .page-phone .head .who { height: 40px; font-size: var(--s4); }
+.page-phone .who i { width: 28px; height: 28px; line-height: 28px; margin-right: 9px; } .page-phone .who small { margin-left: 12px; } .page-phone .who .flag { width: 24px; height: 16px; margin-left: 9px; }
+.page-phone .zones { top: 48px; bottom: 44px; display: flex; border-width: 1px; } .page-phone .zone { flex: 1; padding: 0 14px 12px; display: flex; flex-direction: column; }
+.page-phone .drawing { flex: none; margin: -2px auto -6px; }
+.page-phone .offers { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-gap: 14px; }
+.page-phone .offer { height: 100%; margin: 0; padding: 10px 8px 8px 50px; display: flex; flex-direction: column; } .page-phone .offer p { height: auto; flex: 1; }
+.page-phone .offer.at { width: 100%; margin: 0; padding-left: 50px; } .page-phone .offer .ball, .page-phone .offer.at .ball { left: 11px; top: 11px; width: 28px; height: 28px; line-height: 26px; }
+.page-phone .offer .loop { left: 3px; top: 3px; width: 44px; height: 44px; } .page-phone .offer h2 { padding-top: 4px; }
+.page-phone .change { font-size: 20px; } .page-phone .change b { font-size: 24px; } .page-phone .change > svg { width: 38px; height: 16px; margin: 0 8px; } .page-phone .under { bottom: -8px; }
+.page-phone .block { height: 44px; border-width: 2px; } .page-phone .block > * { padding: 0 14px; } .page-phone .block > * + * { border-width: 1px; } .page-phone .block .flag { width: 24px; height: 16px; margin-right: 8px; } .page-phone .block b { margin-left: 9px; }
+.page-phone .watch .icon { width: 26px !important; height: 26px !important; margin-right: 8px !important; }
+
+.part { position: absolute; } .part > h2 { margin-bottom: 20px; } .part .set { display: flex; } .part .set > div { margin-right: 28px; } .part .set small { display: block; margin-top: 18px; color: var(--chalk); }
+.swatch { width: 128px; height: 74px; border: 2px solid var(--chalk); }
+.asks { display: flex; } .asks .button { padding: 0 20px; } .asks .button + .button { margin-left: 32px; }

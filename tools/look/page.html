@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <title>Ricotin: samples of the look</title>
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="shared.css">
+  </head>
+  <body>
+    <script type="module">
+      // page.html?look=a&page=pick
+      const q = new URLSearchParams(location.search), look = q.get('look') ?? 'a', name = q.get('page') ?? 'pick';
+      const css = document.createElement('link');
+      css.rel = 'stylesheet'; css.href = `${look}.css`;
+      const styled = new Promise((done) => { css.onload = done; });
+      document.head.append(css);
+      const [{ pages }] = await Promise.all([import(`./${look}.js`), styled]);
+      document.body.className = `look-${look} page-${name}`;
+      document.body.innerHTML = pages[name]();
+      await document.fonts.ready;
+      await Promise.all(Array.from(document.images, (i) => i.decode().catch(() => console.error('missing', i.src))));
+      document.body.dataset.ready = '';
+    </script>
+  </body>
+</html>

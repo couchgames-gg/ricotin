@@ -1,0 +1,14 @@
+/* All under the SIL Open Font License 1.1, files from the npm packages @fontsource/<name> 5.3.1, latin only. See README.md. */
+@font-face { font-family: 'Courier Prime'; font-weight: 400; src: url('/fonts/courier-prime-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Courier Prime'; font-weight: 700; src: url('/fonts/courier-prime-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Libre Franklin'; font-weight: 500; src: url('/fonts/libre-franklin-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Libre Franklin'; font-weight: 700; src: url('/fonts/libre-franklin-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'National Park'; font-weight: 500; src: url('/fonts/national-park-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'National Park'; font-weight: 700; src: url('/fonts/national-park-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'National Park'; font-weight: 800; src: url('/fonts/national-park-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; src: url('/fonts/barlow-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 600; src: url('/fonts/barlow-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Vollkorn'; font-weight: 700; src: url('/fonts/vollkorn-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Vollkorn'; font-weight: 900; src: url('/fonts/vollkorn-latin-900-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 500; src: url('/fonts/alegreya-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700; src: url('/fonts/alegreya-sans-latin-700-normal.woff2') format('woff2'); }
