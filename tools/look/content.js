@@ -57,3 +57,11 @@ export const MAP = ['0000020001001000200000', '0000010001001000100000', '0000010
   '0000010001001000100000', '0000020001001000200000'];
 /** The parts page */
 export const PARTS = { button: 'Knopf', states: ['Normal', 'Gewählt', 'Gedrückt', 'Gesperrt'], key: 'Taste', card: 'Karte', bar: 'Balken', tag: 'Schild', notice: 'Hinweis', question: 'Eine Frage auf einer Seite', colours: 'Farben', type: 'Schrift', noStart: 'Es braucht zwei Teams.', lost: 'Ein Controller ist weg.' };
+
+/** The second round: every improvement, which part shows it, and what that is called. As in SHOW of lit.js. */
+export const ALL = [
+  ['shell', 'Schnellere Geschosse', 'Längeres Rohr', 'tiger'], ['magazine', 'Größeres Magazin', 'Geschosse am Turmheck', 'cromwell'], ['reload', 'Schnelllader', 'Ladeschiene auf dem Turm', 't34'], ['bounce', 'Noch ein Abpraller', 'Feder an der Mündung', 'churchill'],
+  ['drive', 'Stärkerer Motor', 'Große Auspuffrohre', 'tiger'], ['turn', 'Bessere Lenkung', 'Großes Antriebsrad', 'cromwell'], ['mine', 'Mehr Minen', 'Drei Minen am Heck', 't34'], ['blast', 'Größere Sprengung', 'Eine große Mine', 'churchill'],
+  ['rocket', 'Lenkrakete', 'Rakete auf dem Turm', 'tiger'], ['homing', 'Bessere Lenkrakete', 'Schüssel neben der Rakete', 'cromwell'], ['straight', 'Rakete', 'Rakete neben dem Turm', 't34'], ['armour', 'Panzerung', 'Platte vorn', 'churchill'],
+];
+export const WAYS = [['lit', 'a', 'Teil in Farbe'], ['line', 'b', 'Umriss'], ['real', 'c', 'Neues Teil'], ['best', 'd', 'In Messing']];

@@ -83,4 +83,5 @@ const parts = () => `<div style="position:absolute;top:0;left:0;right:0;bottom:0
   ${part(PARTS.colours, 1250, 520, `<div class="set">${each([['#cdbd97', 'Karte'], ['#efd8ab', 'Holz'], ['#dcae49', 'Messing'], ['#4d2412', 'Rahmen'], ['#1d3b31', 'Filz']], ([c, n]) => `<div style="margin-right:18px"><div class="swatch" style="background:${c}"></div><small style="margin-top:14px">${n}</small></div>`)}</div>`)}
   ${part(PARTS.type, 1250, 740, `<h1>Vollkorn 0123</h1><p style="margin-top:14px">Alegreya Sans für Zeilen: Größe, Straße, Überzug.</p><p style="margin-top:18px;font:700 28px var(--title)" class="num">58 &nbsp;40 &nbsp;28 &nbsp;23 &nbsp;20</p>`)}`;
 
+export { board, button, field, grain, holes, outline, pennant, pin, rule, score, seat, table, thread, watch };
 export const pages = { pick, setup, fight, pause, parts, phone };
