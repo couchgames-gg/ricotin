@@ -20,7 +20,7 @@ import { busy } from './lobby';
 import { cursorOf, drawCursors, handle, listenToKeys } from './menus';
 import { pickKey, pickScreen } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
-import { turntable } from './preview';
+import { clearShowcase, showcase, turntable } from './preview';
 import { askScreen, cardScreen, endScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
 import {
   S, act, admit, atScreen, awake, bot, covered, demoGame, desk, enterAlone, enterVisit, freeSeats, handOver, inGame, keep, leader,
@@ -200,7 +200,11 @@ function loop(now: number): void {
   if (wall) show(wall.key, wall.content);
   else SCREENS[S.screen]();
   drawCursors();
-  if (S.screen === 'setup' && !blind) turntable(layer, now);
+  if (!blind) {
+    if (S.screen === 'setup') turntable(layer, now);
+    if (S.screen === 'play' && S.frame.phase === 'pick' && S.frame.pick) showcase(layer, now);
+    else clearShowcase();
+  }
   drawHud(S);
   drawNames(S);
   drawWay();

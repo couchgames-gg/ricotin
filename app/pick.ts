@@ -1,9 +1,10 @@
 /** Choosing an improvement between missions and rounds: everybody at the same time, each on their own card. */
-import { TANKS } from '../core/content';
+import { TANKS, type UpgradeId } from '../core/content';
 import { buildAt } from '../core/upgrades';
 import { valuesOf, type Value } from './values';
 import { badge, button, flag, h, lock } from './dom';
 import { coreOf } from './game';
+import { card } from './preview';
 import { colorOf, isCrowd, type Actions, type State } from './state';
 import { TANK_NAMES, t } from './texts';
 
@@ -23,20 +24,35 @@ export function choosers(s: State): number[] {
 
 function column(s: State, seat: number, cursor: number, act: Actions): HTMLElement {
   const pick = s.frame.pick!, offers = pick.offers[seat] ?? [], build = buildAt(coreOf(s.game), seat), color = colorOf(s, seat);
-  const tank = s.frame.crew?.[seat]?.tank ?? 'sherman';
+  const crew = s.frame.crew?.[seat], tank = crew?.tank ?? 'sherman', team = crew?.team ?? null;
   const left = pick.left[seat] ?? 0, taken = pick.taken[seat] ?? [];
-  const offer = (id: (typeof offers)[number], i: number): HTMLElement => {
+  const locked = !!(s.online && !s.online.local(s.owners[seat] ?? ''));
+  const at = offers.length ? Math.min(cursor, offers.length - 1) : 0;
+  const initial: UpgradeId | null = left ? (offers[at] ?? null) : (taken.length ? taken[taken.length - 1]! : null);
+  const preview = card(tank, team, color, { upgrade: initial, seat, pick: true });
+  const lookAt = (id: UpgradeId | null): void => {
+    if (id) preview.dataset.upgrade = id;
+    else delete preview.dataset.upgrade;
+  };
+  const offer = (id: UpgradeId, i: number): HTMLElement => {
     const [before, after] = valuesOf(id, build ?? TANKS[tank]), [title, line] = t.upgrades[id];
-    const b = button(`offer${seat}-${i}`, () => act.choose(seat, i), i === cursor ? 'offer at' : 'offer',
+    const b = button(`offer${seat}-${i}`, () => act.choose(seat, i), i === at ? 'offer at' : 'offer',
       h('strong', '', title), h('span', '', line), h('b', '', `${shown(before)} → ${shown(after)}`));
     b.dataset.foreign = '';
+    if (!locked) {
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') lookAt(id); });
+      b.addEventListener('focus', () => lookAt(id));
+    }
     return b;
   };
-  const box = h('section', 'card pick', h('header', '', badge(color, seat, isCrowd(s)), h('em', '', name(s, seat)), h('small', '', TANK_NAMES[tank])),
+  const box = h('section', 'card pick',
+    h('header', '', badge(color, seat, isCrowd(s)), h('em', '', name(s, seat)), h('small', '', TANK_NAMES[tank])),
+    h('div', 'model', preview),
     ...(left ? [...(left > 1 ? [h('p', 'line', t.more(left - 1))] : []), ...offers.map(offer)]
       : [h('p', 'ready', taken.length ? `${t.ready}: ${taken.map((id) => t.upgrades[id][0]).join(', ')}` : t.nothing)]));
+  if (!locked && left) box.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') lookAt(initial); });
   box.style.setProperty('--seat', color);
-  return s.online && !s.online.local(s.owners[seat] ?? '') ? lock(box) : box;
+  return locked ? lock(box) : box;
 }
 
 const clockText = (s: State): string => t.waits(Math.ceil(s.frame.pick!.time));
@@ -62,4 +78,4 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
   return [...(taken ? [taken, standing!] : []), choose, clock, cards];
 }
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
-  JSON.stringify([s.online?.key(), s.frame.pick!.left, s.frame.pick!.offers, choosers(s).map(cursorOf), s.visit?.revision]);
+  JSON.stringify([s.online?.key(), s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map(cursorOf), s.visit?.revision]);
