@@ -316,3 +316,15 @@ body.touch .by-touch { display: block; }
   .box.setup button.spin { margin-top: 3px; }
   .box.setup .cards > * { flex-basis: 200px; }
 }
+/* The bar of a boss, app/boss.ts */
+#boss { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; padding: 5px 14px; border-radius: 10px; background: rgba(20, 14, 32, .72); font-size: 17px; pointer-events: none; white-space: nowrap; }
+#boss[hidden] { display: none; }
+#boss div { display: flex; align-items: center; gap: 8px; }
+#boss em { font-style: normal; font-weight: 700; }
+#boss i { display: inline-block; width: 22px; height: 11px; margin-right: 3px; border-radius: 3px; border: 1px solid #fbf3df; opacity: .45; }
+#boss i.full { background: #e8452c; opacity: 1; }
+#boss .down em { opacity: .55; }
+#boss small { font-size: 14px; }
+body.couch #boss { top: 9%; font-size: 2.4vh; }
+body.couch #boss small { font-size: 2vh; }
+body.couch #boss i { width: 2.8vh; height: 1.4vh; }

@@ -96,12 +96,12 @@ function giveBack(key: string): void {
   shared.delete(key);
 }
 
-export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team: TeamId | null = null) => {
+export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team: TeamId | null = null, own?: string) => {
   const sheet = 'decal-' + id + '-' + team, camo = CAMO[id];
   const noise = borrow('noise', noiseTexture), room = borrow('room', roomTexture), decals = borrow(sheet, () => decalTexture(id, team));
   const marks = MARKS[id], worn = look === 'diorama' ? 1 : 0, gaming = look === 'table' ? 1 : 0;
   const make = (kind: Slot): Material => {
-    const color = kind === 'paint' ? (gaming ? GAMING : PAINT)[id] : kind === 'decal' ? '#ffffff' : PLAIN[kind];
+    const color = kind === 'paint' ? own ?? (gaming ? GAMING : PAINT)[id] : kind === 'decal' ? '#ffffff' : PLAIN[kind];
     const m = new MeshStandardMaterial({ envMap: room, envMapIntensity: MIRROR[kind] * (worn ? 1 : 1.15), side: FrontSide });
     // The vertex colours are masks, so they are read by the shader and never multiplied in
     m.defines = { STANDARD: '', USE_UV: '' };
@@ -113,7 +113,7 @@ export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team
       uBase: { value: new Color(color) },
       uCamoA: { value: new Color(camo?.a ?? '#000000') },
       uCamoB: { value: new Color(camo?.b ?? '#000000') },
-      uCamo: { value: camo && (gaming ? camo.table : camo.kit) ? 1 : 0 },
+      uCamo: { value: !own && camo && (gaming ? camo.table : camo.kit) ? 1 : 0 },
       uCover: { value: new Vector2(...(camo?.over ?? [1, 1])) },
       uSeat: { value: new Color(seat ?? '#000000') },
       uSeated: { value: seat === null ? 0 : 1 },

@@ -104,7 +104,8 @@ function attacks(w: World, t: Tank, k: Kind, horn: number, out: Input, pause: nu
 }
 /** think() with the ways of a large one, which are only worked out when it asks for them */
 function lumber(w: World, t: Tank, k: Kind, through: boolean): Input {
-  return think(w, t, k, t.steer - TICK <= 0 ? wideFlow(w, through) : w.flow);
+  const now = t.steer - TICK <= 0;
+  return think(w, t, k, now ? wideFlow(w, through) : w.flow, false, undefined, now && through ? w.grid.map((c) => (c === SUGAR ? EMPTY : c)) : undefined);
 }
 
 export function thinkGiant(w: World, t: Tank, k: Kind): Input {

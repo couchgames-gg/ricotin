@@ -14,7 +14,7 @@ import type { TankId } from '../core/roster';
 import type { LookId } from './kit';
 import { blank } from './setting-util';
 import { makeShape } from './shapes';
-import { fromMuzzles, SIZE, tankMap } from './tanks';
+import { fromMuzzles, largeness, SIZE, tankMap } from './tanks';
 
 /** How high shells and the aim are: about the height of the guns */
 const FLY = 0.37;
@@ -24,7 +24,7 @@ const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES 
 const BEND = 0.4, BENDS = 64;
 /** Strokes of grease pencil on the map, two for a cross, and places where a shell has just bounced */
 const CROSSES = 64, BOUNCES = 16;
-const CHIPS = 220, CLODS = 140, WHEELS = 48, LINKS = 64, HATCHES = 24, TURRETS = 16;
+const CHIPS = 300, CLODS = 140, WHEELS = 80, LINKS = 80, HATCHES = 32, TURRETS = 16;
 /** Way between two prints of a track, and seconds they stay */
 const PRINT = 0.11, FADE = 18;
 
@@ -452,9 +452,9 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     const t = places.get(id);
     let mx = x, mz = z, a = t?.horn ?? 0;
     if (t) {
-      const size = sizeOf(tankOf(who.get(id) ?? -1));
-      mx = t.x + Math.cos(t.hull) * size.turretAt + Math.cos(a) * size.muzzle;
-      mz = t.z + Math.sin(t.hull) * size.turretAt + Math.sin(a) * size.muzzle;
+      const size = sizeOf(tankOf(who.get(id) ?? -1)), large = largeness(who.get(id) ?? -1);
+      mx = t.x + (Math.cos(t.hull) * size.turretAt + Math.cos(a) * size.muzzle) * large;
+      mz = t.z + (Math.sin(t.hull) * size.turretAt + Math.sin(a) * size.muzzle) * large;
     }
     const big = 1, c = Math.cos(a), q = Math.sin(a);
     flash(mx + c * 0.1, FLY, mz + q * 0.1, 0.26 * big, 0.09);

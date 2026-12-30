@@ -35,6 +35,8 @@ const PLANS: readonly Plan[] = [
   { books: '6,3,2,2;6,10,2,2;14,3,2,2;14,10,2,2', sugar: '10,3,2,2;10,10,2,2', ink: '10,7,2,1', start: '2,7', foes: 'stag 18,7;trio 19,2;trio 19,12;moth 17,5' },
 ];
 
+/** One of the plans of the first campaign, for tests: n starts at 1 */
+export const plan = (n: number): Level => build(PLANS[n - 1]!);
 const spot = (s: string): Spot => { const [c, r] = s.split(',').map(Number); return { x: c! + 0.5, y: r! + 0.5 }; };
 function build(p: Plan): Level {
   const grid: Grid = new Array<number>(COLS * ROWS).fill(EMPTY);

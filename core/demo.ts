@@ -1,8 +1,9 @@
 /** Plays by itself: behind the title, in tests and for pictures. A decent player, not a perfect one: it looks a moment ahead, tries a few banks and misses a little. */
-import { BODY, SHELL, TICK } from './content';
-import { COLS, collide, flow, fly, stopsTank } from './map';
+import { BODY, MINE, SHELL, TICK, kindOf } from './content';
+import { between } from './foes';
+import { COLS, EMPTY, SUGAR, collide, flow, fly, stopsTank } from './map';
 import type { Run } from './run';
-import { buildOf, muzzle, reachOf, sideOf, type Tank, type World } from './world';
+import { NOBODY, angleDiff, bodyOf, buildOf, holds, laid, muzzle, reachOf, sideOf, type Mine, type Tank, type World } from './world';
 
 const AHEAD = 12, SPAN = 0.08;
 
@@ -19,14 +20,24 @@ function lands(w: World, me: Tank, a: number): boolean {
       if (!o.alive || (o === me && left === bounces)) continue;
       const dx = o.x - s.x, dy = o.y - s.y;
       const foe = sideOf(o) !== sideOf(me);
-      if (dx * dx + dy * dy < (foe ? 0.25 : 0.6)) return foe;
+      const near = foe ? 0.5 + bodyOf(o) - BODY : 0.7746;
+      // One behind its shield, or that is down already, is no target
+      if (dx * dx + dy * dy < near * near) return foe && !o.down && !holds(o, s);
     }
   }
   return false;
 }
 
+/** Something worth to be set off from here: a mine beside the cubes in the way, or beside one that only a mine gets at */
+function charge(w: World, me: Tank, shut: boolean, foes: readonly Tank[]): Mine | null {
+  const cubes = (m: Mine): boolean => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => w.grid[Math.floor(m.y + dy!) * COLS + Math.floor(m.x + dx!)] === SUGAR && m.x + dx! > 0 && m.x + dx! < COLS);
+  const safe = (m: Mine): boolean => w.tanks.every((t) => !t.alive || sideOf(t) !== sideOf(me) || Math.hypot(t.x - m.x, t.y - m.y) > reachOf(m) + 0.6);
+  return w.mines.find((m) => (m.owner === me.id || m.owner === NOBODY) && m.age + (m.owner === NOBODY ? 1 : 0) > 0.6 && safe(m) && between(w, me, m) === 'nothing' &&
+    ((shut && cubes(m)) || (m.owner === NOBODY && Math.hypot(m.x - me.x, m.y - me.y) < 5.5) || foes.some((f) => f.kind && !!kindOf(f.kind).shield && !f.open && Math.hypot(f.x - m.x, f.y - m.y) < reachOf(m) + bodyOf(f) * 0.4))) ?? null;
+}
+
 /** Where every shell on the desk will be in the next second */
-const paths = (w: World): number[][] => w.shells.map((shell) => {
+const paths = (w: World, late: number): number[][] => w.shells.filter((s) => !late || w.time - (s.born ?? 0) >= late).map((shell) => {
   const s = { x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy }, at: number[] = [];
   let left = shell.left;
   for (let i = 0; i < AHEAD; i++) {
@@ -36,16 +47,24 @@ const paths = (w: World): number[][] => w.shells.map((shell) => {
   return at;
 });
 
-export function demo(r: Run, seat: number): void {
+/** late: seconds until it sees a new shell; shaky: how far off it aims (rad); rest: it fires every so many looks */
+export interface Hands { late: number; shaky: number; rest: number }
+const SURE: Hands = { late: 0, shaky: 0.04, rest: 3 };
+/** Somebody who plays for an evening now and then. A guess that npm run campaign measures with, until enough people have played. */
+export const AVERAGE: Hands = { late: 0.4, shaky: 0.09, rest: 5 };
+
+export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
   if (!me || !input) return;
   const build = buildOf(me), side = sideOf(me);
   const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+  const spot = Math.floor(me.y) * COLS + Math.floor(me.x), boxes = w.boxes ?? [];
   const beat = Math.round(w.time / TICK) + seat * 3;
 
   // Aim, a few times a second
   if (beat % 6 === 0) {
-    const wobble = Math.sin(beat * 12.9898 + seat) * 0.04;
+    const shut = foes.length > 0 && flow(w.grid, foes)[spot]! < 0;
+    const wobble = Math.sin(beat * 12.9898 + seat) * hands.shaky;
     let shot: number | null = null;
     for (const foe of foes) {
       const t = (Math.hypot(foe.x - me.x, foe.y - me.y) / build.shellSpeed) * 0.8;
@@ -59,13 +78,35 @@ export function demo(r: Run, seat: number): void {
     }
     if (shot !== null) {
       input.aim = shot + wobble;
-      if (beat % 18 === 0 && w.shells.filter((s) => s.owner === me.id).length < 3) input.fire = true;
+      if (beat % (6 * hands.rest) === 0 && w.shells.filter((s) => s.owner === me.id).length < 3) input.fire = true;
+    }
+    if (shot === null) {
+      const mine = charge(w, me, shut, foes);
+      if (mine) {
+        input.aim = Math.atan2(mine.y - me.y, mine.x - me.x) + wobble * 0.4;
+        if (beat % 18 === 0) input.fire = true;
+        return;
+      }
     }
     if (shot === null && foes[0]) input.aim = Math.atan2(foes[0].y - me.y, foes[0].x - me.x);
   }
 
   if (beat % 6 !== 3) return;
-  const shells = paths(w), way = foes.length ? flow(w.grid, foes) : [];
+  const goals = boxes.length && !foes.some((f) => Math.hypot(f.x - me.x, f.y - me.y) < 5) ? boxes : foes;
+  let way = goals.length ? flow(w.grid, goals) : [];
+  // Nobody can be reached: through the cubes then, with whatever opens them
+  const shut = goals.length > 0 && way[spot]! < 0;
+  if (shut) {
+    way = flow(w.grid.map((c) => (c === SUGAR ? EMPTY : c)), goals);
+    if (!w.mines.some((m) => m.owner >= 100 && Math.hypot(m.x - me.x, m.y - me.y) < 5)) opens(w, me, input, way, spot);
+  }
+  const shells = paths(w, hands.late), own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
+  // While a charge of the own side lies there nobody goes on
+  const waits = shut && w.mines.some((m) => own(m) && Math.hypot(m.x - me.x, m.y - me.y) < 5);
+  const keep = waits ? 1e9 : goals === boxes ? 0 : shut ? 1 : 6;
+  // Something for a shield to drive over
+  const heavy = foes.find((f) => f.kind && kindOf(f.kind).shield && kindOf(f.kind).speed && Math.hypot(f.x - me.x, f.y - me.y) < 4.2);
+  if (heavy && build.second === 'mine' && laid(w, me.id) < 1 && w.mines.every((m) => Math.hypot(m.x - me.x, m.y - me.y) > 2)) input.mine = true;
   // Beyond the border the index would land in another row
   const stepsAt = (x: number, y: number): number => (x < 0 || x >= COLS ? -1 : way[Math.floor(y) * COLS + Math.floor(x)] ?? -1);
   const here = stepsAt(me.x, me.y);
@@ -82,12 +123,35 @@ export function demo(r: Run, seat: number): void {
         const d = Math.hypot(path[j]! - px, path[j + 1]! - py);
         if (d < BODY + SHELL + 0.3) { score -= (d < BODY + SHELL + 0.08 ? 20 : 6) * (1 - (j / 2) / (AHEAD + 2)); break; }
       }
-    for (const m of w.mines) score -= 8 * Math.max(0, 1 - Math.hypot(m.x - x, m.y - y) / (reachOf(m) + 0.8));
-    for (const f of foes) score -= 3 * Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / 5);
+    for (const b of w.blasts) if (Math.hypot(b.x - x, b.y - y) < reachOf(b) + 0.6) score -= 12;
+    for (const m of w.mines) {
+      const d = Math.hypot(m.x - x, m.y - y), wide = Math.max(0, 1 - d / (reachOf(m) + 0.8));
+      // One of the map only goes off if somebody touches or shoots it: past it, but not for long
+      score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : 8 * wide;
+    }
+    for (const f of foes) score -= 3 * Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / (f.kind && kindOf(f.kind).shield ? 1.6 + bodyOf(f) : 5));
     for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - Math.hypot(o.x - x, o.y - y) / 2);
     // Goes looking for them
     const there = stepsAt(x, y);
-    if (here > 6 && there >= 0) score += (here - there) * 0.9;
+    if (here > keep && there >= 0) score += (here - there) * 0.9;
+    // Around whoever has a shield
+    for (const f of foes) {
+      const shield = f.kind && kindOf(f.kind).shield, d = Math.hypot(f.x - me.x, f.y - me.y);
+      if (!shield || shield > 3 || d > 7 || between(w, me, f) !== 'nothing') continue;
+      const side = (px: number, py: number): number => Math.abs(angleDiff(Math.atan2(py - f.y, px - f.x), f.hull));
+      score += (side(x, y) - side(me.x, me.y)) * (shield > 1.5 ? 6 : 2.2);
+      // Close enough to be quicker around it than it turns
+      if (shield > 1.5 && d > 3.2) score += (d - Math.hypot(f.x - x, f.y - y)) * 1.4;
+    }
     if (score > best) { best = score; input.mx = dx; input.my = dy; }
   }
+}
+
+/** The next tile of the way is a stack of cubes: a mine beside it, or a rocket at it */
+function opens(w: World, me: Tank, input: Run['seats'][number]['input'], way: readonly number[], spot: number): void {
+  const next = [1, -1, COLS, -COLS].map((d) => spot + d).find((i) => way[i] === way[spot]! - 1 && w.grid[i] === SUGAR && Math.abs((i % COLS) - (spot % COLS)) <= 1);
+  if (next === undefined) return;
+  if (buildOf(me).second === 'mine') { input.mine = true; return; }
+  input.aim = Math.atan2(Math.floor(next / COLS) + 0.5 - me.y, (next % COLS) + 0.5 - me.x);
+  input.mine = !me.second;
 }

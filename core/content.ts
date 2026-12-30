@@ -10,8 +10,8 @@ export const RUN = { lives: 3, most: 5, boss: 1, card: 3, ready: 1.2, end: 2.6, 
 export const BOX = { wait: 7, near: 0.85 };
 /** Mines of a map: how close a tank sets one off, and how far off the blast a rocket has at most (whatever reaches further is a mine's) */
 export const LYING = { near: 0.62, rocket: 1.5 };
-/** An enemy at its post. sight: tiles it sees along a free line; hear: tiles to a blast that wakes it; wake: seconds until it can shoot */
-export const POST = { sight: 8.5, hear: 4, wake: 0.7 };
+/** An enemy at its post. sight: tiles it sees along a free line; hear: tiles to a blast that wakes it; wake: seconds until it can shoot; patience: seconds without anything from any player until all wake up */
+export const POST = { sight: 8.5, hear: 4, wake: 0.7, patience: 40 };
 /**
  * After mission 40: every map again, mirrored, with other enemies. more: missions for each enemy on top, most: so many on top.
  * from, per: the mildest kind that comes, by its place in KINDS, and how much it rises with every mission.
@@ -183,7 +183,7 @@ export const REWARDS = {
 } satisfies Record<string, Reward>;
 export type RewardId = keyof typeof REWARDS;
 
-/** hits: how many it takes; crew: more of them for every player after the second. guard: seconds after a hit in which nothing gets through. */
+/** hits: how many it takes from one player; crew: more of them for everybody else. guard: seconds after a hit in which nothing gets through. */
 export interface Boss { hits: number; crew: number; guard: number }
 export interface Kind extends Body {
   name: string;
@@ -280,7 +280,7 @@ export const KINDS = {
     aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, bank: 0 }, mind: { range: 40, push: 1, dodge: 0.6, mineEvery: 0 },
   },
   giant: {
-    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.7, turn: 0.55, mines: 0, size: 1.7, shield: 2.05, wind: 0.7, boss: { hits: 4, crew: 1, guard: 1.4 },
+    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.7, turn: 0.55, mines: 0, size: 1.7, shield: 2.05, wind: 0.7, boss: { hits: 3, crew: 1, guard: 1.4 },
     gun: { speed: 4.8, bounces: 1, most: 12, cooldown: 2.6, burst: 1, gap: 0.24, dart: false },
     aim: { turn: 1.5, every: 0.3, off: 0.05, lead: 0.3, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
   },
@@ -290,12 +290,12 @@ export const KINDS = {
     aim: { turn: 2.6, every: 0.25, off: 0.06, lead: 0.5, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.6, mineEvery: 8 },
   },
   fort: {
-    name: 'Fort', color: '#4a5a4a', paint: '#56694f', speed: 0, turn: 0.35, mines: 0, size: 2, shield: Math.PI, wind: 0.9, boss: { hits: 5, crew: 1, guard: 0.7 },
+    name: 'Fort', color: '#4a5a4a', paint: '#56694f', speed: 0, turn: 0.35, mines: 0, size: 2, shield: Math.PI, wind: 0.9, boss: { hits: 4, crew: 1, guard: 1.2 },
     gun: { speed: 4.8, bounces: 1, most: 20, cooldown: 2.4, burst: 3, gap: 0.2, dart: false },
     aim: { turn: 1.6, every: 0.25, off: 0.05, lead: 0.4, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   general: {
-    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: 0.9, wind: 0.8, boss: { hits: 6, crew: 1, guard: 1.2 },
+    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: 0.9, wind: 0.8, boss: { hits: 5, crew: 1, guard: 1.2 },
     gun: { speed: 5.4, bounces: 1, most: 12, cooldown: 1.9, burst: 2, gap: 0.18, dart: false },
     aim: { turn: 2.4, every: 0.2, off: 0.05, lead: 0.6, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
   },

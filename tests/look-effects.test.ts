@@ -41,7 +41,7 @@ test('both looks handle every event, the explosions shake, at most 15 draw calls
     const { part, mesh, sprites, shakes } = make(look);
     part.push(everything(), true);
     part.update(moment(everything()));
-    expect(shakes).toEqual([0.35, 0.25]);
+    expect(shakes).toEqual([0.35, 0.25, 0.3]);
     expect(sprites('bits').count).toBeGreaterThan(50);
     expect(mesh('turrets').count).toBe(1);
     expect(mesh('wheels').count).toBeGreaterThan(0);

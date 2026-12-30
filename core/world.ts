@@ -2,7 +2,7 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, LYING, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId } from './content';
+import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
 import { EMPTY, SUGAR, COLS, ROWS, cellAt, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
@@ -75,6 +75,8 @@ export interface World {
   slow?: number;
   /** Campaign with lives only: boxes on the desk, and lives out of them that the run has not counted yet */
   boxes?: Box[]; found?: number;
+  /** Seconds since any player did anything, only counted while somebody waits at a post */
+  idle?: number;
 }
 export const rocketOf = (w: World, owner: number): Rocket | undefined => w.rockets?.find((r) => r.owner === owner);
 
@@ -108,7 +110,7 @@ export function createWorld(level: Level, seats: readonly number[], fallen: read
 /** What only the kinds of the campaign have */
 function special(f: Foe, players: number): Partial<Tank> {
   const k = kindOf(f.kind);
-  return { ...(f.post && { post: true }), ...(k.size && { size: k.size }), ...(k.boss && { hits: k.boss.hits + k.boss.crew * Math.max(0, players - 2) }) };
+  return { ...(f.post && { post: true }), ...(k.size && { size: k.size }), ...(k.boss && { hits: k.boss.hits + k.boss.crew * Math.max(0, players - 1) }) };
 }
 /** An enemy of a drawn map looks along the way that leads to the start */
 function guards(way: readonly number[], f: { x: number; y: number }): number {
@@ -215,7 +217,6 @@ type Hit = 'shell' | 'blast' | 'mine';
 function sturdy(w: World, t: Tank, by: number, from: { x: number; y: number }, hit: Hit): boolean {
   if (hit !== 'mine' && holds(t, from)) {
     delete t.post;
-    if (hit === 'shell') w.events.push(['bounce', t.x, t.y, t.id]);
     return true;
   }
   return t.hits !== undefined && bossHit(w, t, by, hit === 'mine');
@@ -223,8 +224,13 @@ function sturdy(w: World, t: Tank, by: number, from: { x: number; y: number }, h
 
 /** A hit by a shell or a blast */
 function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, hit: Hit = 'shell'): void {
-  if (!t.alive || (t.guard ?? 0) > 0) return;
-  if (t.kind && sturdy(w, t, by, from, hit)) return;
+  if (!t.alive) return;
+  const said = w.events.length;
+  if ((t.guard ?? 0) > 0 || (t.kind && sturdy(w, t, by, from, hit))) {
+    // Whoever shoots at one that it does nothing to sees that
+    if (t.kind && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
+    return;
+  }
   const ahead = Math.abs(angleDiff(Math.atan2(from.y - t.y, from.x - t.x), t.hull)) <= ARMOUR_FRONT;
   if (!t.armoured || !ahead) { destroy(w, t, by); return; }
   t.armoured = false;
@@ -438,6 +444,18 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
   stepRockets(w);
   stepMines(w);
   if (w.boxes?.length) fetch(w);
+  if (w.tanks.some((t) => t.alive && (t.post || t.kind === 'supply'))) impatient(w, inputs);
+}
+
+/** Whoever has left must not hold up the others: if no player does anything for long, those at their posts go looking for them, and a supply tank that is left alone drives off */
+function impatient(w: World, inputs: readonly (Input | undefined)[]): void {
+  const busy = w.tanks.some((t) => { const i = t.alive && t.seat >= 0 && inputs[t.seat]; return i && (i.fire || i.mine || Math.hypot(i.mx, i.my) > 0.1); });
+  w.idle = busy ? 0 : (w.idle ?? 0) + TICK;
+  if (w.idle < POST.patience) return;
+  const left = w.tanks.filter((t) => t.alive && t.seat < 0);
+  for (const t of left) delete t.post;
+  if (left.some((t) => t.kind !== 'supply')) return;
+  for (const t of left) { t.alive = false; w.events.push(['dead', t.x, t.y, t.id]); }
 }
 
 /** A player who drives over a box has its life */

@@ -45,8 +45,8 @@ test('a run saved before the difficulties is a medium one', () => {
 });
 
 test('everybody picks one of three after some missions, and keeps it', () => {
-  const r = playing(run(2, {}, 2));
-  expect(pickAfter(2)).toBe(true);
+  const r = playing(run(2, {}, 3));
+  expect([1, 2, 3, 6, 9, 10, 13, 20, 30, 40, 43].map(pickAfter)).toEqual([null, null, 'small', 'small', 'small', 'big', 'small', 'big', 'big', null, 'small']);
   win(r);
   until(r, () => r.phase === 'pick');
   const f = takeFrame(r);
@@ -62,17 +62,17 @@ test('everybody picks one of three after some missions, and keeps it', () => {
   expect(r.builds![1]).toBeDefined();
   expect(first).toBeDefined();
   playing(r);
-  expect(r.mission).toBe(3);
+  expect(r.mission).toBe(4);
   expect(r.world.tanks.find((t) => t.seat === 0)!.build).toEqual(mine);
 });
 test('the time to choose is an option, and there can be no choices at all', () => {
-  const quick = playing(run(1, { pickTime: 0 }, 2));
+  const quick = playing(run(1, { pickTime: 0 }, 3));
   win(quick);
-  until(quick, () => quick.mission === 3, 5);
+  until(quick, () => quick.mission === 4, 5);
   expect(quick.builds![0]).toBeDefined();
-  const none = playing(run(1, { upgrades: false }, 2));
+  const none = playing(run(1, { upgrades: false }, 3));
   win(none);
-  until(none, () => none.mission === 3, 5);
+  until(none, () => none.mission === 4, 5);
   expect(none.builds).toBeUndefined();
 });
 test('enemies of easy see a shell later', () => {

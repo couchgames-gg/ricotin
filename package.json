@@ -14,6 +14,7 @@
     "test": "vitest run --dir tests",
     "test:e2e": "playwright test",
     "look": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\"",
+    "campaign": "node tools/campaign.mjs",
     "same": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\" --against origin/main",
     "shots": "node scripts/shots.mjs",
     "sdk": "node scripts/sdk.mjs"

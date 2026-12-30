@@ -153,7 +153,7 @@ function bossesOf(r: Run): { bosses?: BossFrame[] } {
   const all = r.world.tanks.flatMap((t): BossFrame[] => {
     const boss = t.alive && t.kind ? kindOf(t.kind).boss : undefined;
     if (!boss) return [];
-    const most = Math.max(t.hits ?? 0, boss.hits + boss.crew * Math.max(0, players - 2));
+    const most = Math.max(t.hits ?? 0, boss.hits + boss.crew * Math.max(0, players - 1));
     return [{ kind: t.kind!, hits: t.hits ?? 0, most, ...(t.down && { back: Math.ceil(t.down) }), ...(t.open && { open: true }) }];
   });
   return all.length ? { bosses: all } : {};

@@ -5,10 +5,11 @@
 import { Group, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Light, type LightShadow } from 'three';
 import { KIND_IDS } from '../core/content';
 import { BOOK, COLS, EMPTY, INK, ROWS, SUGAR } from '../core/map';
-import { HIDDEN, type Frame } from '../core/frame';
+import { HIDDEN, WARNING, type Frame } from '../core/frame';
 import { TANK_OF, TEAM_IDS, type Crew, type TankId } from '../core/roster';
 import { dress } from '../look/dress';
 import { createGameEffects } from '../look/effects';
+import { createFoes } from '../look/foes';
 import { createClosing } from '../look/closing';
 import { tableSetting } from '../look/setting-table';
 import { makeShape } from '../look/shapes';
@@ -61,7 +62,7 @@ export class Stage3D {
     // In the picture of the game a tank is a few dozen pixels long: the light models are enough
     const tanks = createTanks('table', { shape: makeShape, coarse: (id) => makeShape(id, 0.5), far: () => true, dress, tankOf, teamOf });
     // The parts come first: if one of them fails, the canvas has not been touched yet
-    this.parts = [setting.field(around), tanks(around), createGameEffects('table', tankOf)(around), createClosing()];
+    this.parts = [setting.field(around), tanks(around), createGameEffects('table', tankOf)(around), createClosing(), createFoes()];
     const { objects, key } = setting.lights();
     this.lamp = key;
     this.lights.add(...objects);
@@ -90,9 +91,9 @@ export class Stage3D {
     const grid = Array.from({ length: COLS * ROWS }, (_, i) => [BOOK, SUGAR, INK][i] ?? EMPTY).join('');
     const nothing: Frame = { phase: 'card', t: 0, mission: 0, last: 0, lives: 0, foes: 0, grid: '0'.repeat(COLS * ROWS), tanks: [], shells: [], mines: [], events: [] };
     const all: Frame = {
-      ...nothing, grid, tanks: [[1, -1, 5, 5, 0, 0, 0], [2, 0, 9, 5, 0, 0, 0]], shells: [[3, 7, 7, 0, 0]], mines: [[4, 8, 8, 0]],
+      ...nothing, grid, tanks: [[1, -1, 5, 5, 0, 0, 0], [2, 0, 9, 5, 0, 0, 0], [6, KIND_IDS.indexOf('shield'), 12, 5, 0, 0, WARNING]], boxes: [[7, 11, 8]], shells: [[3, 7, 7, 0, 0]], mines: [[4, 8, 8, 0]],
       crew: [{ tank: 'sherman', team: TEAM_IDS[0]!, bot: false }], kit: [{ shots: 5, mines: 1, blast: 1, second: 'rocket' }],
-      rockets: [[5, 6, 7, 0, 0, 1]], steering: [1], armoured: [1],
+      rockets: [[5, 6, 7, 0, 0, 1]], steering: [1], armoured: [1, 6],
     };
     this.crew = all.crew!;
     for (const p of this.parts) p.push(all, true);

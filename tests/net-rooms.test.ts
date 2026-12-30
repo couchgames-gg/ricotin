@@ -129,8 +129,10 @@ describe('a room', () => {
   it('takes a choice only for the own seat', () => {
     const { net, a, b } = two();
     winMission(net);
-    net.until(() => run(net).phase === 'play' && run(net).mission === 2, 20_000);
-    winMission(net);
+    for (const n of [2, 3]) {
+      net.until(() => run(net).phase === 'play' && run(net).mission === n, 20_000);
+      winMission(net);
+    }
     expect(net.until(() => run(net).phase === 'pick', 20_000)).toBe(true);
     b.client.pick(0, 0);
     net.run(100);
@@ -140,7 +142,7 @@ describe('a room', () => {
     net.run(100);
     expect(run(net).pick!.taken[0]).toEqual([offered]);
     b.client.pick(1, 0);
-    expect(net.until(() => run(net).mission === 3, 20_000)).toBe(true);
+    expect(net.until(() => run(net).mission === 4, 20_000)).toBe(true);
   });
 
   it('pauses for the leader, and stands still when nobody is there', () => {

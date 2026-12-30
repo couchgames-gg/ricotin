@@ -1,6 +1,6 @@
 /** How the enemies think. One mind for all of them, what makes them different is in content.ts. */
 import { BODY, ROCKET, SHELL, TICK, type Kind } from './content';
-import { COLS, ROWS, cellAt, fly, stopsShell, stopsTank, type Flying } from './map';
+import { COLS, ROWS, cellAt, fly, stopsShell, stopsTank, type Flying, type Grid } from './map';
 import { next, range } from './rng';
 import { angleDiff, buildOf, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
@@ -104,13 +104,13 @@ function takeAim(w: World, t: Tank, k: Kind, closest: Tank, others: readonly Tan
 }
 
 /** How good it is to walk this way */
-function worth(w: World, t: Tank, k: Kind, a: number | null, steps: readonly number[], coming: readonly Threat[]): number {
+function worth(w: World, t: Tank, k: Kind, a: number | null, steps: readonly number[], coming: readonly Threat[], ground: Grid = w.grid): number {
   const dx = a === null ? 0 : Math.cos(a), dy = a === null ? 0 : Math.sin(a), m = k.mind;
   let score = next(w) * 0.8;
   if (a === null) score -= 1;
   else {
     const px = -dy * 0.4, py = dx * 0.4;
-    const shut = (d: number) => stopsTank(w.grid, t.x + dx * d, t.y + dy * d) || stopsTank(w.grid, t.x + dx * d + px, t.y + dy * d + py) || stopsTank(w.grid, t.x + dx * d - px, t.y + dy * d - py);
+    const shut = (d: number) => stopsTank(ground, t.x + dx * d, t.y + dy * d) || stopsTank(ground, t.x + dx * d + px, t.y + dy * d + py) || stopsTank(ground, t.x + dx * d - px, t.y + dy * d - py);
     if (shut(0.6)) return -100;
     score -= (shut(1.2) ? 3 : 0) + (shut(2) ? 1 : 0);
     if (t.go !== null) score += Math.cos(angleDiff(a, t.go)) * 0.7;
@@ -134,7 +134,7 @@ function worth(w: World, t: Tank, k: Kind, a: number | null, steps: readonly num
       const when = Math.max(0, Math.min(1, -(rx * vx + ry * vy) / (vx * vx + vy * vy)));
       if (when > 0 && Math.hypot(rx + vx * when, ry + vy * when) < 0.75) score -= 10 * m.dodge * (1.2 - when);
     }
-  const here = steps[Math.floor(t.y) * COLS + Math.floor(t.x)] ?? -1, there = cellAt(w.grid, x, y) ? -1 : steps[Math.floor(y) * COLS + Math.floor(x)] ?? -1;
+  const here = steps[Math.floor(t.y) * COLS + Math.floor(t.x)] ?? -1, there = cellAt(ground, x, y) ? -1 : steps[Math.floor(y) * COLS + Math.floor(x)] ?? -1;
   if (here >= 0 && there >= 0) {
     if (here > m.range) score += (here - there) * m.push;
     if (here < m.range - 2) score -= (here - there) * m.push;
@@ -154,18 +154,18 @@ function roomy(w: World, t: Tank): boolean {
   return ways >= 4;
 }
 
-function chooseWay(w: World, t: Tank, k: Kind, steps: readonly number[], coming: readonly Threat[]): void {
-  let best = worth(w, t, k, null, steps, coming);
+function chooseWay(w: World, t: Tank, k: Kind, steps: readonly number[], coming: readonly Threat[], ground?: Grid): void {
+  let best = worth(w, t, k, null, steps, coming, ground);
   let go: number | null = null;
   for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2, v = worth(w, t, k, a, steps, coming);
+    const a = (i / 16) * Math.PI * 2, v = worth(w, t, k, a, steps, coming, ground);
     if (v > best) { best = v; go = a; }
   }
   t.go = go;
 }
 
-/** steps: to the closest foe. any: shoots at whichever foe is in the open, not only at the closest one. coming: what it has noticed. */
-export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.flow, any = false, coming?: readonly Threat[]): Input {
+/** steps: to the closest foe. any: shoots at whichever foe is in the open, not only at the closest one. coming: what it has noticed. ground: the map as it is for this one's tracks, if it is another one for it. */
+export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.flow, any = false, coming?: readonly Threat[], ground?: Grid): Input {
   const side = sideOf(t), out = still(), foes = w.tanks.filter((o) => o.alive && sideOf(o) !== side);
   if (!foes.length) return out;
   const foe = foes.reduce((a, b) => (Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a));
@@ -179,7 +179,7 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   }
 
   if (k.speed) {
-    if ((t.steer -= TICK) <= 0) { t.steer = k.mind.steer ?? (k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5)); chooseWay(w, t, k, steps, coming ?? threats(w)); }
+    if ((t.steer -= TICK) <= 0) { t.steer = k.mind.steer ?? (k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5)); chooseWay(w, t, k, steps, coming ?? threats(w), ground); }
     if (t.go !== null) { out.mx = Math.cos(t.go); out.my = Math.sin(t.go); }
   }
   if (k.mines && (t.mineIn -= TICK) <= 0) {

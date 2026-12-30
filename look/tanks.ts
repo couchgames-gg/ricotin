@@ -8,7 +8,7 @@ import {
   PlaneGeometry, BufferAttribute, Vector3, type BufferGeometry, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { KIND_IDS, MUZZLE } from '../core/content';
+import { KIND_IDS, KINDS, MUZZLE, type Kind } from '../core/content';
 import type { Frame } from '../core/frame';
 import { TANK_OF, type TankId, type TeamId } from '../core/roster';
 import type { Around, MakePart, Moment, Part, Pose } from '../scene/parts';
@@ -20,6 +20,9 @@ import { createMarks, marked, type Marked } from './marks';
  * so that the hull of the Tiger is 0.88 long and does not go into walls. Whatever takes a length from a shape takes this with it.
  */
 export const SIZE = 0.765;
+/** The bosses are larger than all others, and some enemies have a paint of their own */
+const kindAt = (who: number): Kind | null => (who < 0 ? null : KINDS[KIND_IDS[who]!] ?? null);
+export const largeness = (who: number): number => kindAt(who)?.size ?? 1;
 /** Which tank a Pose.who drives: every kind of enemy has its own, for the players the caller knows */
 export const tankMap = (players: (seat: number) => TankId) => (who: number): TankId => (who < 0 ? players(-1 - who) : TANK_OF[KIND_IDS[who]!]);
 
@@ -56,6 +59,8 @@ interface Vehicle {
   color: string | null;
   team: TeamId | null;
   shape: TankShape;
+  /** SIZE, and more for a boss */
+  size: number;
   /** See rollSign */
   sign: 1 | -1;
   root: Group;
@@ -107,8 +112,8 @@ export function fromMuzzles(tankOf: (who: number) => TankId, shapeOf: (tank: Tan
         // Who has fired it: the tank that stands closest to where its barrel would be
         let near = 0.5, ahead = 0;
         for (const [, who, tx, ty, hull, horn] of frame.tanks) {
-          const off = Math.hypot(tx + c * MUZZLE - x, ty + q * MUZZLE - y);
-          if (off < near) { near = off; ahead = muzzleAhead(shapeOf(tankOf(who)), size, hull, horn) - MUZZLE; }
+          const large = largeness(who), from = MUZZLE * large, off = Math.hypot(tx + c * from - x, ty + q * from - y);
+          if (off < near) { near = off; ahead = muzzleAhead(shapeOf(tankOf(who)), size * large, hull, horn) - from; }
         }
         born.set(id, (b = { x, y, ahead }));
       }
@@ -215,10 +220,10 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
       shapes.set(key, made);
       return made;
     }
-    function dressOf(tank: TankId, color: string | null, team: TeamId | null): Record<Slot, Material> {
-      const key = tank + (color ?? '') + (team ?? '');
+    function dressOf(tank: TankId, color: string | null, team: TeamId | null, paint?: string): Record<Slot, Material> {
+      const key = tank + (color ?? '') + (team ?? '') + (paint ? '/' + paint : '');
       let made = dresses.get(key);
-      if (!made) dresses.set(key, (made = parts.dress(tank, look, color, team)));
+      if (!made) dresses.set(key, (made = parts.dress(tank, look, color, team, paint)));
       return made.materials;
     }
 
@@ -257,7 +262,7 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
     }
 
     function make(p: Pose, tank: TankId, color: string | null, team: TeamId | null): Vehicle {
-      const shape = shapeOf(tank), placed: Placed[] = [], level = far ? '-far' : '';
+      const { paint } = kindAt(p.who) ?? {}, large = size * largeness(p.who), shape = shapeOf(tank), placed: Placed[] = [], level = far ? '-far' : '';
       const node = (name: string, to: Object3D): Group => { const g = new Group(); g.name = name; to.add(g); return g; };
       const slots = (piece: Piece): [Slot, BufferGeometry][] => SLOTS.flatMap((s): [Slot, BufferGeometry][] => (piece[s] ? [[s, piece[s]!]] : []));
       const add = (piece: Piece, part: string, at: Object3D, seat: string | null, local: Matrix4[] | null): void => {
@@ -265,12 +270,12 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
           const whole = part === 'hull' || part === 'turretpart' || part === 'gunpart';
           const casts = !far || (whole && s === 'paint');
           // Running gear carries no sign: it is shared whatever the seat and the flag
-          const flag = seat === null ? null : team;
-          placed.push({ batch: batch(`${tank}${level}-${part}-${s}${seat ?? ''}${flag ?? ''}`, g, dressOf(tank, seat, flag)[s], casts), node: at, local });
+          const flag = seat === null ? null : team, own = part === 'hull' || part === 'turretpart' || part === 'gunpart' ? paint : undefined;
+          placed.push({ batch: batch(`${tank}${level}-${part}-${s}${seat ?? ''}${flag ?? ''}${own ?? ''}`, g, dressOf(tank, seat, flag, own)[s], casts), node: at, local });
         }
       };
       const root = node('tank-' + p.id, rig);
-      root.scale.setScalar(size);
+      root.scale.setScalar(large);
       const base = node('base', root), body = node('body', base);
       body.rotation.order = 'YXZ';
       const turret = node('turret', body), gun = node('gun', turret);
@@ -294,7 +299,7 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
       const patch = new Matrix4().makeScale(length * 1.22, 1, Math.max(0.4, shape.trackAt * 2 + 0.2) * 1.2).setPosition(0, 0.006, 0);
       placed.push({ batch: batch('contact', plane, under, false), node: base, local: [patch] });
       return {
-        who: p.who, tank, color, team, shape, sign: rollSign(shape), root, base, body, turret, gun, wheels, links, placed,
+        who: p.who, tank, color, team, shape, size: large, sign: rollSign(shape), root, base, body, turret, gun, wheels, links, placed,
         left: 0, right: 0, last: null, speed: 0, pitch: 0, tip: 0, kick: 0,
         shade: new Color(color ?? '#ffffff'), marks: marked(), seen: 0,
       };
@@ -330,8 +335,8 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
       const way = jumped ? 0 : dx * Math.cos(p.hull) + dz * Math.sin(p.hull), turned = jumped ? 0 : turn(was.hull, p.hull);
       // In a turn to the right (the angle grows) the left track goes further
       // Both in the lengths of the model, which is drawn smaller or larger
-      v.left += way / size + turned * v.shape.trackAt;
-      v.right += way / size - turned * v.shape.trackAt;
+      v.left += way / v.size + turned * v.shape.trackAt;
+      v.right += way / v.size - turned * v.shape.trackAt;
       v.last = { x: p.x, z: p.z, hull: p.hull };
 
       if (kicks.has(p.id)) {
