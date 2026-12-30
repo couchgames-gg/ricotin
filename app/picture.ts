@@ -25,6 +25,8 @@ export function announce(ready: () => void): void {
 }
 
 const DESK: Room = { left: 0, right: 0, top: 46, bottom: 0 };
+/** In a visit the code of the lobby and the line beside it take so much of the height, see style.css: a tank below them would not be seen */
+const LOBBY = 0.09;
 /** What the layer has around its box besides the notch, see style.css */
 const MARGIN = 8;
 let edges: Room | null = null;
@@ -35,8 +37,9 @@ if ('ResizeObserver' in window) new ResizeObserver(measureAgain).observe(documen
 
 /** What of the screen is not for the table. Asked for in every picture, so measured only after a change. */
 function room(): Room {
-  if (!compact.matches) return DESK;
   if (edges) return edges;
+  if (document.body.classList.contains('visit')) return (edges = { ...DESK, top: innerHeight * LOBBY });
+  if (!compact.matches) return DESK;
   const around = getComputedStyle(document.getElementById('layer')!), notch = (side: string): number => Math.max(0, parseFloat(side) - MARGIN || 0);
   // Upright the table is small anyway: it goes up, and the thumbs have the lower part for themselves
   const thumbs = matchMedia('(pointer: coarse) and (orientation: portrait)').matches;

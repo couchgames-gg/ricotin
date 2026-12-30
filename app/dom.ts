@@ -64,11 +64,15 @@ export function lock<T extends HTMLElement>(box: T): T {
   return box;
 }
 
-/** Makes what does not fit onto the screen smaller as a whole */
+/**
+ * Makes what does not fit onto the screen smaller as a whole. In a visit it is read from the couch: everything is as large as on a
+ * screen with 720 lines, however many there are.
+ */
 export function fit(box: HTMLElement): void {
   box.style.transform = '';
+  const wanted = document.body.classList.contains('visit') ? innerHeight / 720 : 1;
   // The room of the layer, which in a visit is less than the whole window
   const room = box.parentElement!;
-  const scale = Math.min(1, (room.clientWidth - 24) / box.offsetWidth, (room.clientHeight - 24) / box.offsetHeight);
-  if (scale < 1) box.style.transform = `scale(${scale})`;
+  const scale = Math.min(wanted, (room.clientWidth - 24) / box.offsetWidth, (room.clientHeight - 24) / box.offsetHeight);
+  if (scale !== 1) box.style.transform = `scale(${scale})`;
 }

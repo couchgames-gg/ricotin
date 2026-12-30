@@ -45,8 +45,8 @@ export interface PadButton {
 export interface PadLayout {
   /** From below, so the first row is the one next to the thumb, and the largest: what is needed most */
   rows: PadButton[][];
-  /** A second stick below the rows, for looking around. Then there is less room for buttons. */
-  look?: boolean;
+  /** A second stick below the rows, with what it does ("Aim and shoot"). true: "Look around". Then there is less room for buttons. */
+  look?: true | Text;
 }
 
 /** couchgame.json, next to the page of the game */
@@ -115,6 +115,11 @@ export interface Seat {
   input: Input;
   /** For a controller: its index in navigator.getGamepads(), null if it is a phone and comes as `pad` messages */
   pad?: number | null;
+  /**
+   * For a real controller: its `id` in navigator.getGamepads(), as the lobby sees it. In a frame a browser only shows a controller once
+   * a button was pressed there, and until then this says which buttons to draw. Left out if it is not known.
+   */
+  padId?: string;
 }
 
 /** How the group comes in. menu: into the main menu of the game. Others follow, only for games that say they can do them. */
@@ -195,6 +200,8 @@ const isShort = (v: unknown, most: number): v is string => typeof v === 'string'
 
 const ID = /^[a-zA-Z0-9-]{1,40}$/, SECRET = /^[\w-]{16,100}$/, LANGUAGE = /^[a-z]{2}$/, COLOR = /^#[0-9a-f]{6}$/i, MATCH = /^[\w-]{1,100}$/;
 const MOST_PEOPLE = 100;
+/** Ids are keys of objects, so none may be called like what every object has already, for example `constructor` */
+const isId = (v: unknown): v is string => isLike(v, ID) && !(v in Object.prototype);
 
 /** All of a list, or null if one of them is wrong */
 function all<T>(list: unknown, most: number, check: (v: unknown) => T | null): T[] | null {
@@ -212,7 +219,7 @@ function person(v: unknown): Person | null {
   if (!isObject(v)) return null;
   const { id, name, color, figure, picture, here, choosing } = v;
   // Only data: addresses, so that no picture can ever be a request to somebody else
-  if (!isLike(id, ID) || !isShort(name, 40) || !isLike(color, COLOR) || !isLike(figure, ID) || !isLike(picture, /^data:image\//) || typeof here !== 'boolean') return null;
+  if (!isId(id) || !isShort(name, 40) || !isLike(color, COLOR) || !isLike(figure, ID) || !isLike(picture, /^data:image\//) || typeof here !== 'boolean') return null;
   return { id, name, color, figure, picture, here, ...(choosing === true ? { choosing } : {}) };
 }
 
@@ -224,11 +231,12 @@ function group(v: unknown): Group | null {
 }
 
 function seat(v: unknown): Seat | null {
-  if (!isObject(v) || !isLike(v.person, ID) || !isLike(v.key, SECRET) || !isOne(v.input, INPUTS)) return null;
+  if (!isObject(v) || !isId(v.person) || !isLike(v.key, SECRET) || !isOne(v.input, INPUTS)) return null;
   const out: Seat = { person: v.person, key: v.key, input: v.input };
   if (v.input !== 'controller') return out;
   if (v.pad !== null && !isWhole(v.pad, 0, 63)) return null;
-  return { ...out, pad: v.pad };
+  // Only there to be read: a lobby that says nonsense here is no reason to refuse the seat
+  return { ...out, pad: v.pad, ...(v.pad !== null && isShort(v.padId, 200) ? { padId: v.padId } : {}) };
 }
 
 /** Everybody at this device has to be in the group as well */
@@ -251,7 +259,7 @@ const FROM_LOBBY: { [T in LobbyMessage['t']]: (v: Fields) => Extract<LobbyMessag
   pause: (v) => (typeof v.on === 'boolean' ? { t: 'pause', on: v.on } : null),
   pad: (v) => {
     const buttons = all(v.buttons, 32, (b) => (isBetween(b, 0, 1) ? b : null)), axes = all(v.axes, 8, (a) => (isBetween(a, -1, 1) ? a : null));
-    return isLike(v.person, ID) && buttons && axes ? { t: 'pad', person: v.person, buttons, axes } : null;
+    return isId(v.person) && buttons && axes ? { t: 'pad', person: v.person, buttons, axes } : null;
   },
   ping: () => ({ t: 'ping' }),
 };
@@ -264,10 +272,10 @@ export function problemsOfResult(v: unknown): string[] {
   if (typeof v.together !== 'boolean') problems.push('together has to be true or false');
   if (!isWhole(v.rounds, 0, 1000)) problems.push('rounds has to be a whole number from 0 to 1000');
   if (!isObject(v.points)) return [...problems, 'points has to be an object with a number for every person'];
-  const winners = all(v.winners, MOST_PEOPLE, (id) => (isLike(id, ID) ? id : null));
+  const winners = all(v.winners, MOST_PEOPLE, (id) => (isId(id) ? id : null));
   if (!winners || new Set(winners).size !== winners.length) return [...problems, 'winners has to be a list with the ids of the people, each of them once'];
   const { points } = v, most = ROUND_POINTS * Number(v.rounds), values = Object.values(points), ids = Object.keys(points);
-  if (!ids.every((id) => ID.test(id)) || values.length > MOST_PEOPLE) problems.push('points has to use the ids of the people');
+  if (!ids.every(isId) || values.length > MOST_PEOPLE) problems.push('points has to use the ids of the people');
   if (!values.every((p) => isBetween(p, 0, most))) problems.push(`points have to be between 0 and ${ROUND_POINTS} for each round, here ${most}`);
   if (v.together === true && new Set(values).size > 1) problems.push('points have to be the same for all if they played together');
   if (problems.length || !winners.length || !ids.length) return problems;
@@ -304,19 +312,26 @@ export const fromGame = (data: unknown): GameMessage | null => read<GameMessage>
 /** A text in the language of the device, in English if there is none */
 export const pick = (text: Text, language: string): string => (Object.prototype.hasOwnProperty.call(text, language) ? text[language]! : text.en);
 
-const PAD_ROWS = 4, PAD_WIDE = 3, PAD_NAME = 14;
+const PAD_ROWS = 4, PAD_WIDE = 3, PAD_NAME = 14, STICK_NAME = 20;
+/** In English and German at least, no language longer than that */
+function nameIn(v: unknown, most: number): Text | null {
+  if (!isObject(v) || !isShort(v.en, most) || !isShort(v.de, most)) return null;
+  const entries = Object.entries(v);
+  return entries.every(([l, t]) => LANGUAGE.test(l) && isShort(t, most)) ? (Object.fromEntries(entries) as Text) : null;
+}
 function padButton(v: unknown): PadButton | null {
-  if (!isObject(v) || !isWhole(v.button, 0, 16) || !isObject(v.name)) return null;
-  const { name } = v, entries = Object.entries(name);
-  if (!isShort(name.en, PAD_NAME) || !isShort(name.de, PAD_NAME) || !entries.every(([l, t]) => LANGUAGE.test(l) && isShort(t, PAD_NAME))) return null;
-  return { button: v.button, name: Object.fromEntries(entries) as Text, ...(v.hold === true ? { hold: true } : {}) };
+  if (!isObject(v) || !isWhole(v.button, 0, 16)) return null;
+  const name = nameIn(v.name, PAD_NAME);
+  return name && { button: v.button, name, ...(v.hold === true ? { hold: true } : {}) };
 }
 function padLayout(v: unknown): PadLayout | null {
   if (!isObject(v)) return null;
   const rows = all(v.rows, PAD_ROWS, (row) => { const list = all(row, PAD_WIDE, padButton); return list?.length ? list : null; });
   const buttons = rows?.flat().map((b) => b.button) ?? [];
   if (!rows?.length || new Set(buttons).size !== buttons.length) return null;
-  return { rows, ...(v.look === true ? { look: true } : {}) };
+  // Anything else than a name or true is no second stick, a wrong name is said by checkDescription
+  const look = v.look === true || nameIn(v.look, STICK_NAME);
+  return { rows, ...(look ? { look } : {}) };
 }
 
 /** Checks couchgame.json. Either there is a description, or there are problems in words for whoever writes the game. */
@@ -339,7 +354,7 @@ export function checkDescription(json: unknown): { description: Description | nu
   };
 
   need(json.contract === CONTRACT, `contract has to be ${CONTRACT}`);
-  need(isLike(json.id, /^[a-z][a-z0-9-]{0,39}$/), 'id has to be small letters, digits and dashes');
+  need(isLike(json.id, /^[a-z][a-z0-9-]{0,39}$/) && isId(json.id), 'id has to be small letters, digits and dashes');
   const name = text('name', 30), about = text('about', 80);
   need(isLike(json.icon, /^(?!.*\.\.)\w[\w./-]*\.(svg|png)$/), 'icon has to be the path of an SVG or PNG next to couchgame.json');
 
@@ -365,6 +380,7 @@ export function checkDescription(json: unknown): { description: Description | nu
   need(isWhole(json.minutes, 1, 600), 'minutes has to be a whole number from 1 on');
   const pad = json.pad === undefined ? null : padLayout(json.pad);
   need(json.pad === undefined || !!pad, `pad.rows needs 1 to ${PAD_ROWS} rows with 1 to ${PAD_WIDE} buttons each: "button" from 0 to 16, each of them once, and "name" in en and de with up to ${PAD_NAME} characters`);
+  need(!pad || !isObject(json.pad) || !isObject(json.pad.look) || !!pad.look, `pad.look has to be true, or a name in en and de with up to ${STICK_NAME} characters`);
   if (problems.length) return { description: null, problems };
   const { contract, id, icon, minutes } = json as unknown as Description;
   return { description: { contract, id, name, about, icon, players: { min: players.min as number, max: players.max as number }, modes, minutes, ...(pad ? { pad } : {}) }, problems };

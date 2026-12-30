@@ -1,0 +1,72 @@
+/**
+ * Games as full as they get, for the check of the surfaces: as many people as there is room for, the longest names, everything on
+ * the line at the top at once. Made from the rules, so that nobody has to play until a page shows up.
+ */
+import { join } from 'node:path';
+import type { Game } from '../../app/game';
+import { fresh, toBattle, toRun, type BotSetup, type Setup } from '../../app/setup-model';
+import type { Saved } from '../../app/store';
+import type { Battle } from '../../core/battle';
+import { TANKS, type UpgradeId } from '../../core/content';
+import { TANK_IDS, TEAM_IDS } from '../../core/roster';
+import type { Run } from '../../core/run';
+
+/** Twelve letters are the longest that the lobby takes, these are among the widest */
+export const NAMES = ['Wilhelmina M', 'Maximilian W', 'Hannah Wumme', 'Mohammed Ömw', 'Gwendolyn MM', 'Emma Wommaeq', 'Magdalena WW', 'Commodore Mo'];
+export const ROOT = join(import.meta.dirname, '../..');
+
+const BOT: BotSetup = { tank: 'random', team: 'britain', level: 'normal' };
+/** Four teams, and bots up to eight tanks */
+export const setupFor = (people: number, bots = 8 - people): Setup => ({
+  ...fresh(), difficulty: 'easy', wins: 7, map: 5,
+  tanks: TANK_IDS.slice(1, 1 + people), battleTanks: TANK_IDS.slice(1, 1 + people), teams: Array.from({ length: people }, (_, i) => TEAM_IDS[i % 4]!),
+  bots: Array.from({ length: bots }, (_, i) => ({ ...BOT, team: TEAM_IDS[(people + i) % 4]! })),
+});
+
+/** The offers with the longest texts */
+const OFFERS: UpgradeId[] = ['homing', 'armour', 'straight'];
+const choices = (people: number, all: number) => ({
+  offers: Array.from({ length: all }, (_, i) => (i < people && i !== 1 ? OFFERS.slice() : [])), left: Array.from({ length: all }, (_, i) => (i < people && i !== 1 ? 1 : 0)),
+  taken: Array.from({ length: all }, (_, i): UpgradeId[] => (i < people && i !== 1 ? [] : ['homing'])), size: Array.from({ length: all }, () => 3),
+});
+
+export type Moment = 'card' | 'play' | 'pick' | 'clear' | 'end';
+export function battleAt(moment: Moment, people: number): Game {
+  // Bots would shoot, and somebody would win while it is looked at
+  const b: Battle = toBattle(1, people, setupFor(people, moment === 'play' ? 0 : 8 - people), () => 0.5);
+  b.round = 12;
+  b.wins = b.wins.map((_, i) => 6 - i);
+  b.seats.forEach((s, i) => { s.kills = 28 - i; });
+  const phase = { card: 'card', play: 'play', pick: 'pick', clear: 'clear', end: 'won' } as const;
+  b.phase = phase[moment];
+  if (moment === 'play') {
+    // All with a rocket that loads, and the field is about to close
+    b.t = 53;
+    b.world.tanks.forEach((t, i) => { t.build = { ...TANKS[b.seats[i]!.crew.tank], second: 'rocket' }; t.rocketIn = 5.5; });
+  }
+  if (moment === 'pick') b.pick = choices(people, 8);
+  if (moment !== 'card' && moment !== 'play') b.taker = b.teams[2]!;
+  if (moment === 'end') b.winner = b.teams[2]!;
+  return { mode: 'battle', battle: b };
+}
+export function campaignAt(moment: Moment, people: number): Game {
+  const r: Run = toRun(1, people, { ...setupFor(people), difficulty: 'medium' }, 21);
+  r.lives = 12;
+  r.seats.forEach((s, i) => { s.kills = 128 - i; });
+  const phase = { card: 'card', play: 'play', pick: 'pick', clear: 'clear', end: 'over' } as const;
+  r.phase = phase[moment];
+  // Nobody shoots while it is looked at
+  for (const t of r.world.tanks) if (t.kind) t.cool = 1e6;
+  if (moment === 'play') {
+    r.builds = r.tanks!.map((id) => ({ ...TANKS[id], second: 'rocket' }));
+    for (const t of r.world.tanks) if (!t.kind) { t.build = r.builds[t.seat]!; t.rocketIn = 5.5; }
+  }
+  if (moment === 'pick') r.pick = choices(people, people);
+  return { mode: 'campaign', run: r };
+}
+/** How the page keeps it for these people */
+export const kept = (g: Game, ids: readonly string[]): Saved => ({
+  version: 1, ...(g.mode === 'battle' ? { battle: g.battle } : { run: g.run }), open: true, match: 'match-of-the-check', told: true, played: ids.slice(),
+  owners: Array.from({ length: g.mode === 'battle' ? g.battle.seats.length : g.run.seats.length }, (_, i) => ids[i] ?? ''),
+  sides: g.mode === 'battle' ? Object.fromEntries(ids.map((id, i) => [id, g.battle.seats[i]!.crew.team!])) : {},
+});
