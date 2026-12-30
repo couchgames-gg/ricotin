@@ -51,11 +51,13 @@ export interface Battle {
   middle: number[];
   taker: TeamId | null;
   winner: TeamId | null;
+  /** What closed() said when the round was decided. It stays like that until the next one is set up. */
+  shut?: number;
   events: Event[];
 }
 
 /** Tiles the field has closed in, negative while there is time left */
-export const closed = (b: Battle): number => (b.phase === 'card' || b.phase === 'ready' || b.phase === 'pick' ? -BATTLE.limit : b.t - BATTLE.limit) * BATTLE.shrink;
+export const closed = (b: Battle): number => (b.phase === 'play' ? (b.t - BATTLE.limit) * BATTLE.shrink : b.shut ?? -BATTLE.limit * BATTLE.shrink);
 export const teamsUp = (b: Battle): number[] => [...new Set(b.world.tanks.filter((t) => t.alive).map(sideOf))];
 export const isDecided = (b: Battle): boolean => b.phase === 'won';
 
@@ -71,6 +73,7 @@ function corners(b: Battle): number[] {
 function open(b: Battle): void {
   b.round++;
   delete b.pick;
+  delete b.shut;
   const { grid, starts } = arena(b.map), where = corners(b), taken = b.teams.map(() => 0);
   const tanks = b.seats.map((s, i) => {
     const side = b.teams.indexOf(s.crew.team!), corner = where[side]!, at = starts[corner]![taken[side]!++]!;
@@ -161,6 +164,7 @@ function play(b: Battle): void {
   const up = teamsUp(b);
   if (up.length > 1) return;
   const side = up[0];
+  b.shut = close;
   b.taker = side === undefined ? null : b.teams[side]!;
   if (side !== undefined && ++b.wins[side]! >= b.need) b.winner = b.taker;
   b.events.push([side === undefined ? 'down' : 'clear', 0, 0, -1]);

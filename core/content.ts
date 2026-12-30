@@ -251,7 +251,7 @@ export interface Profile {
 }
 export const BOTS = {
   easy: { react: 0.45, spread: 0.3, miss: 0.6, aside: 0.25, bounced: 0.2, skew: 0.16, parry: 0.05, busy: 0.12, clumsy: 0.5, hand: 3.6, error: 0.085, moving: 0.8, hurry: 1, every: 0.4, lead: 0.3, guess: 0.6, sure: 0.2, reserve: 0, bank: 9, rest: 0.75, steer: 0.3, plan: 1.5, cover: 0.2, team: 0.3, whim: 1.5, range: 6, push: 0.7, mineEvery: 12, halt: 1 },
-  normal: { react: 0.28, spread: 0.25, miss: 0.55, aside: 0.17, bounced: 0.13, skew: 0.09, parry: 0.25, busy: 0.4, clumsy: 0.4, hand: 5.8, error: 0.045, moving: 0.5, hurry: 0.7, every: 0.17, lead: 0.7, guess: 0.4, sure: 0.22, reserve: 1, bank: 0.5, rest: 0.02, steer: 0.18, plan: 2, cover: 0.4, team: 0.7, whim: 0.2, range: 5, push: 0.3, mineEvery: 9, halt: 0 },
+  normal: { react: 0.28, spread: 0.25, miss: 0.55, aside: 0.17, bounced: 0.13, skew: 0.09, parry: 0.25, busy: 0.4, clumsy: 0.4, hand: 5.8, error: 0.045, moving: 0.5, hurry: 0.7, every: 0.17, lead: 0.7, guess: 0.4, sure: 0.22, reserve: 1, bank: 0.5, rest: 0.02, steer: 0.18, plan: 1.6, cover: 0.4, team: 0.7, whim: 0.2, range: 5, push: 0.3, mineEvery: 9, halt: 0 },
   hard: { react: 0.23, spread: 0.2, miss: 0.45, aside: 0.12, bounced: 0.1, skew: 0.05, parry: 0.5, busy: 0.2, clumsy: 0.5, hand: 7, error: 0.018, moving: 0.35, hurry: 0.4, every: 0.08, lead: 0.8, guess: 0.3, sure: 0.18, reserve: 1, bank: 0, rest: 0, steer: 0.1, plan: 0.6, cover: 0.6, team: 1, whim: 0.4, range: 4.5, push: 0.3, mineEvery: 7, halt: 1 },
 } satisfies Record<string, Profile>;
 export type BotLevel = keyof typeof BOTS | 'person';

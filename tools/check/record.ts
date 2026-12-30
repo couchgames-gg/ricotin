@@ -26,10 +26,10 @@ function people(count: number): (step: number, state: unknown) => Said | undefin
 }
 
 const PLAYS: Record<string, { seed: number; steps: number; setup: Setup }> = {
-  battle: { seed: 3, steps: 850, setup: { mode: 'battle', people: 0, map: 'Market', level: 'normal', clock: 50, seats: ['tiger germany', 't34 usa', 'sherman britain', 'panther germany', 'churchill usa', 'cromwell britain', 'kv1 germany', 'panzer3 usa'] } },
+  battle: { seed: 6, steps: 850, setup: { mode: 'battle', people: 0, map: 'Market', level: 'normal', clock: 50, seats: ['tiger germany', 't34 usa', 'sherman britain', 'panther germany', 'churchill usa', 'cromwell britain', 'kv1 germany', 'panzer3 usa'] } },
   missions: { seed: 25, steps: 900, setup: { mode: 'campaign', people: 2, mission: 18, skip: 250, seats: ['sherman', 'panther'] } },
-  rockets: { seed: 29, steps: 900, setup: { mode: 'battle', people: 2, map: 'Citadel', level: 'hard', skip: 120, seats: ['tiger germany', 'panzer4 usa', 'cromwell germany', 'churchill usa', 'sherman germany', 'kv1 usa'], builds: { 0: { second: 'rocket', armour: true, rocketWait: 2 }, 1: { second: 'straight', armour: true }, 2: { second: 'rocket', armour: true, rocketWait: 2 }, 3: { second: 'straight', magazine: 8 }, 4: { second: 'straight' }, 5: { second: 'rocket', armour: true } } } },
-  online: { seed: 4, steps: 1080, setup: { mode: 'online', people: 2, map: 'Orchard', level: 'normal', skip: 150, seats: ['panther germany', 'sherman usa', 't34 germany', 'churchill usa'], builds: { 0: { second: 'rocket' }, 1: { armour: true }, 3: { second: 'straight' } } } },
+  rockets: { seed: 2, steps: 900, setup: { mode: 'battle', people: 2, map: 'Citadel', level: 'hard', skip: 120, seats: ['tiger germany', 'panzer4 usa', 'cromwell germany', 'churchill usa', 'sherman germany', 'kv1 usa'], builds: { 0: { second: 'rocket', armour: true, rocketWait: 2 }, 1: { second: 'straight', armour: true }, 2: { second: 'rocket', armour: true, rocketWait: 2 }, 3: { second: 'straight', magazine: 8 }, 4: { second: 'straight' }, 5: { second: 'rocket', armour: true } } } },
+  online: { seed: 2, steps: 1080, setup: { mode: 'online', people: 2, map: 'Orchard', level: 'normal', skip: 150, seats: ['panther germany', 'sherman usa', 't34 germany', 'churchill usa'], builds: { 0: { second: 'rocket' }, 1: { armour: true }, 3: { second: 'straight' } } } },
 };
 export async function recorded(version: string): Promise<Record<string, Recording<Said>>> {
   const out: Record<string, Recording<Said>> = {};
