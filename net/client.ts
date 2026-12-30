@@ -45,7 +45,22 @@ const SNAP = 1;
 /** Inputs that wait for their answer, at most */
 const PENDING = 90;
 
-interface Own { world: World | null; off: { x: number; y: number; hull: number; horn: number } }
+/** off: what is left of the last corrections. before: what was shown one step ago, null if there is no way from there. */
+interface Own { world: World | null; off: { x: number; y: number; hull: number; horn: number }; before: Predicted | null }
+/** The own tank as it is shown after the last step: the prediction, and what is left of the last corrections */
+const shown = (world: World, { off }: Own): Predicted => {
+  const p = predicted(world);
+  return { x: p.x + off.x, y: p.y + off.y, hull: p.hull + off.hull, horn: p.horn + off.horn, rocket: p.rocket };
+};
+/** On the way from one step to the next, part: 0 to 1 */
+function between(from: Predicted, to: Predicted, part: number): Predicted {
+  const mix = (a: number, b: number): number => a + (b - a) * part, turn = (a: number, b: number): number => a + angleDiff(b, a) * part;
+  const was = from.rocket, now = to.rocket;
+  return {
+    x: mix(from.x, to.x), y: mix(from.y, to.y), hull: turn(from.hull, to.hull), horn: turn(from.horn, to.horn),
+    rocket: now && was?.id === now.id ? { id: now.id, x: mix(was.x, now.x), y: mix(was.y, now.y), angle: turn(was.angle, now.angle), left: mix(was.left, now.left) } : now,
+  };
+}
 interface Sent { seq: number; at: number; seats: SeatInput[]; moving: boolean }
 
 export class GameClient {
@@ -155,11 +170,12 @@ export class GameClient {
       for (const [seat, own] of this.own) {
         const tank = view.tanks.find((t) => t[0] === 100 + seat);
         if (!own.world || !tank) continue;
-        const p = predicted(own.world);
-        tank[2] = p.x + own.off.x;
-        tank[3] = p.y + own.off.y;
-        tank[4] = p.hull + own.off.hull;
-        tank[5] = p.horn + own.off.horn;
+        // A screen shows more pictures than there are steps: without this it stands still in some of them
+        const to = shown(own.world, own), p = own.before ? between(own.before, to, this.behind / TICK) : to;
+        tank[2] = p.x;
+        tank[3] = p.y;
+        tank[4] = p.hull;
+        tank[5] = p.horn;
         const rocket = running && p.rocket && view.rockets.find((r) => r[0] === p.rocket!.id);
         if (rocket) { rocket[1] = p.rocket!.x; rocket[2] = p.rocket!.y; rocket[3] = p.rocket!.angle; rocket[5] = p.rocket!.left; }
       }
@@ -171,6 +187,7 @@ export class GameClient {
 
   /** One step of 1/60 s: send what is pressed, and drive the own tanks by it */
   private tick(): void {
+    for (const own of this.own.values()) own.before = null;
     if (this.state !== 'playing' || this.room?.stage !== 'play') return;
     const seats = this.seats.map(({ seat }): SeatInput => ({ seat, input: quantize(this.wanted.get(seat) ?? still()) }));
     if (!seats.length) return;
@@ -184,6 +201,7 @@ export class GameClient {
     for (const { seat, input } of seats) {
       const own = this.own.get(seat);
       if (!own) continue;
+      if (own.world) own.before = shown(own.world, own);
       if (own.world && moving) predictStep(own.world, seat, input);
       for (const k of ['x', 'y', 'hull', 'horn'] as const) own.off[k] *= 0.85;
     }
@@ -202,7 +220,7 @@ export class GameClient {
     const slow = this.slow!, mine = this.seats.map((x) => x.seat);
     for (const seat of Array.from(this.own.keys())) if (!mine.includes(seat)) this.own.delete(seat);
     for (const seat of mine) {
-      const own = this.own.get(seat) ?? { world: null, off: { x: 0, y: 0, hull: 0, horn: 0 } };
+      const own = this.own.get(seat) ?? { world: null, off: { x: 0, y: 0, hull: 0, horn: 0 }, before: null };
       this.own.set(seat, own);
       const before: Predicted | null = own.world && predicted(own.world), build = slow.builds[seat];
       own.world = build ? predictionOf(s, slow.grid, seat, build) : null;
@@ -213,7 +231,7 @@ export class GameClient {
       }
       if (!before) continue;
       const after = predicted(own.world), far = Math.hypot(before.x - after.x, before.y - after.y);
-      if (far > SNAP) { own.off = { x: 0, y: 0, hull: 0, horn: 0 }; continue; }
+      if (far > SNAP) { own.off = { x: 0, y: 0, hull: 0, horn: 0 }; own.before = null; continue; }
       const c = this.correction;
       c.last = far;
       c.most = Math.max(c.most, far);

@@ -61,6 +61,34 @@ describe('a room', () => {
     expect(newest.client.seats).toHaveLength(1);
   });
 
+  it('shows the own tank on an even way between two steps, and lets it rest while the game does', () => {
+    const { net, a } = two();
+    a.client.allowDirect(false);
+    expect(net.until(() => a.client.table?.phase === 'play')).toBe(true);
+    let x = NaN, y = NaN;
+    // More pictures than steps, as on a quick screen: how far it goes in each of them, in tiles per second
+    const looks = (ms: number, my: number): number[] => {
+      const ways: number[] = [];
+      for (let t = 0; t < ms; t += 7) {
+        a.client.input(0, { ...still(), my });
+        net.run(7);
+        const own = a.client.frame()!.tanks.find((k) => k[0] === 100)!;
+        ways.push(Math.hypot(own[2] - x, own[3] - y) / 0.007);
+        [x, y] = [own[2], own[3]];
+      }
+      return ways.slice(1);
+    };
+    looks(400, 1);
+    const ways = looks(300, 1);
+    expect(a.client.computes).toBe('server');
+    expect(Math.min(...ways)).toBeGreaterThan(0.5);
+    expect(Math.max(...ways) / Math.min(...ways)).toBeLessThan(1.2);
+    a.client.pause(true);
+    net.run(300);
+    looks(50, 0);
+    expect(Math.max(...looks(300, 0))).toBeLessThan(1e-6);
+  });
+
   it('comes back by itself after the connection was gone', () => {
     const { net, b } = two();
     b.cut(true);
