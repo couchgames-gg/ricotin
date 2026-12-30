@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { BUILD, ENDLESS, PICK, RUN, TICK, pickAfter, type Difficulty } from '../core/content';
 import { takeFrame } from '../core/frame';
 import { createRun, isOver, stepRun, type Run, type RunOptions } from '../core/run';
+import { demo } from '../core/demo';
 import { pick } from '../core/upgrades';
 
 const until = (r: Run, done: () => boolean, seconds = 60): void => {
@@ -43,6 +45,20 @@ test('a run saved before the difficulties is a medium one', () => {
   lose(saved, 0);
   expect([saved.lives, takeFrame(saved).difficulty]).toEqual([RUN.lives - 1, 'medium']);
 });
+
+/** Written by the version before the drawn maps: in the middle of mission 11, and at a choice that came after mission 2 */
+test.each(['play', 'pick'] as const)('a run saved before there were drawn maps goes on, from the phase %s', (phase) => {
+  const r = (JSON.parse(readFileSync(new URL('./saves/before-the-campaign.json', import.meta.url), 'utf8')) as Record<string, Run>)[phase]!, first = r.mission;
+  expect(r.phase).toBe(phase);
+  for (let i = 0; i < 90 / TICK && !isOver(r); i++) {
+    demo(r, 0); demo(r, 1);
+    stepRun(r);
+    // What is drawn and sent can be made of it as well
+    if (i % 60 === 0) JSON.stringify(takeFrame(r));
+    r.events = [];
+  }
+  expect(r.mission > first || isOver(r) || (r.lost ?? 0) > 0).toBe(true);
+}, 20_000);
 
 test('everybody picks one of three after some missions, and keeps it', () => {
   const r = playing(run(2, {}, 3));

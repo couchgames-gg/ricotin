@@ -4,14 +4,21 @@ Miniature tanks on a strategy table, one hit is enough. A top-down arena for one
 
 ## Two modes
 
-- **Campaign**: together against the computer, mission after mission. Easy: endless lives, a hit tank is back when the map is set up again. Medium: 3 lives, one more every 5 missions. Hardcore: one hit and that player is out for the rest of the run.
+- **Campaign**: together against the computer, forty missions in four chapters, each with a boss at its end. After the last one every map comes again, mirrored and with more enemies. Easy: endless lives, a hit tank is back when the map is set up again. Medium: 3 lives and 5 at most; one more comes from every boss, and from the box of a supply tank for whoever is quick enough. Hardcore: one hit and that player is out for the rest of the run.
 - **Battle**: 2 to 8 tanks in 2 to 4 teams under civil flags, people and bots (easy, normal, hard), round after round until one team has 3, 5 or 7 wins. After some time the field closes in: what is hatched red on the table destroys a tank.
 
-Before either one there is a page on which everybody picks a tank on their own card, all at once. Between missions and rounds everybody picks one of three improvements in the same way. What was chosen last is remembered.
+Before either one there is a page on which everybody picks a tank on their own card, all at once. Between rounds everybody picks one of three improvements in the same way. In the campaign that comes after missions 3, 6 and 9 of a chapter, and after the first three bosses a choice between two big ones that change how a tank fights. What was chosen last is remembered.
 
 ## Tanks, bots and improvements
 
 The tanks differ in speed, turning, shells, reload and their second weapon: mines, or after an improvement a rocket or a guided missile, one in the place of the other. A rocket flies straight and fast while the tank drives on, and after a short moment shoots on; a guided missile is steered by its player, whose tank stands still meanwhile. One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts`, `core/tactics.ts` and `core/rocket-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
+
+## The campaign
+
+- **Maps** are drawings in `core/campaign/`, a file for each chapter. The head of `core/campaign/index.ts` has all the signs and what a map must keep to, `tests/maps.test.ts` checks it. A mission without a drawing takes a map from the old plans in `core/levels.ts`. Titles are `missions` in `app/texts.ts`.
+- **Enemies** on drawn maps wait at a post until they see somebody or hear a blast. What the shield, the rocketeer and the supply tank do is in `core/foes.ts`, the four bosses are in `core/bosses.ts`, all numbers in `KINDS`, `POST`, `BOSSES` and `BOX` of `core/content.ts`. Whatever a boss is about to do is announced with a red ring or line.
+- **Improvements**: `SMALL` and `BIG` in `core/content.ts`. Those of `ONLY_CAMPAIGN` never come up in a battle.
+- **Measuring**: `npm run campaign -- --to 10 --players 2 --runs 40` lets stand-ins play and says for every mission how often one try is won, how long it takes and what destroys the players, and where whole runs end. They play about as well as `AVERAGE` in `core/demo.ts`, which is a guess: compare the numbers with each other, not with people.
 
 ## Controls
 
@@ -50,6 +57,7 @@ npm run types      # tsc --noEmit
 npm test           # unit tests of the simulation
 npm run test:e2e   # browser tests with the installed Chrome, on port 5330
 npm run look       # does anything in the picture jerk, jump or flicker? See "The picture is checked without drawing it"
+npm run campaign   # how hard is each mission? See "The campaign"
 npm run same       # do the rules still do the same as in origin/main?
 npm run build
 node scripts/shots.mjs <folder> 5 12 16   # pictures of running missions, needs npm run dev
@@ -59,7 +67,7 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 
 ## The picture is checked without drawing it
 
-`tests/plays/` has five short recorded games, one of them with eight people. `npm run look` plays them at 60, 75, 144 and 165 pictures a second with the real code of `scene/` and `look/`, in Node: only the renderer of three.js is replaced by one that draws nothing. After every picture it reads where the tanks, shells, mines and loose pieces have been put, and reports what jumps, shakes, or comes and goes without a reason. `tests/steady.test.ts` does the same in `npm test`.
+`tests/plays/` has seven short recorded games, one of them with eight people, and two on maps made for it with everything that only the campaign has (`DRAWINGS` in `tools/check/setups.ts`). `npm run look` plays them at 60, 75, 144 and 165 pictures a second with the real code of `scene/` and `look/`, in Node: only the renderer of three.js is replaced by one that draws nothing. After every picture it reads where the tanks, shells, mines and loose pieces have been put, and reports what jumps, shakes, or comes and goes without a reason. `tests/steady.test.ts` does the same in `npm test`.
 
 - **Something is reported.** It names the thing, the step, and the command that shows its way in numbers. Repair it, or, if it is meant to be so, declare it in `tools/check/fine.ts`: for one event, with a reason and a limit just above what is there. What is wrong and known is in the same file under `KNOWN`; whoever repairs it takes the row out.
 - **The rules were changed on purpose.** The recordings have what was pressed and go on by themselves with other rules. If `npm run look` then says that something was not seen any more, make them anew: `node tools/check.mjs --record`. For a change that is not meant to change the rules, `npm run same` names the first step at which anything differs.
@@ -77,11 +85,12 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 
 ## Structure
 
-- `core/`: the game without any dependencies. `world.ts` one map, `mind.ts` the enemies, `run.ts` missions and lives, `levels.ts` the maps, `content.ts` all balancing, `battle.ts`, `bot.ts`, `tactics.ts` and `arenas.ts` the battles, `roster.ts` which tanks and teams there are, `frame.ts` what is needed to draw one moment, `demo.ts` a player for the title and tests. `sound.ts` plays it; there are no picture or sound files.
+- `core/`: the game without any dependencies. `world.ts` one map, `mind.ts` the enemies, `foes.ts` and `bosses.ts` the special ones, `run.ts` missions and lives, `campaign/` the drawn maps, `levels.ts` what is made of them and the old plans, `content.ts` all balancing, `battle.ts`, `bot.ts`, `tactics.ts` and `arenas.ts` the battles, `roster.ts` which tanks and teams there are, `frame.ts` what is needed to draw one moment, `demo.ts` a player for the title and tests. `sound.ts` plays it; there are no picture or sound files.
 - `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the page needs as well (no three.js), `setting-table*.ts` the strategy table, `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts.
 - `scene/`: the picture: `make.ts` makes it, `stage.ts` puts the parts of `look/` together with three.js (the only dependency of the game, loaded when it is needed), `camera.ts` is the fixed view, `blind.ts` no picture, for the tests. `core/draw.ts` is the picture of the former game and no longer used.
 - `app/`: the page. `main.ts` is what runs in every picture, `session.ts` the course of things (start, keep, go on, seats, the visit), `menus.ts` what devices do in the menus, `screens.ts`, `setup.ts`, `pick.ts` and `hud.ts` what is shown, `setup-model.ts`, `game.ts`, `values.ts`, `store.ts` and `visit.ts` what can be tested without a browser; texts in `texts.ts`.
-- `tests/`: unit tests; `tests/plays/` recorded games; `tests/e2e/` browser tests.
+- `tests/`: unit tests; `tests/plays/` recorded games; `tests/saves/` runs saved by older versions, they have to go on; `tests/e2e/` browser tests.
+- `tools/campaign/`: measures the campaign, see above.
 - `tools/check/`: looks at the picture without drawing it, see above.
 
 ## In the Couchgames lobby

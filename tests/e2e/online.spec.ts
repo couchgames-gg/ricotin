@@ -240,8 +240,8 @@ test('two devices reach the menu, only the leader starts, and each drives their 
   expect(box.y + box.height).toBeLessThanOrEqual(UPRIGHT.height + 1);
 });
 
-test('three play two missions: kills are counted, everybody chooses an improvement, and the next one begins', async ({ browser }) => {
-  test.setTimeout(240_000);
+test('three play three missions: kills are counted, everybody chooses an improvement, and the next one begins', async ({ browser }) => {
+  test.setTimeout(400_000);
   const { all } = await visitOf(browser, [ADA, BRUNO, CLEO]), [ada, , cleo] = all as [Device, Device, Device];
   await begin(all, 'campaign', true);
   for (const d of all) await expect.poll(async () => (await d.now())?.tanks.filter((t) => t[1] < 0).length).toBe(3);
@@ -252,7 +252,7 @@ test('three play two missions: kills are counted, everybody chooses an improveme
   for (const d of all) await expect.poll(async () => (await d.slow())!.kills!.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(Math.min(1, foes));
   expect((await ada.slow())!.kills![await mine()]).toBeGreaterThan(0);
 
-  // Something to choose comes after the second mission
+  // Something to choose comes after the third mission
   await hunt(cleo, async () => (await cleo.slow())?.phase === 'pick');
   for (const d of all) await expect(d.game().getByRole('heading', { name: 'Choose an improvement' })).toBeVisible({ timeout: 30_000 });
   for (const d of all) {
@@ -265,7 +265,7 @@ test('three play two missions: kills are counted, everybody chooses an improveme
       await d.page.waitForTimeout(700);
     }
   }
-  for (const d of all) await expect.poll(async () => (await d.slow())?.mission, { timeout: 30_000 }).toBe(3);
+  for (const d of all) await expect.poll(async () => (await d.slow())?.mission, { timeout: 30_000 }).toBe(4);
   for (const d of all) await playing(d);
 });
 
