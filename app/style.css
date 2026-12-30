@@ -9,22 +9,79 @@ body.play.mouse canvas { cursor: crosshair; }
 #hud b { font-size: 26px; margin-left: 8px; }
 /* In a visit the lobby shows a code over the last quarter of the width, down to 9 % of the height: what is at the top
    keeps left of it and wraps, and the screens stay below it */
-body.visit #hud { right: 25%; height: 9%; padding-left: 13vh; flex-wrap: wrap; align-content: center; line-height: 1.15; }
-body.visit #hud > span { margin: 0 6px; }
+body.visit #hud { right: 25%; }
+body.couch #hud { height: 9%; padding-left: 13vh; flex-wrap: wrap; align-content: center; line-height: 1.15; }
+body.couch #hud > span { margin: 0 6px; }
 /* It is read from the couch */
-body.visit #hud { font-size: 3vh; }
-body.visit #hud b { font-size: 3.4vh; }
-body.visit #hud.many, body.visit #hud.many b { font-size: 2.4vh; }
-body.visit #hud .dot { width: .9em; height: .9em; }
-body.visit #hud canvas.flag { width: 1.5em; height: 1em; }
-body.visit #hud .seat em { max-width: 8.5em; }
-body.visit .mode small { font-size: 16px; }
+body.couch #hud { font-size: 3vh; }
+body.couch #hud b { font-size: 3.4vh; }
+body.couch #hud.many, body.couch #hud.many b { font-size: 2.4vh; }
+body.couch #hud .dot { width: .9em; height: .9em; }
+body.couch #hud canvas.flag { width: 1.5em; height: 1em; }
+body.couch #hud .seat em { max-width: 8.5em; }
+body.couch .mode small { font-size: 16px; }
 /* The sign says it: filled when it is ready, with a bar while it loads */
-body.visit #hud small.load span { display: none; }
-body.visit #layer { top: 9%; }
-body.visit #way { font-size: 2.6vh; top: 1.2vh; left: 1vh; padding: .8vh 1.8vh; border-radius: 1.4vh; }
-body.visit .say { font-size: 10vh; }
-body.visit #toast { font-size: 2.6vh; bottom: 3.3vh; padding: 1.7vh 3vh; border-radius: 2vh; }
+body.couch #hud small.load span { display: none; }
+body.couch #layer { top: 9%; }
+body.couch #way { font-size: 2.6vh; top: 1.2vh; left: 1vh; padding: .8vh 1.8vh; border-radius: 1.4vh; }
+body.couch .say { font-size: 10vh; }
+body.couch #toast { font-size: 2.6vh; bottom: 3.3vh; padding: 1.7vh 3vh; border-radius: 2vh; }
+/* ---- More than four cards. On phones they are scrolled anyway, see below. */
+@media not all and (pointer: coarse) { @media (min-width: 701px) and (min-height: 601px) {
+  .beside { display: flex; align-items: center; }
+  .beside .rules { flex: none; flex-direction: column; align-items: stretch; width: 250px; margin: 14px 0 0 24px; }
+  .beside .rules > div, .beside .rules > button.spin { min-width: 0; width: 100%; margin: 0 0 14px; }
+  .beside .mapbox button.spin { width: 100%; }
+  .beside .map { width: 198px; height: 135px; }
+  /* What a tank is good at has no room: its name and its picture say which one it is */
+  .cards.many .ratings { display: none; }
+  .box.setup .cards.many { grid-gap: 10px 14px; margin-top: 6px; }
+  .cards.many .card { justify-content: flex-start; padding: 5px 10px 9px; }
+  .box.setup .cards.many canvas.tank, .box.setup .cards.many .tank.unknown { width: 185px; height: 110px; }
+  .cards.many button.spin { margin-top: 4px; padding: 3px 6px; font-size: 16px; }
+  .cards.many button.spin small { min-width: 0; margin-right: 2px; }
+  .cards.many button.spin i { padding: 0 2px; }
+  .cards.many button.spin small, .beside .rules button.spin small { font-size: 15px; }
+  .cards.many button.small { margin-top: 5px; padding: 3px 10px; }
+  .box.pick .cards.many { grid-template-columns: repeat(4, 352px); grid-gap: 10px; margin-top: 8px; }
+  .box.pick .cards.many .offer { flex-flow: row wrap; justify-content: center; align-items: baseline; margin-top: 7px; padding: 6px 8px; font-size: 17.5px; }
+  .box.pick .cards.many.six { grid-template-columns: repeat(3, 440px); }
+  .box.pick .cards.many .card header { font-size: 20px; }
+  .box.pick .cards.many .card header small { font-size: 17px; }
+  .box.pick .cards.many .offer strong { margin-right: 10px; }
+  .box.pick .cards.many .offer span { flex: 1 1 100%; order: 1; }
+} }
+.above { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; }
+.above h2 { font-size: 34px; }
+.above .clock { margin: 0 24px; }
+.above .line { margin-top: 0; font-size: 24px; }
+
+/* ---- More than four people: a row with everybody at the bottom, by their teams. app/picture.ts keeps 5.5 % of the height free for it. */
+#crew { position: fixed; left: 0; right: 0; bottom: 0; height: 5.5%; display: flex; align-items: center; justify-content: space-evenly; font-size: 15px; pointer-events: none; }
+#crew:empty { display: none; }
+#crew .side { display: flex; align-items: center; min-width: 0; padding: 0 .3em; }
+#crew .side > canvas.flag { flex: none; width: 1.6em; height: 1.07em; margin: 0; }
+#crew .seat { display: flex; align-items: center; min-width: 0; margin-left: .55em; }
+#crew .seat em { max-width: none; }
+#crew .seat b { margin-left: .3em; }
+#crew .seat.own { padding: 0 6px; border-radius: 9px; box-shadow: 0 0 0 2px #fbf3df; }
+#crew .seat.gone em { text-decoration: line-through; opacity: .6; }
+#crew .seat.gone .number { opacity: .5; }
+.seat i.number, i.number { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 1.3em; height: 1.3em; margin-right: .3em; border-radius: 50%; box-shadow: 0 0 0 2px #fbf3df; font-style: normal; font-weight: 800; line-height: 1; }
+body.couch #crew { font-size: 2.2vh; }
+body.crowd #layer { bottom: 5.5%; }
+/* ---- Whose tank is where, as long as nothing has happened yet */
+#names { position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; transition: opacity .5s; }
+#names.off { opacity: 0; }
+#names:empty { display: none; }
+#names svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
+#names span { position: absolute; top: 0; left: 0; display: flex; align-items: center; padding: .1em .5em .1em .25em; border-radius: 1em; background: rgba(20, 14, 32, .88); font-size: 2.7vh; font-weight: 800; line-height: 1.35; white-space: nowrap; }
+#names span[hidden] { display: none; }
+/* ---- Somebody without a tank */
+#watch { position: fixed; left: 50%; bottom: 6%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 6px 14px; border-radius: 12px; background: rgba(20, 14, 32, .88); font-size: 16px; text-align: center; pointer-events: none; }
+#watch[hidden] { display: none; }
+body.couch #watch { bottom: .6vh; padding: .3vh 2vh; font-size: 2.3vh; border-radius: 1.4vh; }
+.mode.closed { opacity: 1; background: #332a40; color: #cfc5da; }
 /* The colours of a lobby are made for white, and half of them are as dark as what is behind the dots here */
 .dot { box-shadow: 0 0 0 2px #fbf3df; }
 #fps { position: fixed; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(20, 14, 32, .7); color: #fbf3df; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -112,7 +169,8 @@ button.offer { display: flex; flex-direction: column; margin: 8px 0 0; padding: 
 button.offer strong { font-size: 19px; color: #ffd76b; }
 button.offer span { flex: 1; }
 button.offer b { font-size: 18px; margin-top: 3px; }
-button.offer.at, button.theirs { outline: 4px solid var(--seat); }
+/* With a light edge: half of the colours of a lobby are as dark as the card */
+button.offer.at, button.theirs { outline: 4px solid var(--seat); box-shadow: 0 0 0 6px #fbf3df; }
 .card .ready { margin: auto 0; padding: 30px 0; color: #9be38a; }
 .standing { display: flex; justify-content: center; margin-top: 10px; font-size: 22px; }
 .standing span { margin: 0 14px; padding: 4px 8px; border-radius: 10px; }
@@ -124,7 +182,7 @@ button.offer.at, button.theirs { outline: 4px solid var(--seat); }
 .scores .flag { margin-left: 8px; }
 
 /* ---- Online: the line at the top leaves room for the menu button, and the own tank is marked */
-body.online #hud { padding-left: 90px; }
+body.online:not(.couch) #hud { padding-left: 90px; }
 #hud .seat.own { padding: 0 6px; border-radius: 9px; box-shadow: 0 0 0 2px #fbf3df; }
 .own-mark { position: fixed; top: 0; left: 0; width: 0; height: 0; margin: -12px 0 0 -9px; border: 9px solid transparent; border-bottom: 0; border-top: 12px solid #fff; filter: drop-shadow(0 1px 1px #000); pointer-events: none; }
 .own-mark[hidden] { display: none; }
@@ -156,6 +214,8 @@ body.touch .by-touch { display: block; }
   .row { flex-wrap: wrap; }
   .cards, .cards.many { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; margin-top: 8px; }
   .cards > * { flex: 0 1 230px; width: 230px; min-width: 0; margin: 5px; }
+  /* Nobody scrolls past the cards of others to get to their own */
+  .cards > .own { order: -1; }
   canvas.tank, .tank.unknown { width: 100%; max-width: 230px; height: auto; }
   .tank.unknown { min-height: 100px; }
   /* As tall as a card it would be higher than a lying phone shows */
@@ -224,6 +284,8 @@ body.touch .by-touch { display: block; }
   .mode { width: 100%; max-width: 280px; margin-left: 0; margin-right: 0; }
   .cards > * { flex: 1 1 140px; max-width: 230px; margin: 4px; }
   .card { padding: 6px 3px 8px; }
+  /* The team is written below, and a name needs the room */
+  .box.setup .card header .flag { display: none; }
   button.spin small { min-width: 0; margin-right: 2px; }
   /* A card is narrow: what a value is goes above it */
   .card button.spin { flex-wrap: wrap; padding: 3px 1px; font-size: 14px; }

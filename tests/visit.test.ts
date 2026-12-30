@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { RUN, TICK } from '../core/content';
 import { createRun, stepRun, type Run } from '../core/run';
-import { MOST, newMatch, regroup, remember, resultOf, sweep } from '../app/visit';
+import { CAMPAIGN_SEATS } from '../app/setup-model';
+import { manned, newMatch, regroup, remember, resultOf, sweep, watching } from '../app/visit';
 import { problemsOfResult } from '../sdk/contract';
 
 const people = (...ids: string[]) => ids.map((id) => ({ id: id.replace('!', ''), here: !id.endsWith('!') }));
 /** Still choosing their figure on their phone */
 const choosing = (id: string) => ({ id, here: true, choosing: true as const });
 const tank = (r: Run, seat: number) => r.world.tanks.find((t) => t.seat === seat);
+const living = (r: Run) => r.world.tanks.filter((t) => t.seat >= 0 && t.alive);
 const playing = (players: number): Run => {
   const r = createRun(1, players);
   r.phase = 'play';
@@ -31,9 +33,25 @@ describe('the group changes during a run', () => {
     expect(r.seats[1]!.kills).toBe(0);
   });
   it('never has more seats than there is room for', () => {
-    const r = playing(MOST), owners = ['a', 'b', 'c', 'd'];
-    regroup(r, owners, people('a', 'b', 'c', 'd', 'e'), new Set(owners));
-    expect(r.seats).toHaveLength(MOST);
+    const r = playing(CAMPAIGN_SEATS), owners = ['a', 'b', 'c', 'd'], five = people('a', 'b', 'c', 'd', 'e');
+    const change = regroup(r, owners, five, new Set(owners));
+    expect(r.seats).toHaveLength(CAMPAIGN_SEATS);
+    expect(owners).toEqual(['a', 'b', 'c', 'd']);
+    // Nobody loses the run, and the fifth is not left without a word
+    expect(change).toEqual({ joined: [], left: [], waiting: ['e'] });
+    expect(watching(five, owners).map((p) => p.id)).toEqual(['e']);
+    expect(living(r)).toHaveLength(CAMPAIGN_SEATS);
+    // Said once
+    expect(regroup(r, owners, five, new Set(['a', 'b', 'c', 'd', 'e'])).waiting).toEqual([]);
+  });
+  it('gives the seat of who leaves to who has looked on so far', () => {
+    const r = playing(CAMPAIGN_SEATS), owners = ['a', 'b', 'c', 'd'];
+    expect(regroup(r, owners, people('a', 'c', 'd', 'e'), new Set(['a', 'b', 'c', 'd', 'e']))).toEqual({ joined: ['e'], left: ['b'], waiting: [] });
+    expect(owners).toEqual(['a', 'e', 'c', 'd']);
+  });
+  it('is played by those with a seat only', () => {
+    expect(manned(['a', 'b', ''], new Set(['b', 'e']))).toBe(true);
+    expect(manned(['a', 'b', ''], new Set(['e']))).toBe(false);
   });
   it('takes the tank of somebody who has left off the table and goes on', () => {
     const r = playing(2), owners = ['a', 'b'], lives = r.lives;
@@ -45,7 +63,7 @@ describe('the group changes during a run', () => {
   });
   it('finds seats by the person, not by the order of the group', () => {
     const r = playing(2), owners = ['a', 'b'];
-    expect(regroup(r, owners, people('b', 'a'), new Set(owners))).toEqual({ joined: [], left: [] });
+    expect(regroup(r, owners, people('b', 'a'), new Set(owners))).toEqual({ joined: [], left: [], waiting: [] });
     expect(owners).toEqual(['a', 'b']);
   });
   it.each([['leaves', people('b')], ['falls asleep', people('a!', 'b')]])('costs no life when the last one with a tank %s', (_, now) => {

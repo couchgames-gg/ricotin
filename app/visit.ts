@@ -5,16 +5,22 @@
 import { RUN } from '../core/content';
 import type { Battle } from '../core/battle';
 import type { TeamId } from '../core/roster';
+import { CAMPAIGN_SEATS } from './setup-model';
 import { addSeat, resetSeat, type Run } from '../core/run';
 import type { Result } from '../sdk/contract';
 
-/** As many as there is room for on the table, the same number as in couchgame.json */
-export const MOST = 4;
+/** As many as a battle has seats for, the same number as in couchgame.json. A campaign has CAMPAIGN_SEATS, whoever comes on top looks on. */
+export const MOST = 8;
 /** Runs of so many visits stay in the storage */
 const KEPT = 3;
 
 export interface Member { id: string; here: boolean; choosing?: true }
-export interface Change { joined: string[]; left: string[] }
+/** People of the visit without a seat in the running game: they look on */
+export const watching = <T extends { id: string }>(people: readonly T[], owners: readonly string[]): T[] => people.filter((p) => !owners.includes(p.id));
+/** Somebody who sits in the game can be waited for. Whoever only looks on cannot play it for the others. */
+export const manned = (owners: readonly string[], here: ReadonlySet<string>): boolean => owners.some((id) => here.has(id));
+/** waiting: they have come and there is no seat for them, so they look on */
+export interface Change { joined: string[]; left: string[]; waiting?: string[] }
 
 /**
  * Who can be waited for. Somebody who is still choosing their figure on their phone cannot press anything yet, so their tank
@@ -30,15 +36,15 @@ const clear = (r: Run): void => { for (const x of living(r)) x.alive = false; };
 function seatFor(r: Run, owners: string[]): number {
   const free = r.seats.findIndex((_, i) => !owners[i]);
   if (free >= 0) return free;
-  return r.seats.length < MOST ? addSeat(r) : -1;
+  return r.seats.length < CAMPAIGN_SEATS ? addSeat(r) : -1;
 }
 
 /**
  * Brings the seats of a running run up to date with the group. owners: the person of every seat, '' for none, changed in place.
  * before: who was there until now. Newcomers get a tank when the tanks are set up next, as everybody who claims a seat.
  */
-export function regroup(r: Run, owners: string[], people: readonly Member[], before: ReadonlySet<string>): Change {
-  const change: Change = { joined: [], left: [] };
+export function regroup(r: Run, owners: string[], people: readonly Member[], before: ReadonlySet<string>): Required<Change> {
+  const change: Required<Change> = { joined: [], left: [], waiting: [] };
   const here = new Set(people.filter(able).map((p) => p.id)), known = new Set(people.map((p) => p.id));
   const manned = (who: ReadonlySet<string>) => living(r).some((x) => who.has(owners[x.seat] ?? ''));
   const had = manned(before);
@@ -54,7 +60,7 @@ export function regroup(r: Run, owners: string[], people: readonly Member[], bef
   for (const { id } of people) {
     if (owners.includes(id)) continue;
     const at = seatFor(r, owners), s = r.seats[at];
-    if (!s) continue;
+    if (!s) { if (!before.has(id)) change.waiting.push(id); continue; }
     owners[at] = id;
     resetSeat(r, at);
     Object.assign(s, { active: true, kills: 0, now: 0, points: 0 });

@@ -59,6 +59,9 @@ const en = {
   localHost: (on: boolean): string => `Local host: ${on ? 'on' : 'off'}`,
   hostMe: 'Host', hostLan: 'LAN', hostRelay: 'Relay', hostServer: 'Server',
   pause: 'Pause', go: 'Go on', quit: 'To the title', sound: (on: boolean) => `Sound: ${on ? 'on' : 'off'}`,
+  upToFour: 'The campaign is for up to four.', keptAt: (n: number) => `Mission ${n} waits until there are at most four of you.`, playBattle: 'Play a battle',
+  looksOn: (who: string) => `Looking on: ${who}. The campaign is for up to four, the next battle is for everybody.`,
+  noCrew: 'Nobody with a tank is there. The game waits.',
   lobby: 'Back to the lobby', menu: 'Menu', back: 'Back',
   waiting: 'Waiting for the lobby',
   others: 'Play with others', othersLine: 'Opens Couchgames. Friends join there with a code or a link.',
@@ -77,6 +80,8 @@ const en = {
     pausedBy: (name: string) => `${name} has paused the game for everybody.`,
     goesOn: (name: string) => `The game goes on. Only ${name} can pause it.`,
     yours: (name: string) => `Your tank: ${name}`,
+    youLook: 'You are looking on: the campaign is for up to four. You are in from the next battle on.',
+    youWait: 'You are in from the next round on.',
   },
   teams: { germany: 'Germany', usa: 'USA', britain: 'Britain', france: 'France', poland: 'Poland', canada: 'Canada' } as Record<TeamId, string>,
   round: (n: number) => `Round ${n}`, roundTo: (team: string) => `Round to ${team}`, draw: 'Nobody takes it',
@@ -136,6 +141,9 @@ const de: typeof en = {
   localHost: (on) => `Lokaler Host: ${on ? 'an' : 'aus'}`,
   hostMe: 'Host', hostLan: 'LAN', hostRelay: 'Relay', hostServer: 'Server',
   pause: 'Pause', go: 'Weiter', quit: 'Zum Titel', sound: (on) => `Ton: ${on ? 'an' : 'aus'}`,
+  upToFour: 'Die Kampagne ist für höchstens vier.', keptAt: (n) => `Mission ${n} wartet, bis ihr höchstens vier seid.`, playBattle: 'Gefecht spielen',
+  looksOn: (who) => `Gerade nicht dabei: ${who}. Die Kampagne ist für höchstens vier, das nächste Gefecht für alle.`,
+  noCrew: 'Niemand mit einem Panzer ist da. Das Spiel wartet.',
   lobby: 'Zurück zur Lobby', menu: 'Menü', back: 'Zurück',
   waiting: 'Die Lobby wird gesucht',
   others: 'Mit anderen spielen', othersLine: 'Öffnet Couchgames. Dort kommen Freunde mit einem Code oder Link dazu.',
@@ -154,6 +162,8 @@ const de: typeof en = {
     pausedBy: (name) => `${name} hat das Spiel für alle angehalten.`,
     goesOn: (name) => `Das Spiel läuft weiter. Anhalten kann nur ${name}.`,
     yours: (name) => `Dein Panzer: ${name}`,
+    youLook: 'Du schaust zu: Die Kampagne ist für höchstens vier. Ab dem nächsten Gefecht bist du dabei.',
+    youWait: 'Ab der nächsten Runde bist du dabei.',
   },
   teams: { germany: 'Deutschland', usa: 'USA', britain: 'Großbritannien', france: 'Frankreich', poland: 'Polen', canada: 'Kanada' },
   round: (n) => `Runde ${n}`, roundTo: (team) => `Runde an ${team}`, draw: 'Niemand holt sie',
@@ -166,6 +176,8 @@ const de: typeof en = {
 };
 const of = (language: string): typeof en => (language.startsWith('de') ? de : en);
 export let t = of(navigator.language);
+/** Several people in one sentence */
+export const names = (all: readonly string[]): string => all.join(', ');
 export function setLanguage(language: string): void {
   t = of(language);
   document.documentElement.lang = t === de ? 'de' : 'en';

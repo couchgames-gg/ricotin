@@ -6,6 +6,7 @@ import { createTanks, fromMuzzles, muzzleAhead, recoil, rollSign, SIZE, tankMap,
 import { KIND_IDS, MUZZLE } from '../core/content';
 import { TANK_OF } from '../core/roster';
 import { makeShape } from '../look/shapes';
+import { isDark } from '../look/plain';
 import type { Around, Moment, Pose } from '../scene/parts';
 
 const around: Around = { colors: () => ['#3d9bff', '#ff5d5d'], aims: () => null, shake: () => {}, low: () => false };
@@ -229,6 +230,20 @@ test('players have their marks, numbers only when there are several, enemies and
   bare.update(moment([pose(100, -1)]));
   expect(bare.group.getObjectByName('mines')).toBeUndefined();
   bare.dispose();
+});
+
+test('with more than four people the numbers are large, and white on dark colours', () => {
+  const part = build(), crew = (people: number) => Array.from({ length: 8 }, (_, i) => ({ tank: 'sherman' as const, team: 'usa' as const, bot: i >= people }));
+  const tanks = Array.from({ length: 8 }, (_, i) => [100 + i, -1 - i, 2 * i, 4, 0, 0, 0] as Frame['tanks'][number]), poses = tanks.map((t) => pose(t[0], t[1]));
+  const show = (people: number): string[] => {
+    const f: Frame = { ...frame(), crew: crew(people), tanks };
+    part.update({ ...moment(poses), frame: f, prev: f });
+    return part.group.children.filter((c): c is InstancedMesh => c instanceof InstancedMesh && c.count > 0 && c.name.startsWith('badge')).map((c) => c.name).sort();
+  };
+  expect(show(4)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `badge-${n}${n > 4 ? '-quiet' : ''}`));
+  expect(show(5)).toEqual([...[1, 2, 3, 4, 5].flatMap((n) => [`badge-${n}-large`, `badge-digit-${n}`]), 'badge-6-quiet', 'badge-7-quiet', 'badge-8-quiet'].sort());
+  part.dispose();
+  expect([isDark('#232631'), isDark('#510096'), isDark('#ffe14d'), isDark('#22b8b0')]).toEqual([true, true, false, false]);
 });
 
 test('the ring works for magazines of 1 to 8 shells, the mines for 0 to 4', () => {

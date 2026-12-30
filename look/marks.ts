@@ -7,13 +7,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOUR_FRONT } from '../core/content';
 import { kitOf, loadedOf, MAGAZINE_FADE, minesLeft, shotsLeft, type Frame } from '../core/frame';
 import type { Pose } from '../scene/parts';
-import { LOAD, MISSILE, placeAngle, UPRIGHT } from './plain';
+import { isDark, LOAD, MISSILE, placeAngle, UPRIGHT } from './plain';
 
 /** How far the ring is from the middle of the tank, beyond its gun */
 export const MID = 0.75;
 /** Where the mines lie: side by side below the ring, so far from the middle and from each other */
 const CAP_Z = 1.01, CAP_APART = 0.3, CAP = 0.125, BADGE_X = -0.64, BADGE_Z = -0.64, BADGE = 0.15;
 const SEATS = 8, MOST_MINES = 4;
+/** From so many people on the numbers are larger: eight colours are too many to go by, and a number has to be read from the couch */
+const CROWD = 5, LARGE = 1.75, FURTHER = 1.12;
 /** How far the plate is from the middle of the tank, half its width and that of its dark edge */
 const PLATE = 0.56, PLATE_HALF = 0.036, PLATE_RIM = 0.02;
 /** Seconds the two halves of a plate fly off */
@@ -24,7 +26,7 @@ const QUIET = 0.5, QUIET_BAND = 0.55;
 const DIM = 0.2, SMALL = 0.84, POP = 0.35, SPENT = 0.5;
 /** Half the width of the ring, of its dark edge, and the gap between two places in radians */
 const BAND = 0.036, RIM = 0.018, GAP = 0.15;
-const WHITE = new Color('#ffffff'), STEEL = new Color('#b9d4f2'), GREY = new Color('#8b8a86');
+const WHITE = new Color('#ffffff'), STEEL = new Color('#b9d4f2'), GREY = new Color('#8b8a86'), BLACK = new Color('#17100a');
 
 
 function tint<T extends BufferGeometry>(g: T, shade: number): T {
@@ -114,13 +116,16 @@ function buildIdle(): BufferGeometry {
 /** Which of the seven bars of a digit are lit: top, upper right, lower right, bottom, lower left, upper left, middle */
 const BARS = ['', '0110000', '1101101', '1111001', '0110011', '1011011', '1011111', '1110000', '1111111'];
 const AT: readonly (readonly [x: number, z: number, upright: boolean])[] = [[0, -1, false], [0.5, -0.5, true], [0.5, 0.5, true], [0, 1, false], [-0.5, 0.5, true], [-0.5, -0.5, true], [0, 0, false]];
-/** The number of a seat on a disc: told apart by shape, for those who cannot tell the colours apart */
-function buildBadge(n: number): BufferGeometry {
+/** The bars of a number, for a badge of this size */
+function digit(n: number, shade: number): BufferGeometry[] {
   const w = BADGE * 0.72, h = BADGE * 0.6, thick = BADGE * 0.17;
-  const bars = AT.filter((_, i) => BARS[n]![i] === '1').map(([x, z, upright]) =>
-    tint(new PlaneGeometry(upright ? thick : w, upright ? h : thick).rotateX(-Math.PI / 2).translate(x * w, 0.001, z * h), 0));
-  return join([disc(BADGE, 0, 0), disc(BADGE * 0.86, 1, 0.0005), ...bars]);
+  return AT.filter((_, i) => BARS[n]![i] === '1').map(([x, z, upright]) =>
+    tint(new PlaneGeometry(upright ? thick : w, upright ? h : thick).rotateX(-Math.PI / 2).translate(x * w, 0.001, z * h), shade));
 }
+/** The number of a seat on a disc: told apart by shape, for those who cannot tell the colours apart */
+const buildBadge = (n: number): BufferGeometry => join([disc(BADGE, 0, 0), disc(BADGE * 0.86, 1, 0.0005), ...digit(n, 0)]);
+/** With many people disc and number are apart: on a dark colour the number is white */
+const buildDisc = (): BufferGeometry => join([disc(BADGE * 1.08, 0, 0), disc(BADGE * 0.96, 1, 0.0005)]);
 
 /** What is remembered about the marks of one tank, to flash what changes */
 export interface Marked { shots: number; mines: number; flash: Float32Array; armoured: boolean; /** Seconds the plate still flies, and which way the hull looked */ broke: number; hull: number; idle: number; /** Seconds the rocket that has just become ready still flashes */ ready: number }
@@ -255,9 +260,18 @@ export function createMarks(group: Group) {
       }
       // Alone there is nobody to be told apart from
       if (frame.tanks.filter((t) => t[1] < 0).length < 2 || seat >= SEATS) return;
-      const badge = many('badge-' + (seat + 1) + q, () => buildBadge(seat + 1), 1, material), s = bot ? 0.8 : 1;
+      const name = 'badge-' + (seat + 1) + q;
+      if (!bot && (frame.crew?.filter((c) => c && !c.bot).length ?? 0) >= CROWD) {
+        spot.makeScale(LARGE, 1, LARGE).setPosition(p.x + BADGE_X * FURTHER, 0.018, p.z + BADGE_Z * FURTHER);
+        put(many(name + '-large', buildDisc, 1), color);
+        const digits = many('badge-digit-' + (seat + 1), () => join(digit(seat + 1, 1)), 1);
+        digits.renderOrder = 12;
+        put(digits, isDark('#' + color.getHexString()) ? WHITE : BLACK);
+        return;
+      }
+      const s = bot ? 0.8 : 1;
       spot.makeScale(s, 1, s).setPosition(p.x + BADGE_X, 0.018, p.z + BADGE_Z);
-      put(badge, color);
+      put(many(name, () => buildBadge(seat + 1), 1, material), color);
     },
     finish(): void {
       for (const x of made.values()) x.instanceMatrix.needsUpdate = x.instanceColor!.needsUpdate = true;

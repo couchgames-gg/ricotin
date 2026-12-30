@@ -115,7 +115,9 @@ export class Lens {
       const own = players.filter((t) => !!frame.crew?.[-1 - t[1]]?.bot === !!quiet), most = (t: TankFrame): number => Math.max(1, kitOf(frame, -1 - t[1]).shots, shotsLeft(t));
       const plates = own.filter((t) => frame.armoured?.includes(t[0]));
       pool(`armour${quiet}`, (i) => drawn(`armour ${plates[i]![0]}`, 'armour', 0.9, matrix));
-      for (const t of own) pool(`badge-${-t[1]}${quiet}`, () => drawn(`number ${t[0]}`, 'number', 0.3, matrix));
+      // With many people a number is larger, see look/marks.ts
+      const large = !quiet && (frame.crew?.filter((c) => c && !c.bot).length ?? 0) > 4 ? '-large' : '';
+      for (const t of own) pool(`badge-${-t[1]}${quiet}${large}`, () => drawn(`number ${t[0]}`, 'number', 0.3, matrix));
       for (const n of new Set(own.map(most))) {
         const rings = own.filter((t) => most(t) === n);
         pool(`rings${quiet}-${n}`, (i) => drawn(`shot ${i % n} of ${rings[Math.floor(i / n)]![0]}`, 'shot', 0.3, matrix, true));

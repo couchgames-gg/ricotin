@@ -10,16 +10,16 @@ import type { Lobby } from '../sdk/connect';
 import { fullscreen } from './fullscreen';
 import { campaign, coreOf, fight, frameOf, isOver, joinBattle, roundEnds, seatCount, steerByBot, type Game, type Mode } from './game';
 import { Desk, Pad, forgetPresses, type Device } from './input';
-import { forgetScreen, justShown, warn } from './layer';
+import { forgetScreen, hush, justShown, warn } from './layer';
 import { Visit } from './lobby';
 import { Online } from './online';
 import { paint, pushFrame, stage } from './picture';
 import { BATTLE_SEATS, CAMPAIGN_SEATS, problem, restore, tankOf, toBattle, toRun } from './setup-model';
 import type { Actions, State } from './state';
 import { VERSION, gameOf, keyOf, readSaved, store, type Saved } from './store';
-import { setLanguage, t } from './texts';
+import { names, setLanguage, t } from './texts';
 import { Touch } from './touch';
-import { battleResult, newMatch, reached, regroup, remember, resultOf, type Change } from './visit';
+import { battleResult, manned, newMatch, reached, regroup, remember, resultOf, type Change } from './visit';
 
 export const query = new URLSearchParams(location.search);
 const first = Math.max(1, Number(query.get('mission')) || 1);
@@ -68,6 +68,8 @@ const noRoom = new Set<string>();
 export const present = (): Device[] => S.seats.filter((d): d is Device => !!d);
 export const inGame = (): boolean => S.screen === 'play' || S.screen === 'pause';
 export const inMenu = (): boolean => !!S.online?.blocked || S.screen !== 'play' || isOver(S.game) || coreOf(S.game).phase === 'pick';
+/** In a visit: nobody is there who could go on with this game */
+export const nobodyPlays = (): boolean => !!S.visit && inGame() && !isOver(S.game) && !(S.game.mode === 'campaign' ? manned(S.owners, here) : here.size);
 export const awake = (): ReadonlySet<string> => here;
 /** Whose device leads through the menus: that of the first seat, in a visit that of the host if they can press something */
 export function leader(): Device | null {
@@ -186,6 +188,8 @@ function play(): void {
 }
 export function goOn(): void {
   if (S.online) return S.online.goOn();
+  // The host may be one of those who look on
+  if (nobodyPlays()) return;
   if (!S.visit && !present().length) claim(atScreen());
   bench();
   play();
@@ -201,6 +205,7 @@ export function togglePause(): void {
 
 function openSetup(mode: Mode): void {
   if (S.online) return S.online.openSetup(mode);
+  if (S.visit && !S.visit.fits(mode)) mode = 'battle';
   if (inGame()) toTitle();
   S.mode = mode;
   S.screen = 'setup';
@@ -223,6 +228,7 @@ function seatEverybody(who: Device[]): void {
 function start(sure = false): void {
   if (S.online) return S.online.start(sure);
   const mode = S.screen === 'setup' ? S.mode : S.game.mode, v = S.visit;
+  if (v && !v.fits(mode)) return openSetup('battle');
   if (v) S.seats = v.people.map((p) => v.device(p.id));
   else if (!present().length) S.seats = [atScreen()];
   const who = present().slice(0, mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS);
@@ -252,8 +258,8 @@ function seatPeople(v: Visit): void {
   S.seats = all().map((i) => (S.owners[i] ? v.device(S.owners[i]!) : null));
   played = Array.from(new Set([...played, ...S.owners.filter(Boolean)]));
 }
-function tell(v: Visit, { joined, left }: Change): void {
-  const news = [...left.map((id) => t.departed(v.name(id))), ...joined.map((id) => t.joins(v.name(id)))];
+function tell(v: Visit, { joined, left, waiting = [] }: Change): void {
+  const news = [...left.map((id) => t.departed(v.name(id))), ...joined.map((id) => t.joins(v.name(id))), ...(waiting.length ? [t.looksOn(names(waiting.map((id) => v.name(id))))] : [])];
   if (news.length) warn(news.join(' '));
 }
 
@@ -317,6 +323,7 @@ function resume(mode: Mode): void {
   if (S.online) return S.online.resume(mode);
   const old = S.old[mode];
   if (!old) return openSetup(mode);
+  if (S.visit && !S.visit.fits(mode)) return openSetup('battle');
   putAway(mode === 'campaign' ? 'battle' : 'campaign');
   open(old);
   // Everybody has their seat already
@@ -333,6 +340,8 @@ function toTitle(): void {
   if (S.online) return S.online.toTitle();
   if (inGame()) {
     const { mode } = S.game;
+    // It was about the game that is left, and would lie over the buttons
+    hush();
     report(true);
     dirty = true;
     keep();
@@ -401,7 +410,7 @@ function regrouped(v: Visit): void {
     retake();
     tell(v, change);
     dirty = true;
-    S.lost = !here.size;
+    S.lost = nobodyPlays();
     if (S.lost) {
       byLobby = false;
       if (S.screen === 'play') togglePause();

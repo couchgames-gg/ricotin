@@ -57,7 +57,7 @@ const show = (name: string, t: Tally): void => {
 };
 
 // With two tanks a corner has the fewest rounds, and with 300 of them chance alone gets it close to the limit
-test.each([['1 v 1', 2, 1, 600], ['2 v 2', 2, 2, 0], ['three teams', 3, 1, 0], ['four teams', 4, 1, 0]] as const)('no corner is much better: %s', (name, teams, size, least) => {
+test.each([['1 v 1', 2, 1, 600], ['2 v 2', 2, 2, 0], ['three teams', 3, 1, 0], ['four teams', 4, 1, 0], ['4 v 4', 2, 4, 0]] as const)('no corner is much better: %s', (name, teams, size, least) => {
   const t = fight(new Array<BotLevel>(teams).fill('normal'), size, Math.max(ROUNDS, least));
   show(name, t);
   const won = t.corner.map((n, i) => n / t.played[i]!), fair = (t.rounds - t.draws) / t.rounds / teams;

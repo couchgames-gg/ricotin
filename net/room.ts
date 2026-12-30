@@ -10,8 +10,8 @@ import { still, type Event, type Input, type World } from '../core/world';
 import {
   campaign, coreOf, fight, frameOf, isOver, joinBattle, roundEnds, steerByBot, step, worldOf, type Game, type Mode,
 } from '../app/game';
-import { fresh, problem, restore, tankOf, teamOf, toBattle, toRun, type Setup } from '../app/setup-model';
-import { battleResult, newMatch, reached, regroup, resultOf, sweep, type Member } from '../app/visit';
+import { fresh, problem, restore, seatsOf, tankOf, teamOf, toBattle, toRun, type Setup } from '../app/setup-model';
+import { battleResult, manned, newMatch, reached, regroup, resultOf, sweep, type Member } from '../app/visit';
 import type { Result } from '../sdk/contract';
 import { digestOf } from './digest';
 import {
@@ -24,16 +24,16 @@ import { encodeFast, encodeSnapshot, fastOf, slowOf, type Flight } from './snaps
 export const AWAY = 5 * 60;
 /** Steps without an input after which a tank stops */
 const SILENT = 30;
-/** Devices in one room: everybody may look on with a second one */
-const DEVICES = 8;
+/** Devices in one room: as many as people, and some whose people have just gone */
+const DEVICES = 12;
 /** People whose key digest is remembered */
-const KEYS = 16;
+const KEYS = 32;
 /** Waiting bytes from which snapshots are left out */
 const SLOW_LINE = 32 * 1024;
 /** Maximum saved state size in bytes */
 export const MOST_STATE = 512 * 1024;
 /** Maximum places in a room (includes disconnected places kept briefly by the SDK) */
-const PLACES = 12;
+const PLACES = 24;
 
 interface Device {
   place: number;
@@ -414,7 +414,7 @@ export class Room implements NetGame {
         this.dirty = true;
         return;
       case 'stop': this.stop(); return;
-      case 'resume': if (this.stage === 'setup') this.goOn(m.mode); return;
+      case 'resume': if (this.stage === 'setup') this.goOn(d, m.mode); return;
     }
   }
 
@@ -436,9 +436,15 @@ export class Room implements NetGame {
     return out;
   }
 
+  /** A campaign must not leave somebody out who is there when it begins */
+  private tooMany(d: Device, mode: Mode): boolean {
+    if (this.group.people.length <= seatsOf(mode)) return false;
+    this.tell(d, { t: 'refused', why: 'many' });
+    return true;
+  }
   private start(d: Device, mode: Mode): void {
     const ids = this.group.people.slice(0, PEOPLE).map((p) => p.id);
-    if (!ids.length) return;
+    if (!ids.length || this.tooMany(d, mode)) return;
     if (mode === 'battle' && problem(this.setup, ids.length)) { this.tell(d, { t: 'refused', why: 'setup' }); return; }
     this.putAway();
     delete this.kept[mode];
@@ -479,9 +485,9 @@ export class Room implements NetGame {
     this.open = false;
     this.result = null;
   }
-  private goOn(mode: Mode): void {
+  private goOn(d: Device, mode: Mode): void {
     const kept = this.kept[mode];
-    if (!kept) return;
+    if (!kept || this.tooMany(d, mode)) return;
     this.putAway();
     delete this.kept[mode];
     ({ game: this.game, owners: this.owners, match: this.match, played: this.played, sides: this.sides } = kept);
@@ -543,11 +549,13 @@ export class Room implements NetGame {
     if (!g || this.stage !== 'play') { this.idleTicks++; return; }
     // Nobody is there: everything waits
     if (!this.group.people.some((p) => this.reachable(p.id))) { this.idleTicks++; return; }
+    // Those who only look on cannot play it: it waits for somebody who has a tank
+    if (g.mode === 'campaign' && !isOver(g) && !this.owners.some((id) => id && this.reachable(id))) { this.idleTicks++; return; }
     this.tickCount++;
     const over = isOver(g), core = coreOf(g), here = new Set(this.group.people.map((p) => p.id).filter((id) => this.present(id)));
     if (g.mode === 'battle' && !over) this.owners.forEach((id, i) => { if (id) steerByBot(g.battle, i, !here.has(id)); });
     this.admit(g);
-    if (g.mode === 'campaign' && here.size) sweep(g.run, (i) => here.has(this.owners[i] ?? ''));
+    if (g.mode === 'campaign' && manned(this.owners, here)) sweep(g.run, (i) => here.has(this.owners[i] ?? ''));
     // Nothing that was pressed stays pressed for somebody who does not send
     this.owners.forEach((id, i) => { const s = core.seats[i]; if (id && s && !this.reachable(id)) s.input = still(); });
     for (const d of this.devices.values()) {

@@ -72,7 +72,7 @@ describe('what a device sends', () => {
     const wrong: unknown[] = [
       null, 1, 'x', [], {}, { t: 'nothing' }, { t: 'constructor' }, { t: '__proto__' }, { t: 'pick', seat: -1, index: 0 }, { t: 'pick', seat: 0.5, index: 0 }, { t: 'pick', seat: 0, index: 1e9 }, { t: 'pause', on: 'yes' },
       { ...hello, visit: 'short' }, { ...hello, seats: [] }, { ...hello, seats: claim('p1', 'p1') }, { ...hello, seats: claim('p9') }, { ...hello, seats: [{ person: 'p1', key: 'x' }] },
-      { ...hello, seats: claim('p1', 'p2', 'p3', 'p4', 'p5') }, { ...hello, group: { revision: -1, host: 'p1', people: [] } }, { ...hello, group: { revision: 1, host: 'p1', people: Array.from({ length: 17 }, (_, i) => ({ id: `a${i}`, here: true })) } },
+      { ...hello, seats: claim('p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9') }, { ...hello, group: { revision: -1, host: 'p1', people: [] } }, { ...hello, group: { revision: 1, host: 'p1', people: Array.from({ length: 17 }, (_, i) => ({ id: `a${i}`, here: true })) } },
       { ...hello, group: { revision: 1, host: 'p1', people: [{ id: 'p1', here: true }, { id: 'p1', here: true }] } }, { t: 'resume', mode: 'x' }, { t: 'settings', mode: 'battle', setup: 3 },
     ];
     for (const m of wrong) expect(toServer(JSON.stringify(m)), JSON.stringify(m)).toBeNull();

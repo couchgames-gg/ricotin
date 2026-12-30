@@ -14,6 +14,7 @@ import { Pace } from '../../scene/pace';
 import type { Part } from '../../scene/parts';
 import { Stage3D } from '../../scene/stage';
 import battle from '../../tests/plays/battle.json';
+import eight from '../../tests/plays/eight.json';
 import missions from '../../tests/plays/missions.json';
 import online from '../../tests/plays/online.json';
 import rockets from '../../tests/plays/rockets.json';
@@ -115,7 +116,7 @@ const AIMS: Limits = { ...TANK, jumpTurn: 360 };
 
 const subject: Subject<Said> = {
   name: 'ricotin', step: 1000 * TICK, begin,
-  plays: { battle, missions, rockets, online } as unknown as Record<string, Recording<Said>>,
+  plays: { battle, eight, missions, rockets, online } as unknown as Record<string, Recording<Said>>,
   kinds: {
     picture: { back: 0.5 }, hull: TANK, turret: AIMS, barrel: AIMS, armour: ON_TANK, number: ON_TANK, shot: ON_TANK,
     shell: SMALL, rocket: SMALL, missile: SMALL, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {},

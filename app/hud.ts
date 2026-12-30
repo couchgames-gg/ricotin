@@ -2,13 +2,20 @@
 import { ENDLESS } from '../core/content';
 import { kitOf, loadedOf } from '../core/frame';
 import { MISSILE, UPRIGHT, warning } from '../look/plain';
-import { flag, h } from './dom';
+import { TEAM_IDS } from '../core/roster';
+import { isOver } from './game';
+import { compact } from './layer';
+import { flag, h, number } from './dom';
+import { measureAgain } from './picture';
 import { tickClock } from './pick';
 import { marked } from './screens';
 import { colorOf, type State } from './state';
-import { t } from './texts';
+import { names, t } from './texts';
+import { watching } from './visit';
 
-const hud = document.getElementById('hud')!;
+const hud = document.getElementById('hud')!, row = document.getElementById('crew')!, watch = document.getElementById('watch')!;
+/** From so many people on they have a row of their own at the bottom: the line at the top is too short for their names */
+const CROWD = 5;
 
 /** A rocket in the line at the top: its sign, how it is, and how far it has loaded */
 interface Rocket { sign: 'rocket' | 'straight'; state: 'ready' | 'wait' | 'fly'; loaded: number }
@@ -40,10 +47,10 @@ function signOf(sign: Rocket['sign']): SVGSVGElement {
   return svg;
 }
 
-interface Chip { color: string; name: string; kills: number; extra: string; own: boolean; rocket?: Rocket }
+interface Chip { seat: number; gone: boolean; color: string; name: string; kills: number; extra: string; own: boolean; rocket?: Rocket }
 function chips(s: State): Chip[] {
   const game = s.game;
-  const chip = (seat: number, kills: number, has: { extra: string; rocket?: Rocket }): Chip => ({ color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, own: !!s.online?.local(s.owners[seat] ?? ''), ...has });
+  const chip = (seat: number, kills: number, has: { extra: string; rocket?: Rocket }): Chip => ({ seat, gone: s.frame.phase === 'play' && !s.frame.tanks.some((x) => x[1] === -1 - seat), color: colorOf(s, seat), name: s.visit ? s.visit.name(s.owners[seat]!) : '', kills, own: !!s.online?.local(s.owners[seat] ?? ''), ...has });
   if (game.mode === 'campaign') return game.run.seats.flatMap((x, i) => (s.visit && !s.owners[i] ? [] : [chip(i, x.kills, x.out ? { extra: t.out } : second(s, i))]));
   return game.battle.seats.flatMap((x, i) => (x.crew.bot ? [] : [chip(i, x.kills, second(s, i))]));
 }
@@ -69,6 +76,39 @@ function fill(players: readonly Chip[]): void {
     if (bar) bar.style.transform = `scaleX(${c.rocket!.loaded})`;
   });
 }
+let inRow = '', below = false;
+/** Everybody at the bottom, by their teams, with the number that is at their tank as well. What their weapon does is seen there. */
+function drawRow(s: State, all: readonly Chip[]): void {
+  if (below !== all.length > 0) {
+    below = all.length > 0;
+    document.body.classList.toggle('crowd', below);
+    measureAgain();
+  }
+  const key = JSON.stringify(all.map((c) => [c.seat, c.color, c.name, c.kills, c.own, c.gone]));
+  if (key === inRow) return;
+  inRow = key;
+  const { game } = s, teamOf = (c: Chip) => (game.mode === 'battle' ? game.battle.seats[c.seat]!.crew.team : null);
+  row.replaceChildren(...TEAM_IDS.flatMap((team) => {
+    const own = all.filter((c) => teamOf(c) === team);
+    return own.length ? [h('div', 'side', flag(team), ...own.map((c) => {
+      const chip = h('span', `seat${c.own ? ' own' : ''}${c.gone ? ' gone' : ''}`, number(c.color, c.seat), h('em', '', c.name), h('b', '', String(c.kills)));
+      return chip;
+    }))] : [];
+  }));
+}
+/** Who has no tank is told why, for as long as it is like that */
+function drawWatch(s: State, on: boolean): void {
+  const text = !on || s.screen !== 'play' || isOver(s.game) || s.frame.pick ? '' : watchText(s);
+  if (watch.textContent !== text) watch.textContent = text;
+  if (watch.hidden === !!text) watch.hidden = !text;
+}
+function watchText(s: State): string {
+  const campaign = s.game.mode === 'campaign';
+  if (s.online) return !s.online.looksOn ? '' : campaign && !s.visit!.fits('campaign') ? t.online.youLook : t.online.youWait;
+  const who = s.visit && campaign ? watching(s.visit.people, s.owners) : [];
+  return who.length ? t.looksOn(names(who.map((x) => x.name))) : '';
+}
+
 export function drawHud(s: State): void {
   tickClock(s);
   const on = s.screen === 'play' || s.screen === 'pause', f = s.frame, b = f.battle;
@@ -77,7 +117,11 @@ export function drawHud(s: State): void {
   const closing = on && b ? warning(f) : 0;
   const note = closing ? t.closing(Math.ceil(closing)) : on && b && b.close > 0 && f.phase === 'play' ? t.closed : '';
   const teams = on && b ? b.teams.map((x) => [x.team, x.wins] as const) : [];
-  const players = on ? chips(s) : [];
+  const all = on ? chips(s) : [], crowd = !!s.visit && all.length >= CROWD, inRow = crowd && !compact.matches;
+  // On a phone there is only room for one's own
+  const players = !crowd ? all : inRow ? [] : all.filter((c) => c.own);
+  drawRow(s, inRow ? all : []);
+  drawWatch(s, on);
   // How far a rocket has loaded is no reason to build anything again
   const key = JSON.stringify([numbers, teams, note, players, on && b?.round, t.mission], (name, value: unknown) => (name === 'loaded' ? undefined : value));
   if (key === shown) return fill(players);

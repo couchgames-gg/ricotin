@@ -8,15 +8,15 @@ The contract is Couchgames' `docs/platform.md`. `couchgame.json` and `icon.svg` 
 node tests/e2e/lobby-serve.mjs        # pretended lobby on 5250, the game on 5251
 ```
 
-Open <http://localhost:5250/>, tick one to four people, choose what each plays with and press "Open". Phone controllers get on-screen sticks and buttons; with a mouse only one of them can be held at a time. Another first port can be given as the argument.
+Open <http://localhost:5250/>, tick one to eight people, choose what each plays with and press "Open". Phone controllers get on-screen sticks and buttons; with a mouse only one of them can be held at a time. Another first port can be given as the argument.
 
-`npm run test:e2e` includes `tests/e2e/lobby.spec.ts` (one screen) and `tests/e2e/online.spec.ts` (a device each). `E2E_PORT=5360 npm run test:e2e` uses other ports (the lobby is ten higher).
+`npm run test:e2e` includes `tests/e2e/lobby.spec.ts` (one screen), `tests/e2e/five.spec.ts` (more than four people) and `tests/e2e/online.spec.ts` (a device each). `E2E_PORT=5360 npm run test:e2e` uses other ports (the lobby is ten higher).
 
 The pretended lobby works only with a game on localhost: a published page listens to `https://couchgames.maxkroner.de` and nobody else.
 
 ## A device each
 
-`couchgame.json` has two modes. In `couch` everybody looks at one screen and the game runs in that page, without a server. In `own` everybody has the whole game on their own device, with keyboard and mouse, controller or touch, up to four people at one device. Then the page gets the role `own` and plays on the server of `server/`, at `/ws` of its own address. One room per visit, the seats go by the keys of the lobby, so a reload comes back to the same tank. There is no `mixed`.
+`couchgame.json` has two modes. In `couch` everybody looks at one screen and the game runs in that page, without a server. In `own` everybody has the whole game on their own device, with keyboard and mouse, controller or touch, up to eight people at one device. A browser may know fewer controllers than that, Chrome four. Then the page gets the role `own` and plays on the server of `server/`, at `/ws` of its own address. One room per visit, the seats go by the keys of the lobby, so a reload comes back to the same tank. There is no `mixed`.
 
 To try it: `node scripts/online-try.mjs`, see [publishing.md](publishing.md).
 

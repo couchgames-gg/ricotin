@@ -12,7 +12,7 @@ vi.mock('three', async (original) => ({ ...(await original<object>()), WebGLRend
 test('nothing looks wrong at any picture rate', async () => {
   const report = await check(subject);
   expect(report.findings.length, textOf(report, subject)).toBe(0);
-}, 120_000);
+}, 240_000);
 
 test('a recorded game plays the same again', async () => {
   for (const [name, play] of Object.entries(subject.plays)) expect(await compare(subject, subject, play), name).toBeNull();
