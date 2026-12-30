@@ -109,3 +109,28 @@ test('a battle saved by an older version goes on', () => {
   expect(w.tanks[0]!.tac).toBeDefined();
   expect(w.tanks[0]!.x >= 0 && w.tanks[0]!.x <= COLS && w.tanks[0]!.y <= ROWS).toBe(true);
 });
+
+// A bot that cuts a corner has to stay with it. Every one of them turned round again and again there, up to 86 times a minute.
+test.each(['easy', 'normal', 'hard'] as const)('does not drive to and fro on the spot: %s', (level) => {
+  let shaken = 0, minutes = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const b = createBattle(seed * 7919, { seats: [0, 1, 2, 3].map((i) => ({ tank: 'sherman' as const, team: i < 2 ? 'germany' as const : 'usa' as const, bot: true, level })) });
+    while (b.phase !== 'play') stepBattle(b);
+    const was = b.world.tanks.map((t) => ({ x: t.x, y: t.y, dx: 0, dy: 0, turned: [] as number[] }));
+    while (b.phase === 'play') {
+      stepBattle(b);
+      b.world.tanks.forEach((t, i) => {
+        const o = was[i]!, dx = t.x - o.x, dy = t.y - o.y;
+        if (!t.alive) return;
+        minutes += TICK / 60;
+        o.x = t.x; o.y = t.y;
+        if (Math.hypot(dx, dy) < 0.01) return;
+        if (dx * o.dx + dy * o.dy < 0) o.turned.push(b.t);
+        o.dx = dx; o.dy = dy;
+        o.turned = o.turned.filter((at) => b.t - at < 0.35);
+        if (o.turned.length > 2) { shaken++; o.turned = []; }
+      });
+    }
+  }
+  expect(shaken / minutes).toBeLessThan(1);
+}, 60_000);

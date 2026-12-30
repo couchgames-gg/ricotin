@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ARENAS } from '../core/arenas';
-import { createBattle, setBuild, stepBattle, type Battle, type BattleSetup } from '../core/battle';
+import { closed, createBattle, setBuild, stepBattle, type Battle, type BattleSetup } from '../core/battle';
 import { BATTLE, BUILD, MINE, PICK, TICK, type BotLevel } from '../core/content';
 import { takeBattleFrame, takeFrame } from '../core/frame';
 import { COLS, ROWS } from '../core/map';
@@ -64,6 +64,11 @@ test('the closing field takes whoever is further out first', () => {
   b.t = BATTLE.limit - TICK;
   until(b, () => b.phase !== 'play', 20);
   expect([b.phase, b.taker]).toEqual(['clear', b.teams[1]]);
+  // It stays as it is while everybody sees who has won and chooses, and is open again on the next field
+  const shut = closed(b);
+  expect(shut).toBeGreaterThan(0);
+  until(b, () => { if (b.round === 1) expect(closed(b)).toBe(shut); return b.round === 2; }, 30);
+  expect(closed(b)).toBe(-BATTLE.limit * BATTLE.shrink);
 });
 
 test('a battle is plain JSON and goes on the same after a reload', () => {

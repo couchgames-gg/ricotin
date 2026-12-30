@@ -27,22 +27,17 @@ const around = (all: readonly Place[], x: number, y: number, far = NEAR): string
 /** From a shell to the walls that it can have come off: its radius, and a step on from there */
 const WALL = 0.35, WAYS = [[WALL, 0], [-WALL, 0], [0, WALL], [0, -WALL]] as const;
 const tiles = (grid: string): number[] => Array.from(grid, Number);
-/** So often to and fro within so many seconds is no driving any more */
-const OFTEN = 3, SOON = 1 / 3;
-/** How a tank has moved between the last two frames, and when that was the other way round than before */
-interface Moves { x: number; y: number; hull: number; dx: number; dy: number; turn: number; back: number[]; round: number[] }
 
 export class Happens {
   private before: Frame | null = null;
   private ended: (Place & { at: number })[] = [];
   private blasts: { x: number; y: number; far: number; until: number }[] = [];
-  private moves = new Map<number, Moves>();
 
   /** time: seconds */
   next(f: Frame, time: number): Happened[] {
     const was = this.before, out: Happened[] = [], say = (name: string, of: string[]): void => { if (of.length) out.push({ name, of }); };
     this.before = f;
-    if (!was || another(was, f)) { this.ended = []; this.blasts = []; this.moves.clear(); return out; }
+    if (!was || another(was, f)) { this.ended = []; this.blasts = []; return out; }
     const fired = only(flying(f), flying(was)), laid = only(lying(f), lying(was)), gone = only(lying(was), lying(f));
     this.ended = [...this.ended.filter((e) => time - e.at < EARLY), ...only(flying(was), flying(f)).map((p) => ({ ...p, at: time }))];
     this.blasts = this.blasts.filter((b) => b.until > time);
@@ -81,24 +76,7 @@ export class Happens {
     const players = (of: Frame): number => of.tanks.filter((t) => t[1] < 0).length;
     if (players(f) < 2 && players(was) > 1) say('is alone', f.tanks.flatMap((t) => partsOf(t[0])));
     if ((warning(f) > 0) !== (warning(was) > 0)) say('closes in', ['warning', 'closed']);
-    if (f.phase !== 'play' && was.phase === 'play') say('is decided', ['warning', 'closed']);
-    this.drives(f, time, say);
     return out;
-  }
-
-  /** A tank that goes to and fro or turns left and right in every step */
-  private drives(f: Frame, time: number, say: (name: string, of: string[]) => void): void {
-    for (const [id, , x, y, hull] of f.tanks) {
-      const m = this.moves.get(id);
-      if (!m) { this.moves.set(id, { x, y, hull, dx: 0, dy: 0, turn: 0, back: [], round: [] }); continue; }
-      const dx = x - m.x, dy = y - m.y, turn = Math.atan2(Math.sin(hull - m.hull), Math.cos(hull - m.hull));
-      if (Math.hypot(dx, dy) > 0.01) { if (dx * m.dx + dy * m.dy < 0) m.back.push(time); m.dx = dx; m.dy = dy; }
-      if (Math.abs(turn) > 0.02) { if (turn * m.turn < 0) m.round.push(time); m.turn = turn; }
-      m.back = m.back.filter((t) => time - t < SOON); m.round = m.round.filter((t) => time - t < SOON);
-      if (m.back.length >= OFTEN) say('dithers', partsOf(id));
-      if (m.round.length >= OFTEN) say('wavers', partsOf(id));
-      Object.assign(m, { x, y, hull });
-    }
   }
 }
 /** Another table, or the same one set up again: nothing is where it was */

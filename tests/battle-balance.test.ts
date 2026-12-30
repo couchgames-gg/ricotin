@@ -56,8 +56,9 @@ const show = (name: string, t: Tally): void => {
     `teams ${t.team.map((n) => percent(n, t.rounds - t.draws)).join(' ')}, corners (won of played) ${t.corner.map((n, i) => percent(n, t.played[i]!)).join(' ')}, own mines ${percent(t.ownGoals, t.deaths)} of deaths`);
 };
 
-test.each([['1 v 1', 2, 1], ['2 v 2', 2, 2], ['three teams', 3, 1], ['four teams', 4, 1]] as const)('no corner is much better: %s', (name, teams, size) => {
-  const t = fight(new Array<BotLevel>(teams).fill('normal'), size, ROUNDS);
+// With two tanks a corner has the fewest rounds, and with 300 of them chance alone gets it close to the limit
+test.each([['1 v 1', 2, 1, 600], ['2 v 2', 2, 2, 0], ['three teams', 3, 1, 0], ['four teams', 4, 1, 0]] as const)('no corner is much better: %s', (name, teams, size, least) => {
+  const t = fight(new Array<BotLevel>(teams).fill('normal'), size, Math.max(ROUNDS, least));
   show(name, t);
   const won = t.corner.map((n, i) => n / t.played[i]!), fair = (t.rounds - t.draws) / t.rounds / teams;
   for (const share of won) expect(Math.abs(share - fair)).toBeLessThan(0.12);
@@ -65,10 +66,10 @@ test.each([['1 v 1', 2, 1], ['2 v 2', 2, 2], ['three teams', 3, 1], ['four teams
 }, 600_000);
 
 // Against the bot of old (old-bot.ts) as a yardstick, PERSON being its stand-in for somebody of average skill. Dodging is held
-// to what people can do, which puts easy at about 25 of 100 against PERSON, and normal and hard at about 58 and 74 against the old hard.
+// to what people can do, which puts easy at about 25 of 100 against PERSON, and normal and hard at about 55 and 73 against the old hard.
 test.each([
-  ['easy', 'person', 0.19, 0.34], ['normal', 'person', 0.72, 0.88], ['hard', 'person', 0.85, 0.97],
-  ['easy', 'old-normal', 0.2, 0.5], ['normal', 'old-hard', 0.55, 0.72], ['hard', 'old-hard', 0.68, 0.82],
+  ['easy', 'person', 0.19, 0.34], ['normal', 'person', 0.66, 0.82], ['hard', 'person', 0.85, 0.97],
+  ['easy', 'old-normal', 0.2, 0.5], ['normal', 'old-hard', 0.5, 0.67], ['hard', 'old-hard', 0.68, 0.82],
 ] as const)('%s against %s', (level, other, least, most) => {
   const t = duel(level, other, Math.max(ROUNDS, 600), 7);
   if (TABLE) console.log(`${level} against ${other}: ${percent(t.won[0]!, t.won[0]! + t.won[1]!)}`);

@@ -333,6 +333,8 @@ function alongWay(w: World, t: Tank): number | null {
   if (!m.way.length) return null;
   let k = m.way.length - 1;
   while (k > 0 && m.way.length - k < 5 && open(w, t, centre(m.way[k - 1]!))) k--;
+  // A corner that was cut stays cut. Otherwise it turns back for it as soon as the wall is in the way by a hair, and on again right after.
+  m.way.length = k + 1;
   const to = centre(m.way[k]!);
   return Math.atan2(to.y - t.y, to.x - t.x);
 }
