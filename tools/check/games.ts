@@ -15,8 +15,8 @@ export type Said = readonly [seat: number, mx: number, my: number, aim: number |
 export interface Way {
   input(said: Said): void;
   step(): void;
-  /** Everything that comes to the picture in so many seconds */
-  frames(seconds: number): Frame[];
+  /** Everything that comes to the picture in so many seconds, and how many seconds before the end of them */
+  frames(seconds: number): [frame: Frame, ago: number][];
   readonly game: Game;
 }
 
@@ -30,10 +30,10 @@ export class Here implements Way {
     Object.assign(to, { mx, my, aim, fire: to.fire || !!fire, mine: to.mine || !!second });
   }
   step(): void { this.frame(); }
-  frames(seconds: number): Frame[] {
-    const out: Frame[] = [];
+  frames(seconds: number): [Frame, number][] {
+    const out: [Frame, number][] = [];
     // A step that is due is due, also with the last digit of the sum missing
-    for (this.behind += seconds; this.behind >= TICK - 1e-9; this.behind -= TICK) out.push(this.frame());
+    for (this.behind += seconds; this.behind >= TICK - 1e-9; this.behind -= TICK) out.push([this.frame(), this.behind - TICK]);
     return out;
   }
   private frame(): Frame {
@@ -74,7 +74,7 @@ export class Online implements Way {
   input([seat, mx, my, aim, fire, second]: Said): void { this.devices[seat]!.input(seat, { ...still(), mx, my, aim, fire: !!fire, mine: !!second }); }
   step(): void { this.frames(TICK); }
   /** Online there is a frame for every picture, see show() in app/online.ts */
-  frames(seconds: number): Frame[] {
+  frames(seconds: number): [Frame, number][] {
     const { net } = this;
     this.time += seconds * 1000;
     net.run(Math.floor(this.time + 1e-6) - net.now);
@@ -82,6 +82,6 @@ export class Online implements Way {
     net.now = this.time;
     const frame = this.devices[0]!.frame();
     net.now = whole;
-    return frame ? [frame] : [];
+    return frame ? [[frame, 0]] : [];
   }
 }

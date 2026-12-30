@@ -27,7 +27,7 @@ import type { Setup } from './setups';
 /** Any will do, one for each seat */
 const COLORS = ['#1f7ae0', '#ff8a00', '#ffe14d', '#e5468f', '#22b8b0', '#8e4bd8', '#8fd63a', '#f4f4f4'];
 const EMPTY: Frame = { phase: 'card', t: 0, mission: -1, last: 0, lives: 0, foes: 0, grid: '0'.repeat(COLS * ROWS), tanks: [], shells: [], mines: [], events: [] };
-/** Milliseconds: a frame gets to the picture a little after the time of the picture that the browser names */
+/** Milliseconds: online a frame gets to the picture a little after the time of the picture that the browser names */
 const LATER = 1;
 
 /** The private parts of the stage that are put back to how they begin */
@@ -89,10 +89,10 @@ async function begin({ seed, setup, pictures }: Start): Promise<Play<Said>> {
       const events: Happened[] = [];
       let cut = false;
       lens.thrown = []; lens.replaced = []; lens.landed = [];
-      for (const frame of way.frames(seconds)) {
+      for (const [frame, ago] of way.frames(seconds)) {
         cut ||= !!shown && another(shown, frame);
         events.push(...happens.next(frame, now / 1000));
-        stage.push(frame, now + LATER);
+        stage.push(frame, mode === 'online' ? now + LATER : now - ago * 1000);
         shown = frame;
       }
       stage.draw(now);

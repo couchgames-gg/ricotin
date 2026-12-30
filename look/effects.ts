@@ -84,9 +84,14 @@ interface Bit {
 interface Junk {
   x: number; y: number; z: number; vx: number; vy: number; vz: number;
   rx: number; ry: number; rz: number; sx: number; sy: number; sz: number;
-  w: number; h: number; d: number; lies: number; rests: boolean;
+  w: number; h: number; d: number; lies: number; settles: number; rests: boolean;
 }
 interface Fire { x: number; z: number; age: number; life: number; next: number }
+
+/** Seconds in which a piece that has landed tips over until it lies flat */
+const SETTLE = 0.2;
+/** The same way round, by the shorter way to upright: -PI to PI */
+const toUpright = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** An InstancedMesh with its colours in place, so that nothing is compiled anew later */
 function many(geometry: BufferGeometry, material: Material, room: number, name: string): InstancedMesh {
@@ -106,7 +111,7 @@ class Heap {
   private next = 0;
   private readonly o = new Object3D();
   constructor(readonly mesh: InstancedMesh, private readonly cells: () => Grid) {
-    this.all = Array.from({ length: mesh.instanceMatrix.count }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, sx: 0, sy: 0, sz: 0, w: 1, h: 1, d: 1, lies: 0, rests: true }));
+    this.all = Array.from({ length: mesh.instanceMatrix.count }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, sx: 0, sy: 0, sz: 0, w: 1, h: 1, d: 1, lies: 0, settles: 0, rests: true }));
   }
   clear(): void { this.mesh.count = 0; this.next = 0; }
   /** lies: how high its middle is when it lies flat */
@@ -115,7 +120,7 @@ class Heap {
     const i = this.next++, j = this.all[i]!, a = Math.random() * 6.283, v = speed * (0.35 + Math.random() * 0.65), spin = (): number => (Math.random() - 0.5) * 20;
     j.x = x; j.y = y; j.z = z; j.vx = Math.cos(a) * v; j.vz = Math.sin(a) * v; j.vy = up * (0.6 + Math.random() * 0.4);
     j.rx = spin(); j.ry = spin(); j.rz = spin(); j.sx = spin(); j.sy = spin(); j.sz = spin();
-    j.w = w; j.h = h; j.d = d; j.lies = lies; j.rests = false;
+    j.w = w; j.h = h; j.d = d; j.lies = lies; j.settles = 0; j.rests = false;
     this.mesh.count = Math.max(this.mesh.count, i + 1);
     this.mesh.setColorAt(i, color);
     this.mesh.instanceColor!.needsUpdate = true;
@@ -128,24 +133,33 @@ class Heap {
     this.mesh.setMatrixAt(i, o.matrix);
     this.mesh.instanceMatrix.needsUpdate = true;
   }
+  /** Tips over to where it lies flat */
+  private settle(i: number, j: Junk, dt: number): void {
+    const left = Math.max(0, 1 - dt / j.settles);
+    j.rx *= left; j.rz *= left; j.settles -= dt;
+    j.rests = left === 0;
+    this.place(i, j);
+  }
   update(dt: number): void {
     if (dt <= 0) return;
     const grid = this.cells();
     for (let i = 0; i < this.mesh.count; i++) {
       const j = this.all[i]!;
       if (j.rests) continue;
+      if (j.settles > 0) { this.settle(i, j, dt); continue; }
       j.vy -= 12 * dt;
-      const px = j.x, pz = j.z;
+      const px = j.x, py = j.y, pz = j.z;
       j.x += j.vx * dt; j.y += j.vy * dt; j.z += j.vz * dt;
       j.rx += j.sx * dt; j.ry += j.sy * dt; j.rz += j.sz * dt;
       const c = cellAt(grid, j.x, j.z), high = c === BOOK || c === SUGAR ? HEIGHT : 0;
-      // Against a wall from the side it falls back
-      if (high && j.y < high - 0.12) { j.x = px; j.z = pz; j.vx *= -0.4; j.vz *= -0.4; }
-      const floor = (high && j.y >= high - 0.12 ? high : 0) + j.lies;
+      // On top of a wall only comes what was above it, from the side it falls back
+      const above = high > 0 && py >= high + j.lies;
+      if (high && !above) { j.x = px; j.z = pz; j.vx *= -0.4; j.vz *= -0.4; }
+      const floor = (above ? high : 0) + j.lies;
       if (j.y < floor && j.vy < 0) {
         j.y = floor;
         j.vy *= -0.38; j.vx *= 0.5; j.vz *= 0.5; j.sx *= 0.45; j.sy *= 0.45; j.sz *= 0.45;
-        if (j.vy < 0.6) { j.rests = true; j.rx = 0; j.rz = 0; }
+        if (j.vy < 0.6) { j.settles = SETTLE; j.rx = toUpright(j.rx); j.rz = toUpright(j.rz); }
       }
       this.place(i, j);
     }
@@ -347,8 +361,10 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   const tone = new Color();
   function scatter(into: Heap, room: number, n: number, x: number, z: number, speed: number, up: number, size: number, flat: number, colors: readonly string[]): void {
     for (let i = 0, count = few(n); i < count; i++) {
-      const s = size * between(0.6, 1.4), h = s * flat;
-      into.throw(few(room), x + between(-0.15, 0.15), 0.25, z + between(-0.15, 0.15), speed, up, s, h, s * between(0.6, 1.2), h * 0.5, tone.set(colors[i % colors.length]!));
+      const s = size * between(0.6, 1.4), h = s * flat, sx = x + between(-0.15, 0.15), sz = z + between(-0.15, 0.15), c = cellAt(tiles, sx, sz);
+      // Not from inside of the wall, it would not come out
+      const inside = c === BOOK || c === SUGAR;
+      into.throw(few(room), inside ? x : sx, 0.25, inside ? z : sz, speed, up, s, h, s * between(0.6, 1.2), h * 0.5, tone.set(colors[i % colors.length]!));
     }
   }
   /** Parts of the tank itself, in their own shape */

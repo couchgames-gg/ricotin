@@ -158,7 +158,7 @@ function tick(): void {
   }
   step(g);
   S.frame = frameOf(g);
-  pushFrame(S.frame);
+  pushFrame(S.frame, last - (behind - TICK) * 1000);
   if (!inGame()) {
     if (isOver(g) || S.frame.mission > 5) S.game = demoGame();
     return;
