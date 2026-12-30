@@ -49,11 +49,23 @@ npm run dev        # http://localhost:5230
 npm run types      # tsc --noEmit
 npm test           # unit tests of the simulation
 npm run test:e2e   # browser tests with the installed Chrome, on port 5330
+npm run look       # does anything in the picture jerk, jump or flicker? See "The picture is checked without drawing it"
+npm run same       # do the rules still do the same as in origin/main?
 npm run build
 node scripts/shots.mjs <folder> 5 12 16   # pictures of running missions, needs npm run dev
 ```
 
 In development, `?bot` lets the campaign play itself (nothing is saved), `?mission=12` starts there and `?seed=3` fixes chance.
+
+## The picture is checked without drawing it
+
+`tests/plays/` has four short recorded games. `npm run look` plays them at 60, 75, 144 and 165 pictures a second with the real code of `scene/` and `look/`, in Node: only the renderer of three.js is replaced by one that draws nothing. After every picture it reads where the tanks, shells, mines and loose pieces have been put, and reports what jumps, shakes, or comes and goes without a reason. `tests/steady.test.ts` does the same in `npm test`.
+
+- **Something is reported.** It names the thing, the step, and the command that shows its way in numbers. Repair it, or, if it is meant to be so, declare it in `tools/check/fine.ts`: for one event, with a reason and a limit just above what is there. What is wrong and known is in the same file under `KNOWN`; whoever repairs it takes the row out.
+- **The rules were changed on purpose.** The recordings have what was pressed and go on by themselves with other rules. If `npm run look` then says that something was not seen any more, make them anew: `node tools/check.mjs --record`. For a change that is not meant to change the rules, `npm run same` names the first step at which anything differs.
+- **Something new is drawn.** `tools/check/lens.ts` says what is looked at and what it is called. Smoke, sparks and the page around the picture are not looked at.
+
+`tools/check/` is only for this, nothing of it is in the page or the server.
 
 ## Structure
 
@@ -61,7 +73,8 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 - `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the page needs as well (no three.js), `setting-table*.ts` the strategy table, `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts.
 - `scene/`: the picture: `make.ts` makes it, `stage.ts` puts the parts of `look/` together with three.js (the only dependency of the game, loaded when it is needed), `camera.ts` is the fixed view, `blind.ts` no picture, for the tests. `core/draw.ts` is the picture of the former game and no longer used.
 - `app/`: the page. `main.ts` is what runs in every picture, `session.ts` the course of things (start, keep, go on, seats, the visit), `menus.ts` what devices do in the menus, `screens.ts`, `setup.ts`, `pick.ts` and `hud.ts` what is shown, `setup-model.ts`, `game.ts`, `values.ts`, `store.ts` and `visit.ts` what can be tested without a browser; texts in `texts.ts`.
-- `tests/`: unit tests; `tests/e2e/` browser tests.
+- `tests/`: unit tests; `tests/plays/` recorded games; `tests/e2e/` browser tests.
+- `tools/check/`: looks at the picture without drawing it, see above.
 
 ## In the Couchgames lobby
 

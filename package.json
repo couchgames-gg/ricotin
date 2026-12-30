@@ -13,6 +13,8 @@
     "server": "npm run build:server && node dist-server/server.mjs",
     "test": "vitest run --dir tests",
     "test:e2e": "playwright test",
+    "look": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\"",
+    "same": "couchgames-check dist-check/adapter.js --build \"node tools/check.mjs\" --against origin/main",
     "shots": "node scripts/shots.mjs",
     "sdk": "node scripts/sdk.mjs"
   },
@@ -27,7 +29,7 @@
     "ws": "^8.23.4"
   },
   "dependencies": {
-    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.15/couchgames-sdk-1.0.0-beta.15.tgz",
+    "couchgames-sdk": "https://github.com/R0gner/couchgames/releases/download/sdk-v1.0.0-beta.17/couchgames-sdk-1.0.0-beta.17.tgz",
     "three": "0.188.0"
   }
 }
