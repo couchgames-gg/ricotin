@@ -159,6 +159,22 @@ test('somebody who does nothing, or has left, does not hold up the run', () => {
   expect(r.mission > 6 || r.phase === 'over').toBe(true);
 });
 
+test('two who do nothing do not keep a third waiting who is out, whatever is left', () => {
+  for (const n of [1, 3, 6]) {
+    const r = createRun(4, 3, 20, n), tries = (): number => r.lost ?? 0;
+    while (r.phase !== 'play') stepRun(r);
+    r.world.tanks.find((t) => t.seat === 2)!.alive = false;
+    for (let i = 0; i < 60 * 70 && !tries(); i++) { stepRun(r); r.events = []; }
+    expect(tries(), `mission ${n}`).toBe(1);
+  }
+  // Somebody alone may take their time
+  const r = createRun(4, 1, 20, 3);
+  while (r.phase !== 'play') stepRun(r);
+  r.world.tanks = r.world.tanks.filter((t) => t.seat >= 0 || t.kind === 'tack');
+  for (let i = 0; i < 60 * 70; i++) stepRun(r);
+  expect(r.lost ?? 0).toBe(0);
+});
+
 /** A mission with somebody at the desk who does not move at all */
 function idle(n: number, seed: number, seconds: number): { shot: number; hit: number; banked: boolean; wasted: number; friends: number } {
   // The old plans: they have no posts, so somebody is always about

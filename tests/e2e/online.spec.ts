@@ -7,7 +7,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Frame, type Page } from '@playwright/test';
-import { COLS, flow, stopsShell } from '../../core/map';
+import { MINE } from '../../core/content';
+import { COLS, EMPTY, SUGAR, flow, stopsShell } from '../../core/map';
 import type { TankFrame } from '../../core/frame';
 import type { RoomNews } from '../../net/protocol';
 import type { Slow, Snapshot } from '../../net/snapshot';
@@ -163,12 +164,14 @@ async function thumb(d: Device, from: [number, number], by: [number, number], ms
 /** Drives a controller towards the others and shoots them, by what the host says */
 async function hunt(d: Device, until: () => Promise<boolean>): Promise<void> {
   const frame = await d.frame();
-  const stick = (walk: [number, number], look: [number, number], fire: boolean) => frame.evaluate(([walk, look, fire]) => {
+  const stick = (walk: [number, number], look: [number, number], fire: boolean, mine = false) => frame.evaluate(([walk, look, fire, mine]) => {
     const pad = (window as never as { pad: { axes: number[]; buttons: { pressed: boolean; value: number }[] } }).pad;
     pad.axes.splice(0, 4, ...(walk as number[]), ...(look as number[]));
     pad.buttons[7] = { pressed: !!fire, value: fire ? 1 : 0 };
-  }, [walk, look, fire] as const);
-  let shot = 0;
+    pad.buttons[6] = { pressed: !!mine, value: mine ? 1 : 0 };
+  }, [walk, look, fire, mine] as const);
+  // A door of cubes is opened with a mine: lay it, drive back, wait until it has gone off
+  let shot = 0, laid = 0, back: [number, number] = [0, 0];
   while (!(await until())) {
     await d.page.waitForTimeout(60);
     const v = await d.view(), me = await tankOf(d, d.who), slow = v?.slow, now = v?.now;
@@ -183,12 +186,21 @@ async function hunt(d: Device, until: () => Promise<boolean>): Promise<void> {
     }
     let walk: [number, number] = [0, 0];
     if (!clear) {
-      const steps = flow(grid, [{ x: near[2], y: near[3] }]), col = Math.floor(me[2]), row = Math.floor(me[3]);
+      const open = flow(grid, [{ x: near[2], y: near[3] }]), shut = open[Math.floor(me[3]) * COLS + Math.floor(me[2])]! < 0;
+      const steps = shut ? flow(grid.map((c) => (c === SUGAR ? EMPTY : c)), [{ x: near[2], y: near[3] }]) : open, col = Math.floor(me[2]), row = Math.floor(me[3]);
       const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: col + dx!, y: row + dy! }))
         .map((c) => ({ ...c, steps: steps[c.y * COLS + c.x] ?? -1 })).filter((c) => c.steps >= 0).sort((a, b) => a.steps - b.steps)[0];
       if (next) {
         const dx = next.x + 0.5 - me[2], dy = next.y + 0.5 - me[3], long = Math.hypot(dx, dy) || 1;
         walk = [dx / long, dy / long];
+        const since = Date.now() - laid;
+        if (since < MINE.fuse * 1000 + 800) walk = since < 1300 ? back : [0, 0];
+        else if (shut && grid[next.y * COLS + next.x] === SUGAR) {
+          laid = Date.now();
+          back = [col - next.x, row - next.y];
+          await stick(back, [Math.cos(angle), Math.sin(angle)], false, true);
+          continue;
+        }
       }
     }
     // A press for one turn of this loop is one shot, and the next one waits for the loader
@@ -241,7 +253,7 @@ test('two devices reach the menu, only the leader starts, and each drives their 
 });
 
 test('three play three missions: kills are counted, everybody chooses an improvement, and the next one begins', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(600_000);
   const { all } = await visitOf(browser, [ADA, BRUNO, CLEO]), [ada, , cleo] = all as [Device, Device, Device];
   await begin(all, 'campaign', true);
   for (const d of all) await expect.poll(async () => (await d.now())?.tanks.filter((t) => t[1] < 0).length).toBe(3);

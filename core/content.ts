@@ -10,8 +10,8 @@ export const RUN = { lives: 3, most: 5, boss: 1, card: 3, ready: 1.2, end: 2.6, 
 export const BOX = { wait: 7, near: 0.85 };
 /** Mines of a map: how close a tank sets one off, and how far off the blast a rocket has at most (whatever reaches further is a mine's) */
 export const LYING = { near: 0.62, rocket: 1.5 };
-/** An enemy at its post. sight: tiles it sees along a free line; hear: tiles to a blast that wakes it; wake: seconds until it can shoot; patience: seconds without anything from any player until all wake up */
-export const POST = { sight: 8.5, hear: 4, wake: 0.7, patience: 40 };
+/** An enemy at its post. sight: tiles it sees along a free line; hear: tiles to a blast that wakes it; wake: seconds until it can shoot; patience: seconds without anything from any player until all wake up; waits: so long after that whoever does nothing is out, if others wait for the next try */
+export const POST = { sight: 8.5, hear: 4, wake: 0.7, patience: 40, waits: 15 };
 /**
  * After mission 40: every map again, mirrored, with other enemies. more: missions for each enemy on top, most: so many on top.
  * from, per: the mildest kind that comes, by its place in KINDS, and how much it rises with every mission.

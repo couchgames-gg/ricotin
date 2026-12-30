@@ -75,7 +75,7 @@ export interface World {
   slow?: number;
   /** Campaign with lives only: boxes on the desk, and lives out of them that the run has not counted yet */
   boxes?: Box[]; found?: number;
-  /** Seconds since any player did anything, only counted while somebody waits at a post */
+  /** Campaign: seconds since any player did anything */
   idle?: number;
 }
 export const rocketOf = (w: World, owner: number): Rocket | undefined => w.rockets?.find((r) => r.owner === owner);
@@ -444,18 +444,20 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
   stepRockets(w);
   stepMines(w);
   if (w.boxes?.length) fetch(w);
-  if (w.tanks.some((t) => t.alive && (t.post || t.kind === 'supply'))) impatient(w, inputs);
+  if (w.tanks.some((t) => t.alive && t.kind)) impatient(w, inputs);
 }
 
-/** Whoever has left must not hold up the others: if no player does anything for long, those at their posts go looking for them, and a supply tank that is left alone drives off */
+/**
+ * Whoever has left must not hold up the others: if no player does anything for long, those at their posts go looking for them. Some
+ * cannot come, they stand or are behind a door. If somebody who is out waits for the next try, those who do nothing are out as well then.
+ */
 function impatient(w: World, inputs: readonly (Input | undefined)[]): void {
-  const busy = w.tanks.some((t) => { const i = t.alive && t.seat >= 0 && inputs[t.seat]; return i && (i.fire || i.mine || Math.hypot(i.mx, i.my) > 0.1); });
+  const players = w.tanks.filter((t) => t.seat >= 0), here = players.filter((t) => t.alive);
+  const busy = here.some((t) => { const i = inputs[t.seat]; return i && (i.fire || i.mine || Math.hypot(i.mx, i.my) > 0.1); });
   w.idle = busy ? 0 : (w.idle ?? 0) + TICK;
   if (w.idle < POST.patience) return;
-  const left = w.tanks.filter((t) => t.alive && t.seat < 0);
-  for (const t of left) delete t.post;
-  if (left.some((t) => t.kind !== 'supply')) return;
-  for (const t of left) { t.alive = false; w.events.push(['dead', t.x, t.y, t.id]); }
+  for (const t of w.tanks) delete t.post;
+  if (w.idle > POST.patience + POST.waits && here.length < players.length) for (const t of here) destroy(w, t, t.id);
 }
 
 /** A player who drives over a box has its life */
