@@ -53,6 +53,9 @@ const en = {
   /** Titles of the missions, in their order, ten in a line. Whoever draws a map adds its title here and in German below. */
   missions: [
     'First steps', 'Around the corner', 'The paper wall', 'The sleeping guard', 'The minefield', 'Two bridges', 'The gatehouse', 'The long hall', 'The crossfire', 'The Colossus',
+    'The alleys', 'The shield bearer', 'The fuse', 'The market', 'The chase', 'Dead ends', 'The back door', 'The canal', 'Curfew', 'The Brothers',
+    'Off the wall', 'No cover', 'The sluice', 'Two towers', 'Dominoes', 'The hourglass', 'The hornets\' nest', 'Behind glass', 'The pincers', 'The Fortress',
+    'The outer wall', 'Moths', 'The ring road', 'The mined bridge', 'The arsenal', 'The hunt', 'The courtyard', 'The last gate', 'The bodyguard', 'The General',
   ],
   bosses: { giant: 'The Colossus', twin: 'The Brothers', fort: 'The Fortress', general: 'The General' } as Partial<Record<KindId, string>>, bossBack: (s: number) => `back in ${s} s`, bossOpen: 'open',
   mission: 'Mission', foes: (n: number) => (n === 1 ? '1 enemy' : `${n} enemies`), lives: 'Lives', left: 'Enemies', kills: 'Hits',
@@ -141,6 +144,9 @@ const de: typeof en = {
   careful: 'Feuer gedrückt halten schießt weiter. Geschosse prallen einmal ab. Auch deine eigenen treffen dich.',
   missions: [
     'Erste Schritte', 'Um die Ecke', 'Die Papierwand', 'Die schlafende Wache', 'Das Minenfeld', 'Zwei Brücken', 'Das Torhaus', 'Die lange Halle', 'Im Kreuzfeuer', 'Der Koloss',
+    'Die Gassen', 'Der Schildträger', 'Die Zündschnur', 'Der Markt', 'Die Verfolgungsjagd', 'Sackgassen', 'Die Hintertür', 'Der Kanal', 'Ausgangssperre', 'Die Brüder',
+    'Über Bande', 'Keine Deckung', 'Die Schleuse', 'Zwei Türme', 'Domino', 'Die Sanduhr', 'Das Hornissennest', 'Hinter Glas', 'Die Zange', 'Die Festung',
+    'Die Außenmauer', 'Nachtfalter', 'Die Ringstraße', 'Die Minenbrücke', 'Das Arsenal', 'Die Jagd', 'Der Innenhof', 'Das letzte Tor', 'Die Leibwache', 'Der General',
   ],
   bosses: { giant: 'Der Koloss', twin: 'Die Brüder', fort: 'Die Festung', general: 'Der General' }, bossBack: (s) => `zurück in ${s} s`, bossOpen: 'offen',
   mission: 'Mission', foes: (n) => (n === 1 ? '1 Gegner' : `${n} Gegner`), lives: 'Leben', left: 'Gegner', kills: 'Treffer',
