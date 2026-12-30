@@ -109,7 +109,15 @@ export class Visit {
     return idle;
   }
 
-  /** Everything that is read in a frame: what people hold, and what only moves through the menus */
+  /**
+   * Whether somebody of the group plays with it. The keyboard belongs to the screen and always counts. A controller that nobody
+   * here plays with may be in the hands of somebody who sits out in the lobby: it must not stop the game for the others.
+   */
+  held(d: Device): boolean {
+    return d === this.desk || Array.from(this.devices.values()).includes(d);
+  }
+
+  /** Everything that is read in a frame, also what nobody of the group plays with, so that no old press waits in it */
   all(): Device[] {
     const held = Array.from(this.devices.values());
     if (held.some((d) => d instanceof Any)) return held;

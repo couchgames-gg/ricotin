@@ -115,7 +115,7 @@ function readDevices(): void {
   for (const d of S.visit ? S.visit.all() : [desk, thumbs, ...pads.values()]) {
     const seat = S.seats.indexOf(d), i = d.read(S.screen === 'play' && stage && seat >= 0 ? from(seat) : null);
     // Read and thrown away, so that nothing waits until the lobby is gone
-    if (covered) continue;
+    if (covered || (S.visit && !S.visit.held(d))) continue;
     if (d instanceof Pad && busy(i)) thumbs.use(false);
     const was = S.screen, phase = coreOf(S.game).phase;
     handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire });
