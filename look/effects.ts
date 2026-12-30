@@ -148,13 +148,14 @@ class Heap {
       if (j.rests) continue;
       if (j.settles > 0) { this.settle(i, j, dt); continue; }
       j.vy -= 12 * dt;
-      const px = j.x, pz = j.z;
+      const px = j.x, py = j.y, pz = j.z;
       j.x += j.vx * dt; j.y += j.vy * dt; j.z += j.vz * dt;
       j.rx += j.sx * dt; j.ry += j.sy * dt; j.rz += j.sz * dt;
       const c = cellAt(grid, j.x, j.z), high = c === BOOK || c === SUGAR ? HEIGHT : 0;
-      // Against a wall from the side it falls back
-      if (high && j.y < high - 0.12) { j.x = px; j.z = pz; j.vx *= -0.4; j.vz *= -0.4; }
-      const floor = (high && j.y >= high - 0.12 ? high : 0) + j.lies;
+      // On top of a wall only comes what was above it, from the side it falls back
+      const above = high > 0 && py >= high + j.lies;
+      if (high && !above) { j.x = px; j.z = pz; j.vx *= -0.4; j.vz *= -0.4; }
+      const floor = (above ? high : 0) + j.lies;
       if (j.y < floor && j.vy < 0) {
         j.y = floor;
         j.vy *= -0.38; j.vx *= 0.5; j.vz *= 0.5; j.sx *= 0.45; j.sy *= 0.45; j.sz *= 0.45;
@@ -360,8 +361,10 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   const tone = new Color();
   function scatter(into: Heap, room: number, n: number, x: number, z: number, speed: number, up: number, size: number, flat: number, colors: readonly string[]): void {
     for (let i = 0, count = few(n); i < count; i++) {
-      const s = size * between(0.6, 1.4), h = s * flat;
-      into.throw(few(room), x + between(-0.15, 0.15), 0.25, z + between(-0.15, 0.15), speed, up, s, h, s * between(0.6, 1.2), h * 0.5, tone.set(colors[i % colors.length]!));
+      const s = size * between(0.6, 1.4), h = s * flat, sx = x + between(-0.15, 0.15), sz = z + between(-0.15, 0.15), c = cellAt(tiles, sx, sz);
+      // Not from inside of the wall, it would not come out
+      const inside = c === BOOK || c === SUGAR;
+      into.throw(few(room), inside ? x : sx, 0.25, inside ? z : sz, speed, up, s, h, s * between(0.6, 1.2), h * 0.5, tone.set(colors[i % colors.length]!));
     }
   }
   /** Parts of the tank itself, in their own shape */
