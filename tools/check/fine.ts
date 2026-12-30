@@ -36,7 +36,7 @@ const MEANT = [
 const KNOWN = [
   ...row('suddenly-gone', 'closed', 'is decided', 'known: the closed part of the field is open again as soon as the round is decided', NOW),
   ...row('back-and-forth', 'hull, turret, barrel, number, shot', 'dithers', 'known: a bot between two places it wants to be at drives to and fro in every step', { before: 0.35, within: 0.3, most: 0.06 }),
-  ...row('back-and-forth', 'hull, armour', 'wavers', 'known: a bot between two ways turns left and right in every step', { before: 0.35, within: 0.3, mostTurn: 10 }),
+  ...row('back-and-forth', 'hull', 'wavers', 'known: a bot between two ways turns left and right in every step', { before: 0.35, within: 0.3, mostTurn: 10 }),
 ];
 
 export const EXCEPTIONS: readonly Exception[] = [...MEANT, ...KNOWN];

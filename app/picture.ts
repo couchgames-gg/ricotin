@@ -11,7 +11,8 @@ export let stage: AnyStage | null = null;
 let announced = false, failed = false, say = (): void => {};
 
 export const paint = (s: State): void => { if (stage) stage.colors = colorsOf(s); };
-export const pushFrame = (frame: Frame): void => stage?.push(frame, performance.now());
+/** due: when its step should have been made, which is a little before the picture in which it was. The next pictures count from there. */
+export const pushFrame = (frame: Frame, due = performance.now()): void => stage?.push(frame, due);
 /** The lobby takes its curtain away as soon as there is something to see, if only the words that it cannot be shown */
 export function announce(ready: () => void): void {
   say = () => {
