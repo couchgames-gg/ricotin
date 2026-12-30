@@ -323,8 +323,16 @@ test('a reload comes back to the same seat, and after somebody has left the game
 test('a line that breaks is said, and comes back by itself', async ({ browser }) => {
   const { all } = await visitOf(browser, [ADA, BRUNO]), [ada, bruno] = all as [Device, Device];
   await begin(all, 'campaign', true);
+  // Two devices with a line of their own do not need the server: only without it is anything gone
+  await ada.page.keyboard.press('Escape');
+  await ada.button('direct').click();
+  await expect(ada.button('direct')).toHaveText(/Local host: off/);
+  await ada.page.keyboard.press('Escape');
+  for (const d of all) await playing(d);
+  for (const d of all) await expect.poll(async () => (await d.view())?.computes, { timeout: 15_000 }).toBe('server');
   web.cut();
-  for (const d of all) await expect(d.game().getByText(/The connection is gone/)).toBeVisible();
+  // Said for some seconds, then it is something else: on all devices at the same time
+  await Promise.all(all.map((d) => expect(d.game().getByText(/The connection is gone/)).toBeVisible()));
   web.mend();
   for (const d of all) await expect(d.game().getByText(/The connection is gone/)).toBeHidden({ timeout: 20_000 });
   for (const d of all) await playing(d);
