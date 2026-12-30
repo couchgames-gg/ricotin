@@ -14,7 +14,15 @@ const STAY = 2.5;
 const APART = 0.05;
 
 interface Name { seat: number; label: HTMLElement; dark: SVGLineElement; line: SVGLineElement; at: { x: number; y: number }; left: boolean }
-let shown = '', all: Name[] = [];
+let shown = '', all: Name[] = [], leaving = 0;
+/** Milliseconds, a little more than in style.css */
+const FADE = 600;
+/** Nobody is left in the page who may have gone since */
+function clear(): void {
+  shown = '';
+  all = [];
+  box.replaceChildren();
+}
 
 function line(svg: SVGElement, color: string, width: number): SVGLineElement {
   const l = document.createElementNS(SVG, 'line');
@@ -56,7 +64,12 @@ export function drawNames(s: State): void {
   const { frame } = s, before = frame.phase === 'card' || frame.phase === 'ready', begun = frame.phase === 'play' && frame.t < STAY;
   const on = !!stage && !!s.visit && document.body.classList.contains('couch') && s.screen === 'play' && !isOver(s.game) && (before || begun) && tanks(s).length > 1;
   box.classList.toggle('off', !on);
-  if (!on) { if (!before && !begun) shown = ''; return; }
+  if (!on) {
+    leaving ||= window.setTimeout(clear, FADE);
+    return;
+  }
+  clearTimeout(leaving);
+  leaving = 0;
   const key = [frame.mission, frame.battle?.round, innerWidth, innerHeight, document.body.classList.contains('crowd'), s.visit!.revision, s.owners].join();
   // Somebody's tank may be gone already: the others keep their places
   if (key !== shown) { shown = key; build(s); }
