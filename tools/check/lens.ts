@@ -1,0 +1,133 @@
+/** Looks at what the picture was made of, and says which things are in it and where they are drawn. The game does not know. */
+import type { Thing } from 'couchgames-sdk/check';
+import { InstancedMesh, Matrix4, Quaternion, Vector3, type Camera, type Mesh, type Object3D, type Scene, type ShaderMaterial, type InstancedBufferGeometry } from 'three';
+import { shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
+import { COLS, ROWS } from '../../core/map';
+import { HIGH, WIDE } from './pretended';
+
+/** Things that are thrown and then lie there (Heap in look/effects.ts), and about how large they are */
+const PIECES: Readonly<Record<string, readonly [kind: string, size: number]>> = {
+  cubes: ['cube', 0.17], chips: ['chip', 0.05], wheels: ['wreck', 0.15], links: ['wreck', 0.15], hatches: ['wreck', 0.15], turrets: ['wreck', 0.4],
+};
+/** The parts of a tank: node in the rig of look/tanks.ts, and about how large it is */
+const PARTS = [['body', 'hull', 0.88], ['turret', 'turret', 0.5], ['gun', 'barrel', 0.5]] as const;
+
+const at = new Vector3(), turn = new Quaternion(), size = new Vector3(), matrix = new Matrix4();
+/** scale: as large as it is drawn, for what grows and shrinks */
+function drawn(id: string, kind: string, large: number, from: Matrix4, scale = false): Thing {
+  from.decompose(at, turn, size);
+  return { id, kind, at: at.toArray(), size: scale ? large * size.x : large, turn: turn.toArray() };
+}
+export const partsOf = (tank: number): string[] => [...PARTS.map(([, part]) => `${part} ${tank}`), `armour ${tank}`, `number ${tank}`, ...Array.from({ length: 8 }, (_, i) => `shot ${i} of ${tank}`)];
+export const stackAt = (x: number, y: number): string => `stack ${Math.floor(x)},${Math.floor(y)}`;
+
+export class Lens {
+  /** Pieces that have been thrown since the last picture, and those that had to make room for them */
+  thrown: string[] = [];
+  replaced: string[] = [];
+  /** Pieces that lie still since the last picture */
+  landed: string[] = [];
+  counts: Record<string, number> = {};
+  private readonly parts = new Map<string, Object3D>();
+  private readonly pieces = new Map<string, { thing: Thing; lies: boolean }>();
+  /** By place in a pool: how many pieces have had it */
+  private readonly lives = new Map<string, number[]>();
+
+  constructor(scene: Scene) {
+    scene.traverse((o) => { if (o.name) this.parts.set(o.name, o); });
+    for (const name in PIECES) this.follow(name);
+  }
+
+  /** A place in a pool gets a colour whenever something new is thrown from it */
+  private follow(name: string): void {
+    const mesh = this.parts.get(name) as InstancedMesh, lives: number[] = [], color = mesh.setColorAt.bind(mesh);
+    this.lives.set(name, lives);
+    mesh.setColorAt = (i, c) => {
+      if (i < mesh.count && lives[i]) this.replaced.push(`${name} ${i}.${lives[i]!}`);
+      lives[i] = (lives[i] ?? 0) + 1;
+      this.thrown.push(`${name} ${i}.${lives[i]!}`);
+      return color(i, c);
+    };
+  }
+
+  /** frame: the one that was drawn, its lists are in the order of the pools */
+  things(scene: Scene, camera: Camera, frame: Frame): Thing[] {
+    const out: Thing[] = [this.picture(camera)];
+    for (const o of scene.children) for (const part of o.children) if (part.name) this.parts.set(part.name, part);
+    const pool = (name: string, each: (i: number) => Thing): void => {
+      const mesh = this.parts.get(name) as InstancedMesh | undefined;
+      if (mesh?.visible) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); out.push(each(i)); }
+    };
+    this.tanks(out, camera);
+    const shells = frame.shells.filter((s) => !s[4]), darts = frame.shells.filter((s) => s[4]);
+    pool('shells', (i) => drawn(`shell ${shells[i]![0]}`, 'shell', 0.25, matrix));
+    pool('darts', (i) => drawn(`rocket ${darts[i]![0]}`, 'rocket', 0.45, matrix));
+    pool('rockets', (i) => drawn(`missile ${frame.rockets![i]![0]}`, 'missile', 0.4, matrix));
+    pool('mines', (i) => drawn(`mine ${frame.mines[i]![0]}`, 'mine', 0.3, matrix, true));
+    pool('sugar', () => { matrix.decompose(at, turn, size); return drawn(stackAt(at.x, at.z), 'stack', 0.9, matrix); });
+    for (const [name, [kind, large]] of Object.entries(PIECES)) {
+      const mesh = this.parts.get(name) as InstancedMesh;
+      for (let i = 0; i < mesh.count; i++) out.push(this.piece(name, i, mesh, kind, large));
+    }
+    this.marks(frame, pool);
+    this.closing(out);
+    const sprites = (this.parts.get('bits') as Mesh<InstancedBufferGeometry>).geometry.instanceCount;
+    let calls = 0;
+    scene.traverseVisible((o) => { if ('isMesh' in o && (!(o instanceof InstancedMesh) || o.count)) calls++; });
+    this.counts = { sprites, calls };
+    return out;
+  }
+
+  /** One that lies still does so until something else is thrown from its place: there may be hundreds, and they are looked at once */
+  private piece(name: string, i: number, mesh: InstancedMesh, kind: string, large: number): Thing {
+    const id = `${name} ${i}.${this.lives.get(name)![i]!}`, was = this.pieces.get(id);
+    if (was?.lies) return was.thing;
+    mesh.getMatrixAt(i, matrix);
+    const thing = drawn(id, kind, large, matrix), lies = !!was && thing.at.every((v, k) => v === was.thing.at[k]);
+    if (lies) this.landed.push(id);
+    this.pieces.set(id, { thing, lies });
+    return thing;
+  }
+
+  /** The table as a whole, in pixels: a blast shakes the camera */
+  private picture(camera: Camera): Thing {
+    at.set(COLS / 2, 0, ROWS / 2).project(camera);
+    return { id: 'picture', kind: 'picture', at: [(at.x * WIDE) / 2, (at.y * HIGH) / 2], size: HIGH };
+  }
+
+  private tanks(out: Thing[], camera: Camera): void {
+    const rig = this.parts.get('tanks')!.userData.rig as Object3D;
+    for (const root of rig.children) {
+      if (!root.visible) continue;
+      const id = root.name.slice('tank-'.length);
+      for (const [node, part, large] of PARTS) {
+        const thing = drawn(`${part} ${id}`, part, large, root.getObjectByName(node)!.matrixWorld);
+        at.project(camera);
+        out.push({ ...thing, screen: [(at.x + 1) / 2, (1 - at.y) / 2] });
+      }
+    }
+  }
+
+  /** What goes along with the tanks of the players (look/marks.ts), one after the other in the order of the tanks */
+  private marks(frame: Frame, pool: (name: string, each: (i: number) => Thing) => void): void {
+    const players = frame.tanks.filter((t) => t[1] < 0);
+    for (const quiet of ['', '-quiet']) {
+      const own = players.filter((t) => !!frame.crew?.[-1 - t[1]]?.bot === !!quiet), most = (t: TankFrame): number => Math.max(1, kitOf(frame, -1 - t[1]).shots, shotsLeft(t));
+      const plates = own.filter((t) => frame.armoured?.includes(t[0]));
+      pool(`armour${quiet}`, (i) => drawn(`armour ${plates[i]![0]}`, 'armour', 0.9, matrix));
+      for (const t of own) pool(`badge-${-t[1]}${quiet}`, () => drawn(`number ${t[0]}`, 'number', 0.3, matrix));
+      for (const n of new Set(own.map(most))) {
+        const rings = own.filter((t) => most(t) === n);
+        pool(`rings${quiet}-${n}`, (i) => drawn(`shot ${i % n} of ${rings[Math.floor(i / n)]![0]}`, 'shot', 0.3, matrix, true));
+      }
+    }
+  }
+
+  /** How far the field has closed in (look/closing.ts). It is announced by a border that beats. */
+  private closing(out: Thing[]): void {
+    const sheet = this.parts.get('closing') as Mesh<InstancedBufferGeometry, ShaderMaterial>, { shut, beat } = sheet.material.uniforms as Record<string, { value: number }>;
+    if (!sheet.visible) return;
+    if (shut!.value > 0) out.push({ id: 'closed', kind: 'closed', at: [shut!.value, 0], size: 1 });
+    else out.push({ id: 'warning', kind: 'warning', at: [0, 0], size: 1, opacity: beat!.value });
+  }
+}
