@@ -2,6 +2,7 @@
 import type { Lobby } from '../sdk/connect';
 import type { Person, Seat } from '../sdk/contract';
 import { PhonePad, type Aimed, type ButtonLabels, type Desk, type Device, type Intent, type Pad } from './input';
+import { seatsOf } from './setup-model';
 import { MOST, able } from './visit';
 
 const nothing = (): Intent => ({ mx: 0, my: 0, aim: null, fire: false, mine: false, firing: false, start: false, ok: false, back: false, step: 0, dir: null });
@@ -49,6 +50,8 @@ export class Visit {
   }
 
   get people(): Person[] { return this.lobby.group.people.slice(0, MOST); }
+  /** Everybody has a seat in a game of this mode */
+  fits(mode: 'campaign' | 'battle'): boolean { return this.people.length <= seatsOf(mode); }
   get revision(): number { return this.lobby.group.revision; }
   person(id: string): Person | undefined { return this.people.find((p) => p.id === id); }
   name(id: string): string { return this.names.get(id) ?? ''; }

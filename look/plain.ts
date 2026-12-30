@@ -25,3 +25,9 @@ export function warning(f: Frame): number {
   const b = f.battle;
   return b && f.phase === 'play' && b.close <= 0 && b.left > 0 && b.left <= WARNING ? b.left : 0;
 }
+
+/** Whether white is easier to read on it than black */
+export function isDark(color: string): boolean {
+  const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(color.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
+}

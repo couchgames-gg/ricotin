@@ -29,14 +29,15 @@ const test = base.extend<{ surfaces: Surfaces }>({
 type Holding = Window & { real?: Window['requestAnimationFrame']; held?: FrameRequestCallback };
 /**
  * Looks at a device at every size that counts for it. The game stands still meanwhile: its own loop waits, that of the check goes on.
- * With SHOTS=folder every page is kept as a picture, with SHOTS_3D=1 as well the table and the tanks are in it, which takes long.
+ * With SHOTS=folder every page is kept as a picture. With SHOTS_3D=1 as well the table and the tanks are in it, which takes long, so only at the
+ * first size.
  */
 async function look(lobby: TestLobby, surfaces: Surfaces, what: string, who = 'screen'): Promise<void> {
   const screen = who === 'screen';
   await lookAt(lobby.page(who), await lobby.frame(who), surfaces, what, screen ? 'screen' : 'phone', screen ? SCREENS : PHONES);
 }
 async function lookAt(page: Page, frame: Page | Frame, surfaces: Surfaces, what: string, as: Seen, sizes: readonly (readonly [number, number])[]): Promise<void> {
-  for (const [width, height] of sizes) {
+  for (const [width, height] of process.env.SHOTS_3D ? sizes.slice(0, 1) : sizes) {
     await page.setViewportSize({ width, height });
     await frame.evaluate(async () => {
       const w = window as Holding, real = (w.real = window.requestAnimationFrame);
@@ -66,7 +67,7 @@ const box = (lobby: TestLobby, name: string, who?: string) => expect(lobby.game(
 
 // ---- everybody at one screen, with their phones as controllers
 
-for (const language of LANGUAGES) for (const people of [4]) {
+for (const language of LANGUAGES) for (const people of [4, 5, 8]) {
   test.describe(`${people} people, ${language}`, () => {
     const all = NAMES.slice(0, people), what = (page: string): string => `${page}, ${people} people, ${language}`;
     let lobby: TestLobby;
@@ -89,11 +90,14 @@ for (const language of LANGUAGES) for (const people of [4]) {
 
     test('at one screen: before a game', async ({ surfaces }) => {
       await look(lobby, surfaces, what('title'));
-      await press(lobby, 'campaign');
-      await look(lobby, surfaces, what('setup of a campaign'));
-      await press(lobby, 'back');
+      if (people <= 4) {
+        await press(lobby, 'campaign');
+        await look(lobby, surfaces, what('setup of a campaign'));
+        await press(lobby, 'back');
+      }
       await (await lobby.frame()).evaluate((setup) => localStorage.setItem('ricotin.setup', JSON.stringify(setup)), setupFor(people));
-      await show(campaignAt('card', people), battleAt('card', people));
+      // With more than four a campaign was begun by fewer, and waits
+      await show(battleAt('card', people), campaignAt('card', Math.min(people, 4)));
       await press(lobby, 'quit');
       await look(lobby, surfaces, what('title with games to go on with'));
       await press(lobby, 'battle');
@@ -173,17 +177,19 @@ test.describe('online', () => {
   test.beforeAll(async () => { server = await startServer({ at: PORT + 3, build: 'test', version: rulesNow(), origins: [`http://localhost:${PORT}`], watchdog: false }); });
   test.afterAll(async () => { await server?.close(); });
 
-  for (const language of LANGUAGES) for (const people of [4]) {
+  for (const language of LANGUAGES) for (const people of [4, 5, 8]) {
     test(`${people} people, ${language}, a phone of somebody who leads and of somebody who does not`, async ({ browser, surfaces }) => {
       const all = NAMES.slice(0, people), [host, other, laptop] = all as [string, string, string], what = (page: string): string => `${page}, ${people} people, ${language}`;
       const lobby = await openLobby(browser, {
         game: GAME, mode: 'own', shared: language, language,
-        // Two phones, and everybody else at a laptop
-        people: all.map((name, i) => (i < 2 ? { name, input: 'touch' } : { name, input: 'controller', pad: i - 2, ...(i > 2 && { with: laptop }) })),
+        // Two phones, and everybody else at a laptop, but with more than four the last one has a phone as well
+        people: all.map((name, i) => (i < 2 || (people > 4 && i === people - 1) ? { name, input: 'touch' } : { name, input: 'controller', pad: i - 2, ...(i > 2 && { with: laptop }) })),
       });
       const both = async (page: string): Promise<void> => {
         await look(lobby, surfaces, what(`${page}, host`), host);
         await look(lobby, surfaces, what(`${page}, guest`), other);
+        // Several at one device look at it like at the screen for all
+        if (people > 5) await lookAt(lobby.page(laptop), await lobby.frame(laptop), surfaces, what(`${page}, one device for ${people - 3}`), 'screen', SCREENS);
       };
       const { visit } = (lobby as unknown as { running: { evening: { visit: string } } }).running.evening, room = () => server.room(visit)!;
       /** The room goes on with this game */
@@ -198,9 +204,11 @@ test.describe('online', () => {
           await lobby.reload(who);
         }
         await both('title');
-        await press(lobby, 'campaign', host);
-        await both('setup of a campaign');
-        await press(lobby, 'back', host);
+        if (people <= 4) {
+          await press(lobby, 'campaign', host);
+          await both('setup of a campaign');
+          await press(lobby, 'back', host);
+        }
         await press(lobby, 'battle', host);
         (room() as unknown as { setup: unknown }).setup = setupFor(people);
         await both('setup of a battle');
@@ -212,13 +220,15 @@ test.describe('online', () => {
         await both('improvements in a battle');
         show(battleAt('end', people));
         await both('end of a battle');
-        show(campaignAt('play', people));
+        // The guest is one of the four, whoever comes later looks on
+        show(campaignAt('play', Math.min(people, 4)));
         await both('playing a campaign');
+        if (people > 4) await look(lobby, surfaces, what('looking on at a campaign'), all[people - 1]);
         await lobby.game(host).locator('#thumbs .pause').tap();
         await box(lobby, 'pause', other);
         await both('pause');
         await lobby.game(host).locator('button[data-id="go"]').tap();
-        show(campaignAt('end', people));
+        show(campaignAt('end', Math.min(people, 4)));
         await both('end of a campaign');
         lobby.check();
       } finally { await lobby.close(); }

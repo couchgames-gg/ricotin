@@ -9,6 +9,8 @@ import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
 import { createRun, type Run } from '../core/run';
 
 export const CAMPAIGN_SEATS = 4, BATTLE_SEATS = BATTLE_LIMITS.seats[1];
+/** The campaign is balanced for four, and its maps have room for four */
+export const seatsOf = (mode: 'campaign' | 'battle'): number => (mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS);
 export const WINS = [3, 5, 7] as const;
 export type Choice = TankId | 'random';
 export const CHOICES: readonly Choice[] = ['random', ...TANK_IDS];

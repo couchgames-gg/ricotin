@@ -65,9 +65,12 @@ new MutationObserver(() => {
 }).observe(layer, { subtree: true, attributes: true, attributeFilter: ['class'] });
 
 let timer = 0;
+/** What was said does not count any more */
+export function hush(): void { toast.hidden = true; toast.textContent = ''; }
 export function warn(text: string): void {
   toast.textContent = text;
   toast.hidden = false;
   clearTimeout(timer);
-  timer = window.setTimeout(() => { toast.hidden = true; toast.textContent = ''; }, 5000);
+  // Long enough to read it
+  timer = window.setTimeout(hush, Math.max(5000, text.length * 75));
 }

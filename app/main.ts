@@ -14,7 +14,8 @@ import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
 import { drawFps } from './fps';
 import { drawHud } from './hud';
-import { layer, say, show } from './layer';
+import { drawNames } from './names';
+import { compact, layer, say, show } from './layer';
 import { busy } from './lobby';
 import { cursorOf, drawCursors, handle, listenToKeys } from './menus';
 import { pickKey, pickScreen } from './pick';
@@ -29,7 +30,7 @@ import { setupKey, setupScreen } from './setup';
 import { store } from './store';
 import { t } from './texts';
 import { keepSounding } from './sounding';
-import { sweep } from './visit';
+import { manned, sweep } from './visit';
 import type { Readiness } from './touch';
 
 const canvas = document.getElementById('desk') as HTMLCanvasElement, way = document.getElementById('way') as HTMLButtonElement;
@@ -79,7 +80,7 @@ const SCREENS = {
  */
 function drawWay(): void {
   // The controls for the fingers have a pause button of their own
-  const on = !!S.visit && S.screen === 'play' && !isOver(S.game) && !(S.online && thumbs.active);
+  const on = !!S.visit && S.screen === 'play' && !isOver(S.game) && !(S.online && thumbs.active && !S.online.looksOn);
   if (way.hidden === on) way.hidden = !on;
   if (on && way.textContent !== t.menu) way.textContent = t.menu;
 }
@@ -132,7 +133,7 @@ function readDevices(): void {
 
 /** The controls for the fingers, over a running game only */
 function drawThumbs(): void {
-  const seat = S.online ? S.online.touchSeat() : S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered;
+  const seat = S.online ? S.online.touchSeat() : S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered && !S.online?.looksOn;
   const flying = S.frame.rockets?.some((r) => r[4] === seat);
   const own = Math.max(0, seat);
   thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, own).second ?? 'mine', flying ? { state: '' } : readiness(own));
@@ -154,7 +155,7 @@ function tick(): void {
   const over = isOver(g), here = awake();
   if (inGame()) {
     admit();
-    if (S.visit && g.mode === 'campaign' && here.size) sweep(g.run, (i) => here.has(S.owners[i] ?? ''));
+    if (S.visit && g.mode === 'campaign' && manned(S.owners, here)) sweep(g.run, (i) => here.has(S.owners[i] ?? ''));
   }
   step(g);
   S.frame = frameOf(g);
@@ -191,6 +192,8 @@ function loop(now: number): void {
   document.body.classList.toggle('play', S.screen === 'play' && !S.frame.pick && !isOver(S.game));
   document.body.classList.toggle('mouse', desk.mouseAims);
   document.body.classList.toggle('steer', S.steering);
+  // Several at one device look at it from further away, unless it is in a hand
+  if (S.online) document.body.classList.toggle('couch', S.visit!.lobby.seats.length > 1 && !compact.matches);
   // On a phone a menu lies over the line at the top, which would shine through
   document.body.classList.toggle('boxed', S.screen === 'pause' || (S.screen === 'play' && (!!S.frame.pick || isOver(S.game))));
   const wall = S.online?.wall();
@@ -199,6 +202,7 @@ function loop(now: number): void {
   drawCursors();
   if (S.screen === 'setup' && !blind) turntable(layer, now);
   drawHud(S);
+  drawNames(S);
   drawWay();
   drawThumbs();
   if (!covered) sound.music(S.screen === 'play' ? S.frame : null);
@@ -240,6 +244,7 @@ function boot(lobby: Lobby | null): void {
     enterVisit(lobby);
     // At a screen for all, the corner at the top right belongs to the lobby, see style.css
     document.body.classList.add(S.online ? 'online' : 'visit');
+    if (!S.online) document.body.classList.add('couch');
     keepSounding(() => sound.unlock(), () => !document.hidden);
   } else enterAlone();
   last = performance.now();

@@ -24,8 +24,8 @@ import { Reader, TAU, Writer } from './wire';
 
 /** A snapshot every so many steps: 20 a second */
 export const SNAPSHOT_TICKS = 3;
-/** As many as couchgame.json takes, and MOST in app/visit.ts */
-export const PEOPLE = 4;
+/** As many as couchgame.json takes, and MOST in app/visit.ts. A campaign has fewer seats, see app/setup-model.ts. */
+export const PEOPLE = 8;
 /** Longest message of a device in bytes */
 export const LONGEST = 4096;
 /** A group of the lobby is small, this is only against nonsense */
@@ -57,6 +57,8 @@ export type ToServer =
 /** full: no room for you. key: somebody else has this seat. moved: another page of yours has taken it. */
 export type No = 'full' | 'key' | 'moved' | 'version' | 'broken';
 
+export type Refused = 'setup' | 'many';
+
 export interface RoomNews {
   stage: Stage;
   mode: Mode;
@@ -79,8 +81,8 @@ export type ToDevice =
   /** The part of the frames that changes rarely, see snapshot.ts */
   | { t: 'slow'; slow: unknown }
   | { t: 'result'; result: Result }
-  /** A wish that cannot be done: a battle with these teams cannot start */
-  | { t: 'refused'; why: 'setup' }
+  /** A wish that cannot be done: a battle with these teams cannot start, or there are too many people for a campaign */
+  | { t: 'refused'; why: Refused }
   | { t: 'no'; why: No };
 
 type Fields = Record<string, unknown>;

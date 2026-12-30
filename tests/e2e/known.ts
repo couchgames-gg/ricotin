@@ -17,10 +17,10 @@ export interface Known extends SurfaceException { needed: readonly string[] }
 
 /** Decided: it is meant to be like this */
 const DECIDED: readonly Known[] = [
-  { rule: 'scrolls', at: '.box.setup', limit: 710, reason: 'On a phone the cards stand below each other and are scrolled. The own one comes first, and the way on stays in sight.', needed: ['a phone of', 'on a phone'] },
+  { rule: 'scrolls', at: '.box.setup', limit: 1200, reason: 'On a phone the cards stand below each other and are scrolled. The own one comes first, and the way on stays in sight.', needed: ['a phone of', 'on a phone'] },
   { rule: 'scrolls', at: '.box.title', limit: 160, reason: 'Below the last button there is only how it is played.', needed: ['a phone of', 'on a phone'] },
   { rule: 'scrolls', at: '.box.end', limit: 190, reason: 'With everybody in the list of a battle the buttons below it are scrolled to. Nobody is in a hurry then.', needed: ['a phone of'] },
-  { rule: 'scrolls', at: '.box.pause', limit: 70, reason: 'Only the last of six buttons, on a phone that lies.', needed: ['a phone of'] },
+  { rule: 'scrolls', at: '.box.pause', limit: 150, reason: 'Only the last of six buttons, on a phone that lies.', needed: ['a phone of'] },
   { rule: 'scrolls', at: '.box.pick', limit: 230, reason: 'Three offers with what they do are higher than a small phone. What has been won stands below them.', needed: ['a phone of'] },
   { rule: 'covered', at: '.box.setup .cards *, .box.setup .rules *', limit: 100, reason: 'What is scrolled goes below the row with the way on.', needed: ['a phone of', 'on a phone'] },
   { rule: 'two-targets', at: '.box.setup .cards button, .box.setup .rules button', limit: 49, reason: 'The same: the row with the way on lies over it, and takes the tap.', needed: ['a phone of', 'on a phone'] },
@@ -29,10 +29,10 @@ const DECIDED: readonly Known[] = [
 
 /** Real, but a repair would change how something looks, and that is not decided yet */
 const FAULTS: readonly Known[] = [
-  { rule: 'cut-off', at: '#hud .seat em', limit: 70, reason: 'The longest names do not fit into the line at the top. Their beginning is enough, and the colour is beside it.', needed: ['a battle', 'a phone of'] },
-  { rule: 'cut-off', at: '.card header em', limit: 65, reason: 'A long name ends before the flag of the team.', needed: ['a phone of'] },
-  { rule: 'small-text', at: '.box.setup *', limit: 1, reason: 'Eight cards make the whole page smaller until it fits.', needed: ['before a game'] },
-  { rule: 'small-target', at: '.box.setup button', limit: 17, reason: 'The same.', needed: ['before a game'] },
+  { rule: 'small-target', at: '.box.setup button', limit: 22, reason: 'Eight cards on a screen. They are for the controllers and phones, a mouse meets them as well.', needed: ['before a game'] },
+  { rule: 'cut-off', at: '#hud .seat em', limit: 70, reason: 'The longest names do not fit into the line at the top. Their beginning is enough, and the colour is beside it.', needed: ['4 people, de at one screen: a battle', '4 people, en at one screen: a battle', '4 people, de, a phone of', '4 people, en, a phone of'] },
+  { rule: 'cut-off', at: '#crew .seat em', limit: 70, reason: 'Eight of the longest names at once are longer than any screen is wide. The number is beside them, and names of up to eight letters are whole.', needed: ['8 people, de at one screen: a battle', '8 people, en at one screen: a battle'] },
+  { rule: 'cut-off', at: '.card header em', limit: 65, reason: 'Two cards beside each other leave a long name little room. Its beginning is enough.', needed: ['a phone of'] },
 ];
 
 export const KNOWN: readonly Known[] = [...DECIDED, ...FAULTS];

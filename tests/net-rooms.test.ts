@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { destroy, still } from '../core/world';
 import { fresh } from '../app/setup-model';
-import type { Room } from '../server/room';
+import { MOST_STATE, Room } from '../net/room';
 import type { Battle } from '../core/battle';
 import type { Run } from '../core/run';
 import { Net, OTHER, VISIT, claim, groupOfAll, keyFor, type Line } from './net-harness';
@@ -100,13 +100,13 @@ describe('a room', () => {
     expect(b.client.frame()).not.toBeNull();
   });
 
-  it('refuses another version, a ninth device and a room too many', () => {
-    const net = new Net(0, 0, 1), ids = Array.from({ length: 10 }, (_, i) => `p${i}`), group = groupOfAll(ids);
+  it('refuses another version, a device too many and a room too many', () => {
+    const net = new Net(0, 0, 1), ids = Array.from({ length: 14 }, (_, i) => `p${i}`), group = groupOfAll(ids);
     const old = net.join(['p0'], group, VISIT, claim('p0'), 'older');
-    const all = ids.slice(0, 9).map((id) => net.join([id], group));
+    const all = ids.slice(0, 13).map((id) => net.join([id], group));
     net.run(100);
     expect(old.client.state).toBe('version');
-    expect(all.map((l) => l.client.state)).toEqual([...Array(8).fill('playing'), 'full']);
+    expect(all.map((l) => l.client.state)).toEqual([...Array(12).fill('playing'), 'full']);
     const other = net.join(['p1'], groupOfAll(['p1']), OTHER);
     net.run(100);
     expect(other.client.state).toBe('full');
@@ -288,6 +288,129 @@ describe('a campaign online', () => {
     net.run(6000, () => lines.forEach((l, i) => l.client.input(i, { mx: 0, my: i % 2 ? 1 : -1, aim: 1, fire: false, mine: false })));
     expect(lines.map((l) => l.client.seats[0]?.seat)).toEqual([0, 1, 2, 3]);
     expect(run(net).world.tanks.filter((t) => t.seat >= 0)).toHaveLength(4);
+  });
+});
+
+describe('more than four people online', () => {
+  const EIGHT = Array.from({ length: 8 }, (_, i) => `p${i + 1}`);
+  const devices = (count: number, revision = 1) => { const net = new Net(), ids = EIGHT.slice(0, count), lines = ids.map((id) => net.join([id], groupOfAll(ids, revision))); net.run(100); return { net, ids, lines }; };
+  const known = (net: Net) => (room(net) as unknown as { played: string[] }).played;
+
+  it.each([5, 6, 7, 8])('gives every one of %i people a tank of their own in a battle', (count) => {
+    const { net, ids, lines } = devices(count);
+    lines[0]!.client.settings('battle', fresh());
+    lines[0]!.client.start();
+    net.run(200);
+    expect(lines.map((l) => l.client.seats)).toEqual(ids.map((person, seat) => [{ person, seat }]));
+    // Bots make the sides even
+    expect(battle(net).seats).toHaveLength(count + (count % 2));
+    net.until(() => battle(net).phase === 'play', 10_000);
+    const before = battle(net).world.tanks.map((t) => [t.x, t.y]);
+    net.run(500, () => lines.forEach((l, i) => l.client.input(i, { mx: battle(net).world.tanks[i]!.x < 11 ? 1 : -1, my: 0, aim: 0, fire: false, mine: false })));
+    battle(net).world.tanks.slice(0, count).forEach((t, i) => expect(Math.hypot(t.x - before[i]![0]!, t.y - before[i]![1]!), ids[i]).toBeGreaterThan(0.1));
+  });
+  it('takes eight people from one device', () => {
+    const net = new Net(), a = net.join(EIGHT, groupOfAll(EIGHT));
+    net.run(100);
+    a.client.settings('battle', fresh());
+    a.client.start();
+    net.run(200);
+    expect(a.client.seats).toHaveLength(8);
+    net.until(() => battle(net).phase === 'play', 10_000);
+    net.run(300, () => EIGHT.forEach((_, i) => a.client.input(i, { mx: 0, my: 0, aim: 2, fire: false, mine: false })));
+    for (const t of battle(net).world.tanks) expect(t.horn).toBeCloseTo(2, 1);
+  });
+  it('does not begin a campaign that leaves somebody out, and says why', () => {
+    const { net, lines } = devices(5), said: string[] = [];
+    lines[0]!.client.onRefused = (why) => said.push(why);
+    lines[0]!.client.settings('campaign', fresh());
+    lines[0]!.client.start();
+    net.run(200);
+    expect(said).toEqual(['many']);
+    expect(room(net).stage).toBe('setup');
+  });
+  it('goes on with a campaign when a fifth comes, who plays in the next battle', () => {
+    const { net, ids, lines } = devices(4), all = [...ids, 'p5'];
+    lines[0]!.client.start();
+    net.run(100);
+    net.until(() => run(net).phase === 'play', 10_000);
+    const world = run(net).world, five = groupOfAll(all, 2);
+    lines[0]!.client.group(five);
+    const e = net.join(['p5'], five);
+    net.run(300);
+    expect(run(net).world).toBe(world);
+    expect(room(net).owners).toEqual(ids);
+    expect(e.client.seats).toEqual([]);
+    // They see it all the same
+    expect(e.client.frame()!.tanks.length).toBeGreaterThan(4);
+    expect(known(net)).toEqual(ids);
+    // The four fall asleep: the one who looks on cannot play it for them, so it waits
+    lines.forEach((l) => l.cut(true));
+    net.run(200);
+    const t = run(net).world.time;
+    net.run(8000);
+    expect(run(net).world.time - t).toBeLessThan(0.1);
+    lines.forEach((l) => l.mend());
+    expect(net.until(() => lines.every((l) => l.client.state === 'playing'), 20_000)).toBe(true);
+    expect(room(net).owners).toEqual(ids);
+    lines[0]!.client.stop();
+    lines[0]!.client.settings('battle', fresh(), true);
+    lines[0]!.client.start();
+    net.run(300);
+    expect(e.client.seats).toEqual([{ person: 'p5', seat: 4 }]);
+    // The campaign is kept, and cannot be gone on with by five
+    lines[0]!.client.stop();
+    net.run(100);
+    expect(lines[0]!.client.room!.kept.campaign).toBe(true);
+    lines[0]!.client.resume('campaign');
+    net.run(100);
+    expect(room(net).stage).toBe('setup');
+    lines[0]!.client.group(groupOfAll(ids, 3));
+    lines[0]!.client.resume('campaign');
+    net.run(100);
+    expect(room(net).owners).toEqual(ids);
+  });
+  it('gives the seat in a campaign to who has looked on when somebody leaves', () => {
+    const { net, ids, lines } = devices(4), five = groupOfAll([...ids, 'p5'], 2);
+    lines[0]!.client.start();
+    net.run(200);
+    lines[0]!.client.group(five);
+    const e = net.join(['p5'], five);
+    net.run(200);
+    lines[0]!.client.group(groupOfAll(['p1', 'p3', 'p4', 'p5'], 3));
+    net.run(200);
+    expect(e.client.seats).toEqual([{ person: 'p5', seat: 1 }]);
+  });
+  it('fills a battle of four with four more, one round later, and everybody finds their seat again after a reload', () => {
+    const { net, ids, lines } = devices(4);
+    lines[0]!.client.settings('battle', fresh());
+    lines[0]!.client.start();
+    net.run(200);
+    const group = groupOfAll(EIGHT, 2);
+    lines[0]!.client.group(group);
+    const late = EIGHT.slice(4).map((id) => net.join([id], group));
+    net.until(() => battle(net).phase === 'play', 10_000);
+    expect(late.map((l) => l.client.seats)).toEqual([[], [], [], []]);
+    lose(net, ...battle(net).seats.flatMap((s, i) => (s.crew.team === 'usa' ? [i] : [])));
+    expect(net.until(() => late.every((l) => l.client.seats.length === 1), 10_000)).toBe(true);
+    expect([...battle(net).teams.map((team) => battle(net).seats.filter((s) => s.crew.team === team).length)]).toEqual([4, 4]);
+    expect(ids.every((id, i) => room(net).owners[i] === id)).toBe(true);
+    const seat = late[2]!.client.seats[0]!.seat;
+    late[2]!.cut(true);
+    const again = net.join(['p7'], group);
+    net.run(300);
+    expect(again.client.seats).toEqual([{ person: 'p7', seat }]);
+  });
+  it('is saved and loaded with eight, well below what may be handed over', () => {
+    const { net, lines } = devices(8);
+    lines[0]!.client.settings('battle', { ...fresh(), teams: ['germany', 'usa', 'britain', 'france', 'germany', 'usa', 'britain', 'france'] });
+    lines[0]!.client.start();
+    net.run(6000);
+    const state = room(net).save();
+    expect(state.length).toBeLessThan(MOST_STATE / 4);
+    const other = new Room({ send: () => {}, backlog: () => 0 } as never);
+    other.load(state);
+    expect(other.owners).toEqual(EIGHT);
   });
 });
 

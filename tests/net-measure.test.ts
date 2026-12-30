@@ -5,7 +5,7 @@ import type { Run } from '../core/run';
 import { fresh, toRun } from '../app/setup-model';
 import { Net, VISIT, groupOfAll, type Line } from './net-harness';
 
-const IDS = ['p1', 'p2', 'p3', 'p4'];
+const EIGHT = Array.from({ length: 8 }, (_, i) => `p${i + 1}`), IDS = EIGHT.slice(0, 4);
 
 function measure(name: string, net: Net, lines: Line[], seconds: number, each: (n: number) => void): void {
   const room = net.rooms.room(VISIT)!, step = room.step.bind(room), times: number[] = [];
@@ -20,8 +20,8 @@ function measure(name: string, net: Net, lines: Line[], seconds: number, each: (
   expect(mean).toBeLessThan(4);
 }
 
-function four(): { net: Net; lines: Line[] } {
-  const net = new Net(), lines = IDS.map((id) => net.join([id], groupOfAll(IDS)));
+function devices(ids = IDS): { net: Net; lines: Line[] } {
+  const net = new Net(), lines = ids.map((id) => net.join([id], groupOfAll(ids)));
   net.run(100);
   return { net, lines };
 }
@@ -29,7 +29,7 @@ function four(): { net: Net; lines: Line[] } {
 // The computer is shared: the tests run beside all others
 describe('what playing online costs', { timeout: 120_000 }, () => {
   it('a battle of 4 people and 4 bots', () => {
-    const { net, lines } = four();
+    const { net, lines } = devices();
     lines[0]!.client.settings('battle', { ...fresh(), wins: 7, teams: ['germany', 'usa', 'germany', 'usa'], bots: (['germany', 'usa', 'germany', 'usa'] as const).map((team) => ({ tank: 'sherman' as const, team, level: 'hard' as const })) });
     lines[0]!.client.start();
     net.run(100);
@@ -37,8 +37,17 @@ describe('what playing online costs', { timeout: 120_000 }, () => {
     measure('battle 4 people + 4 bots', net, lines, 90, (n) => lines.forEach((l, i) => l.client.input(i, { mx: Math.cos(n / 50 + i), my: Math.sin(n / 70 + i), aim: n / 25 + i, fire: n % 25 === 0, mine: n % 300 === 0 })));
   });
 
+  it('a battle of 8 people', () => {
+    const { net, lines } = devices(EIGHT);
+    lines[0]!.client.settings('battle', { ...fresh(), wins: 7 });
+    lines[0]!.client.start();
+    net.run(100);
+    expect(lines.map((l) => l.client.seats.length)).toEqual(Array(8).fill(1));
+    measure('battle 8 people', net, lines, 90, (n) => lines.forEach((l, i) => l.client.input(i, { mx: Math.cos(n / 50 + i), my: Math.sin(n / 70 + i), aim: n / 25 + i, fire: n % 25 === 0, mine: n % 300 === 0 })));
+  });
+
   it('a campaign of 4 people', () => {
-    const { net, lines } = four();
+    const { net, lines } = devices();
     lines[0]!.client.settings('campaign', { ...fresh(), difficulty: 'easy' });
     lines[0]!.client.start();
     net.run(100);

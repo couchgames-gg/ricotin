@@ -1,6 +1,6 @@
 # Ricotin
 
-Miniature tanks on a strategy table, one hit is enough. A top-down arena for one to four players at one screen: wooden blocks stop everything, stacks of small cubes can be blown away, ink stops tanks but not shells, shells bounce once, and your own can hit you. Twenty maps of our own, then mixed ones up to mission 100.
+Miniature tanks on a strategy table, one hit is enough. A top-down arena for one to four people in a campaign and up to eight in a battle, at one screen or on a device each: wooden blocks stop everything, stacks of small cubes can be blown away, ink stops tanks but not shells, shells bounce once, and your own can hit you. Twenty maps of our own, then mixed ones up to mission 100.
 
 ## Two modes
 
@@ -59,7 +59,7 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 
 ## The picture is checked without drawing it
 
-`tests/plays/` has four short recorded games. `npm run look` plays them at 60, 75, 144 and 165 pictures a second with the real code of `scene/` and `look/`, in Node: only the renderer of three.js is replaced by one that draws nothing. After every picture it reads where the tanks, shells, mines and loose pieces have been put, and reports what jumps, shakes, or comes and goes without a reason. `tests/steady.test.ts` does the same in `npm test`.
+`tests/plays/` has five short recorded games, one of them with eight people. `npm run look` plays them at 60, 75, 144 and 165 pictures a second with the real code of `scene/` and `look/`, in Node: only the renderer of three.js is replaced by one that draws nothing. After every picture it reads where the tanks, shells, mines and loose pieces have been put, and reports what jumps, shakes, or comes and goes without a reason. `tests/steady.test.ts` does the same in `npm test`.
 
 - **Something is reported.** It names the thing, the step, and the command that shows its way in numbers. Repair it, or, if it is meant to be so, declare it in `tools/check/fine.ts`: for one event, with a reason and a limit just above what is there. What is wrong and known is in the same file under `KNOWN`; whoever repairs it takes the row out.
 - **The rules were changed on purpose.** The recordings have what was pressed and go on by themselves with other rules. If `npm run look` then says that something was not seen any more, make them anew: `node tools/check.mjs --record`. For a change that is not meant to change the rules, `npm run same` names the first step at which anything differs.
@@ -86,7 +86,11 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 
 ## In the Couchgames lobby
 
-Ricotin is a page of its own for the platform of Couchgames: opened in the frame of a lobby it is a visit as its contract describes. Couch only, one screen, controllers (phones as controllers included) and keyboard, 1 to 4 people, static files. Both modes can be played; everybody has a tank with the name and colour of the lobby, and bots fill up a battle. The games of a visit are kept under the visit id, apart from those of somebody playing alone, for the last three visits. Who comes plays along when the tanks are set up next (in a battle with the next round, if there is room); who leaves gives their tank up (in a battle a bot takes it); the game pauses only when nobody is there. While a mission is running, a small button in the corner opens the menu with the way back to the lobby. In a frame the page shows its title while it waits for the lobby. Every game that is played to its end is reported, see `resultOf()` and `battleResult()` in `app/visit.ts`; a campaign counts as won once mission 20 is cleared.
+Ricotin is a page of its own for the platform of Couchgames: opened in the frame of a lobby it is a visit as its contract describes. One screen for all with controllers (phones as controllers included) and keyboard, or a device each, 1 to 8 people. Both modes can be played; everybody has a tank with the name and colour of the lobby, and bots fill up a battle. The games of a visit are kept under the visit id, apart from those of somebody playing alone, for the last three visits. Who comes plays along when the tanks are set up next (in a battle with the next round, if there is room); who leaves gives their tank up (in a battle a bot takes it); the game pauses only when nobody is there. While a mission is running, a small button in the corner opens the menu with the way back to the lobby. In a frame the page shows its title while it waits for the lobby. 
+
+**More than four people.** A battle has seats for eight, a campaign for four (`seatsOf()` in `app/setup-model.ts`). With more than four the title shows the campaign with the reason why it cannot be chosen, and one that was begun by fewer waits. Who comes into a running campaign on top looks on, is told why for as long as it lasts, and gets the seat of whoever leaves; the run waits when none of those who have a seat is there. In a battle with more than four everybody has a number as well as a colour: large at their tank, in the menus, and in the row at the bottom (`#crew`, `app/hud.ts`). Before a round and in its first moments the names stand beside the tanks (`app/names.ts`).
+
+Every game that is played to its end is reported, see `resultOf()` and `battleResult()` in `app/visit.ts`; a campaign counts as won once mission 20 is cleared.
 
 - `app/lobby.ts`: who plays with what. `app/visit.ts`: seats, result and kept runs, without DOM.
 - `sdk/`: copied from Couchgames by `node scripts/sdk.mjs [path]`, never edited here; `--check` says whether it is up to date, `sdk/COMMIT` where it is from.

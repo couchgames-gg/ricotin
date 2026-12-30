@@ -14,8 +14,8 @@ import { forgetPresses, type Device } from './input';
 import { forgetScreen, justShown, warn } from './layer';
 import type { Visit } from './lobby';
 import { standIn } from './online-model';
-import { paint, pushFrame, stage } from './picture';
-import { BATTLE_SEATS, CAMPAIGN_SEATS, problem, restore, tankOf, teamOf } from './setup-model';
+import { paint, pushFrame, stage, toPage } from './picture';
+import { BATTLE_SEATS, problem, seatsOf, restore, tankOf, teamOf } from './setup-model';
 import { colorOf, type State } from './state';
 import { store } from './store';
 import { t } from './texts';
@@ -56,7 +56,7 @@ export class Online {
       this.sent = result.match;
       this.afterResult?.();
     };
-    this.client.onRefused = () => warn(t.problem.teams);
+    this.client.onRefused = (why) => warn(why === 'many' ? t.upToFour : t.problem.teams);
     lobby.on('group', () => this.regrouped());
     if (lobby.seats.some((x) => x.input === 'touch')) thumbs.use(true);
     Object.assign(window, {
@@ -76,7 +76,7 @@ export class Online {
     const now = this.names();
     const said = [
       ...Array.from(this.people).filter(([id]) => !now.has(id)).map(([, name]) => t.departed(name)),
-      ...Array.from(now).filter(([id]) => !this.people.has(id) && this.inGame).map(([, name]) => t.joins(name)),
+      ...Array.from(now).filter(([id]) => !this.people.has(id) && this.inGame).map(([, name]) => (this.v.fits(this.s.game.mode) ? t.joins(name) : t.looksOn(name))),
     ];
     this.people = now;
     if (said.length) warn(said.join(' '));
@@ -108,6 +108,8 @@ export class Online {
     const mine = this.v.lobby.seats.find((x) => x.input === 'touch') ?? this.v.lobby.seats[0];
     return mine ? this.s.owners.indexOf(mine.person) : -1;
   }
+  /** Whoever plays at this device looks on: the campaign is full, or the round has begun without them */
+  get looksOn(): boolean { return this.inGame && !isOver(this.s.game) && !!this.client.room && !this.v.lobby.seats.some((x) => this.s.owners.includes(x.person)); }
   private get inGame(): boolean { return this.s.screen === 'play' || this.s.screen === 'pause'; }
   get paused(): boolean { return this.client.room?.stage === 'pause'; }
   /** Everything that changes what a screen offers */
@@ -129,6 +131,7 @@ export class Online {
   private settings(open: boolean): void { this.client.settings(this.s.mode, this.s.setup, open); }
   openSetup(mode: Mode): void {
     if (!this.leads) return;
+    if (!this.v.fits(mode)) mode = 'battle';
     if (this.inGame) this.client.stop();
     if (!this.seeded) this.s.setup = restore(store.get('setup'));
     this.seeded = true;
@@ -140,6 +143,7 @@ export class Online {
   start(sure: boolean): void {
     const s = this.s, mode = s.screen === 'setup' ? s.mode : s.game.mode;
     if (!this.leads) return;
+    if (!this.v.fits(mode)) return this.openSetup('battle');
     if (this.inGame) {
       if (isOver(s.game)) this.client.again();
       return;
@@ -150,7 +154,7 @@ export class Online {
     this.client.start();
   }
   resume(mode: Mode): void {
-    if (!this.s.old[mode]) return this.openSetup(mode);
+    if (!this.s.old[mode] || !this.v.fits(mode)) return this.openSetup(mode);
     if (this.leads) this.client.resume(mode);
   }
   toTitle(): void {
@@ -251,7 +255,7 @@ export class Online {
     if (!room) return;
     if (room.stage === 'setup') {
       s.owners = [];
-      s.seats = room.open ? v.people.slice(0, room.mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS).map((p) => v.device(p.id)) : [];
+      s.seats = room.open ? v.people.slice(0, seatsOf(room.mode)).map((p) => v.device(p.id)) : [];
       return;
     }
     s.owners = room.owners;
@@ -363,17 +367,4 @@ function reloadOnce(): boolean {
 }
 function forgetReload(): void {
   try { sessionStorage.removeItem(RELOADED); } catch { /* no storage, no reload either */ }
-}
-
-/** The way back from the desk to the page, which the picture only knows the other way round */
-function toPage(x: number, y: number): { x: number; y: number } {
-  let px = innerWidth / 2, py = innerHeight / 2;
-  for (let i = 0; i < 3; i++) {
-    const at = stage!.toDesk(px, py), right = stage!.toDesk(px + 20, py), down = stage!.toDesk(px, py + 20);
-    const a = (right.x - at.x) / 20, b = (down.x - at.x) / 20, c = (right.y - at.y) / 20, d = (down.y - at.y) / 20, det = a * d - b * c;
-    if (!det) break;
-    px += (d * (x - at.x) - b * (y - at.y)) / det;
-    py += (a * (y - at.y) - c * (x - at.x)) / det;
-  }
-  return { x: px, y: py };
 }

@@ -1,6 +1,7 @@
 /** The small parts that every screen is made of. Names from outside only ever become textContent. */
 import type { TeamId } from '../core/roster';
 import { drawFlag } from '../look/flags';
+import { isDark } from '../look/plain';
 
 export type Child = Node | string | null | undefined | false;
 /** An element of a tag, with a class and children */
@@ -16,6 +17,21 @@ export function flag(team: TeamId): HTMLCanvasElement {
   c.width = 48; c.height = 32;
   drawFlag(c.getContext('2d')!, team, 0, 0, c.width, c.height);
   return c;
+}
+
+/** The number of a seat on its colour, as at its tank */
+export function number(color: string, seat: number): HTMLElement {
+  const e = h('i', 'number', String(seat + 1));
+  e.style.background = color;
+  e.style.color = isDark(color) ? '#fff' : '#17100a';
+  return e;
+}
+/** Who is meant: a dot in their colour, and with more than four of them their number as well */
+export function badge(color: string, seat: number, crowd: boolean): HTMLElement {
+  if (crowd) return number(color, seat);
+  const dot = h('i', 'dot');
+  dot.style.background = color;
+  return dot;
 }
 
 /** Set by the page: what every press on a button does first */
@@ -65,12 +81,12 @@ export function lock<T extends HTMLElement>(box: T): T {
 }
 
 /**
- * Makes what does not fit onto the screen smaller as a whole. In a visit it is read from the couch: everything is as large as on a
+ * Makes what does not fit onto the screen smaller as a whole. On a screen for several it is read from the couch: everything is as large as on a
  * screen with 720 lines, however many there are.
  */
 export function fit(box: HTMLElement): void {
   box.style.transform = '';
-  const wanted = document.body.classList.contains('visit') ? innerHeight / 720 : 1;
+  const wanted = document.body.classList.contains('couch') ? innerHeight / 720 : 1;
   // The room of the layer, which in a visit is less than the whole window
   const room = box.parentElement!;
   const scale = Math.min(wanted, (room.clientWidth - 24) / box.offsetWidth, (room.clientHeight - 24) / box.offsetHeight);

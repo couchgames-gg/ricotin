@@ -13,7 +13,7 @@ import type { TankId, TeamId } from '../core/roster';
 import type { Result, Start } from '../sdk/contract';
 import { Playback } from './playback';
 import { predicted, predictionOf, predictStep, type Predicted } from './predict';
-import { encodeInput, quantize, toDevice, type Claim, type Group, type No, type RoomNews, type SeatInput, type ToServer } from './protocol';
+import { encodeInput, quantize, toDevice, type Claim, type Group, type No, type Refused, type RoomNews, type SeatInput, type ToServer } from './protocol';
 import { decodeSnapshot, frameOfParts, type Slow, type Snapshot } from './snapshot';
 import { VERSION } from './version';
 
@@ -73,7 +73,7 @@ export class GameClient {
   delay = 0.05;
   onNews: () => void = () => {};
   onResult: (result: Result) => void = () => {};
-  onRefused: () => void = () => {};
+  onRefused: (why: Refused) => void = () => {};
 
   private net: Net | null = null;
   private ended = false;
@@ -329,7 +329,7 @@ export class GameClient {
       }
       case 'slow': this.slow = m.slow as Slow; break;
       case 'result': this.onResult(m.result); break;
-      case 'refused': this.onRefused(); break;
+      case 'refused': this.onRefused(m.why); break;
       case 'no': this.refused(m.why); break;
     }
   }

@@ -69,6 +69,9 @@ export function colorOf(s: State, seat: number): string {
   const person = inGame ? s.owners[seat] : s.visit?.people[seat]?.id;
   return s.visit?.person(person ?? '')?.color ?? COLORS[seat % COLORS.length]!;
 }
+/** From so many people of a visit on, colours alone do not tell who is who: everybody has their number as well */
+const CROWD = 5;
+export const isCrowd = (s: State): boolean => (s.visit?.people.length ?? 0) >= CROWD;
 export const colorsOf = (s: State): string[] => COLORS.map((_, i) => colorOf(s, i));
 export const isFull = (): boolean => !!document.fullscreenElement;
 export type PadOrNone = Pad | undefined;
