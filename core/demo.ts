@@ -53,6 +53,9 @@ const SURE: Hands = { late: 0, shaky: 0.04, rest: 3 };
 /** Somebody who plays for an evening now and then. A guess that npm run campaign measures with, until enough people have played. */
 export const AVERAGE: Hands = { late: 0.4, shaky: 0.09, rest: 5 };
 
+/** Between two that are equally far away it would go back and forth for ever: after a minute, if all wait at their posts, only one of them counts */
+const undecided = (w: World, foes: Tank[]): Tank[] => (w.time > 60 && foes.every((f) => f.post) ? foes.slice().sort((a, b) => a.id - b.id).slice(0, 1) : foes);
+
 export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
   if (!me || !input) return;
@@ -92,7 +95,7 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   }
 
   if (beat % 6 !== 3) return;
-  const goals = boxes.length && !foes.some((f) => Math.hypot(f.x - me.x, f.y - me.y) < 5) ? boxes : foes;
+  const goals = boxes.length && !foes.some((f) => Math.hypot(f.x - me.x, f.y - me.y) < 5) ? boxes : undecided(w, foes);
   let way = goals.length ? flow(w.grid, goals) : [];
   // Nobody can be reached: through the cubes then, with whatever opens them
   const shut = goals.length > 0 && way[spot]! < 0;
