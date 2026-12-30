@@ -83,7 +83,8 @@ export function drawHud(s: State): void {
   if (key === shown) return fill(players);
   shown = key;
   bars = [];
-  hud.classList.toggle('many', teams.length + players.length > 5);
+  // In a visit there is less room beside the code of the lobby
+  hud.classList.toggle('many', teams.length + players.length + (s.visit ? numbers.length : 0) > 5);
   hud.replaceChildren(
     ...numbers.map(([text, n]) => h('span', '', text, h('b', '', n))),
     ...(on && b ? [h('span', '', t.round(b.round))] : []),

@@ -9,14 +9,24 @@ body.play.mouse canvas { cursor: crosshair; }
 #hud b { font-size: 26px; margin-left: 8px; }
 /* In a visit the lobby shows a code over the last quarter of the width, down to 9 % of the height: what is at the top
    keeps left of it and wraps, and the screens stay below it */
-body.visit #hud { right: 25%; height: 9%; padding-left: 90px; flex-wrap: wrap; align-content: center; line-height: 1.15; }
+body.visit #hud { right: 25%; height: 9%; padding-left: 13vh; flex-wrap: wrap; align-content: center; line-height: 1.15; }
 body.visit #hud > span { margin: 0 6px; }
 /* It is read from the couch */
 body.visit #hud { font-size: 3vh; }
 body.visit #hud b { font-size: 3.4vh; }
 body.visit #hud.many, body.visit #hud.many b { font-size: 2.4vh; }
-body.visit #hud .seat em { max-width: 4.8em; }
+body.visit #hud .dot { width: .9em; height: .9em; }
+body.visit #hud canvas.flag { width: 1.5em; height: 1em; }
+body.visit #hud .seat em { max-width: 8.5em; }
+body.visit .mode small { font-size: 16px; }
+/* The sign says it: filled when it is ready, with a bar while it loads */
+body.visit #hud small.load span { display: none; }
 body.visit #layer { top: 9%; }
+body.visit #way { font-size: 2.6vh; top: 1.2vh; left: 1vh; padding: .8vh 1.8vh; border-radius: 1.4vh; }
+body.visit .say { font-size: 10vh; }
+body.visit #toast { font-size: 2.6vh; bottom: 3.3vh; padding: 1.7vh 3vh; border-radius: 2vh; }
+/* The colours of a lobby are made for white, and half of them are as dark as what is behind the dots here */
+.dot { box-shadow: 0 0 0 2px #fbf3df; }
 #fps { position: fixed; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(20, 14, 32, .7); color: #fbf3df; font-size: 14px; font-variant-numeric: tabular-nums; pointer-events: none; }
 #way { position: fixed; top: 9px; left: 12px; margin: 0; padding: 5px 14px; font-size: 15px; border-radius: 10px; background: #4a3b57; color: #fbf3df; cursor: pointer; }
 #way[hidden] { display: none; }
@@ -72,9 +82,9 @@ button:hover, button:focus-visible, .steer button.cur { filter: brightness(1.15)
 .cards.many { grid-auto-flow: row; grid-template-columns: repeat(4, 250px); }
 .card { display: flex; flex-direction: column; border-radius: 16px; background: #2b2140; border-top: 6px solid var(--seat); padding: 8px 10px 10px; }
 .card header { display: flex; align-items: center; justify-content: center; min-width: 0; }
-.card header em { font-style: normal; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card header em { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card header .flag { margin: 0 0 0 8px; }
-.card header small { margin-left: 8px; opacity: .7; }
+.card header small { margin-left: 8px; opacity: .7; white-space: nowrap; }
 canvas.tank, .tank.unknown { width: 230px; height: 137px; align-self: center; }
 .tank.unknown, .map.unknown { display: flex; align-items: center; justify-content: center; font-size: 56px; color: #ffd76b; opacity: .6; }
 button.spin { display: flex; align-items: center; justify-content: space-between; margin: 5px 0 0; padding: 5px 8px; border-radius: 10px; background: #4a3b57; color: #fbf3df; font-size: 17px; }
@@ -157,6 +167,9 @@ body.touch .by-touch { display: block; }
   .rules > button.spin { width: auto; min-width: 180px; }
   .mapbox button.spin { width: 240px; max-width: 100%; }
   .standing { flex-wrap: wrap; }
+  /* There are only seconds to choose: how it stands comes after what can be chosen */
+  .box.pick { display: flex; flex-direction: column; align-items: center; }
+  .box.pick .standing { order: 1; }
   /* The way on stays in sight while the cards are scrolled */
   .box.setup { padding-bottom: 14px; scroll-padding-bottom: 72px; }
   .box.setup .row.go { position: -webkit-sticky; position: sticky; bottom: -14px; z-index: 1; margin: 6px -8px 0; padding: 0 0 6px; background: #140e20; }
@@ -172,7 +185,14 @@ body.touch .by-touch { display: block; }
   #hud.many { font-size: 13px; }
   #hud.many b { font-size: 15px; }
   #hud em { margin-left: 7px; }
-  #hud .seat em { margin-left: 0; max-width: 6em; }
+  body.boxed #hud, body.boxed #way { visibility: hidden; }
+  #hud .seat em { margin-left: 0; max-width: 8.5em; }
+  /* The weapon of the others is seen at their tanks */
+  #hud .seat:not(.own) small:not(.out) { display: none; }
+  #hud small { font-size: 12px; }
+  /* With the fingers there is no menu button at the left but one for the pause at the right, and the weapon is on its own button */
+  body.thumbs #hud { padding-left: 4px; padding-right: 62px; }
+  body.thumbs #hud .seat small:not(.out) { display: none; }
   #hud canvas.flag { width: 21px; height: 14px; margin-right: 4px; }
   .box, .box.setup, .box.pick, .box.end { padding: 14px 16px; border-radius: 18px; }
   .box.setup { padding-bottom: 14px; }

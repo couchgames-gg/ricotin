@@ -191,6 +191,8 @@ function loop(now: number): void {
   document.body.classList.toggle('play', S.screen === 'play' && !S.frame.pick && !isOver(S.game));
   document.body.classList.toggle('mouse', desk.mouseAims);
   document.body.classList.toggle('steer', S.steering);
+  // On a phone a menu lies over the line at the top, which would shine through
+  document.body.classList.toggle('boxed', S.screen === 'pause' || (S.screen === 'play' && (!!S.frame.pick || isOver(S.game))));
   const wall = S.online?.wall();
   if (wall) show(wall.key, wall.content);
   else SCREENS[S.screen]();

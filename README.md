@@ -67,6 +67,14 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 
 `tools/check/` is only for this, nothing of it is in the page or the server.
 
+## The menus are checked as well
+
+`tests/e2e/surface.spec.ts` looks at every page with the check of `couchgames-sdk/playwright` ([surfaces.md](https://github.com/R0gner/couchgames/blob/main/docs/surfaces.md)): text that is cut off, buttons that lie on each other, things outside of the picture, letters that are too small or too pale. On a screen at 1280 x 720 to 3840 x 2160, on a phone at 360 x 560 and 560 x 360, in English and German, with the most people and the longest names. The games it shows are made in `tests/e2e/fullest.ts`, nobody has to play until a page comes up.
+
+- **A new page** gets a `look()` there, at its fullest.
+- **What is found and may stay** is in `tests/e2e/known.ts`, each with a limit and a reason. How small letters may be is there, too.
+- **To see the pages:** `SHOTS=<folder> npx playwright test surface.spec.ts`, and with `SHOTS_3D=1` as well the table and the tanks are in the pictures.
+
 ## Structure
 
 - `core/`: the game without any dependencies. `world.ts` one map, `mind.ts` the enemies, `run.ts` missions and lives, `levels.ts` the maps, `content.ts` all balancing, `battle.ts`, `bot.ts`, `tactics.ts` and `arenas.ts` the battles, `roster.ts` which tanks and teams there are, `frame.ts` what is needed to draw one moment, `demo.ts` a player for the title and tests. `sound.ts` plays it; there are no picture or sound files.
