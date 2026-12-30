@@ -40,7 +40,7 @@ function visit(ids: string[], seats: Omit<Seat, 'key'>[]) {
   const desk = new Desk((x, y) => ({ x, y })), pads = new Map<number, Pad>();
   const lobby = { group: { revision: 1, host: ids[0]!, people: ids.map((id) => person(id, id.toUpperCase())) }, seats: seats.map((s) => ({ ...s, key: SECRET })) };
   const made = new Visit(lobby as unknown as Lobby, desk, pads, (i) => { const pad = pads.get(i) ?? new Pad(i); pads.set(i, pad); return pad; });
-  return { made, desk, lobby };
+  return { made, desk, lobby, pads };
 }
 
 describe('who plays with what', () => {
@@ -55,6 +55,14 @@ describe('who plays with what', () => {
     const { made } = visit(['a'], [{ person: 'a', input: 'keyboard' }]);
     expect(made.device('a')).toBeInstanceOf(Any);
     expect(made.all()).toEqual([made.device('a')]);
+  });
+  it('does not listen to a controller that nobody of the group plays with, but goes on reading it', () => {
+    const { made, desk, pads } = visit(['a', 'b'], [{ person: 'a', input: 'controller', pad: 0 }, { person: 'b', input: 'controller', pad: null }]);
+    const spare = new Pad(1);
+    pads.set(1, spare);
+    expect(made.all()).toContain(spare);
+    expect(made.held(spare)).toBe(false);
+    for (const d of [made.device('a'), made.device('b'), desk]) expect(made.held(d)).toBe(true);
   });
   it('follows a change of input', () => {
     const { made, lobby } = visit(['a', 'b'], [{ person: 'a', input: 'keyboard' }, { person: 'b', input: 'controller', pad: 0 }]);

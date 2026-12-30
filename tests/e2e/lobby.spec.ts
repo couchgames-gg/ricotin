@@ -167,12 +167,21 @@ function phone(page: Page, who = 1) {
 async function controllers(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const pads = [0, 1].map((index) => ({ id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', mapping: 'standard', index, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }));
-    Object.assign(window, { stick: (i: number, a: number, v: number) => { pads[i]!.axes[a] = v; } });
+    Object.assign(window, {
+      stick: (i: number, a: number, v: number) => { pads[i]!.axes[a] = v; },
+      button: (i: number, b: number, down: boolean) => { pads[i]!.buttons[b] = { pressed: down, value: Number(down) }; },
+    });
     navigator.getGamepads = () => pads.slice() as unknown as Gamepad[];
   });
 }
 const padStick = async (v: Visit, pad: number, axis: number, value: number) =>
   (await v.frame()).evaluate(([i, a, value]) => (window as unknown as { stick(i: number, a: number, v: number): void }).stick(i!, a!, value!), [pad, axis, value]);
+async function padPress(page: Page, v: Visit, pad: number, button: number): Promise<void> {
+  for (const down of [true, false]) {
+    await (await v.frame()).evaluate(([i, b, d]) => (window as unknown as { button(i: number, b: number, down: boolean): void }).button(i as number, b as number, d as boolean), [pad, button, down] as const);
+    await page.waitForTimeout(200);
+  }
+}
 async function holdKey(page: Page, v: Visit, code: string, ms = 500): Promise<void> {
   await (await v.frame()).locator('body').focus();
   await page.keyboard.down(code);
@@ -270,6 +279,28 @@ test('keyboard, controller and phone each steer a tank of their own', async ({ p
     steered.push(far.seat);
   }
   expect(new Set(steered).size).toBe(3);
+});
+
+test('the controller of somebody who sits out in the lobby does nothing', async ({ page }) => {
+  await controllers(page);
+  // Nobody of the group has the second controller
+  const v = await enter(page, [{ who: 0, input: 'pad0' }, BRUNO]), pause = v.game().getByRole('heading', { name: PAUSE });
+  await v.game().getByRole('button', { name: CAMPAIGN }).click();
+  await expect(v.game().getByRole('button', { name: START_GAME })).toBeVisible();
+  await page.waitForTimeout(650);
+  await padPress(page, v, 1, START);
+  await expect(v.game().getByRole('button', { name: START_GAME })).toBeVisible();
+  await v.game().getByRole('button', { name: START_GAME }).click();
+  await playing(v);
+  await padPress(page, v, 1, START);
+  await expect(pause).toBeHidden();
+  await padPress(page, v, 0, START);
+  await expect(pause).toBeVisible();
+  await page.waitForTimeout(650);
+  for (const button of [A, B, START]) await padPress(page, v, 1, button);
+  await expect(pause).toBeVisible();
+  await padPress(page, v, 0, START);
+  await expect(pause).toBeHidden();
 });
 
 test('somebody changes input, sleeps, comes back and leaves', async ({ page }) => {
