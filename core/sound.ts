@@ -137,6 +137,11 @@ export class Sound {
     clear: () => { this.phrase([62, 66, 69, 74], 0.12, 0.5, 0.3); this.knock(0.2, 1, 0.48); this.mixer.duck(0.6, 1.2); },
     down: () => { this.phrase([57, 55, 53, 50], 0.2, 0.55, 0.32); this.mixer.duck(0.7, 1.4); },
     life: () => this.phrase([74, 81, 86], 0.09, 0.45, 0.2),
+    // An attack is announced: two short high tones. A boss is hit: iron, and a groan below it.
+    warn: () => { this.tone('square', 620, 620, 0.07, 0.07); this.tone('square', 780, 780, 0.09, 0.08, 0.12); },
+    hurt: () => { this.knock(0.35, 0.45); this.burst(0.4, 0.45, 'lowpass', 2400, 200, 0, this.mixer.sfx, 0.002); this.tone('sawtooth', 120, 55, 0.45, 0.2); },
+    wake: () => { this.knock(0.22, 1.1); this.tone('triangle', 520, 700, 0.09, 0.1, 0.03); },
+    box: () => { this.knock(0.3, 0.6); this.phrase([69, 74], 0.1, 0.3, 0.14); },
   };
   /** A rocket leaves its rail */
   private launch(): void {

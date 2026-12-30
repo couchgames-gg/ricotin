@@ -78,7 +78,7 @@ const base = (g: G, corners: number, r: number, c: string): void => {
   for (let i = 0; i < corners; i++) { const a = (i / corners) * Math.PI * 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
   g.closePath(); g.fillStyle = c; g.fill(); g.lineWidth = 0.05; g.strokeStyle = LINE; g.stroke();
 };
-const SHAPES: Record<KindId | 'player', Shape> = {
+const SHAPES: Partial<Record<KindId | 'player', Shape>> & { crank: Shape } = {
   player: { rx: 0.45, ry: 0.37, over: (g) => { for (const [x, y] of [[-0.2, 0.18], [0.1, 0.22], [-0.2, -0.18], [0.1, -0.22]] as const) oval(g, x, y, 0.065, 0.065, LINE); } },
   tack: { rx: 0.34, ry: 0.34, legs: false, under: (g) => base(g, 24, 0.47, '#8d8578') },
   crank: { rx: 0.44, ry: 0.35, over: (g) => stripes(g, [0], LINE) },
@@ -93,7 +93,7 @@ const SHAPES: Record<KindId | 'player', Shape> = {
 
 /** One beetle around 0/0, in tiles. walked moves the legs, time the key. */
 export function beetle(g: G, who: KindId | 'player', color: string, hull: number, horn: number, walked: number, time: number): void {
-  const s = SHAPES[who];
+  const s = SHAPES[who] ?? SHAPES.crank;
   g.save();
   g.rotate(hull);
   if (s.legs !== false) {

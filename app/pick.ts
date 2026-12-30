@@ -7,9 +7,9 @@ import { coreOf } from './game';
 import { colorOf, isCrowd, type Actions, type State } from './state';
 import { TANK_NAMES, t } from './texts';
 
-const shown = (v: Value): string => {
+const shown = (v: Value, id?: string): string => {
   if ('second' in v) return { mine: t.mines, rocket: t.guided, straight: t.rocket }[v.second];
-  if ('armour' in v) return v.armour ? t.front : t.no;
+  if ('armour' in v) return v.armour ? (id === 'armour' ? t.front : t.yes) : t.no;
   return v.unit ? `${v.number} ${v.unit}` : String(v.number);
 };
 const name = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
@@ -28,7 +28,7 @@ function column(s: State, seat: number, cursor: number, act: Actions): HTMLEleme
   const offer = (id: (typeof offers)[number], i: number): HTMLElement => {
     const [before, after] = valuesOf(id, build ?? TANKS[tank]), [title, line] = t.upgrades[id];
     const b = button(`offer${seat}-${i}`, () => act.choose(seat, i), i === cursor ? 'offer at' : 'offer',
-      h('strong', '', title), h('span', '', line), h('b', '', `${shown(before)} → ${shown(after)}`));
+      h('strong', '', title), h('span', '', line), h('b', '', `${shown(before, id)} → ${shown(after, id)}`));
     b.dataset.foreign = '';
     return b;
   };
@@ -54,7 +54,7 @@ export function tickClock(s: State): void {
 export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => number): HTMLElement[] {
   // Online only the own cards, a phone would have to scroll past those of the others
   const all = choosers(s), own = all.filter((i) => s.online?.local(s.owners[i] ?? '')), seats = own.length ? own : all, b = s.frame.battle;
-  const many = seats.length > 4, choose = h('h2', '', t.choose), clock = h('div', 'clock', clockText(s)), taken = b && h('p', 'line', b.taker ? t.roundTo(t.teams[b.taker]) : t.draw);
+  const many = seats.length > 4, choose = h('h2', '', s.frame.pick!.big ? t.chooseBig : t.choose), clock = h('div', 'clock', clockText(s)), taken = b && h('p', 'line', b.taker ? t.roundTo(t.teams[b.taker]) : t.draw);
   const cards = h('div', many ? `cards many${seats.length > 6 ? '' : ' six'}` : 'cards', ...seats.map((i) => column(s, i, cursorOf(i), act)));
   // With many cards all that is above them is one line, how it stands is at the top of the screen as well
   if (many) return [h('div', 'above', choose, clock, taken || null), cards];

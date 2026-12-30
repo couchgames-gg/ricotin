@@ -5,9 +5,10 @@ import type { KindId } from './content';
 export const TANK_IDS = ['sherman', 't34', 'tiger', 'panzer3', 'panzer4', 'panther', 'churchill', 'cromwell', 'kv1'] as const;
 export type TankId = (typeof TANK_IDS)[number];
 
-/** Every kind of enemy has a tank of its own, so that it is known by its outline */
+/** The first nine kinds of enemies have a tank of their own and are known by its outline, the later ones by size, paint and what is around them */
 export const TANK_OF: Record<KindId, TankId> = {
   tack: 'panzer3', crank: 'panzer4', crumb: 'cromwell', needle: 'panther', trio: 'sherman', prism: 'tiger', hornet: 't34', moth: 'churchill', stag: 'kv1',
+  shield: 'churchill', rocketeer: 'panzer4', supply: 'cromwell', giant: 'tiger', twin: 't34', fort: 'kv1', general: 'panther',
 };
 
 /** Teams carry the plain civil flag of a country and nothing else: no emblem of any army, party or regime, on no tank. */

@@ -233,7 +233,7 @@ function poses(k: number): Pose[] {
   const old = new Map(prev.tanks.map((x) => [x[0], x]));
   return frame.tanks.map((now) => {
     const [id, who, , , , , flags] = now, o = old.get(id) ?? now, near = Math.hypot(o[2] - now[2], o[3] - now[3]) < 1.5 ? k : 1;
-    return { id, who, x: lerp(o[2], now[2], near), z: lerp(o[3], now[3], near), hull: turn(o[4], now[4], near), horn: turn(o[5], now[5], near), hidden: flags === 1 };
+    return { id, who, x: lerp(o[2], now[2], near), z: lerp(o[3], now[3], near), hull: turn(o[4], now[4], near), horn: turn(o[5], now[5], near), hidden: !!(flags & 1) };
   });
 }
 function moment(k: number, dt: number): Moment { return { frame, prev, k, dt, time, poses: poses(k) }; }

@@ -5,7 +5,7 @@
 import { Group, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Light, type LightShadow } from 'three';
 import { KIND_IDS } from '../core/content';
 import { BOOK, COLS, EMPTY, INK, ROWS, SUGAR } from '../core/map';
-import type { Frame } from '../core/frame';
+import { HIDDEN, type Frame } from '../core/frame';
 import { TANK_OF, TEAM_IDS, type Crew, type TankId } from '../core/roster';
 import { dress } from '../look/dress';
 import { createGameEffects } from '../look/effects';
@@ -157,7 +157,7 @@ export class Stage3D {
     return f.tanks.map((t) => {
       const [id, who, , , , , flags] = t, o = old.get(id) ?? t, near = Math.hypot(o[2] - t[2], o[3] - t[3]) < 1.5 ? k : 1;
       const x = lerp(o[2], t[2], near), z = lerp(o[3], t[3], near);
-      return { id, who, x, z, hull: turn(o[4], t[4], near), horn: turn(o[5], t[5], near), hidden: flags === 1 };
+      return { id, who, x, z, hull: turn(o[4], t[4], near), horn: turn(o[5], t[5], near), hidden: !!(flags & HIDDEN) };
     });
   }
 

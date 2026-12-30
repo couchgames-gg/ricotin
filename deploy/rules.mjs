@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
 export function rulesNow() {
-  const files = ['core', 'net'].flatMap((folder) => readdirSync(join(ROOT, folder)).map((f) => `${folder}/${f}`));
+  const files = ['core', 'net'].flatMap((folder) => readdirSync(join(ROOT, folder), { recursive: true }).map((f) => `${folder}/${f.replaceAll('\\', '/')}`).filter((f) => f.endsWith('.ts')));
   files.push('app/game.ts', 'app/visit.ts', 'app/setup-model.ts');
   const hash = createHash('sha256');
   // Line ends differ between computers, the rules do not

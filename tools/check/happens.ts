@@ -68,7 +68,7 @@ export class Happens {
       return old && Math.abs(old[3] - angle) > 0.02 && WAYS.some(([dx, dy]) => stopsShell(tiles(f.grid), x + dx, y + dy));
     }).map(([id, , , , dart]) => `${dart ? 'rocket' : 'shell'} ${id}`));
     for (const b of this.blasts) say('is in a blast', around(this.ended, b.x, b.y, b.far));
-    const hidden = (of: Frame): number[] => of.tanks.filter((t) => t[6] === 1).map((t) => t[0]), now = hidden(f), then = hidden(was);
+    const hidden = (of: Frame): number[] => of.tanks.filter((t) => (t[6] & 1) === 1).map((t) => t[0]), now = hidden(f), then = hidden(was);
     say('hides', now.filter((id) => !then.includes(id)).flatMap(partsOf));
     say('shows itself', then.filter((id) => !now.includes(id)).flatMap(partsOf));
     const shots = new Map(was.tanks.map((t) => [t[0], t[7]]));

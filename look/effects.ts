@@ -583,7 +583,15 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       burn(x, z, style.burn);
     },
     mine: (x, z) => puffs(5, x, z, { speed: 0.7, life: 0.5, size: 0.08, colors: style.ground, y: 0.06, alpha: 0.6 }),
-    go: () => {}, clear: () => {}, down: () => {}, life: () => {},
+    go: () => {}, clear: () => {}, down: () => {}, life: (x, z) => { if (x || z) { glow(x, z, 1.1, 0.5, '#ffe27a', 0.6); sparks(16, x, 0.3, z, 2.6, 0.5); } },
+    warn: () => {}, wake: () => {},
+    hurt: (x, z) => {
+      around.shake(0.3);
+      flash(x, 0.6, z, 1.1, 0.16);
+      sparks(22, x, 0.5, z, 5, 0.4);
+      puffs(8, x, z, { speed: 1.4, life: 1.1, size: 0.17, colors: style.dark, grow: 0.2, up: 1, rise: 0.35, y: 0.4, alpha: 0.7 });
+    },
+    box: (x, z) => puffs(6, x, z, { speed: 0.8, life: 0.6, size: 0.1, colors: style.ground, y: 0.06, alpha: 0.6 }),
   };
   const happen = ([name, x, z, id, size]: Event): void => show[name](x, z, id, size);
 
@@ -617,14 +625,16 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   function mineUp(m: Moment): void {
     const list = m.frame.mines, n = Math.min(MINES, list.length);
     for (let i = 0; i < n; i++) {
-      const [id, x, z, about] = list[i]!, on = !!about && Math.sin(m.time * 24) > 0;
+      const [id, x, z, about] = list[i]!, soon = about === 1, on = soon && Math.sin(m.time * 24) > 0;
       o.position.set(x, 0, z); o.rotation.set(0, id * 2.4, 0); o.scale.setScalar(on ? 1.1 : 1);
       o.updateMatrix();
       mines.setMatrixAt(i, o.matrix);
-      mines.setColorAt(i, on ? tone.setRGB(6, 1.4, 0.8) : white);
+      // One of the map is told apart by its light paint
+      mines.setColorAt(i, on ? tone.setRGB(6, 1.4, 0.8) : about === 2 ? tone.setRGB(4.4, 3.2, 1) : white);
       // It only has a shadow on the paper
       now(x + 0.07, 0.009, z + 0.05, 0.34, 0.34, 0, SOFT, shade, 0.6, 0, FLAT);
-      if (!about) continue;
+      if (about === 2) now(x, 0.012, z, 0.3, 0.3, 0, RING, warn, 0.7, 0, FLAT);
+      if (!soon) continue;
       // It is about to go off
       const beat = (m.time * 1.9) % 1;
       now(x, 0.05, z, 0.3 + beat * 0.45, 0.3 + beat * 0.45, 0, RING, warn, 0.9 * (1 - beat), 0, FLAT);

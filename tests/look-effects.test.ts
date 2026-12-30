@@ -11,7 +11,7 @@ import { PENCIL, RING, STREAK, STRIDE, WAX } from '../look/effects-sprites';
 import { LOOKS as ALL } from '../look/kit';
 import type { Around, Moment } from '../scene/parts';
 
-const NAMES: Record<EventName, true> = { shot: true, dart: true, rocket: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true };
+const NAMES: Record<EventName, true> = { shot: true, dart: true, rocket: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true, warn: true, hurt: true, wake: true, box: true };
 const HEAPS = ['chips', 'clods', 'wheels', 'links', 'hatches', 'turrets'], MESHES = ['shells', 'mines', ...HEAPS];
 
 const LOOKS = ALL.filter((l) => l !== 'diorama');
