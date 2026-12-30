@@ -34,8 +34,7 @@ const MEANT = [
 
 /** Real faults that nobody has repaired yet, each with limits just above what is really there. Whoever does takes the row out, the check asks for it. */
 const KNOWN = [
-  ...row('jump', 'wreck', 'lands', 'known: a piece that comes to rest lies flat at once, however it was turned', { before: 0.12, within: 0.05, mostTurn: 181 }),
-  ...row('jump', 'cube, chip', 'lands', 'known: the same, and one that is inside of a block or touches its edge from below jumps onto its top', { before: 0.12, within: 0.05, most: 0.125, mostTurn: 181 }),
+  ...row('jump', 'chip', 'lands', 'known: one that is inside of a block or touches its edge from below jumps onto its top', { before: 0.12, within: 0.05, most: 0.125 }),
   ...row('suddenly-gone', 'closed', 'is decided', 'known: the closed part of the field is open again as soon as the round is decided', NOW),
   ...row('back-and-forth', 'hull, turret, barrel, number, shot', 'dithers', 'known: a bot between two places it wants to be at drives to and fro in every step', { before: 0.35, within: 0.3, most: 0.06 }),
   ...row('back-and-forth', 'hull, armour', 'wavers', 'known: a bot between two ways turns left and right in every step', { before: 0.35, within: 0.3, mostTurn: 10 }),
