@@ -19,7 +19,7 @@ import { drawHud } from './hud';
 import { drawNames } from './names';
 import { compact, layer, say, show } from './layer';
 import { busy } from './lobby';
-import { cursorOf, drawCursors, handle, listenToKeys } from './menus';
+import { cursorOf, drawCursors, followHolds, handle, listenToKeys } from './menus';
 import { forgetPickSlots, pickKey, pickScreen, updateThreads } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
 import { clearShowcase, showcase, turntable } from './preview';
@@ -43,6 +43,12 @@ const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', sta
 /** Whose buttons the texts name: one that has joined, otherwise one that is plugged in */
 const labels = (): Device['labels'] => (S.seats.find((x): x is Pad => x instanceof Pad) ?? pads.values().next().value)?.labels ?? XBOX;
 
+/** On what is held: the button of whoever leads, the key as long as there is no controller. In the setup the selection is on the own card first, where the button that confirms changes the tank: Start begins from everywhere. */
+const sign = (): string => {
+  const lead = leader(), has = lead && lead !== thumbs ? lead.labels : pads.size ? labels() : desk.labels;
+  return S.screen === 'setup' && !S.asking && has.ok !== desk.labels.ok ? has.start : has.ok;
+};
+
 // ---- the screens
 
 function playing(): void {
@@ -57,17 +63,17 @@ function playing(): void {
     case 'clear': return say('clear', f.battle?.taker ? t.roundTo(t.teams[f.battle.taker]) : t.clear);
     case 'down': return say('down', f.battle ? t.draw : t.down);
     case 'won':
-    case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()}`, () => endScreen(S, act));
+    case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()} ${sign()}`, () => endScreen(S, act, sign()));
     default: return show('', () => []);
   }
 }
 
 const SCREENS = {
-  title: () => show(`title ${titleKey(S, labels())}`, () => titleScreen(S, act, labels())),
+  title: () => show(`title ${titleKey(S, labels())} ${sign()}`, () => titleScreen(S, act, labels(), sign())),
   setup: () => {
-    if (S.asking) return show(`ask ${S.mode}`, () => askScreen(S, act));
+    if (S.asking) return show(`ask ${S.mode} ${sign()}`, () => askScreen(S, act, sign()));
     const lead = leader(), at = lead ? Math.max(0, S.seats.indexOf(lead)) : S.online?.ownCard() ?? 0;
-    show(`setup ${setupKey(S)} ${at} ${labels().ok}`, () => setupScreen(S, act, labels().ok, at));
+    show(`setup ${setupKey(S)} ${at} ${labels().ok} ${sign()}`, () => setupScreen(S, act, labels().ok, at, sign()));
   },
   pause: () => {
     const free = freeSeats(), ok = labels().ok;
@@ -120,7 +126,7 @@ function readDevices(): void {
     if (covered || (S.visit && !S.visit.held(d))) continue;
     if (d instanceof Pad && busy(i)) thumbs.use(false);
     const was = S.screen, phase = coreOf(S.game).phase;
-    handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire });
+    handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire, oking: i.oking, starting: i.starting });
     const to = seat >= 0 && inGame() ? (S.online ? S.online.inputFor(seat) : inputOf(S.game, seat)) : undefined;
     const shoots = S.screen === 'play' && was === 'play' && !!to && (phase === 'ready' || phase === 'play');
     if (!shoots || !i.firing) firing.delete(d);
@@ -175,6 +181,7 @@ function tick(): void {
 
 function loop(now: number): void {
   requestAnimationFrame(loop);
+  const passed = now - last;
   behind = Math.min(0.1, behind + (now - last) / 1000);
   last = now;
   readDevices();
@@ -205,6 +212,7 @@ function loop(now: number): void {
   if (wall) show(wall.key, wall.content);
   else SCREENS[S.screen]();
   drawCursors();
+  followHolds(passed);
   if (!picking) forgetPickSlots();
   if (!blind) {
     if (S.screen === 'setup') turntable(layer, now);

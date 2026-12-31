@@ -7,6 +7,7 @@ import { TANKS, type UpgradeId } from '../core/content';
 import { buildAt } from '../core/upgrades';
 import { button, h, lock, type Child } from './dom';
 import { coreOf } from './game';
+import { held, holdKey } from './hold';
 import { icon } from './icons';
 import { appendThread, brass, emptySlot, initLook, pegs, pennant, pin, plinth, watchPlate } from './parts';
 import { card } from './preview';
@@ -36,6 +37,15 @@ export function choosers(s: State): number[] {
   const game = s.game, pick = coreOf(game).pick;
   if (!pick) return [];
   return pick.offers.flatMap((_, i) => (game.mode === 'battle' ? (s.owners[i] && !game.battle.seats[i]?.crew.bot ? [i] : []) : game.run.seats[i]?.active && !game.run.seats[i]?.out ? [i] : []));
+}
+
+/** One choice is missing, and with it everybody goes on */
+export const isLast = (s: State): boolean => !!s.frame.pick && choosers(s).reduce((n, i) => n + (s.frame.pick!.left[i] ?? 0), 0) === 1;
+/** What is printed on the button of whoever has the last choice, null if it is not that far or they tap */
+export function lastSign(s: State): string | null {
+  const seat = isLast(s) ? choosers(s).find((i) => s.frame.pick!.left[i]) : undefined;
+  if (seat === undefined || (s.online && !s.online.local(s.owners[seat] ?? ''))) return null;
+  return s.seats[seat]?.labels.ok ?? null;
 }
 
 function changeRow(id: UpgradeId, before: string, after: string): HTMLElement {
@@ -109,7 +119,7 @@ function bigColumn(s: State, seat: number, cursor: number, act: Actions, solo: b
       i === at ? pin(color) : null);
     b.dataset.foreign = '';
     b.dataset.slot = String(i);
-    return b;
+    return isLast(s) ? held(b) : b;
   };
 
   let body: HTMLElement[];
@@ -157,6 +167,7 @@ function column(s: State, seat: number, cursor: number, act: Actions, solo: bool
       i === at ? pin(color) : null);
     b.dataset.foreign = '';
     b.dataset.slot = String(i);
+    if (isLast(s)) held(b);
     if (!locked) {
       b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') lookAt(id, i); });
       b.addEventListener('focus', () => lookAt(id, i));
@@ -248,9 +259,9 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
   const rimText = b
     ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round))
     : (missionTitle ? `${t.mission} ${s.frame.mission}: ${missionTitle}` : `${t.mission} ${s.frame.mission}`);
-  const headline = h('header', 'mt-headline',
+  const sign = lastSign(s), headline = h('header', 'mt-headline',
     h('h1', '', big ? t.chooseBig : t.choose),
-    h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s))));
+    h('div', 'mt-meta', ...(sign ? [holdKey(sign)] : []), ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s))));
   const top = h('div', 'mt-top', brass('mt-rim', rimText), headline);
   if (big) {
     const cardsClass = solo ? 'cards big solo' : `cards big n${seats.length}`;
@@ -268,4 +279,4 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
 }
 
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
-  JSON.stringify([s.online?.key(), s.frame.pick!.big, s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map(cursorOf), s.visit?.revision]);
+  JSON.stringify([s.online?.key(), s.frame.pick!.big, s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map(cursorOf), s.visit?.revision, lastSign(s)]);

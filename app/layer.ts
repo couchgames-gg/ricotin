@@ -5,7 +5,7 @@
 import { COLS, ROWS } from '../core/map';
 import { fitView, project } from '../scene/camera';
 import { Focus } from './focus';
-import { fit, h } from './dom';
+import { fit, h, hooks } from './dom';
 import { brass, initLook } from './parts';
 import { updateThreads } from './pick';
 
@@ -46,6 +46,7 @@ export const focus = new Focus(buttons, { wrap: true });
 let shown = '', screen = '', shownAt = 0, fresh = false;
 /** A screen has just come up: fire keys and A wait, so that a shot that was meant for an enemy does not press anything */
 export const justShown = (): boolean => performance.now() - shownAt < 500;
+hooks.settled = () => !justShown();
 export const screenName = (): string => screen;
 
 /** key: the first word names the screen, the rest says what it shows. false: it is there already. */

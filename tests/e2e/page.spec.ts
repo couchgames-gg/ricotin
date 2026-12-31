@@ -1,5 +1,6 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import type { Run } from '../../core/run';
+import { seen } from './pictures';
 
 interface Saved { run: Run; open: boolean; owners: string[] }
 
@@ -59,10 +60,20 @@ const plug = (page: Page, i = 0, id = XBOX) => page.evaluate(([i, id]) => (windo
 const unplug = (page: Page, i = 0) => page.evaluate((i) => (window as unknown as Hands).unplug(i), i);
 const stick = (page: Page, axis: number, v: number, i = 0) => page.evaluate(([i, a, v]) => (window as unknown as Hands).stick(i!, a!, v!), [i, axis, v]);
 async function tap(page: Page, b: number, i = 0): Promise<void> {
+  await seen(page);
   for (const down of [true, false]) {
     await page.evaluate(([i, b, down]) => (window as unknown as Hands).button(i as number, b as number, down as boolean), [i, b, down] as const);
     await page.waitForTimeout(80);
+    await seen(page);
   }
+}
+/** What begins for everybody is held. Until this is there, because a slow page counts slowly. */
+async function hold(page: Page, b: number, there: () => Promise<unknown>, i = 0): Promise<void> {
+  const button = (down: boolean) => page.evaluate(([i, b, down]) => (window as unknown as Hands).button(i as number, b as number, down as boolean), [i, b, down] as const);
+  await button(true);
+  await there();
+  await button(false);
+  await page.waitForTimeout(80);
 }
 /** Numbers of the buttons by their place: A is the lower one, B the right one */
 const A = 0, B = 1, RT = 7, START = 9, UP = 12, DOWN = 13, RIGHT = 15;
@@ -201,8 +212,7 @@ test('everything can be done with a controller', async ({ page }) => {
   await settle(page);
   await tap(page, A);
   await settle(page);
-  await tap(page, START);
-  await playing(page);
+  await hold(page, START, () => playing(page));
   const before = await me(page);
   await stick(page, 1, 1);
   await expect.poll(async () => (await me(page)).y).toBeGreaterThan(before.y + 0.4);
@@ -240,8 +250,7 @@ test('everything can be done with a controller', async ({ page }) => {
   await selected(page, 'Keep it');
   await tap(page, RIGHT);
   await settle(page);
-  await tap(page, A);
-  await expect(heading(page, 'Mission 1')).toBeVisible();
+  await hold(page, A, () => expect(heading(page, 'Mission 1')).toBeVisible());
 });
 
 test('an unplugged controller pauses, and another one takes its tank', async ({ page }) => {
@@ -251,8 +260,7 @@ test('an unplugged controller pauses, and another one takes its tank', async ({ 
   await page.waitForTimeout(100);
   await tap(page, START);
   await settle(page);
-  await tap(page, START);
-  await playing(page);
+  await hold(page, START, () => playing(page));
   await unplug(page);
   await expect(page.getByText('A controller is gone.')).toBeVisible();
   await plug(page, 1);
@@ -292,8 +300,7 @@ test('the end can be left with a controller', async ({ page }) => {
   await selected(page, 'New run');
   await expect.poll(() => saved(page)).toBeNull();
   await settle(page);
-  await tap(page, A);
-  await expect(heading(page, 'Mission 1')).toBeVisible();
+  await hold(page, A, () => expect(heading(page, 'Mission 1')).toBeVisible());
 });
 
 for (const [width, height] of [[1024, 640], [2560, 1080]] as const) {
@@ -459,11 +466,10 @@ for (const [name, id, confirm, label] of [['an Xbox', XBOX, A, 'A'], ['a PlaySta
     await tap(page, confirm);
     await expect(page.getByText('1 player')).toBeVisible();
     await settle(page);
-    // Start twice is a game: the first one opens the page for setting up
+    // Start opens the page for setting up, and held it begins
     await tap(page, START);
     await settle(page);
-    await tap(page, START);
-    await expect(heading(page, 'Mission 1')).toBeVisible();
+    await hold(page, START, () => expect(heading(page, 'Mission 1')).toBeVisible());
   });
 }
 

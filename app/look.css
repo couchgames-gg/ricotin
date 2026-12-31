@@ -393,6 +393,22 @@ body.pick, body.setup { background: var(--map); }
 }
 .mt-key .mt-icon { width: 20px; height: 20px; }
 
+/* ---- A button that is held: darker brass fills it from the left, inside of the line around a selected one */
+.mt-tile[data-hold] { isolation: isolate; }
+.mt-fill { position: absolute; z-index: -1; top: 6px; right: 6px; bottom: 6px; left: 6px; border-radius: 4px; overflow: hidden; pointer-events: none; }
+.mt-fill u { display: block; height: 100%; background: linear-gradient(#cf9d3c, #b98730); transform: scaleX(0); transform-origin: 0 50%; }
+.mt-hold { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); white-space: nowrap; }
+.mt-hold b { font: 700 21px/1 var(--title); padding-top: 2px; }
+.mt-btn .mt-hold { margin-left: 16px; }
+.mt-btn .mt-hold .mt-key { min-width: 32px; height: 28px; padding: 1px 8px 0; font-size: 18px; box-shadow: 0 0 0 2px var(--ink), 0 3px 0 1px var(--ink); }
+/* In the setup the key stands below the word: next to it the button is so wide that the whole page gets smaller */
+@media (min-width: 701px) and (min-height: 601px) {
+  .box.setup.table-ui:not(.is-many) .mt-main[data-hold] { flex-direction: column; gap: 3px; height: 70px; padding: 2px 24px 0; }
+  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold { margin: 0; gap: 6px; }
+  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold b { font-size: 19px; padding-top: 0; }
+  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold .mt-key { min-width: 28px; height: 24px; padding-top: 0; font-size: 18px; }
+}
+
 /* ---- Player status tag & notice banner */
 .mt-tag {
   display: inline-flex;

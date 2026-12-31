@@ -3,23 +3,56 @@
  * only, so that everybody can choose at the same time.
  */
 import { isOver, coreOf } from './game';
-import { listen, type Device, type Direction } from './input';
+import { isDown, listen, type Device, type Direction } from './input';
 import { buttons, focus, justShown, layer } from './layer';
 import { steps } from './dom';
 import { keepEscape } from './fullscreen';
-import { choosers } from './pick';
+import { begin, drawHeld, Hold, isHeld, nudge } from './hold';
+import { choosers, isLast } from './pick';
 import { S, act, claim, covered, desk, inGame, inMenu, leader, present, sit, sound, standUp, thumbs, togglePause } from './session';
 
-export interface Press { dir: Direction | null; ok: boolean; back: boolean; start: boolean; fire: boolean }
+export interface Press { dir: Direction | null; ok: boolean; back: boolean; start: boolean; fire: boolean; /** Still down */ oking: boolean; starting: boolean }
 
 const picking = (): boolean => S.screen === 'play' && coreOf(S.game).phase === 'pick';
 
+// ---- what is held
+
+/** Whether the button of a press is still down */
+type Still = () => boolean;
+/** selected: it only counts as long as the selection is on this button */
+interface Holding { id: string; still: Still; hold: Hold; selected: boolean }
+/** Everybody can hold something, by device */
+const holding = new Map<Device, Holding>();
+/** What the devices say in this picture. Whoever says nothing holds nothing. */
+const said = new Map<Device, Press>();
+const holdOn = (d: Device, id: string, still: Still, selected = false): void => { holding.set(d, { id, still, hold: new Hold(), selected }); };
+const byId = (id: string): HTMLElement | null => layer.querySelector<HTMLElement>(`button[data-hold][data-id="${id}"]`);
+
+/** Once for every picture, after its screen is there */
+export function followHolds(ms: number): void {
+  let done: HTMLElement | null = null;
+  for (const [d, h] of Array.from(holding)) {
+    const b = byId(h.id);
+    if (covered || !b || (h.selected && S.steering && focus.current !== b)) { holding.delete(d); continue; }
+    const now = h.hold.step(h.still(), ms);
+    if (now === 'on') continue;
+    holding.delete(d);
+    if (now === 'done') done = b; else nudge(b, b.querySelector('.mt-hold') ?? layer.querySelector('.mt-hold'));
+  }
+  said.clear();
+  if (done) holding.clear();
+  for (const b of Array.from(layer.querySelectorAll<HTMLElement>('button[data-hold]'))) drawHeld(b, Math.max(0, ...Array.from(holding.values(), (h) => (h.id === b.dataset.id ? h.hold.share : 0))));
+  if (done) begin(done);
+}
+
 /** Presses the selected button. Where nothing is shown as selected, it is the first one. */
-function press(): void {
+function press(d: Device, still: Still): void {
   const at = S.steering ? focus.current : buttons().find((b) => b.dataset.first !== undefined) ?? buttons()[0];
   // Online the first button of somebody who does not lead may be the way out: only what says so, or is selected
   if (S.online && !S.steering && !(at as HTMLElement | undefined | null)?.dataset.first && !S.online.leads) return;
-  (at as HTMLElement | undefined | null)?.click();
+  if (!at) return;
+  if (isHeld(at)) holdOn(d, (at as HTMLElement).dataset.id!, still, true);
+  else (at as HTMLElement).click();
 }
 function move(dir: Direction): void {
   S.steering = true;
@@ -55,26 +88,28 @@ function onCard(d: Device, i: Press): void {
   if (i.dir === 'right' || (i.ok && !justShown())) steps.get(row)?.(1);
 }
 const ownSpin = (d: Device): HTMLElement | null => (focus.current?.dataset.own === String(seatOf(d)) ? focus.current : null);
-function leading(d: Device, i: Press): void {
+function leading(d: Device, i: Press, still: Still): void {
   if (i.dir) {
     const own = ownSpin(d);
     // Left and right of the own card change what is on it, everywhere else they move
     if (own && (i.dir === 'left' || i.dir === 'right')) { S.steering = true; steps.get(own)?.(i.dir === 'left' ? -1 : 1); } else move(i.dir);
   }
-  if (i.ok && !justShown()) press();
+  if (i.ok && !justShown()) press(d, still);
   if (i.back) back();
 }
 
 // ---- the choices
 
 const chosen = new Map<number, number>();
-function choosing(d: Device, i: Press): void {
+function choosing(d: Device, i: Press, still: Still): void {
   const seat = seatOf(d);
   if (seat < 0 || justShown() || !choosers(S).includes(seat) || !S.frame.pick?.left[seat]) return;
   const key = `pick${seat}`, count = S.frame.pick.offers[seat]!.length, at = Math.min(cursorOf(key), count - 1);
   if (i.dir) S.cursors.set(key, (at + (i.dir === 'up' || i.dir === 'left' ? count - 1 : 1)) % count);
   // One press, one choice: with two to make the second one is not taken by a double press
   if (!i.ok || performance.now() - (chosen.get(seat) ?? 0) < 400) return;
+  // With the last choice of all everybody goes on
+  if (isLast(S)) return holdOn(d, `offer${seat}-${at}`, still);
   chosen.set(seat, performance.now());
   act.choose(seat, at);
 }
@@ -90,17 +125,23 @@ function join(d: Device, i: Press): boolean {
   return !isOver(S.game) && claim(d);
 }
 
+/** From the setup, wherever the selection is */
+function beginSetup(d: Device, still: Still): void {
+  if (byId('start')) holdOn(d, 'start', still); else act.start();
+}
+
 /** Start: the same as pressing the button that goes on */
-function start(d: Device): void {
-  if (S.screen === 'title') { sit(d); return press(); }
+function start(d: Device, still: Still): void {
+  if (S.screen === 'title') { sit(d); return press(d, still); }
   if (S.screen === 'setup') {
-    if (S.asking) return press();
+    if (S.asking) return press(d, still);
     // Start is a way to sit down as well, otherwise the own tank would be missing
     if (!S.visit && !S.seats.includes(d) && present().length) { sit(d); return; }
-    sit(d);
-    return act.start();
+    // Nobody was there: the press that sits down begins nothing as well
+    if (sit(d)) return;
+    return beginSetup(d, still);
   }
-  if (isOver(S.game)) return press();
+  if (isOver(S.game)) return press(d, still);
   if (!S.visit) claim(d);
   togglePause();
 }
@@ -108,32 +149,36 @@ function start(d: Device): void {
 /** Who a press comes from. Online the keyboard speaks for a person. */
 const from = (d: Device): Device => S.online?.as(d) ?? d;
 
-export function handle(by: Device, i: Press): void {
-  const d = from(by);
+/** key: how a press of the keyboard says that it goes on. Everything else is asked with every picture. */
+export function handle(by: Device, i: Press, key?: Still): void {
+  const d = from(by), still = key ?? ((): boolean => !!said.get(by)?.[i.start ? 'starting' : 'oking']);
+  if (!key) said.set(by, i);
+  // Whoever moves on does not mean it any more
+  if (i.dir || i.back) holding.delete(d);
   // Whoever holds a controller needs to see which button is theirs
   if (by !== thumbs && (i.start || i.ok || i.dir || (by !== desk && i.fire))) S.steering = true;
   if (S.online?.blocked) {
     if (i.dir) move(i.dir);
-    if (i.ok && !justShown()) press();
+    if (i.ok && !justShown()) press(d, still);
     return;
   }
-  if (i.start) return start(d);
+  if (i.start) return start(d, still);
   if (join(d, i) || !inMenu()) return;
-  if (picking()) return choosing(d, i);
+  if (picking()) return choosing(d, i, still);
   if (S.screen === 'setup' && !S.asking) {
     const lead = leader();
     if (S.online ? lead !== d : lead && lead !== d) return S.seats.includes(d) ? onCard(d, i) : undefined;
-    return leading(d, i);
+    return leading(d, i, still);
   }
   if (i.dir) move(i.dir);
-  if (i.ok && !justShown()) press();
+  if (i.ok && !justShown()) press(d, still);
   if (i.back) back();
 }
 
 // ---- keyboard and mouse
 
 const WAYS: Partial<Record<string, Direction>> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
-const NONE: Press = { dir: null, ok: false, back: false, start: false, fire: false };
+const NONE: Press = { dir: null, ok: false, back: false, start: false, fire: false, oking: false, starting: false };
 
 /** Space and J are fire as well: somebody without a seat takes one with them, where others sit already or a seat is free */
 function sitsWithFire(): boolean {
@@ -144,14 +189,15 @@ function sitsWithFire(): boolean {
 
 function key(code: string, repeat: boolean): boolean {
   const way = WAYS[code];
-  if (way) handle(desk, { ...NONE, dir: way });
+  const still = (): boolean => isDown(code);
+  if (way) handle(desk, { ...NONE, dir: way }, still);
   const enter = code === 'Enter' || code === 'NumpadEnter', fire = code === 'Space' || code === 'KeyJ';
   if (!enter && !fire) return false;
   if (repeat || (fire && sitsWithFire())) return true;
   if (fire && justShown()) return true;
   // Enter starts from the setup even while the selection is on the own card
-  if (enter && S.screen === 'setup' && !S.asking && ownSpin(from(desk)) && !justShown()) { act.start(); return true; }
-  handle(desk, { ...NONE, ok: true });
+  if (enter && S.screen === 'setup' && !S.asking && ownSpin(from(desk)) && !justShown()) { S.steering = true; beginSetup(from(desk), still); return true; }
+  handle(desk, { ...NONE, ok: true }, still);
   return true;
 }
 
