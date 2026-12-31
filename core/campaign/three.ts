@@ -21,7 +21,7 @@ export const THREE: readonly Mission[] = [
       ............##........
       .........B..........C.
     `,
-    more: { two: 'T 0,6; C 8,7', three: 'C 17,2', four: 'T 2,12' }
+    more: { two: 'T 0,6', three: 'C 17,2', four: 'T 2,12' }
   },
   // 22. The near cover is cubes and a rocketeer takes it away; only the solid walls farther back hold.
   {
@@ -189,7 +189,7 @@ export const THREE: readonly Mission[] = [
       ..C....########....B..
       .....B.########...B...
     `,
-    more: { two: 'T 21,0; C 0,3; B 6,0; T 17,4', three: 'T 4,10', four: 'C 16,3' }
+    more: { two: 'T 21,0; C 0,3; B 6,0; T 17,4; C 16,10; T 5,10', three: 'T 4,10', four: 'C 16,3' }
   },
   // 30. The fortress sits among solid blocks at different distances, with every passage two tiles wide.
   {

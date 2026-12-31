@@ -84,7 +84,7 @@ export const FOUR: readonly Mission[] = [
       ...TB...........C..###
       ....##................
     `,
-    more: { two: 'T 9,14; C 21,14', three: 'C 20,8', four: 'T 5,8' }
+    more: { two: 'T 9,14; C 21,14; C 15,5; T 16,9', three: 'C 20,8', four: 'T 5,8' }
   },
   // 35. Special: cubes and mines piled up with rocketeers between them, so everything can go up at once.
   {
@@ -158,7 +158,7 @@ export const FOUR: readonly Mission[] = [
       ...B...#.....T#.......
       ....C..#......#.C.....
       ####.......##......##.
-      ####......K##....K.T..
+      ####.......##....K.T..
       ####.......C..........
       .....###......#.....v.
       .......#......#.......
@@ -168,7 +168,7 @@ export const FOUR: readonly Mission[] = [
       .SS....#....B.#.......
       .......#......#.......
     `,
-    more: { two: 'T 21,0; C 5,7', three: 'C 11,12', four: 'T 18,14' }
+    more: { two: 'T 21,0; C 5,7; K 10,6', three: 'C 11,12', four: 'T 18,14' }
   },
   // 39. A bodyguard of nearly every kind, each in a section of its own, with the strongest last.
   {
