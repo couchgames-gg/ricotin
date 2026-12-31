@@ -220,28 +220,28 @@ export interface Kind extends Body {
 export const KINDS = {
   tack: {
     name: 'Tack', color: '#b9793f', speed: 0, turn: 0, mines: 0,
-    gun: { speed: 4.0, bounces: 1, most: 1, cooldown: 4.8, burst: 1, gap: 0, dart: false },
-    aim: { turn: 0.6, every: 0.7, off: 0.45, lead: 0, walls: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    gun: { speed: 4.4, bounces: 1, most: 1, cooldown: 3.2, burst: 1, gap: 0, dart: false },
+    aim: { turn: 0.6, every: 0.7, off: 0.2, lead: 0, walls: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   crank: {
     name: 'Crank', color: '#7f93a8', speed: 1.3, turn: 3, mines: 0,
-    gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 1.9, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.8, every: 0.5, off: 0.11, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 7, push: 0.6, dodge: 0.4, mineEvery: 0 },
+    gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.2, burst: 1, gap: 0, dart: false },
+    aim: { turn: 1.8, every: 0.5, off: 0.12, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 7, push: 0.6, dodge: 0.4, mineEvery: 0 },
   },
   crumb: {
     name: 'Crumb', color: '#e07b2e', speed: 2.1, turn: 6, mines: 3,
-    gun: { speed: 4.3, bounces: 1, most: 1, cooldown: 3.8, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.6, every: 0.6, off: 0.18, lead: 0, walls: 0, bank: 0 }, mind: { range: 5, push: 0.3, dodge: 0.3, mineEvery: 3.2 },
+    gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 3.2, burst: 1, gap: 0, dart: false },
+    aim: { turn: 1.6, every: 0.6, off: 0.16, lead: 0, walls: 0, bank: 0 }, mind: { range: 5, push: 0.3, dodge: 0.3, mineEvery: 3.2 },
   },
   needle: {
     name: 'Needle', color: '#9fc131', speed: 1.1, turn: 3, mines: 0,
-    gun: { speed: 9.5, bounces: 0, most: 1, cooldown: 3.4, burst: 1, gap: 0, dart: true },
-    aim: { turn: 1.7, every: 0.3, off: 0.10, lead: 0.4, walls: 0, bank: 0 }, mind: { range: 8, push: 0.5, dodge: 0.4, mineEvery: 0 },
+    gun: { speed: 9.5, bounces: 0, most: 1, cooldown: 3, burst: 1, gap: 0, dart: true },
+    aim: { turn: 1.8, every: 0.3, off: 0.05, lead: 0.5, walls: 0, bank: 0 }, mind: { range: 8, push: 0.5, dodge: 0.4, mineEvery: 0 },
   },
   trio: {
-    name: 'Trio', color: '#a8324a', speed: 0.9, turn: 3.5, mines: 0,
-    gun: { speed: 3.6, bounces: 1, most: 3, cooldown: 5.0, burst: 3, gap: 0.22, dart: false },
-    aim: { turn: 1.8, every: 0.3, off: 0.32, lead: 0.05, walls: 1, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
+    name: 'Trio', color: '#a8324a', speed: 1.3, turn: 3.5, mines: 0,
+    gun: { speed: 4.6, bounces: 1, most: 3, cooldown: 2.6, burst: 3, gap: 0.22, dart: false },
+    aim: { turn: 2.2, every: 0.3, off: 0.14, lead: 0.2, walls: 1, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
   },
   prism: {
     name: 'Prism', color: '#2fb3a5', speed: 0, turn: 0, mines: 0,
@@ -265,9 +265,9 @@ export const KINDS = {
   },
   // New in the campaign of forty maps. What makes them special is in foes.ts and bosses.ts.
   shield: {
-    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 0.35, turn: 0.2, mines: 0, shield: 0.8,
-    gun: { speed: 2.5, bounces: 1, most: 1, cooldown: 12.0, burst: 1, gap: 0, dart: false },
-    aim: { turn: 0.1, every: 0.6, off: 1.0, lead: 0, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
+    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 0.75, turn: 0.45, mines: 0, shield: 0.75,
+    gun: { speed: 4, bounces: 1, most: 1, cooldown: 3.4, burst: 1, gap: 0, dart: false },
+    aim: { turn: 1.2, every: 0.6, off: 0.2, lead: 0.1, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
   },
   rocketeer: {
     name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 1.1,
@@ -280,14 +280,14 @@ export const KINDS = {
     aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 40, push: 1, dodge: 0.6, mineEvery: 0 },
   },
   giant: {
-    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.3, turn: 0.08, mines: 0, size: 1.7, shield: 0.3, wind: 0.7, boss: { hits: 2, crew: 1, guard: 0.2 },
-    gun: { speed: 4.8, bounces: 1, most: 12, cooldown: 2.6, burst: 1, gap: 0.24, dart: false },
-    aim: { turn: 1.5, every: 0.3, off: 0.05, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
+    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.6, turn: 0.35, mines: 0, size: 1.7, shield: 1.05, wind: 0.8, boss: { hits: 3, crew: 1, guard: 1.4 },
+    gun: { speed: 4.2, bounces: 1, most: 12, cooldown: 3.2, burst: 1, gap: 0.24, dart: false },
+    aim: { turn: 1.2, every: 0.3, off: 0.12, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
   },
   twin: {
-    name: 'Twin', color: '#5a3f86', paint: '#6a4aa0', speed: 1.3, turn: 2.5, mines: 1, size: 1.25, wind: 0.7, boss: { hits: 2, crew: 0, guard: 1 },
-    gun: { speed: 5, bounces: 1, most: 4, cooldown: 1.8, burst: 2, gap: 0.2, dart: false },
-    aim: { turn: 2.6, every: 0.25, off: 0.06, lead: 0.5, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.6, mineEvery: 8 },
+    name: 'Twin', color: '#5a3f86', paint: '#6a4aa0', speed: 1.6, turn: 4, mines: 1, size: 1.25, wind: 0.55, boss: { hits: 3, crew: 0, guard: 1 },
+    gun: { speed: 4.4, bounces: 1, most: 4, cooldown: 2.4, burst: 2, gap: 0.2, dart: false },
+    aim: { turn: 2.1, every: 0.25, off: 0.14, lead: 0.5, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.6, mineEvery: 8 },
   },
   fort: {
     name: 'Fort', color: '#4a5a4a', paint: '#56694f', speed: 0, turn: 0.35, mines: 0, size: 2, shield: Math.PI, wind: 0.9, boss: { hits: 4, crew: 1, guard: 1.2 },
