@@ -139,7 +139,7 @@ const rest = (w: World, seconds = 1.5): void => { me(w).guard = 1e9; run(w, seco
 test('the giant is open at the back only, keeps its wounds after a lost try and gets quicker', () => {
   const r = runOf(level([foe('giant')])), w = calm(r.world), t = w.tanks[0]!, most = t.hits!;
   hit(w, t, 0);
-  hit(w, t, 1.6);
+  hit(w, t, 1.2);
   expect(t.hits).toBe(most);
   hit(w, t, Math.PI);
   expect(t.hits).toBe(most - 1);

@@ -245,13 +245,13 @@ export const KINDS = {
   },
   prism: {
     name: 'Prism', color: '#2fb3a5', speed: 0, turn: 0, mines: 0,
-    gun: { speed: 9, bounces: 2, most: 2, cooldown: 2.7, burst: 1, gap: 0, dart: true },
-    aim: { turn: 2.2, every: 0.2, off: 0.04, lead: 0.4, walls: 2, bank: 40 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    gun: { speed: 5, bounces: 2, most: 2, cooldown: 7, burst: 1, gap: 0, dart: true },
+    aim: { turn: 0.9, every: 0.65, off: 0.2, lead: 0, walls: 2, bank: 2 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   hornet: {
-    name: 'Hornet', color: '#d9b310', speed: 2.4, turn: 7, mines: 2,
-    gun: { speed: 5, bounces: 1, most: 5, cooldown: 1.1, burst: 2, gap: 0.16, dart: false },
-    aim: { turn: 3.4, every: 0.2, off: 0.05, lead: 0.8, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
+    name: 'Hornet', color: '#d9b310', speed: 2, turn: 6, mines: 2,
+    gun: { speed: 5, bounces: 1, most: 5, cooldown: 8, burst: 1, gap: 0.2, dart: false },
+    aim: { turn: 2, every: 0.5, off: 0.4, lead: 0, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
   },
   moth: {
     name: 'Moth', color: '#cfc6dd', speed: 1.7, turn: 5, mines: 1,
@@ -270,9 +270,9 @@ export const KINDS = {
     aim: { turn: 1.6, every: 0.4, off: 0.08, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
   },
   rocketeer: {
-    name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 1.1,
-    gun: { speed: 7.5, bounces: 0, most: 1, cooldown: 3.6, burst: 1, gap: 0, dart: true },
-    aim: { turn: 1.8, every: 0.3, off: 0.02, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
+    name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 2,
+    gun: { speed: 5, bounces: 0, most: 1, cooldown: 20, burst: 1, gap: 0, dart: true },
+    aim: { turn: 1, every: 0.4, off: 0.15, lead: 0.05, walls: 0, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
   },
   supply: {
     name: 'Supply', color: '#d8c27a', paint: '#d9bd5a', speed: 2, turn: 6, mines: 0,
@@ -337,8 +337,8 @@ export const WITS: readonly Wits[] = [
   { from: 1, sight: true, react: null, dodge: 0, speed: 0.6, turret: 0.7 },
   { from: 4, sight: true, react: 0.6, dodge: 0.25, speed: 0.75, turret: 0.8 },
   { from: 11, sight: true, react: 0.5, dodge: 0.4, speed: 0.85, turret: 0.9 },
-  { from: 21, sight: true, react: 0.4, dodge: 0.6, speed: 0.95, turret: 1 },
-  { from: 31, sight: true, react: 0.3, dodge: 0.8, speed: 1, turret: 1 },
+  { from: 21, sight: true, react: 0.49, dodge: 0.41, speed: 0.86, turret: 0.91 },
+  { from: 31, sight: true, react: 0.42, dodge: 0.48, speed: 0.9, turret: 0.94 },
   { from: 41, sight: false, react: 0, dodge: 1, speed: 1, turret: 1 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
