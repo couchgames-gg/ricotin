@@ -265,7 +265,7 @@ export const KINDS = {
   },
   // New in the campaign of forty maps. What makes them special is in foes.ts and bosses.ts.
   shield: {
-    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 1, turn: 1.3, mines: 0, shield: 0.95,
+    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 1, turn: 0.6, mines: 0, shield: 0.8,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.4, burst: 1, gap: 0, dart: false },
     aim: { turn: 1.6, every: 0.4, off: 0.08, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
   },
@@ -280,7 +280,7 @@ export const KINDS = {
     aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 40, push: 1, dodge: 0.6, mineEvery: 0 },
   },
   giant: {
-    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.7, turn: 0.55, mines: 0, size: 1.7, shield: 2.05, wind: 0.7, boss: { hits: 3, crew: 1, guard: 1.4 },
+    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.7, turn: 0.4, mines: 0, size: 1.7, shield: 1.4, wind: 0.7, boss: { hits: 3, crew: 1, guard: 1.4 },
     gun: { speed: 4.8, bounces: 1, most: 12, cooldown: 2.6, burst: 1, gap: 0.24, dart: false },
     aim: { turn: 1.5, every: 0.3, off: 0.05, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
   },
