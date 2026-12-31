@@ -207,7 +207,7 @@ body.touch .by-touch { display: block; }
   #hud.many { font-size: 13px; }
   #hud.many b { font-size: 15px; }
   #hud em { margin-left: 7px; }
-  body.boxed #hud, body.boxed #way { visibility: hidden; }
+  body.boxed #hud, body.boxed #way, body.boxed #boss { visibility: hidden; }
   #hud .seat em { margin-left: 0; max-width: 8.5em; }
   /* The weapon of the others is seen at their tanks */
   #hud .seat:not(.own) small:not(.out) { display: none; }

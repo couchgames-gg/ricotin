@@ -2,7 +2,6 @@
 import type { BossFrame } from '../core/frame';
 import { h } from './dom';
 import { isOver } from './game';
-import { compact } from './layer';
 import { brass, initLook } from './parts';
 import type { State } from './state';
 import { t } from './texts';
@@ -12,6 +11,16 @@ const box = h('div', 'table-ui');
 box.id = 'boss';
 box.hidden = true;
 hud.after(box);
+/** Below the line at the top, whose height changes when it wraps on a phone */
+let at = '';
+const place = (): void => {
+  const top = `${Math.ceil(hud.getBoundingClientRect().bottom) + 4}px`;
+  if (top === at) return;
+  at = top;
+  box.style.top = top;
+};
+if ('ResizeObserver' in window) new ResizeObserver(place).observe(hud);
+addEventListener('resize', place);
 
 function bar(b: BossFrame): HTMLElement {
   const note = b.open ? t.bossOpen : b.back ? t.bossBack(b.back) : '';
@@ -26,13 +35,11 @@ let shown = '';
 export function drawBoss(s: State): void {
   const picking = s.screen === 'play' && s.frame.phase === 'pick' && !!s.frame.pick;
   const all = s.screen === 'play' && !picking && !isOver(s.game) ? s.frame.bosses ?? [] : [];
-  const key = JSON.stringify([all, t.mission, compact.matches ? hud.offsetHeight : 0]);
+  const key = JSON.stringify([all, t.mission]);
   if (key === shown) return;
   shown = key;
+  place();
   box.hidden = !all.length;
-  if (all.length) {
-    initLook();
-    box.style.top = compact.matches ? `${hud.offsetHeight + 4}px` : '';
-  }
+  if (all.length) initLook();
   box.replaceChildren(...all.map(bar));
 }
