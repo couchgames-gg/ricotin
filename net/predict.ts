@@ -5,6 +5,7 @@
  */
 import { KINDS, KIND_IDS, TICK, type Build, type Kind } from '../core/content';
 import { stepWorld, tank, type Input, type World } from '../core/world';
+import type { NewWay } from '../core/shield';
 import type { Fast } from './snapshot';
 
 export interface Predicted {
@@ -13,7 +14,7 @@ export interface Predicted {
 }
 
 /** The world as the last snapshot says it, seen by one seat. null: it has no tank. */
-export function predictionOf(f: Fast, grid: string, seat: number, build: Build): World | null {
+export function predictionOf(f: Fast, grid: string, seat: number, build: Build, shield?: NewWay): World | null {
   const own = f.tanks.find((t) => t[0] === 100 + seat);
   if (!own) return null;
   const others = f.tanks.filter((t) => t !== own).map((t) => {
@@ -26,7 +27,7 @@ export function predictionOf(f: Fast, grid: string, seat: number, build: Build):
   return {
     rng: 0, time: 0, nextId: 1, grid: Array.from(grid, Number), tanks: [me, ...others], shells: [], mines: [], blasts: [],
     // Not empty: the ways of the enemies are of no use here
-    flow: [0], kills: [], events: [],
+    flow: [0], kills: [], events: [], ...(shield && { shield }),
     ...(rocket && { rockets: [{ id: rocket[0], owner: 100 + seat, x: rocket[1], y: rocket[2], angle: rocket[3], t: rocket[5] }] }),
   };
 }

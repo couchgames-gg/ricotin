@@ -223,7 +223,7 @@ export class GameClient {
       const own = this.own.get(seat) ?? { world: null, off: { x: 0, y: 0, hull: 0, horn: 0 }, before: null };
       this.own.set(seat, own);
       const before: Predicted | null = own.world && predicted(own.world), build = slow.builds[seat];
-      own.world = build ? predictionOf(s, slow.grid, seat, build) : null;
+      own.world = build ? predictionOf(s, slow.grid, seat, build, slow.shield) : null;
       if (!own.world) continue;
       if (slow.phase === 'play' && this.room?.stage === 'play') for (const p of this.pending) {
         const i = p.seats.find((x) => x.seat === seat);

@@ -116,10 +116,11 @@ export class Touch implements Device {
     const [mx, my] = walking ? push(walking.from, walking.at, this.unit) : [0, 0];
     const aiming = this.fresh || Array.from(this.down.values()).some((f) => f.grip !== 'walk' && f.grip !== 'pause');
     let aim = aiming ? this.angle : null;
-    if (aim === null && !this.hasAimed && Math.hypot(mx, my) > FACES) aim = Math.atan2(my, mx);
+    const faces = aim === null && !this.hasAimed && Math.hypot(mx, my) > FACES;
+    if (faces) aim = Math.atan2(my, mx);
     const firing = !!this.of('fire');
     const out: Intent = {
-      mx, my, aim, fire: this.fired || this.tapped, mine: this.mine, firing,
+      mx, my, aim, faces, fire: this.fired || this.tapped, mine: this.mine, firing,
       start: this.start, ok: false, back: false, starting: false, oking: false, step: 0, dir: null,
     };
     this.fired = this.mine = this.start = this.tapped = this.fresh = false;

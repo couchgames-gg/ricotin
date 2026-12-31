@@ -4,6 +4,7 @@ import { closed, type Battle } from './battle';
 import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, STRAIGHT, kindOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
 import type { Crew, TeamId } from './roster';
 import { difficultyOf, foesLeft, type Phase, type Run } from './run';
+import type { NewWay } from './shield';
 import { buildAt, type Picking } from './upgrades';
 import { buildOf, flying, laid, rocketOf, sideOf, NOBODY, type Event, type Input, type Mine, type Tank, type World } from './world';
 
@@ -39,6 +40,8 @@ export interface Frame {
   loaded?: (number | null)[];
   /** Ids of the tanks whose armour has not been used up, and of enemies whose shield holds */
   armoured?: number[];
+  /** Another way to have the shield, for everybody at a seat, see shield.ts. Left out if it is as ever. */
+  shield?: NewWay;
   /** Only in a battle */
   battle?: BattleFrame;
   rockets?: RocketFrame[];
@@ -167,7 +170,7 @@ function field(game: { world: World; events: Event[] }) {
   return {
     grid: w.grid.join(''), events,
     tanks: up.map((t) => tankFrame(w, t)),
-    armoured: up.filter((t) => t.armoured || shielded(t)).map((t) => t.id),
+    armoured: up.filter((t) => t.armoured || shielded(t)).map((t) => t.id), ...(w.shield && { shield: w.shield }),
     shells: w.shells.map((s): ShellFrame => [s.id, r2(s.x), r2(s.y), r2(Math.atan2(s.vy, s.vx)), s.dart ? 1 : 0]),
     mines: w.mines.map((m): MineFrame => [m.id, r2(m.x), r2(m.y), mineLook(m)]),
     rockets: (w.rockets ?? []).map((o): RocketFrame => [o.id, r2(o.x), r2(o.y), r2(o.angle), w.tanks.find((t) => t.id === o.owner)!.seat, r2(o.t)]),

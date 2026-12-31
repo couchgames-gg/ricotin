@@ -82,6 +82,11 @@ export const PILOTS = {
 export const STRAIGHT = { speed: 9, wait: 6, size: 0.12, blast: 0.8, hold: 0.8 };
 /** Armour holds against one hit a round, and only from within this angle of the front of the hull */
 export const ARMOUR_FRONT = 0.8;
+/**
+ * The trial of core/shield.ts. both: as ARMOUR_FRONT, for each of the two plates at the front and at the back. Steered like a tank:
+ * turn is the share of a build's turning rate, turnMost radians in a second at most; dead: share of a lever that does nothing; gentle: how slowly turning begins.
+ */
+export const SHIELD = { both: 0.5, turn: 0.45, turnMost: 4.6, dead: 0.2, gentle: 1.5 };
 export const BUILD: Build = {
   speed: PLAYER.speed, turn: PLAYER.turn, turret: AT_ONCE, shellSpeed: PLAYER_SHELL, bounces: PLAYER.bounces, magazine: PLAYER.most,
   cooldown: PLAYER.cooldown, mines: PLAYER.mines, mineRadius: MINE.blast, armour: false,
