@@ -160,7 +160,7 @@ function tick(): void {
   }
   step(g);
   S.frame = frameOf(g);
-  pushFrame(S.frame, last - (behind - TICK) * 1000);
+  pushFrame(S.frame, last - (behind - TICK) * 1000, S.screen === 'setup');
   if (!inGame()) {
     if (isOver(g) || S.frame.mission > 5) S.game = demoGame();
     return;
@@ -193,6 +193,7 @@ function loop(now: number): void {
   const picking = S.screen === 'play' && S.frame.phase === 'pick' && !!S.frame.pick;
   document.body.classList.toggle('play', S.screen === 'play' && !S.frame.pick && !isOver(S.game));
   document.body.classList.toggle('pick', picking);
+  document.body.classList.toggle('setup', S.screen === 'setup');
   document.body.classList.toggle('mouse', desk.mouseAims);
   document.body.classList.toggle('steer', S.steering);
   // Several at one device look at it from further away, unless it is in a hand

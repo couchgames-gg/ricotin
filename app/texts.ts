@@ -26,6 +26,7 @@ const en = {
   problem: { teams: 'Two to four teams are needed.', seats: 'Two tanks are needed. Add a bot.', large: 'A team can have 7 tanks at most.' },
   setupPhone: 'On the phone: the left stick chooses and changes, Menu begins.',
   setupHow: (ok: string) => `Left and right change. ${ok} on a controller joins, Start begins.`,
+  freeSeat: 'Free seat', toJoin: 'to join',
   choose: 'Choose an improvement', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, nothing: 'Nothing this time',
   upgrades: {
     shell: ['Faster shells', 'Your shells fly faster.'], magazine: ['Larger magazine', 'One shell more at once.'], reload: ['Quick loader', 'Less time between two shots.'],
@@ -127,6 +128,7 @@ const de: typeof en = {
   problem: { teams: 'Es braucht zwei bis vier Teams.', seats: 'Es braucht zwei Panzer. Nimm einen Bot dazu.', large: 'Ein Team hat höchstens 7 Panzer.' },
   setupPhone: 'Am Handy: Der linke Stick wählt und ändert, Menü startet.',
   setupHow: (ok) => `Links und rechts ändern. ${ok} am Controller: dazukommen, Start: los.`,
+  freeSeat: 'Freier Platz', toJoin: 'zum Mitspielen',
   choose: 'Wähle eine Verbesserung', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, nothing: 'Diesmal nichts',
   upgrades: {
     shell: ['Schnellere Geschosse', 'Deine Geschosse fliegen schneller.'], magazine: ['Größeres Magazin', 'Ein Geschoss mehr auf einmal.'], reload: ['Schnelllader', 'Weniger Zeit zwischen zwei Schüssen.'],

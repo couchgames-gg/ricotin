@@ -42,8 +42,8 @@ export function show(key: string, content: () => HTMLElement[]): void {
   if (!parts.length) return layer.replaceChildren();
   const box = old ?? h('div', `box ${screen}`);
   box.replaceChildren(...parts);
-  box.classList.toggle('table-ui', screen === 'pick');
-  box.classList.toggle('is-many', screen === 'pick' && !!box.querySelector('.cards.many'));
+  box.classList.toggle('table-ui', screen === 'pick' || screen === 'setup');
+  box.classList.toggle('is-many', (screen === 'pick' || screen === 'setup') && !!box.querySelector('.cards.many'));
   if (!old) layer.replaceChildren(box);
   size(box);
   if (screen === 'pick') updateThreads(box);

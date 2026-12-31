@@ -1,24 +1,48 @@
 /**
- * The page before a game, the same for both modes: a card for everybody who has joined, in a battle one for every bot as well,
- * and below what goes for the whole game.
+ * The page before a game, on the open map table: wooden tiles, dark-wood plinths with brass nameplates, pennants,
+ * rating pegboards, mini-map selector and dashed free-seat slot for 1 to 8 tanks.
  */
 import { ARENAS, arena } from '../core/arenas';
 import { BOT_LEVELS, DIFFICULTIES, RATINGS, TANKS, ratingsOf, type Difficulty } from '../core/content';
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
-import { badge, button, flag, h, lock, spin, type Child } from './dom';
+import { button, flag, h, hooks, lock, steps, type Child } from './dom';
+import { icon } from './icons';
+import { brass, feltTray, initLook, keyCap, noticeBanner, pennant, pin, ratingBoard } from './parts';
 import { card } from './preview';
 import { BATTLE_SEATS, CHOICES, WINS, botsOf, problem, tankOf, teamOf, type BotSetup, type Choice } from './setup-model';
-import { colorOf, isCrowd, type Actions, type State } from './state';
+import { colorOf, type Actions, type State } from './state';
 import { TANK_NAMES, t } from './texts';
 
 const cycle = <T>(of: readonly T[], now: T, by: 1 | -1): T => of[(of.indexOf(now) + by + of.length) % of.length]!;
 
-function ratings(id: TankId): HTMLElement {
-  const values = ratingsOf(TANKS[id]);
-  return h('div', 'ratings', ...RATINGS.flatMap((r) => [h('span', '', t.ratings[r]), h('b', '', ...Array.from({ length: 5 }, (_, i) => h('i', i < values[r] ? 'full' : '')))]));
+interface SpinOpts { own?: number; css?: string; prefix?: Child; pinColor?: string }
+
+function mtSpin(id: string, label: string, onStep: (by: 1 | -1) => void, value: Child[], opts: SpinOpts = {}): HTMLButtonElement {
+  const b = h('button', opts.css ?? 'mt-tile mt-spin',
+    label ? h('small', '', label) : null,
+    opts.prefix ?? null,
+    h('i', 'mt-spin-arrow', icon('back')),
+    h('span', 'mt-spin-val', ...value),
+    h('i', 'mt-spin-arrow', icon('on')),
+    opts.pinColor ? pin(opts.pinColor) : null);
+  b.type = 'button';
+  b.dataset.id = id;
+  if (opts.own !== undefined) b.dataset.own = String(opts.own);
+  steps.set(b, onStep);
+  b.onclick = (e) => {
+    hooks.press();
+    b.blur();
+    const at = b.getBoundingClientRect();
+    onStep(e.detail && e.clientX < at.left + at.width * 0.3 ? -1 : 1);
+  };
+  return b;
 }
-const head = (sign: HTMLElement, name: string, team: Child = null): HTMLElement => h('header', '', sign, h('em', '', name), team);
+
+function ratingsOfTank(id: TankId): HTMLElement {
+  const values = ratingsOf(TANKS[id]);
+  return ratingBoard(RATINGS.map((r) => ({ label: t.ratings[r], value: values[r] })));
+}
 
 /** Changes the list of bots, which from then on is what somebody wants and not what makes the sides even */
 function bots(s: State, people: number, change: (list: BotSetup[]) => void, act: Actions): void {
@@ -37,10 +61,17 @@ function personCard(s: State, seat: number, lead: number, act: Actions): HTMLEle
     act.changed();
   };
   const name = s.visit?.people[seat]?.name ?? t.player(seat + 1);
-  const box = h('section', 'card', head(badge(color, seat, battle && isCrowd(s)), name, team && flag(team)), card(id, team, color),
-    spin(`tank${seat}`, '', (by) => set(list, seat, cycle(TANK_IDS, id, by), () => 'sherman'), [h('strong', '', TANK_NAMES[id])], seat),
-    team && spin(`team${seat}`, t.team, (by) => set(s.setup.teams, seat, cycle(TEAM_IDS, team, by), (i) => teamOf(s.setup, i)), [t.teams[team]], seat),
-    ratings(id));
+  const tankSpin = mtSpin(`tank${seat}`, '', (by) => set(list, seat, cycle(TANK_IDS, id, by), () => 'sherman'),
+    [brass('mt-tank-plate', h('strong', '', TANK_NAMES[id]))], { own: seat, css: 'mt-plinth-spin', pinColor: color });
+  const stage = h('div', 'mt-setup-stage',
+    h('div', 'mt-setup-head', pennant(seat, name, color)),
+    h('div', 'model', card(id, team, color)),
+    tankSpin);
+  const box = h('section', 'card mt-setup-card',
+    stage,
+    team ? mtSpin(`team${seat}`, '', (by) => set(s.setup.teams, seat, cycle(TEAM_IDS, team, by), (i) => teamOf(s.setup, i)),
+      [flag(team), h('strong', '', t.teams[team])], { own: seat, pinColor: color }) : null,
+    ratingsOfTank(id));
   box.style.setProperty('--seat', color);
   box.dataset.seat = String(seat);
   // The device that leads goes past the cards of the others
@@ -54,24 +85,32 @@ function personCard(s: State, seat: number, lead: number, act: Actions): HTMLEle
 }
 
 function botCard(s: State, people: number, at: number, bot: BotSetup, act: Actions): HTMLElement {
-  const color = colorOf(s, people + at), set = (change: Partial<BotSetup>) => bots(s, people, (l) => { Object.assign(l[at]!, change); }, act);
-  const box = h('section', 'card bot', head(badge(color, people + at, isCrowd(s)), t.bot, flag(bot.team)),
-    bot.tank === 'random' ? h('div', 'tank unknown', '?') : card(bot.tank, bot.team, color),
-    spin(`btank${at}`, '', (by) => set({ tank: cycle<Choice>(CHOICES, bot.tank, by) }), [h('strong', '', bot.tank === 'random' ? t.chance : TANK_NAMES[bot.tank])]),
-    spin(`bteam${at}`, t.team, (by) => set({ team: cycle(TEAM_IDS, bot.team, by) }), [t.teams[bot.team]]),
-    spin(`blevel${at}`, t.level, (by) => set({ level: cycle(BOT_LEVELS, bot.level, by) }), [t.levels[bot.level]]),
-    button(`bremove${at}`, () => bots(s, people, (l) => { l.splice(at, 1); }, act), 'small second', t.remove));
+  const seat = people + at, color = colorOf(s, seat);
+  const set = (change: Partial<BotSetup>) => bots(s, people, (l) => { Object.assign(l[at]!, change); }, act);
+  const removeBtn = button(`bremove${at}`, () => bots(s, people, (l) => { l.splice(at, 1); }, act), 'mt-tile mt-remove', t.remove);
+  const tankName = bot.tank === 'random' ? t.chance : TANK_NAMES[bot.tank];
+  const tankSpin = mtSpin(`btank${at}`, '', (by) => set({ tank: cycle<Choice>(CHOICES, bot.tank, by) }),
+    [brass('mt-tank-plate', h('strong', '', tankName))], { css: 'mt-plinth-spin', pinColor: color });
+  const stage = h('div', 'mt-setup-stage',
+    h('div', 'mt-setup-head', pennant(seat, t.bot, color), removeBtn),
+    h('div', 'model', bot.tank === 'random' ? h('div', 'tank unknown mt-unknown', '?') : card(bot.tank, bot.team, color)),
+    tankSpin);
+  const box = h('section', 'card bot mt-setup-card',
+    stage,
+    mtSpin(`bteam${at}`, '', (by) => set({ team: cycle(TEAM_IDS, bot.team, by) }), [flag(bot.team), h('strong', '', t.teams[bot.team])], { pinColor: color }),
+    mtSpin(`blevel${at}`, t.level, (by) => set({ level: cycle(BOT_LEVELS, bot.level, by) }), [h('strong', '', t.levels[bot.level])], { pinColor: color }),
+    bot.tank === 'random' ? null : ratingsOfTank(bot.tank));
   box.style.setProperty('--seat', color);
   return box;
 }
 
-/** A small picture of a map */
+/** A small picture of a battle arena map inside the wooden map selector */
 function mapPicture(index: number): HTMLElement {
-  if (index < 0) return h('div', 'map unknown', '?');
-  const c = h('canvas', 'map'), k = 6;
+  if (index < 0) return h('span', 'mt-mini-map unknown', '?');
+  const c = h('canvas', 'mt-mini-map'), k = 3;
   c.width = COLS * k; c.height = ROWS * k;
-  const g = c.getContext('2d')!, grid = arena(index).grid, tints: Record<number, string> = { [BOOK]: '#6b3620', [SUGAR]: '#c99a55', [INK]: '#22335f' };
-  g.fillStyle = '#e4d7b0';
+  const g = c.getContext('2d')!, grid = arena(index).grid, tints: Record<number, string> = { [BOOK]: '#4d2412', [SUGAR]: '#a96e35', [INK]: '#22335f' };
+  g.fillStyle = '#e4d3a7';
   g.fillRect(0, 0, c.width, c.height);
   grid.forEach((cell, i) => {
     if (!cell) return;
@@ -85,53 +124,81 @@ function rules(s: State, act: Actions): HTMLElement {
   const set = s.setup;
   if (s.mode === 'campaign') {
     const [name, line] = t.difficulties[set.difficulty], all = Object.keys(DIFFICULTIES) as Difficulty[];
-    return h('div', 'rules',
-      h('div', '', spin('difficulty', t.difficulty, (by) => { set.difficulty = cycle(all, set.difficulty, by); act.changed(); }, [h('strong', '', name)]), h('p', 'line', line)));
+    return h('div', 'rules mt-rules-campaign',
+      mtSpin('difficulty', t.difficulty, (by) => { set.difficulty = cycle(all, set.difficulty, by); act.changed(); }, [h('strong', '', name)], { css: 'mt-tile mt-spin mt-rule-spin' }),
+      h('p', 'mt-rule-note', line));
   }
   const maps = [-1, ...ARENAS.map((_, i) => i)];
-  return h('div', 'rules',
-    spin('wins', t.winsLabel, (by) => { set.wins = cycle<number>(WINS, set.wins, by); act.changed(); }, [t.wins(set.wins)]),
-    h('div', 'mapbox', mapPicture(set.map), spin('map', t.map, (by) => { set.map = cycle(maps, set.map, by); act.changed(); }, [set.map < 0 ? t.chance : t.maps[set.map]!])),
-    spin('friendly', t.friendly, () => { set.friendly = !set.friendly; act.changed(); }, [set.friendly ? t.on : t.off]));
+  return h('div', 'rules mt-rules-battle',
+    mtSpin('wins', t.winsLabel, (by) => { set.wins = cycle<number>(WINS, set.wins, by); act.changed(); }, [h('strong', '', t.wins(set.wins))], { css: 'mt-tile mt-spin mt-rule-spin' }),
+    mtSpin('map', t.map, (by) => { set.map = cycle(maps, set.map, by); act.changed(); }, [h('strong', '', set.map < 0 ? t.chance : t.maps[set.map]!)],
+      { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map) }),
+    mtSpin('friendly', t.friendly, () => { set.friendly = !set.friendly; act.changed(); }, [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin' }));
+}
+
+function freeSlot(s: State, people: number, okLabel: string, act: Actions): HTMLElement {
+  const add = button('addbot', () => bots(s, people, (l) => { l.push({ tank: 'random', team: l.length % 2 ? 'germany' : 'usa', level: 'normal' }); }, act),
+    'mt-tile mt-btn mt-add-btn', icon('plus'), h('span', '', t.addBot));
+  const joinHint = !s.visit ? h('p', 'mt-free-join by-keys', keyCap(okLabel), h('span', '', t.toJoin)) : null;
+  return h('div', 'mt-free-card',
+    h('div', 'mt-free-panel', h('strong', '', t.freeSeat), joinHint, add));
 }
 
 /** Somebody has come while the campaign was being set up */
 function tooMany(s: State, act: Actions): HTMLElement[] {
-  const on = button('battle', () => act.openSetup('battle'), 'big', t.playBattle);
+  initLook();
+  const on = button('battle', () => act.openSetup('battle'), 'mt-tile mt-btn mt-main', t.playBattle);
   on.dataset.first = '';
   const leads = !s.online || s.online.leads;
   return [
-    h('h2', '', t.campaign), h('p', '', t.upToFour),
-    ...(leads ? [h('div', 'row go', button('back', act.toTitle, 'second', t.back), on)]
-      : [h('p', 'line', t.online.chooses(s.online!.leaderName)), button('lobby', act.leave, 'second', t.lobby)]),
+    feltTray(
+      h('h1', '', t.campaign),
+      h('p', 'mt-tray-line', t.upToFour),
+      ...(leads ? [h('div', 'row go mt-tray-actions', button('back', act.toTitle, 'mt-tile mt-btn', t.back), on)]
+        : [h('p', 'mt-tray-line', t.online.chooses(s.online!.leaderName)), h('div', 'row go mt-tray-actions', button('lobby', act.leave, 'mt-tile mt-btn', t.lobby))]),
+    ),
   ];
 }
 
 export function setupScreen(s: State, act: Actions, okLabel: string, lead: number): HTMLElement[] {
   if (s.visit && !s.visit.fits(s.mode)) return tooMany(s, act);
+  initLook();
   const people = s.seats.length, list = s.mode === 'battle' ? botsOf(s.setup, people) : [];
   const wrong = s.mode === 'battle' ? problem(s.setup, people) : null;
   const theirs = !!s.online && !s.online.leads, given = <T extends HTMLElement>(e: T): T => (theirs ? lock(e) : e);
-  const cards = [
+  const tankCards = [
     ...s.seats.map((_, i) => personCard(s, i, lead, act)),
     ...list.map((b, i) => given(botCard(s, people, i, b, act))),
-    ...(!theirs && s.mode === 'battle' && people + list.length < BATTLE_SEATS
-      ? [button('addbot', () => bots(s, people, (l) => { l.push({ tank: 'random', team: l.length % 2 ? 'germany' : 'usa', level: 'normal' }); }, act), 'card add', h('strong', '', '+'), t.addBot)] : []),
   ];
-  const start = button('start', () => act.start(), wrong || !people ? 'big off' : 'big', t.start);
+  const hasFree = !theirs && s.mode === 'battle' && people + list.length < BATTLE_SEATS;
+  const cards = [...tankCards, ...(hasFree ? [freeSlot(s, people, okLabel, act)] : [])];
+  const many = tankCards.length > 4;
+  const start = button('start', () => act.start(), wrong || !people ? 'mt-tile mt-btn mt-main off' : 'mt-tile mt-btn mt-main', t.start);
   // The tank of one's own comes first: left and right change it right away
   const own = cards[lead]?.querySelector<HTMLElement>(`[data-own="${lead}"]`);
   if (own) own.dataset.first = '';
   else if (!theirs) start.dataset.first = '';
-  return [
-    h('h2', '', s.mode === 'campaign' ? t.campaign : t.battle),
-    // With many cards what goes for everybody is beside them, below there is no height left
-    ...(cards.length > 4 ? [h('div', 'beside', h('div', 'cards many', ...cards), given(rules(s, act)))] : [h('div', 'cards', ...cards), given(rules(s, act))]),
-    ...(wrong ? [h('p', 'wrong', t.problem[wrong])] : []),
-    ...(theirs ? [h('p', 'line', t.online.starts(s.online!.leaderName))] : [h('div', 'row go', button('back', act.toTitle, 'second', t.back), start)]),
-    ...(theirs ? [button('lobby', act.leave, 'second', t.lobby)] : []),
-    ...(s.visit ? (s.visit.has('phone') ? [h('p', 'dim', t.setupPhone)] : []) : [h('p', 'dim by-keys', t.setupHow(okLabel)), h('p', 'dim by-touch', t.setupTouch)]),
-  ];
+
+  const hint = s.visit
+    ? (s.visit.has('phone') ? h('div', 'mt-hint-bar', h('span', '', t.setupPhone))
+      : h('div', 'mt-hint-bar', keyCap(icon('back')), keyCap(icon('on')), h('span', '', t.change)))
+    : h('div', 'mt-hint-wrap',
+      h('div', 'mt-hint-bar by-keys', keyCap(icon('back')), keyCap(icon('on')), h('span', '', t.change)),
+      h('div', 'mt-hint-bar by-touch', h('span', '', t.setupTouch)));
+
+  const top = h('header', 'mt-setup-top', h('h1', '', s.mode === 'campaign' ? t.campaign : t.battle), hint);
+  const cardsCss = many ? 'cards many' : cards.length === 5 ? 'cards five' : 'cards';
+  const actions = theirs
+    ? h('div', 'row go mt-setup-go', h('span', 'mt-rule-note', t.online.starts(s.online!.leaderName)), button('lobby', act.leave, 'mt-tile mt-btn', t.lobby))
+    : h('div', 'row go mt-setup-go', button('back', act.toTitle, 'mt-tile mt-btn', t.back), start);
+  const problemBar = wrong ? (() => {
+    const bar = noticeBanner(t.problem[wrong]);
+    bar.classList.add('wrong');
+    return bar;
+  })() : null;
+  const bottom = h('div', 'mt-setup-bar', given(rules(s, act)), actions);
+
+  return [top, h('div', cardsCss, ...cards), ...(problemBar ? [problemBar] : []), bottom];
 }
 
 /** Everything that changes what the setup shows */
