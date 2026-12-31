@@ -101,7 +101,9 @@ export class Lens {
     const { geometry, visible } = this.parts.get('landing') as Mesh<InstancedBufferGeometry>;
     if (!visible) return;
     const data = (geometry.getAttribute('at') as InterleavedBufferAttribute).data.array;
-    for (let i = 0; i < geometry.instanceCount; i++) out.push({ id: `ring ${frame.lobs![i]![0]}`, kind: 'ring', at: [data[i * STRIDE]!, data[i * STRIDE + 1]!, data[i * STRIDE + 2]!], size: data[i * STRIDE + 3]! });
+    // After them those that are still aimed
+    const down = frame.lobs ?? [];
+    for (let i = 0; i < geometry.instanceCount; i++) out.push({ ...(i < down.length ? { id: `ring ${down[i]![0]}`, kind: 'ring' } : { id: `sight ${frame.aiming![i - down.length]![0]}`, kind: 'sight' }), at: [data[i * STRIDE]!, data[i * STRIDE + 1]!, data[i * STRIDE + 2]!], size: data[i * STRIDE + 3]! });
   }
 
   /** The table as a whole, in pixels: a blast shakes the camera */

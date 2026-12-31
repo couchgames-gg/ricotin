@@ -21,7 +21,7 @@ const TAP = 12;
 /** walk and look are the sticks that appear under a thumb, the others are buttons */
 export type Grip = 'walk' | 'look' | 'fire' | 'second' | 'pause';
 /** What the second weapon is called at this moment */
-export type Second = 'mine' | 'rocket' | 'straight' | 'detonate';
+export type Second = 'mine' | 'rocket' | 'straight' | 'launcher' | 'detonate';
 /** How the button of the second weapon looks. wait: loaded says how far, 0 to 1. empty: no mine is left. '': as ever. */
 export interface Readiness { state: '' | 'ready' | 'wait' | 'empty'; loaded?: number }
 interface Finger { grip: Grip; /** Middle of its stick, follows when the finger goes too far */ from: Aimed; at: Aimed }
@@ -119,7 +119,7 @@ export class Touch implements Device {
     if (aim === null && !this.hasAimed && Math.hypot(mx, my) > FACES) aim = Math.atan2(my, mx);
     const firing = !!this.of('fire');
     const out: Intent = {
-      mx, my, aim, fire: this.fired || this.tapped, mine: this.mine, firing,
+      mx, my, aim, fire: this.fired || this.tapped, mine: this.mine, mining: !!this.of('second'), firing,
       start: this.start, ok: false, back: false, starting: false, oking: false, step: 0, dir: null,
     };
     this.fired = this.mine = this.start = this.tapped = this.fresh = false;
@@ -204,7 +204,7 @@ export class Touch implements Device {
     this.unit = unitOf(innerWidth, innerHeight);
     root.style.setProperty('--unit', `${this.unit}px`);
     const fire = root.querySelector<HTMLElement>('.fire')!, other = root.querySelector<HTMLElement>('.second')!;
-    const names = { mine: t.mines, rocket: t.guided, straight: t.rocket, detonate: t.touch.detonate };
+    const names = { mine: t.mines, rocket: t.guided, straight: t.rocket, launcher: t.touch.grenade, detonate: t.touch.detonate };
     if (fire.textContent !== t.touch.fire) fire.textContent = t.touch.fire;
     if (other.textContent !== names[second]) other.textContent = names[second];
     root.querySelector('.pause')!.setAttribute('aria-label', t.pause);

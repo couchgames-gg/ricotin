@@ -133,6 +133,8 @@ function readDevices(): void {
     const to = seat >= 0 && inGame() ? (S.online ? S.online.inputFor(seat) : inputOf(S.game, seat)) : undefined;
     const shoots = S.screen === 'play' && !menu && !!to && (phase === 'ready' || phase === 'play');
     if (!shoots || !i.firing) firing.delete(d);
+    // How long the second weapon is held says how far a grenade goes
+    if (to) to.held = phase === 'play' && S.screen === 'play' && !menu && i.mining;
     if (S.screen !== 'play' || menu || !to || bot) continue;
     if (shoots && i.fire && i.firing) firing.set(d, performance.now());
     to.mx = i.mx; to.my = i.my;

@@ -18,6 +18,8 @@ import eight from '../../tests/plays/eight.json';
 import fort from '../../tests/plays/fort.json';
 import yard from '../../tests/plays/yard.json';
 import grenades from '../../tests/plays/grenades.json';
+import launchers from '../../tests/plays/launchers.json';
+import thrown from '../../tests/plays/thrown.json';
 import missions from '../../tests/plays/missions.json';
 import online from '../../tests/plays/online.json';
 import rockets from '../../tests/plays/rockets.json';
@@ -116,13 +118,15 @@ const TANK: Limits = { jump: 0.08 };
 const ON_TANK: Limits = { ...TANK, back: 0.0088 };
 /** Most turrets are where they are aimed at once, see AT_ONCE in core/content.ts */
 const AIMS: Limits = { ...TANK, jumpTurn: 360 };
+/** The ring of a launcher runs faster and faster, and it swings with the turret: far out one step takes it over tiles */
+const SIGHT: Limits = { jump: 3, jumpTurn: 360 };
 
 const subject: Subject<Said> = {
   name: 'ricotin', step: 1000 * TICK, begin,
-  plays: { battle, eight, missions, yard, fort, rockets, grenades, online } as unknown as Record<string, Recording<Said>>,
+  plays: { battle, eight, missions, yard, fort, rockets, grenades, launchers, thrown, online } as unknown as Record<string, Recording<Said>>,
   kinds: {
     picture: { back: 0.5 }, hull: TANK, turret: AIMS, barrel: AIMS, armour: ON_TANK, number: ON_TANK, shot: ON_TANK,
-    shell: SMALL, rocket: SMALL, missile: SMALL, grenade: SMALL, ring: SMALL, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, box: SMALL,
+    shell: SMALL, rocket: SMALL, missile: SMALL, grenade: SMALL, ring: SMALL, sight: SIGHT, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, box: SMALL,
   },
   // One more small shape than fits in the pool of look/effects.ts, and the last ones are not drawn: tracers and aim
   counts: { sprites: 1119, calls: 150 },

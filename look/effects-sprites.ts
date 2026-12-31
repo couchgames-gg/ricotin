@@ -5,7 +5,8 @@
  */
 import { CustomBlending, DoubleSide, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
 
-export const SOFT = 0, DOT = 1, RING = 2, FLASH = 3, PUFF = 4, TREAD = 5, SCORCH = 6, STREAK = 7, DASH = 8, SCRATCH = 9, PENCIL = 10, WAX = 11, ARC = 12, LAND = 13;
+export const SOFT = 0, DOT = 1, RING = 2, FLASH = 3, PUFF = 4, TREAD = 5, SCORCH = 6, STREAK = 7, DASH = 8, SCRATCH = 9, PENCIL = 10, WAX = 11, ARC = 12, LAND = 13, SIGHT = 14;
+/** SIGHT: where a grenade would come down that is still aimed, only an outline of dashes. */
 /** An ARC shows so much of its circle, 0 to 1: added to its shape number */
 export const arcOf = (part: number): number => ARC + Math.min(1, Math.max(0, part)) * 0.48;
 /** Where a grenade comes down: LAND fills from its middle to its edge, 0 to 1, and is down when it is full */
@@ -144,6 +145,16 @@ void main() {
     float bright = max(max(edge, mark), front);
     a = max(max(bright, rim * 0.6), disc);
     color *= mix(1.0, 0.12, rim * (1.0 - edge) * step(0.86, d));
+  }
+  if (shape == 14) {
+    // Nothing is on its way yet: dashes without a disc, and a cross in the middle
+    float turn = fract(atan(vUv.y, vUv.x) / 6.2831853 * 14.0 + 0.25);
+    float dash = smoothstep(0.18, 0.24, turn) * (1.0 - smoothstep(0.76, 0.82, turn));
+    float edge = smoothstep(0.87, 0.89, d) * (1.0 - smoothstep(0.94, 0.96, d));
+    float rim = smoothstep(0.83, 0.86, d) * (1.0 - smoothstep(0.98, 1.0, d));
+    float cross_ = (1.0 - smoothstep(0.035, 0.05, min(abs(vUv.x), abs(vUv.y)))) * (1.0 - smoothstep(0.17, 0.19, d));
+    a = max(max(edge, rim * 0.6) * dash, cross_);
+    color *= mix(1.0, 0.12, rim * (1.0 - edge));
   }
   a = clamp(a * vTone.a, 0.0, 1.0);
   if (a < 0.004) discard;

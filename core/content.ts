@@ -46,8 +46,8 @@ export const AT_ONCE = 1000;
 export interface Build {
   speed: number; turn: number; /** How fast the turret follows the aim, AT_ONCE and more: with it */ turret: number; shellSpeed: number; bounces: number; magazine: number; cooldown: number;
   mines: number; mineRadius: number; armour: boolean;
-  /** What the second button does: mines, a rocket that is steered, or one that flies straight */
-  second: 'mine' | 'rocket' | 'straight';
+  /** What the second button does: mines, a rocket that is steered, one that flies straight, or grenades that are lobbed */
+  second: 'mine' | 'rocket' | 'straight' | 'launcher';
   /** How fast a steered rocket comes around, and the wait after one has gone */
   rocketTurn: number; rocketWait: number;
   /** Campaign only, all missing without the improvement. charge: tiles that blasts reach further; loader: share of the wait for a rocket; */
@@ -83,8 +83,20 @@ export const STRAIGHT = { speed: 9, wait: 6, size: 0.12, blast: 0.8, hold: 0.8 }
 /**
  * A grenade that is lobbed over the walls, by lob() in core/world.ts. reach: of its blast. time, far: seconds it is in the air, and
  * more of them for every tile of the way. longest: no flight takes more seconds than that.
+ * The launcher of a player, wait: from one to the next. least, most: tiles it throws; from, grow, rate: how far after which time, see throwOf().
  */
-export const GRENADE = { reach: 1.3, time: 0.65, far: 0.06, longest: 6 };
+export const GRENADE = { reach: 1.3, time: 0.65, far: 0.06, longest: 6, wait: 9, least: 1.6, most: 22, from: 0.592, grow: 0.536, rate: 2.634 };
+/** How far a grenade goes after the button was held for so many seconds: slowly first, then faster and faster. 0.2 s: 1.6 tiles, 0.8 s: 5, 1.4 s: all of the table */
+export const throwOf = (held: number): number => Math.max(GRENADE.least, Math.min(GRENADE.most, GRENADE.from + GRENADE.grow * Math.exp(GRENADE.rate * held)));
+/** The other way round: how long to hold it for that distance */
+export const holdFor = (tiles: number): number => Math.max(0, Math.log((Math.max(GRENADE.least, Math.min(GRENADE.most, tiles)) - GRENADE.from) / GRENADE.grow) / GRENADE.rate);
+/**
+ * How bots use the launcher. look: steps between two thoughts about it, will: the chance that it does then. least, most: tiles to the
+ * place; clear: so far beyond the blast the own side has to be. ahead: seconds that it thinks ahead at most. late: seconds that a hand is
+ * early or late in any case, hand, skew: how much more by the error of its aim, and how far off its direction is. near: how close the gun
+ * has to be before it presses, patience: seconds until it gives up on that.
+ */
+export const THROWER = { look: 20, will: 0.25, least: 3, most: 14, clear: 0.9, ahead: 1.2, late: 0.02, hand: 0.8, skew: 1.5, near: 0.12, patience: 0.8 };
 /** Armour holds against one hit a round, and only from within this angle of the front of the hull */
 export const ARMOUR_FRONT = 0.8;
 export const BUILD: Build = {
@@ -149,6 +161,7 @@ const BOTH = {
   rocket: { taste: 1.3, up: (b: Build): Build | null => (b.second === 'rocket' ? null : { ...b, second: 'rocket' }) },
   homing: { taste: 1, up: (b: Build): Build | null => (b.second !== 'rocket' || b.rocketWait <= 3 ? null : { ...b, rocketTurn: b.rocketTurn + 1, rocketWait: b.rocketWait - 2 }) },
   straight: { taste: 1.2, up: (b: Build): Build | null => (b.second === 'straight' ? null : { ...b, second: 'straight' }) },
+  launcher: { taste: 1, up: (b: Build): Build | null => (b.second !== 'mine' ? null : { ...b, second: 'launcher' }) },
   armour: { taste: 1.5, up: (b: Build): Build | null => (b.armour ? null : { ...b, armour: true }) },
 } satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
 /** Those of the campaign alone, the first three small, the last two big ones */
@@ -168,8 +181,11 @@ export const SMALL: readonly UpgradeId[] = ['shell', 'magazine', 'reload', 'driv
 export const SMALL_MOST = 2;
 /** The big ones after the bosses of chapters one to three: second weapon, gun, hull. One of the two, the other one is gone. */
 export const BIG: readonly (readonly [UpgradeId, UpgradeId])[] = [['straight', 'rocket'], ['bounce', 'breaker'], ['armour', 'light']];
-/** Those that put a rocket in the place of what the second button did before */
-export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight'];
+/** Those that put another weapon in the place of what the second button did before */
+export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight', 'launcher'];
+const WAITS: Record<Exclude<Build['second'], 'mine'>, (b: Build) => number> = { rocket: (b) => b.rocketWait, straight: () => STRAIGHT.wait, launcher: () => GRENADE.wait };
+/** Seconds from one use of the second weapon to the next, 0 for mines */
+export const waitOf = (b: Build): number => (b.second === 'mine' ? 0 : WAITS[b.second](b) * (b.loader ?? 1));
 
 /**
  * Who chooses how much after a round of a battle. win, lose: choices for each seat of the team that has or has not won it;

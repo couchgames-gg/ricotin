@@ -6,6 +6,7 @@
 import { BODY, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, type Profile } from './content';
 import { COLS, ROWS, collide, fly, stopsShell, stopsTank } from './map';
 import { mirrored, type Threat } from './mind';
+import { tossing, type Toss } from './launcher-bot';
 import { next, range } from './rng';
 import { angleDiff, buildOf, charges, flying, laid, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
@@ -15,7 +16,7 @@ export interface Tactics {
   aim: number; off: number | null; aimIn: number; sure: number; since: number;
   goal: number; planIn: number; way: number[];
   go: number | null; goIn: number; seen: number;
-  swing: number; mineIn: number; quiet: number; cornered: boolean; /** How far off the way it first took to get out of the way */ slip?: number;
+  swing: number; mineIn: number; quiet: number; cornered: boolean; /** How far off the way it first took to get out of the way */ slip?: number; /** The grenade it has in mind */ toss?: Toss;
 }
 
 /** Seconds between two points of a path that is played through, and how many of them */
@@ -548,6 +549,10 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
     Object.assign(m, kept);
   }
 
+  // A grenade: the gun is not free for a shell meanwhile
+  const thrown = block === null || t.hold !== undefined ? tossing(w, t, p, foe, out) : null;
+  if (thrown !== null) { aim = thrown; block = null; }
+
   turret(t, p, aim);
   const settled = w.time - m.since >= p.react * 0.6 || !visible;
   // The fewer shells are left, the better a shot has to be
@@ -555,7 +560,7 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
   const need = left <= p.reserve && away > 3.5 ? 0.6 : p.sure + (flying(w, t.id) / b.magazine) * 0.15 - Math.min(0.12, Math.max(0, m.quiet - 3) * 0.04);
   const aligned = Math.abs(angleDiff(aim, t.horn)) < Math.max(0.05, Math.min(0.12, 0.2 / away));
   if (block !== null) out.fire = Math.abs(angleDiff(block, t.horn)) < 0.07 && t.cool <= 0;
-  else out.fire = !loose && w.time > 1 && t.cool <= 0 && left > 0 && settled && aligned && m.sure >= need && shot(w, t, t.horn, b.shellSpeed, b.bounces, 0) !== null;
+  else out.fire = !loose && thrown === null && w.time > 1 && t.cool <= 0 && left > 0 && settled && aligned && m.sure >= need && shot(w, t, t.horn, b.shellSpeed, b.bounces, 0) !== null;
   if (out.fire || loose) {
     // The shot goes a little elsewhere, more so on the move and in a hurry
     const worse = 1 + p.moving * (Math.hypot(t.vx, t.vy) > 0.5 ? 1 : 0) + p.hurry * (w.time - m.since < p.react + SETTLE ? 1 : 0);

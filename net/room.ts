@@ -540,7 +540,7 @@ export class Room implements NetGame {
       if (!s || !owner || !d.people.includes(owner) || d.silent > SILENT) continue;
       const p = m && presses.get(seat);
       // Only while it counts, otherwise the click that closes a card is the first shot
-      s.input = { mx: input.mx, my: input.my, aim: input.aim ?? s.input.aim, fire: playing && !!p?.fire, mine: playing && !!p?.mine } satisfies Input;
+      s.input = { mx: input.mx, my: input.my, aim: input.aim ?? s.input.aim, fire: playing && !!p?.fire, mine: playing && !!p?.mine, ...(playing && input.held && { held: true }) } satisfies Input;
     }
   }
 

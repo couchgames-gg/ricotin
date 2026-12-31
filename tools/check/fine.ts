@@ -14,7 +14,10 @@ const TANK = 'hull, turret, barrel, armour, number, shot';
 const MEANT = [
   ...row('suddenly-there', 'shell, rocket, missile', 'is fired', 'it comes out of the barrel behind a flash', NOW),
   ...row('suddenly-gone', 'shell, rocket, missile', 'hits', 'sparks and smoke take its place', { ...NOW, before: 0.3 }),
+  ...row('suddenly-there', 'grenade, ring', 'is lobbed', 'it leaves its barrel behind smoke, and everybody sees at once where it comes down', NOW),
   ...row('suddenly-gone', 'grenade, ring', 'comes down', 'the blast takes its place', { ...NOW, before: 0.3 }),
+  ...row('suddenly-there', 'sight', 'aims a grenade', 'the button of the launcher is down', NOW),
+  ...row('suddenly-gone', 'sight', 'lets go', 'the grenade is on its way, and the ring of that takes its place', NOW),
   ...row('suddenly-gone', 'shell', 'is in a blast', 'the blast takes it along', { ...NOW, before: 0.3 }),
   ...row('suddenly-there', 'mine', 'is laid', 'it comes out from under the tank', NOW),
   ...row('suddenly-gone', 'mine', 'goes off', 'the blast takes its place', NOW),

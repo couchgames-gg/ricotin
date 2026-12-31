@@ -9,7 +9,7 @@ import { BOOK, cellAt, COLS, EMPTY, INK, ROWS, SUGAR, type Grid } from '../core/
 import type { Event, EventName } from '../core/world';
 import { HEIGHT, type Around, type MakePart, type Moment, type Part } from '../scene/parts';
 import * as solid from './effects-geo';
-import { arcOf, DASH, DOT, FACING, FLASH, FLAT, landOf, PUFF, RING, SCORCH, SCRATCH, PENCIL, SOFT, Sprites, STREAK, TREAD, WALL, WAX } from './effects-sprites';
+import { arcOf, DASH, DOT, FACING, FLASH, FLAT, landOf, PUFF, RING, SCORCH, SCRATCH, PENCIL, SIGHT, SOFT, Sprites, STREAK, TREAD, WALL, WAX } from './effects-sprites';
 import type { TankId } from '../core/roster';
 import type { LookId } from './kit';
 import { blank } from './setting-util';
@@ -19,7 +19,7 @@ import { fromMuzzles, largeness, SIZE, tankMap } from './tanks';
 /** How high shells and the aim are: about the height of the guns */
 const FLY = 0.37;
 /** Room in the pools. On weak devices half of it is used. */
-const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES = 48, FIRES = 12, ROCKETS = 8, LOBS = 32;
+const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES = 48, FIRES = 12, ROCKETS = 8, LOBS = 32, AIMS = 8;
 /** How high a grenade flies: at least, and more for every tile of its way, up to the highest; and from where it falls out of the sky */
 const ARCH = { least: 0.9, far: 0.2, most: 3, sky: 5 };
 /** The ring of a grenade that no player has fired */
@@ -228,7 +228,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   grenades.receiveShadow = false;
   grenades.visible = false;
   // On top of blocks and tanks: the ring has to be seen wherever it is, and under everything that flies
-  const rings = new Sprites(LOBS, 'landing', 2, true);
+  const rings = new Sprites(LOBS + AIMS, 'landing', 2, true);
   rings.mesh.visible = false;
   const shells = many(solid.shell(), baked, SHELLS, 'shells'), mines = many(solid.mine(), steel, MINES, 'mines');
   shells.renderOrder = 4;
@@ -784,12 +784,26 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       const p = bit(x, y, z, 0.04, 0.5, style.trail, PUFF);
       p.grow = 0.1; p.a = 0.45; p.angle = Math.random() * 6.283;
     }
-    grenades.count = rings.count = n;
-    grenades.visible = rings.mesh.visible = n > 0;
+    const aims = sights(m, n, colors);
+    grenades.count = n;
+    rings.count = n + aims;
+    grenades.visible = n > 0;
+    rings.mesh.visible = n + aims > 0;
+    if (n + aims) rings.upload();
     if (!n) return;
-    rings.upload();
     grenades.instanceMatrix.needsUpdate = true;
     grenades.instanceColor!.needsUpdate = true;
+  }
+
+  /** Where the grenades would come down that are still aimed, into the rings from this place on. That of others only as strongly as needed. */
+  function sights(m: Moment, from: number, colors: readonly string[]): number {
+    const own = around.aims(), list = (m.frame.aiming ?? []).slice(0, AIMS);
+    list.forEach(([id, x, z, reach], i) => {
+      const seat = id - 100, color = paint(colors[seat % colors.length] ?? '#ffffff'), bot = !!m.frame.crew?.[seat]?.bot, was = m.prev.aiming?.find((o) => o[0] === id);
+      const strong = bot || (own && !own.has(seat)) ? 0.35 : 0.95, k = was ? m.k : 1;
+      rings.set(from + i, (was?.[1] ?? x) * (1 - k) + x * k, 0.021, (was?.[2] ?? z) * (1 - k) + z * k, reach, reach, 0, SIGHT, color.r, color.g, color.b, strong, 0, FLAT);
+    });
+    return list.length;
   }
 
   function aimUp(m: Moment): void {

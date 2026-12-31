@@ -1,11 +1,11 @@
 /** What is needed to draw one moment. The page draws nothing else, whether the game runs in it or on a server. */
 import { ARENAS } from './arenas';
 import { closed, type Battle } from './battle';
-import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, STRAIGHT, kindOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
+import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, kindOf, waitOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
 import type { Crew, TeamId } from './roster';
 import { difficultyOf, foesLeft, type Phase, type Run } from './run';
 import { buildAt, type Picking } from './upgrades';
-import { buildOf, flying, laid, rocketOf, sideOf, NOBODY, type Event, type Input, type Mine, type Tank, type World } from './world';
+import { buildOf, flying, laid, landing, reachOfLauncher, rocketOf, sideOf, NOBODY, type Event, type Input, type Mine, type Tank, type World } from './world';
 
 /** Only its way is seen; stands still (at its post, or a twin that is down); an attack is about to come */
 export const HIDDEN = 1, WAITING = 2, WARNING = 4;
@@ -20,6 +20,8 @@ export type ShellFrame = [id: number, x: number, y: number, angle: number, dart:
  * above: 1 if it falls from the sky.
  */
 export type LobFrame = [id: number, x: number, y: number, fx: number, fy: number, left: number, of: number, reach: number, owner: number, above: number];
+/** A tank that holds the button of its launcher. x, y: where the grenade would come down now, reach: of its blast; held: seconds so far */
+export type AimFrame = [tank: number, x: number, y: number, reach: number, held: number];
 export type MineFrame = [id: number, x: number, y: number, /** 1: about to go off, 2: one of the map, it lies there until something sets it off */ flash: number];
 export interface Frame {
   phase: Phase;
@@ -50,6 +52,8 @@ export interface Frame {
   rockets?: RocketFrame[];
   /** Left out if there is none */
   lobs?: LobFrame[];
+  /** Who aims a grenade right now, left out if nobody does */
+  aiming?: AimFrame[];
   /** Ids of the tanks that stand still because they steer a rocket */
   steering?: number[];
   /**
@@ -118,7 +122,6 @@ export function loadedOf(f: Frame, seat: number): number | null {
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 /** Seconds of a flight: rounded to hundredths a grenade would tremble on its way */
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
-const waitOf = (b: Build): number => (b.second === 'straight' ? STRAIGHT.wait : b.rocketWait) * (b.loader ?? 1);
 /** See Frame.loaded */
 function loaded(w: World, seats: number): { loaded?: (number | null)[] } {
   const list = Array.from({ length: seats }, (_, i) => {
@@ -169,6 +172,11 @@ function bossesOf(r: Run): { bosses?: BossFrame[] } {
   return all.length ? { bosses: all } : {};
 }
 
+const aiming = (up: readonly Tank[]): { aiming?: AimFrame[] } => {
+  const all = up.filter((t) => t.hold !== undefined).map((t): AimFrame => { const { x, y } = landing(t); return [t.id, r2(x), r2(y), r2(reachOfLauncher(t)), r4(t.hold!)]; });
+  return all.length ? { aiming: all } : {};
+};
+
 /** What a run and a battle have alike. Takes the events with it: every one of them is in exactly one frame. */
 function field(game: { world: World; events: Event[] }) {
   const w = game.world, events = game.events.map(([n, x, y, id, size]): Event => (size ? [n, r2(x), r2(y), id, size] : [n, r2(x), r2(y), id]));
@@ -183,6 +191,7 @@ function field(game: { world: World; events: Event[] }) {
     rockets: (w.rockets ?? []).map((o): RocketFrame => [o.id, r2(o.x), r2(o.y), r2(o.angle), w.tanks.find((t) => t.id === o.owner)!.seat, r2(o.t)]),
     steering: (w.rockets ?? []).map((o) => o.owner),
     ...(w.lobs?.length && { lobs: w.lobs.map((o): LobFrame => [o.id, r2(o.x), r2(o.y), r2(o.fx), r2(o.fy), r4(o.t), r4(o.of), r2(o.reach), o.owner, o.above ? 1 : 0]) }),
+    ...aiming(up),
   };
 }
 

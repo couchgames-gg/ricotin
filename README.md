@@ -11,7 +11,7 @@ Before either one there is a page on which everybody picks a tank on their own c
 
 ## Tanks, bots and improvements
 
-The tanks differ in speed, turning, shells, reload and their second weapon: mines, or after an improvement a rocket or a guided missile, one in the place of the other. A rocket flies straight and fast while the tank drives on, and after a short moment shoots on; a guided missile is steered by its player, whose tank stands still meanwhile. One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts`, `core/tactics.ts` and `core/rocket-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
+The tanks differ in speed, turning, shells, reload and their second weapon: mines, or after an improvement a rocket, a guided missile or a grenade launcher, one in the place of the other. A rocket flies straight and fast while the tank drives on, and after a short moment shoots on; a guided missile is steered by its player, whose tank stands still meanwhile. A grenade flies over the walls: as long as the button is held a ring runs out along the gun, slowly first and then faster and faster, and where it is when the button is let go the grenade comes down. Everybody sees the ring of one that is on its way fill until it lands (`GRENADE`, `throwOf()`; `lob()` in `core/world.ts` is for anybody who wants to fire one). One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts`, `core/tactics.ts`, `core/rocket-bot.ts` and `core/launcher-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
 
 ## The campaign
 
@@ -28,7 +28,7 @@ The tanks differ in speed, turning, shells, reload and their second weapon: mine
 | Drive | WASD | left stick or d-pad | stick under the left thumb |
 | Aim | mouse or arrow keys | right stick | stick under the right thumb, or drag on a button |
 | Shoot, hold to keep shooting | left click, Space or J | RT or A (by place: the lower button) | the fire button: a short tap is one shot |
-| Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) | the button beside fire |
+| Second weapon (mine, rocket, guided missile or grenade; held longer, the grenade goes further) | right click, left Alt, V or K | LT or X (by place: the left button) | the button beside fire |
 | Pause | Esc or P | Start | the button at the top right |
 | Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, by place on every controller: the lower button confirms, the left one goes back. The right one does what people are used to, on Nintendo it confirms and elsewhere it goes back | tap |
 | Fullscreen | F, or the button in the title and the pause menu | the same button, but see below | the button in the title and the pause menu |

@@ -11,7 +11,7 @@
  */
 import { ROCKET, SHELL, TICK } from '../core/content';
 import { fly, stopsShell, type Grid } from '../core/map';
-import type { Frame, TankFrame } from '../core/frame';
+import type { AimFrame, Frame, TankFrame } from '../core/frame';
 import { angleDiff } from '../core/world';
 import type { Fast } from './snapshot';
 
@@ -22,7 +22,7 @@ const AHEAD = 0.35;
 /** A tank cannot drive so far between two snapshots: it has been put somewhere else */
 const JUMP = 1.5;
 
-export interface View { tanks: TankFrame[]; shells: Frame['shells']; mines: Frame['mines']; rockets: NonNullable<Frame['rockets']>; lobs: NonNullable<Frame['lobs']> }
+export interface View { tanks: TankFrame[]; shells: Frame['shells']; mines: Frame['mines']; rockets: NonNullable<Frame['rockets']>; lobs: NonNullable<Frame['lobs']>; aiming: AimFrame[] }
 
 export class Playback {
   private buffer: Fast[] = [];
@@ -62,7 +62,7 @@ export class Playback {
       this.last = now;
       const tanks = newest.tanks.map((t) => t.slice() as TankFrame);
       this.seen = { shells: newest.shells, rockets: newest.rockets, lobs: newest.lobs };
-      return { tanks, mines: newest.mines, shells: newest.shells, rockets: newest.rockets, lobs: newest.lobs };
+      return { tanks, mines: newest.mines, shells: newest.shells, rockets: newest.rockets, lobs: newest.lobs, aiming: newest.aiming };
     }
     // Follows the server's clock gently, jumps only when far off
     const target = newest.tick * TICK + (now - this.arrived) - this.delay, dt = Math.max(0, now - this.last);
@@ -93,7 +93,12 @@ export class Playback {
       lobs = lobs.map((o) => this.seen.lobs.find((x) => x[0] === o[0]) ?? o);
     }
     this.seen = { shells, rockets, lobs };
-    return { tanks, mines: newest.mines, shells, rockets, lobs };
+    // The rings of others run with their tanks
+    const aiming = newest.aiming.map((o): AimFrame => {
+      const from = a.aiming.find((x) => x[0] === o[0]), to = b.aiming.find((x) => x[0] === o[0]) ?? o;
+      return from && from[4] <= to[4] ? [o[0], from[1] + (to[1] - from[1]) * f, from[2] + (to[2] - from[2]) * f, o[3], from[4] + (to[4] - from[4]) * f] : to;
+    });
+    return { tanks, mines: newest.mines, shells, rockets, lobs, aiming };
   }
 }
 

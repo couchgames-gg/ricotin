@@ -173,7 +173,7 @@ const turn = (a: number): number => Math.round((((a % TAU) + TAU) % TAU) / TAU *
 /** Rounds like the wire does, so that prediction and server calculate with the same numbers */
 export function quantize(i: Input): Input {
   const a = i.aim === null || !Number.isFinite(i.aim) ? null : (turn(i.aim) / 65536) * TAU;
-  return { mx: axis(i.mx) / 127, my: axis(i.my) / 127, aim: a === null || a <= Math.PI ? a : a - TAU, fire: i.fire, mine: i.mine };
+  return { mx: axis(i.mx) / 127, my: axis(i.my) / 127, aim: a === null || a <= Math.PI ? a : a - TAU, fire: i.fire, mine: i.mine, ...(i.held && { held: true }) };
 }
 
 export function encodeInput({ seq, seats }: InputMessage): Uint8Array<ArrayBuffer> {
@@ -186,7 +186,7 @@ export function encodeInput({ seq, seats }: InputMessage): Uint8Array<ArrayBuffe
     w.u8(seat);
     w.i8(axis(input.mx));
     w.i8(axis(input.my));
-    w.u8((input.fire ? 1 : 0) | (input.mine ? 2 : 0) | (aims ? 4 : 0));
+    w.u8((input.fire ? 1 : 0) | (input.mine ? 2 : 0) | (aims ? 4 : 0) | (input.held ? 8 : 0));
     w.angle(aims ? input.aim! : 0);
   }
   return w.bytes();
@@ -200,8 +200,8 @@ export function decodeInput(data: Uint8Array): InputMessage | null {
     if (n > PEOPLE || r.left !== n * 6) return null;
     for (let k = 0; k < n; k++) {
       const seat = r.u8(), mx = r.i8() / 127, my = r.i8() / 127, flags = r.u8(), aim = r.angle();
-      if (seat > 7 || Math.abs(mx) > 1 || Math.abs(my) > 1 || flags > 7) return null;
-      seats.push({ seat, input: { mx, my, aim: flags & 4 ? aim : null, fire: !!(flags & 1), mine: !!(flags & 2) } });
+      if (seat > 7 || Math.abs(mx) > 1 || Math.abs(my) > 1 || flags > 15) return null;
+      seats.push({ seat, input: { mx, my, aim: flags & 4 ? aim : null, fire: !!(flags & 1), mine: !!(flags & 2), ...(flags & 8 && { held: true }) } });
     }
     return unique(seats.map((s) => String(s.seat))) ? { seq, seats } : null;
   } catch { return null; }

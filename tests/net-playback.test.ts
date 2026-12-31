@@ -69,6 +69,35 @@ describe('the picture of a device with a slow line', () => {
     expect(run(net).world.tanks.find((t) => t.seat === 0)!.x).toBe(before);
   });
 
+  it.each([[40, 0], [50, 30]])('runs the ring of the launcher at once, and the grenade comes down where it was let go (delay %i, jitter %i)', (delay, jitter) => {
+    const { net, a } = drive(delay, jitter), me = run(net).world.tanks.find((t) => t.seat === 0)!, still = { mx: 0, my: 0, aim: 0.4, fire: false, mine: false };
+    me.build = { ...me.build!, second: 'launcher' };
+    net.run(500, () => a.client.input(0, still));
+    let begun = 0, last: number[] = [], jump = 0, gaps = 0, n = 0;
+    net.run(1000, () => {
+      a.client.input(0, { ...still, mine: n++ === 0, held: true });
+      const ring = a.client.frame()!.aiming?.[0];
+      if (!ring) { if (last.length) gaps++; return; }
+      begun ||= n;
+      if (last.length) jump = Math.max(jump, Math.hypot(ring[1] - last[1]!, ring[2] - last[2]!));
+      last = ring;
+    });
+    // Two pictures at most, the server cannot have answered yet
+    expect(begun).toBeLessThan(4);
+    let down: number[] | undefined;
+    net.run(600, () => {
+      a.client.input(0, still);
+      const f = a.client.frame()!;
+      // Until the grenade is there the ring stays
+      if (!f.lobs && !f.aiming && !down) gaps++;
+      down ??= f.lobs?.[0];
+    });
+    console.log(`launcher, ${2 * delay} ms there and back, jitter ${jitter}: comes down ${Math.hypot(down![1]! - last[1]!, down![2]! - last[2]!).toFixed(2)} tiles from where the ring was seen last, biggest step of the ring ${jump.toFixed(2)}`);
+    expect(gaps).toBe(0);
+    expect(jump).toBeLessThan(1.2);
+    expect(Math.hypot(down![1]! - last[1]!, down![2]! - last[2]!)).toBeLessThan(0.9);
+  });
+
   it('gets every event exactly once, also when the line stalls', () => {
     const net = new Net(40, 60), a = net.join(['p1'], groupOfAll(['p1', 'p2'])), b = net.join(['p2'], groupOfAll(['p1', 'p2']));
     net.run(500);

@@ -1,5 +1,5 @@
 /** Plays by itself: behind the title, in tests and for pictures. A decent player, not a perfect one: it looks a moment ahead, tries a few banks and misses a little. */
-import { BODY, MINE, ROCKET, SHELL, TICK, kindOf } from './content';
+import { BODY, GRENADE, MINE, ROCKET, SHELL, THROWER, TICK, holdFor, kindOf } from './content';
 import { between } from './foes';
 import { COLS, EMPTY, ROWS, SUGAR, collide, flow, fly, stopsShell, stopsTank } from './map';
 import { next, range, type Dice } from './rng';
@@ -182,9 +182,39 @@ function stickPaths(w: World, me: Tank, st: StickState): number[][] {
   });
 }
 
+/** What somebody with a launcher has in mind: where, how far off the hand is in seconds, and until when it tries */
+const tosses = new WeakMap<Tank, { x: number; y: number; late: number; until: number }>();
+/** The grenades of a stand-in: at somebody it cannot shoot at, or who stands, with the button held for as long as it needs */
+function throws(w: World, me: Tank, input: Run['seats'][number]['input'], hands: Hands): void {
+  const beat = Math.round(w.time / TICK) + me.seat * 5;
+  input.held = false;
+  let o = tosses.get(me);
+  if (!o && !me.rocketIn && beat % 30 === 0) {
+    const foe = w.tanks.find((f) => {
+      const d = Math.hypot(f.x - me.x, f.y - me.y);
+      if (!f.alive || f.down || sideOf(f) === sideOf(me) || d < THROWER.least || d > THROWER.most) return false;
+      return w.tanks.every((q) => !q.alive || sideOf(q) !== sideOf(me) || Math.hypot(q.x - f.x, q.y - f.y) > GRENADE.reach + 1);
+    });
+    // Not a new number every time: chance never touches the state of the run
+    if (foe) tosses.set(me, (o = { x: foe.x + foe.vx * 0.6, y: foe.y + foe.vy * 0.6, late: Math.sin(beat * 7.13) * hands.shaky * 0.8, until: w.time + 1 }));
+  }
+  if (!o) return;
+  const far = Math.hypot(o.x - me.x, o.y - me.y), a = Math.atan2(o.y - me.y, o.x - me.x);
+  if (me.hold !== undefined) {
+    input.aim = a;
+    input.held = me.hold < holdFor(far) + o.late;
+    if (!input.held) tosses.delete(me);
+    return;
+  }
+  if (me.rocketIn || w.time > o.until) { tosses.delete(me); return; }
+  input.aim = a;
+  if (Math.abs(angleDiff(a, me.horn)) < 0.1) input.mine = input.held = true;
+}
+
 export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
   if (!me || !input) return;
+  if (buildOf(me).second === 'launcher') throws(w, me, input, hands);
   if (hands.stick) { stick(w, me, input, seat); return; }
   const build = buildOf(me), side = sideOf(me);
   const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
@@ -491,6 +521,8 @@ function opens(w: World, me: Tank, input: Run['seats'][number]['input'], way: re
   const next = [1, -1, COLS, -COLS].map((d) => spot + d).find((i) => way[i] === way[spot]! - 1 && w.grid[i] === SUGAR && Math.abs((i % COLS) - (spot % COLS)) <= 1);
   if (next === undefined) return;
   if (buildOf(me).second === 'mine') { input.mine = true; return; }
+  // It has a place in mind already, see throws()
+  if (buildOf(me).second === 'launcher') { tosses.set(me, { x: (next % COLS) + 0.5, y: Math.floor(next / COLS) + 0.5, late: 0, until: w.time + 1 }); return; }
   input.aim = Math.atan2(Math.floor(next / COLS) + 0.5 - me.y, (next % COLS) + 0.5 - me.x);
   input.mine = !me.second;
 }
