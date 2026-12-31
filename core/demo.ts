@@ -309,7 +309,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     way = flow(w.grid.map((c) => (c === SUGAR ? EMPTY : c)), goals);
     if (!w.mines.some((m) => m.owner >= 100 && Math.hypot(m.x - me.x, m.y - me.y) < 5)) opens(w, me, input, way, spot);
   }
-  const shells = stickPaths(w, me, st);
+  const shells = stickPaths(w, me, st), own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
   // While a charge of the own side lies there nobody goes on
   const waits = shut && w.mines.some((m) => own(m) && Math.hypot(m.x - me.x, m.y - me.y) < 5);
   const key = w.tanks.map((t) => (t.seat < 0 ? `${t.id}:${t.alive ? 1 : 0}:${t.hits ?? 0}` : '')).join('|'), before = hurtAt.get(w);
@@ -320,7 +320,6 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
   // Something for a shield to drive over, except the general: its ring is too tight for a mine that spares whoever laid it
   const heavy = foes.find((f) => f.kind && f.kind !== 'general' && kindOf(f.kind).shield && kindOf(f.kind).speed && Math.hypot(f.x - me.x, f.y - me.y) < 5.5);
   if (heavy && build.second === 'mine' && laid(w, me.id) < 1 && w.mines.every((m) => Math.hypot(m.x - me.x, m.y - me.y) > 2)) input.mine = true;
-  const own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
   const luring = (f: Tank): boolean => f.kind === 'shield' && w.mines.some((m) => own(m) && Math.hypot(m.x - f.x, m.y - f.y) < 9);
   const lines = foes.filter((f) => !f.post && !f.arrives && !luring(f) && between(w, me, f) === 'nothing').map((f) => {
     const d = Math.hypot(me.x - f.x, me.y - f.y) || 1;
