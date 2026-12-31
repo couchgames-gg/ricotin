@@ -1,7 +1,8 @@
 /** Looks at what the picture was made of, and says which things are in it and where they are drawn. The game does not know. */
 import type { Thing } from 'couchgames-sdk/check';
 import { InstancedMesh, Matrix4, Quaternion, Vector3, type Camera, type Mesh, type Object3D, type Scene, type ShaderMaterial, type InstancedBufferGeometry } from 'three';
-import { shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
+import { KIND_IDS, KINDS, type Kind } from '../../core/content';
+import { HIDDEN, WAITING, WARNING, shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
 import { COLS, ROWS } from '../../core/map';
 import { HIGH, WIDE } from './pretended';
 
@@ -18,7 +19,9 @@ function drawn(id: string, kind: string, large: number, from: Matrix4, scale = f
   from.decompose(at, turn, size);
   return { id, kind, at: at.toArray(), size: scale ? large * size.x : large, turn: turn.toArray() };
 }
-export const partsOf = (tank: number): string[] => [...PARTS.map(([, part]) => `${part} ${tank}`), `armour ${tank}`, `number ${tank}`, ...Array.from({ length: 8 }, (_, i) => `shot ${i} of ${tank}`)];
+const FOE = ['shield', 'post', 'sign', 'line'];
+export const foePart = (part: 'shield' | 'post' | 'sign' | 'line', tank: number): string => `${part} ${tank}`;
+export const partsOf = (tank: number): string[] => [...PARTS.map(([, part]) => `${part} ${tank}`), `armour ${tank}`, `number ${tank}`, ...FOE.map((part) => `${part} ${tank}`), ...Array.from({ length: 8 }, (_, i) => `shot ${i} of ${tank}`)];
 export const stackAt = (x: number, y: number): string => `stack ${Math.floor(x)},${Math.floor(y)}`;
 
 export class Lens {
@@ -70,6 +73,7 @@ export class Lens {
       for (let i = 0; i < mesh.count; i++) out.push(this.piece(name, i, mesh, kind, large));
     }
     this.marks(frame, pool);
+    this.foes(frame, pool);
     this.closing(out);
     const sprites = (this.parts.get('bits') as Mesh<InstancedBufferGeometry>).geometry.instanceCount;
     let calls = 0;
@@ -123,6 +127,20 @@ export class Lens {
         pool(`rings${quiet}-${n}`, (i) => drawn(`shot ${i % n} of ${rings[Math.floor(i / n)]![0]}`, 'shot', 0.3, matrix, true));
       }
     }
+  }
+
+  /** What the enemies of the campaign have around them (look/foes.ts), in the order of the tanks. What beats in a circle is not measured, only whether it is there. */
+  private foes(frame: Frame, pool: (name: string, each: (i: number) => Thing) => void): void {
+    const all = frame.tanks.filter((t) => t[1] >= 0 && !(t[6] & HIDDEN)), kind = (t: TankFrame): Kind => KINDS[KIND_IDS[t[1]]!];
+    for (const name of new Set(all.map((t) => kind(t)).filter((k) => k.shield).map((k) => k.name))) {
+      const own = all.filter((t) => kind(t).name === name && frame.armoured?.includes(t[0]));
+      pool(`shield-${name}`, (i) => drawn(`shield ${own[i]![0]}`, 'shield', 0.9, matrix));
+    }
+    const waiting = all.filter((t) => t[6] & WAITING), warning = all.filter((t) => t[6] & WARNING);
+    pool('waiting', (i) => drawn(`post ${waiting[i]![0]}`, 'post', 0.9, matrix));
+    pool('warning', (i) => drawn(`sign ${warning[i]![0]}`, 'sign', 0.9, matrix));
+    pool('warning-line', (i) => drawn(`line ${warning[i]![0]}`, 'line', 0.9, matrix));
+    pool('box', (i) => drawn(`box ${frame.boxes![i]![0]}`, 'box', 0.5, matrix));
   }
 
   /** How far the field has closed in (look/closing.ts). It is announced by a border that beats. */

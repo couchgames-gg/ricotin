@@ -1,14 +1,16 @@
 /** Says what has happened between two frames, and to which things in the picture: whatever is there or gone because of it is no mistake */
 import type { Happened } from 'couchgames-sdk/check';
 import { MINE } from '../../core/content';
-import type { Frame } from '../../core/frame';
+import { WAITING, WARNING, type Frame } from '../../core/frame';
 import { stopsShell } from '../../core/map';
 import { warning } from '../../look/plain';
-import { partsOf, stackAt } from './lens';
+import { foePart, partsOf, stackAt } from './lens';
 
 interface Place { id: string; x: number; y: number; /** Which way it flies */ angle?: number }
 /** Tiles between an event and what it is about: a shell hits the edge of a tank, and the event is in its middle */
 const NEAR = 0.75;
+/** A boss is larger than the others */
+const WIDE = 1.3;
 /** Online a shell is shown where it will be when the server hears of what is pressed now: seconds and tiles ahead of the events */
 const EARLY = 0.3, AHEAD = 2.5;
 
@@ -24,8 +26,8 @@ const around = (all: readonly Place[], x: number, y: number, far = NEAR): string
   return Math.hypot(dx - way * Math.cos(p.angle ?? 0), dy - way * Math.sin(p.angle ?? 0)) < far;
 }).map((p) => p.id);
 
-/** From a shell to the walls that it can have come off: its radius, and a step on from there */
-const WALL = 0.35, WAYS = [[WALL, 0], [-WALL, 0], [0, WALL], [0, -WALL]] as const;
+/** From a shell to the walls that it can have come off: its radius, and a step on from there. SEAM: places are rounded, along the edge of a tile that can be the wrong one */
+const WALL = 0.35, SEAM = 0.02, WAYS = [[WALL, 0], [-WALL, 0], [0, WALL], [0, -WALL]].flatMap(([x, y]) => [-SEAM, 0, SEAM].map((s) => [x! || s, y! || s] as const));
 const tiles = (grid: string): number[] => Array.from(grid, Number);
 
 export class Happens {
@@ -44,10 +46,10 @@ export class Happens {
     for (const [name, x, y, id, size] of f.events) {
       const own = `${id}`;
       switch (name) {
-        case 'shot': case 'dart': case 'rocket': say('is fired', around(fired, x, y)); break;
+        case 'shot': case 'dart': case 'rocket': say('is fired', around(fired, x, y)); say('recoils', [`barrel ${own}`]); break;
         case 'mine': say('is laid', around(laid, x, y)); break;
         case 'crumble': say('is blown away', [stackAt(x, y)]); break;
-        case 'dead': say('is destroyed', partsOf(id)); say('hits', around(this.ended, x, y)); say('shakes', ['picture']); break;
+        case 'dead': say('is destroyed', partsOf(id)); say('hits', around(this.ended, x, y, WIDE)); say('shakes', ['picture']); break;
         case 'boom':
           say('hits', around(this.ended, x, y));
           say('goes off', around(gone, x, y));
@@ -58,6 +60,7 @@ export class Happens {
           say('hits', around(this.ended, x, y));
           if (was.armoured?.includes(id) && !f.armoured?.includes(id)) say('loses its armour', [`armour ${own}`]);
           break;
+        case 'hurt': say('hits', around(this.ended, x, y, WIDE)); say('shakes', ['picture']); break;
         case 'puff': say('hits', around(this.ended, x, y)); break;
         default:
       }
@@ -68,9 +71,16 @@ export class Happens {
       return old && Math.abs(old[3] - angle) > 0.02 && WAYS.some(([dx, dy]) => stopsShell(tiles(f.grid), x + dx, y + dy));
     }).map(([id, , , , dart]) => `${dart ? 'rocket' : 'shell'} ${id}`));
     for (const b of this.blasts) say('is in a blast', around(this.ended, b.x, b.y, b.far));
-    const hidden = (of: Frame): number[] => of.tanks.filter((t) => t[6] === 1).map((t) => t[0]), now = hidden(f), then = hidden(was);
+    const hidden = (of: Frame): number[] => of.tanks.filter((t) => (t[6] & 1) === 1).map((t) => t[0]), now = hidden(f), then = hidden(was);
     say('hides', now.filter((id) => !then.includes(id)).flatMap(partsOf));
     say('shows itself', then.filter((id) => !now.includes(id)).flatMap(partsOf));
+    const flag = (of: Frame, bit: number): number[] => of.tanks.filter((t) => t[6] & bit).map((t) => t[0]), differ = (a: number[], b: number[]): number[] => [...a.filter((id) => !b.includes(id)), ...b.filter((id) => !a.includes(id))];
+    say('announces', differ(flag(f, WARNING), flag(was, WARNING)).flatMap((id) => [foePart('sign', id), foePart('line', id)]));
+    say('waits or wakes up', differ(flag(f, WAITING), flag(was, WAITING)).map((id) => foePart('post', id)));
+    say('opens or closes', differ(f.armoured ?? [], was.armoured ?? []).map((id) => foePart('shield', id)));
+    const boxes = (of: Frame): number[] => (of.boxes ?? []).map((b) => b[0]);
+    say('drops or is fetched', differ(boxes(f), boxes(was)).map((id) => `box ${id}`));
+    say('arrives', f.tanks.filter((t) => t[1] >= 0 && !was.tanks.some((o) => o[0] === t[0])).flatMap((t) => partsOf(t[0])));
     const shots = new Map(was.tanks.map((t) => [t[0], t[7]]));
     say('shoots or loads', f.tanks.filter((t) => t[7] !== shots.get(t[0])).flatMap((t) => partsOf(t[0])));
     const players = (of: Frame): number => of.tanks.filter((t) => t[1] < 0).length;

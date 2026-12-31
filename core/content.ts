@@ -4,7 +4,19 @@ import type { TankId } from './roster';
 export const TICK = 1 / 60;
 export const BODY = 0.43, SHELL = 0.1, MUZZLE = 0.66;
 export const MINE = { fuse: 9, flash: 2, arm: 1, near: 1.25, hurry: 0.45, blast: 2.1, lasts: 0.45 };
-export const RUN = { lives: 3, lifeEvery: 5, card: 3, ready: 1.2, end: 2.6, fixed: 20, last: 100 };
+/** lives: at the start; most: more than that nobody can have; boss: lives for beating one. fixed: missions that are the same in every run, last: hardly anybody gets there. */
+export const RUN = { lives: 3, most: 5, boss: 1, card: 3, ready: 1.2, end: 2.6, fixed: 40, last: 100 };
+/** The box that a supply tank drops. wait: seconds that a cleared mission waits for somebody to fetch it; near: how close one has to come */
+export const BOX = { wait: 7, near: 0.85 };
+/** Mines of a map: how close a tank sets one off, and how far off the blast a rocket has at most (whatever reaches further is a mine's) */
+export const LYING = { near: 0.62, rocket: 1.5 };
+/** An enemy at its post. sight: tiles it sees along a free line; hear: tiles to a blast that wakes it; wake: seconds until it can shoot; patience: seconds without anything from any player until all wake up; waits: so long after that whoever does nothing is out, if others wait for the next try */
+export const POST = { sight: 8.5, hear: 4, wake: 0.7, patience: 40, waits: 15 };
+/**
+ * After mission 40: every map again, mirrored, with other enemies. more: missions for each enemy on top, most: so many on top.
+ * from, per: the mildest kind that comes, by its place in KINDS, and how much it rises with every mission.
+ */
+export const ENDLESS_RUN = { more: 4, most: 5, from: 1, per: 0.35 };
 
 /** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
 export const DIFFICULTIES = {
@@ -18,8 +30,11 @@ export const ENDLESS = -1;
 
 /** A choice between improvements. time: seconds until whoever has not chosen gets the first; linger: seconds the choices stay to be seen */
 export const PICK = { offers: 3, time: 20, linger: 0.8 };
-/** In the campaign a choice comes after these missions: every second one at first, every third one later on */
-export const pickAfter = (mission: number): boolean => (mission <= 10 ? mission % 2 === 0 : (mission - 10) % 3 === 0);
+/** In the campaign: a small improvement after missions 3, 6 and 9 of a chapter, a big one after the boss of the first three */
+export const pickAfter = (mission: number): 'small' | 'big' | null => {
+  if (mission % 10 === 0) return mission <= 30 ? 'big' : null;
+  return mission % 10 % 3 === 0 ? 'small' : null;
+};
 
 interface Gun { speed: number; bounces: number; /** On the desk at once */ most: number; cooldown: number }
 interface Body { speed: number; turn: number; mines: number }
@@ -35,6 +50,10 @@ export interface Build {
   second: 'mine' | 'rocket' | 'straight';
   /** How fast a steered rocket comes around, and the wait after one has gone */
   rocketTurn: number; rocketWait: number;
+  /** Campaign only, all missing without the improvement. charge: tiles that blasts reach further; loader: share of the wait for a rocket; */
+  charge?: number; loader?: number;
+  /** quiet: share of its sight in which a post notices this tank. breaker: shells blow the cubes away that they hit. */
+  quiet?: number; breaker?: boolean;
 }
 /** A rocket that whoever fired it steers, standing still meanwhile. size: what has to touch; blast: who and which cubes it takes along */
 export const ROCKET = { speed: 7, turn: 4.5, wait: 6, life: 3, size: 0.12, blast: 0.8 };
@@ -113,7 +132,7 @@ const mined = (b: Build, raised: Build | null): Build | null => (b.second === 'm
  * Those that bots can make use of are stepped to win 55 to 62 of 100 duels against a tank without. What is about moving, mines and
  * spare shells they cannot value: those steps wait for people.
  */
-export const UPGRADES = {
+const BOTH = {
   shell: { taste: 1.2, up: (b: Build) => step(b, 'shellSpeed', 1.4, 8.2) },
   magazine: { taste: 0.7, up: (b: Build) => step(b, 'magazine', 1, 8) },
   reload: { taste: 1.3, up: (b: Build): Build | null => (b.cooldown <= 0.08 ? null : { ...b, cooldown: Math.max(0.07, b.cooldown * 0.72) }) },
@@ -127,8 +146,23 @@ export const UPGRADES = {
   straight: { taste: 1.2, up: (b: Build): Build | null => (b.second === 'straight' ? null : { ...b, second: 'straight' }) },
   armour: { taste: 1.5, up: (b: Build): Build | null => (b.armour ? null : { ...b, armour: true }) },
 } satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
+/** Those of the campaign alone, the first three small, the last two big ones */
+const ONLY_CAMPAIGN = {
+  charge: { taste: 0.8, up: (b: Build): Build | null => ((b.charge ?? 0) >= 0.5 ? null : { ...b, charge: (b.charge ?? 0) + 0.3, mineRadius: b.mineRadius + 0.3 }) },
+  loader: { taste: 0.9, up: (b: Build): Build | null => (b.second === 'mine' || (b.loader ?? 1) <= 0.5 ? null : { ...b, loader: Math.round((b.loader ?? 1) * 72) / 100 }) },
+  quiet: { taste: 0.6, up: (b: Build): Build | null => ((b.quiet ?? 1) <= 0.5 ? null : { ...b, quiet: Math.round((b.quiet ?? 1) * 70) / 100 }) },
+  breaker: { taste: 1, up: (b: Build): Build | null => (b.breaker ? null : { ...b, breaker: true }) },
+  light: { taste: 1, up: (b: Build): Build | null => ({ ...b, speed: b.speed + 0.7, turn: b.turn + 3 }) },
+} satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
+export const UPGRADES = { ...BOTH, ...ONLY_CAMPAIGN };
 export type UpgradeId = keyof typeof UPGRADES;
-export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
+/** What battles offer */
+export const UPGRADE_IDS = Object.keys(BOTH) as (keyof typeof BOTH)[];
+/** The small ones of the campaign, each at most so many times in a run */
+export const SMALL: readonly UpgradeId[] = ['shell', 'magazine', 'reload', 'drive', 'turn', 'charge', 'loader', 'quiet'];
+export const SMALL_MOST = 2;
+/** The big ones after the bosses of chapters one to three: second weapon, gun, hull. One of the two, the other one is gone. */
+export const BIG: readonly (readonly [UpgradeId, UpgradeId])[] = [['straight', 'rocket'], ['bounce', 'breaker'], ['armour', 'light']];
 /** Those that put a rocket in the place of what the second button did before */
 export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight'];
 
@@ -149,9 +183,20 @@ export const REWARDS = {
 } satisfies Record<string, Reward>;
 export type RewardId = keyof typeof REWARDS;
 
+/** hits: how many it takes from one player; crew: more of them for everybody else. guard: seconds after a hit in which nothing gets through. */
+export interface Boss { hits: number; crew: number; guard: number }
 export interface Kind extends Body {
   name: string;
   color: string;
+  /** How large it is against a tank of a player, 1 if missing */
+  size?: number;
+  /** A paint of its own, for those that share the model of another one */
+  paint?: string;
+  /** Armour that always holds, within this angle of the front of the hull. Only a mine gets through. */
+  shield?: number;
+  /** Seconds that a shot is announced */
+  wind?: number;
+  boss?: Boss;
   gun: Gun & { /** Shells in one go and the time between them */ burst: number; gap: number; dart: boolean };
   /** How quickly the horn turns, how often it looks for a new aim, how far off it is, how much it aims ahead */
   aim: { turn: number; every: number; off: number; lead: number; /** Shots over one wall are always found. For more walls: directions of the sweep tried each time */ bank: number };
@@ -218,9 +263,58 @@ export const KINDS = {
     gun: { speed: 8.5, bounces: 0, most: 2, cooldown: 1.6, burst: 1, gap: 0, dart: true },
     aim: { turn: 3.6, every: 0.15, off: 0.05, lead: 0.8, bank: 0 }, mind: { range: 3, push: 1.2, dodge: 1, mineEvery: 6, blind: true },
   },
+  // New in the campaign of forty maps. What makes them special is in foes.ts and bosses.ts.
+  shield: {
+    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 1, turn: 1.3, mines: 0, shield: 0.95,
+    gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.4, burst: 1, gap: 0, dart: false },
+    aim: { turn: 1.6, every: 0.4, off: 0.08, lead: 0.3, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
+  },
+  rocketeer: {
+    name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 1.1,
+    gun: { speed: 7.5, bounces: 0, most: 1, cooldown: 3.6, burst: 1, gap: 0, dart: true },
+    aim: { turn: 1.8, every: 0.3, off: 0.02, lead: 0.3, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
+  },
+  supply: {
+    name: 'Supply', color: '#d8c27a', paint: '#d9bd5a', speed: 2, turn: 6, mines: 0,
+    gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 9, burst: 1, gap: 0, dart: false },
+    aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, bank: 0 }, mind: { range: 40, push: 1, dodge: 0.6, mineEvery: 0 },
+  },
+  giant: {
+    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.7, turn: 0.55, mines: 0, size: 1.7, shield: 2.05, wind: 0.7, boss: { hits: 3, crew: 1, guard: 1.4 },
+    gun: { speed: 4.8, bounces: 1, most: 12, cooldown: 2.6, burst: 1, gap: 0.24, dart: false },
+    aim: { turn: 1.5, every: 0.3, off: 0.05, lead: 0.3, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
+  },
+  twin: {
+    name: 'Twin', color: '#5a3f86', paint: '#6a4aa0', speed: 1.9, turn: 5, mines: 1, size: 1.25, wind: 0.45, boss: { hits: 3, crew: 0, guard: 1 },
+    gun: { speed: 5, bounces: 1, most: 4, cooldown: 1.8, burst: 2, gap: 0.2, dart: false },
+    aim: { turn: 2.6, every: 0.25, off: 0.06, lead: 0.5, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.6, mineEvery: 8 },
+  },
+  fort: {
+    name: 'Fort', color: '#4a5a4a', paint: '#56694f', speed: 0, turn: 0.35, mines: 0, size: 2, shield: Math.PI, wind: 0.9, boss: { hits: 4, crew: 1, guard: 1.2 },
+    gun: { speed: 4.8, bounces: 1, most: 20, cooldown: 2.4, burst: 3, gap: 0.2, dart: false },
+    aim: { turn: 1.6, every: 0.25, off: 0.05, lead: 0.4, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+  },
+  general: {
+    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: Math.PI, wind: 1.2, boss: { hits: 5, crew: 1, guard: 2.5 },
+    gun: { speed: 3.5, bounces: 1, most: 12, cooldown: 4.2, burst: 2, gap: 0.18, dart: false },
+    aim: { turn: 0.22, every: 0.4, off: 1.2, lead: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
+  },
 } satisfies Record<string, Kind>;
 export type KindId = keyof typeof KINDS;
 export const KIND_IDS = Object.keys(KINDS) as KindId[];
+/** The nine of the first campaign, from mild to nasty, which mixed missions choose from */
+export const MIXED = KIND_IDS.slice(0, KIND_IDS.indexOf('stag') + 1);
+/** What the bosses do, see bosses.ts. Times in seconds. */
+export const BOSSES = {
+  /** With every hit so much faster, quicker around and quicker with the gun. fan: from so many hits on every second attack is one of shells side by side, spread over so many radians. */
+  giant: { faster: 0.16, around: 0.14, hurry: 0.35, fan: 2, shells: 5, spread: 1.1 },
+  /** One that is down is back after this time if the other one still stands, with so many hits left */
+  twin: { back: 7, hits: 1 },
+  /** It lays a mine next to itself every so often, at most so many. A blast there opens its plates for a while. star: every third attack goes to all sides. */
+  fort: { every: 3.2, most: 3, away: 2, open: 4, star: 10 },
+  /** Calls so many escorts after the listed hits, one after the other from its list. open: seconds its shield is down after each attack; wait: seconds before its first attack. */
+  general: { escorts: ['needle', 'hornet'] as readonly KindId[], calls: 1, after: [2, 4] as readonly number[], arrive: 1.5, mineEvery: 8, mines: 2, open: 0.45, wait: 5 },
+};
 export const kindOf = (id: KindId): Kind => KINDS[id];
 
 /** A battle of teams. After limit seconds the field closes in from every side by shrink tiles a second, so that every round ends. */

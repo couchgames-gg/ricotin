@@ -1,11 +1,14 @@
-/** Twenty desks of our own, and how the missions after them are mixed. */
-import { KIND_IDS, RUN, type KindId } from './content';
+/** The missions: drawn ones out of campaign/, the twenty old plans where nothing is drawn yet, and what comes after the last one. */
+import { CHAPTER, drawn, drawnMissions } from './campaign/index';
+import { ENDLESS_RUN, KINDS, MIXED, RUN, type KindId } from './content';
 import { BOOK, COLS, EMPTY, INK, ROWS, SUGAR, flow, type Grid } from './map';
 import { pick, range, type Dice } from './rng';
 
 export interface Spot { x: number; y: number }
-export interface Foe extends Spot { kind: KindId }
-export interface Level { grid: Grid; start: Spot; foes: Foe[] }
+/** post: it waits until it sees somebody */
+export interface Foe extends Spot { kind: KindId; post?: boolean }
+/** starts: a place for each of four, missing in the old plans, where places() finds them. mines: those that lie there from the start. */
+export interface Level { grid: Grid; start: Spot; foes: Foe[]; starts?: Spot[]; mines?: Spot[] }
 
 /** Rectangles as "column,row,width,height", enemies as "kind column,row" */
 interface Plan { books: string; sugar?: string; ink?: string; start: string; foes: string }
@@ -32,6 +35,8 @@ const PLANS: readonly Plan[] = [
   { books: '6,3,2,2;6,10,2,2;14,3,2,2;14,10,2,2', sugar: '10,3,2,2;10,10,2,2', ink: '10,7,2,1', start: '2,7', foes: 'stag 18,7;trio 19,2;trio 19,12;moth 17,5' },
 ];
 
+/** One of the plans of the first campaign, for tests: n starts at 1 */
+export const plan = (n: number): Level => build(PLANS[n - 1]!);
 const spot = (s: string): Spot => { const [c, r] = s.split(',').map(Number); return { x: c! + 0.5, y: r! + 0.5 }; };
 function build(p: Plan): Level {
   const grid: Grid = new Array<number>(COLS * ROWS).fill(EMPTY);
@@ -64,20 +69,52 @@ const far = (level: Level, dice: Dice, taken: readonly Spot[]): Spot | null => {
   return { x, y };
 };
 
-/** After the fixed missions: a known desk and a new mix, more and nastier the further it goes */
+/** For a mission that is not drawn yet: an old desk and a new mix, more and nastier the further it goes */
 function mixed(n: number, dice: Dice): Level {
-  const level = build(PLANS[Math.floor(range(dice, 2, PLANS.length))]!), t = (n - RUN.fixed) / (RUN.last - RUN.fixed);
+  const level = build(PLANS[Math.floor(range(dice, 2, PLANS.length))]!), t = (n - PLANS.length) / (RUN.last - PLANS.length);
   const count = Math.min(6, 4 + Math.floor(t * 2.5));
   level.foes = [];
   for (let i = 0; i < count; i++) {
     const at = far(level, dice, level.foes);
-    if (at) level.foes.push({ kind: KIND_IDS[Math.min(KIND_IDS.length - 1, Math.floor(range(dice, 1 + t * 3, 6.5 + t * 2.5)))]!, ...at });
+    if (at) level.foes.push({ kind: MIXED[Math.min(MIXED.length - 1, Math.floor(range(dice, 1 + t * 3, 6.5 + t * 2.5)))]!, ...at });
   }
   return level;
 }
 
+/** After the last mission that is drawn: one of the maps without a boss, mirrored, with others at the places of its enemies */
+function again(n: number, players: number, dice: Dice): Level | null {
+  const maps = drawnMissions().filter((m) => m % CHAPTER);
+  if (maps.length < CHAPTER / 2) return null;
+  const level = drawn(pick(dice, maps), players)!, on = n - RUN.fixed;
+  if (range(dice, 0, 1) < 0.5) flip(level, true);
+  if (range(dice, 0, 1) < 0.5) flip(level, false);
+  const mildest = Math.min(MIXED.length - 3, ENDLESS_RUN.from + on * ENDLESS_RUN.per);
+  const kind = (): KindId => MIXED[Math.floor(range(dice, mildest, MIXED.length))]!;
+  for (const f of level.foes) if (MIXED.includes(f.kind)) f.kind = kind();
+  for (let i = 0; i < Math.min(ENDLESS_RUN.most, Math.floor(on / ENDLESS_RUN.more)); i++) {
+    const at = far(level, dice, level.foes);
+    if (at) level.foes.push({ kind: kind(), post: true, ...at });
+  }
+  return level;
+}
+/** Left and right or top and bottom change places */
+function flip(level: Level, sides: boolean): void {
+  const grid = level.grid.slice();
+  for (let i = 0; i < grid.length; i++) {
+    const c = i % COLS, r = Math.floor(i / COLS);
+    level.grid[sides ? r * COLS + COLS - 1 - c : (ROWS - 1 - r) * COLS + c] = grid[i]!;
+  }
+  // start is one of starts
+  for (const at of new Set<Spot>([level.start, ...(level.starts ?? []), ...level.foes, ...(level.mines ?? [])])) {
+    if (sides) at.x = COLS - at.x;
+    else at.y = ROWS - at.y;
+  }
+}
+
 /** n starts at 1. More than two players meet more enemies. */
 export function mission(n: number, players: number, dice: Dice): Level {
+  const own = n > RUN.fixed ? again(n, players, dice) : drawn(n, players);
+  if (own) return own;
   const level = n <= PLANS.length ? build(PLANS[n - 1]!) : mixed(n, dice);
   const kinds = level.foes.map((f) => f.kind);
   for (let i = 0; i < Math.floor((players - 1) / 2); i++) {
@@ -86,3 +123,4 @@ export function mission(n: number, players: number, dice: Dice): Level {
   }
   return level;
 }
+export const hasBoss = (level: Level): boolean => level.foes.some((f) => 'boss' in KINDS[f.kind]);

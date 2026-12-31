@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { BODY, PLAYER, TICK } from '../core/content';
 import { demo } from '../core/demo';
-import type { Level } from '../core/levels';
+import { plan, type Level } from '../core/levels';
 import { BOOK, COLS, ROWS, SUGAR } from '../core/map';
 import { createRun, stepRun, type Run } from '../core/run';
 import { createWorld, still, stepWorld, type Input, type World } from '../core/world';
@@ -74,6 +74,7 @@ test('the same seed gives the same run, and it is plain JSON', () => {
 });
 test('fallen enemies stay fallen after a death', () => {
   const r = createRun(5, 1, 20, 5);
+  const count = r.level.foes.length;
   while (r.phase !== 'play') stepRun(r);
   const [first] = r.world.tanks, me = r.world.tanks.find((t) => t.seat === 0)!;
   r.world.kills.push([0, first!.id]); first!.alive = false;
@@ -83,7 +84,7 @@ test('fallen enemies stay fallen after a death', () => {
   expect(r).toMatchObject({ phase: 'down', lives: 2, mission: 5, fallen: [first!.id] });
   while (r.phase !== 'play') stepRun(r);
   expect(r.world.tanks[0]!.alive).toBe(false);
-  expect(r.world.tanks.filter((t) => t.alive)).toHaveLength(3);
+  expect(r.world.tanks.filter((t) => t.alive)).toHaveLength(count);
 });
 test('runs of every kind of mission come to an end without an error', () => {
   const lost: Record<number, string> = {};
@@ -158,9 +159,28 @@ test('somebody who does nothing, or has left, does not hold up the run', () => {
   expect(r.mission > 6 || r.phase === 'over').toBe(true);
 });
 
+test('two who do nothing do not keep a third waiting who is out, whatever is left', () => {
+  for (const n of [1, 3, 6]) {
+    const r = createRun(4, 3, 20, n), tries = (): number => r.lost ?? 0;
+    while (r.phase !== 'play') stepRun(r);
+    r.world.tanks.find((t) => t.seat === 2)!.alive = false;
+    for (let i = 0; i < 60 * 70 && !tries(); i++) { stepRun(r); r.events = []; }
+    expect(tries(), `mission ${n}`).toBe(1);
+  }
+  // Somebody alone may take their time
+  const r = createRun(4, 1, 20, 3);
+  while (r.phase !== 'play') stepRun(r);
+  r.world.tanks = r.world.tanks.filter((t) => t.seat >= 0 || t.kind === 'tack');
+  for (let i = 0; i < 60 * 70; i++) stepRun(r);
+  expect(r.lost ?? 0).toBe(0);
+});
+
 /** A mission with somebody at the desk who does not move at all */
 function idle(n: number, seed: number, seconds: number): { shot: number; hit: number; banked: boolean; wasted: number; friends: number } {
+  // The old plans: they have no posts, so somebody is always about
   const r = createRun(seed, 1, 100, n), seen = { shot: Infinity, hit: Infinity, banked: false, wasted: 0, friends: 0 };
+  r.level = plan(n);
+  r.world = createWorld(r.level, [0], [], r.rng);
   while (r.phase !== 'play') stepRun(r);
   r.events = [];
   for (let i = 0; i < seconds / TICK && r.phase === 'play'; i++) {

@@ -61,7 +61,8 @@ async function change(page: Page, key: 'ricotin.run' | 'ricotin.battle', how: 'r
     const saved = JSON.parse(localStorage.getItem(key!)!) as { battle?: Battle; run?: Run };
     const world = (saved.battle ?? saved.run)!.world;
     // Whoever has to stay is brought back, and nothing that is on its way decides otherwise
-    for (const tank of world.tanks) tank.alive = how !== 'over' && tank.id === 100;
+    for (const tank of world.tanks) tank.alive = how === 'over' ? tank.id < 100 : tank.id === 100;
+    if (how === 'over') for (const seat of saved.run!.seats) seat.out = true;
     world.shells = [];
     world.mines = [];
     if (how === 'match') saved.battle!.wins[0] = saved.battle!.need - 1;

@@ -50,11 +50,14 @@ export function battleAt(moment: Moment, people: number): Game {
   return { mode: 'battle', battle: b };
 }
 export function campaignAt(moment: Moment, people: number): Game {
-  const r: Run = toRun(1, people, { ...setupFor(people), difficulty: 'medium' }, 21);
+  const r: Run = toRun(1, people, { ...setupFor(people), difficulty: 'medium' }, 20);
+  // The twins are the widest bar of a boss there is, with one of them down
   r.lives = 12;
   r.seats.forEach((s, i) => { s.kills = 128 - i; });
   const phase = { card: 'card', play: 'play', pick: 'pick', clear: 'clear', end: 'over' } as const;
   r.phase = phase[moment];
+  const twin = r.world.tanks.find((t) => t.kind === 'twin');
+  if (twin) twin.down = 9;
   // Nobody shoots while it is looked at
   for (const t of r.world.tanks) if (t.kind) t.cool = 1e6;
   if (moment === 'play') {

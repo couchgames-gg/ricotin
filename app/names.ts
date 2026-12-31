@@ -3,7 +3,8 @@
  * four tanks start in one corner, closer together than their names are long, so the names stand below each other beside them.
  */
 import { isOver } from './game';
-import { h, number } from './dom';
+import { h } from './dom';
+import { initLook, onSeat } from './parts';
 import { stage, toPage } from './picture';
 import { colorOf, type State } from './state';
 
@@ -39,14 +40,21 @@ function tanks(s: State) {
 }
 
 function build(s: State): void {
+  initLook();
+  box.classList.add('table-ui');
   const svg = document.createElementNS(SVG, 'svg'), found = tanks(s);
   all = found.map(({ seat }) => {
     const color = colorOf(s, seat);
-    return { seat, label: h('span', '', number(color, seat), s.visit!.name(s.owners[seat]!)), dark: line(svg, '#17100a', innerHeight * 0.008), line: line(svg, '#fbf3df', innerHeight * 0.004), at: { x: 0, y: 0 }, left: false };
+    const num = h('i', 'mt-name-num', String(seat + 1));
+    num.style.background = color;
+    num.style.color = onSeat(color);
+    return { seat, label: h('span', 'mt-name-tag', num, s.visit!.name(s.owners[seat]!)), dark: line(svg, '#2a190c', innerHeight * 0.008), line: line(svg, '#f8ecd2', innerHeight * 0.004), at: { x: 0, y: 0 }, left: false };
   });
   box.replaceChildren(svg, ...all.map((n) => n.label));
   // Where most of a tile is, in pixels
   const from = toPage(5, 5), to = toPage(6, 5), tile = to.x - from.x, gap = innerHeight * APART, floor = document.getElementById('crew')!.offsetHeight;
+  const boss = document.getElementById('boss')!, bossBottom = boss && !boss.hidden ? boss.getBoundingClientRect().bottom : 0;
+  const top = Math.max(innerHeight * 0.16, bossBottom + innerHeight * 0.035);
   for (const left of [true, false]) for (const upper of [true, false]) {
     const here = found.filter((x) => x.x < 11 === left && x.y < 7.5 === upper);
     if (!here.length) continue;
@@ -54,7 +62,7 @@ function build(s: State): void {
     // Beside everybody who starts here, bots as well
     const near = s.frame.tanks.filter((x) => x[1] < 0 && x[2] < 11 === left && x[3] < 7.5 === upper).map((x) => toPage(x[2], x[3]).x);
     const x = left ? Math.max(...near) + tile * 1.3 : Math.min(...near) - tile * 1.3, half = ((spots.length - 1) * gap) / 2;
-    const middle = Math.max(innerHeight * 0.12 + half, Math.min(innerHeight * 0.97 - floor - half, spots.reduce((sum, p) => sum + p.y, 0) / spots.length));
+    const middle = Math.max(top + half, Math.min(innerHeight * 0.97 - floor - half, spots.reduce((sum, p) => sum + p.y, 0) / spots.length));
     spots.forEach((p, i) => { const n = all.find((o) => o.seat === p.seat)!; n.left = left; n.at = { x, y: middle - half + i * gap }; });
   }
   for (const { label, at, left } of all) label.style.transform = `translate(${at.x}px, ${at.y}px) translate(${left ? 0 : -100}%, -50%)`;

@@ -1,5 +1,5 @@
 /** Every visible text. t follows the language, which a lobby can set after the page has started. */
-import type { BotLevel, Difficulty, Rating, SealId, UpgradeId } from '../core/content';
+import type { BotLevel, Difficulty, KindId, Rating, SealId, UpgradeId } from '../core/content';
 import type { TankId, TeamId } from '../core/roster';
 import type { Device } from './input';
 
@@ -17,7 +17,7 @@ const en = {
   campaign: 'Campaign', campaignLine: 'Together against the computer', battle: 'Battle', battleLine: 'Teams against each other, with bots',
   start: 'Start', again: 'New run', rematch: 'Again', change: 'Change', resume: (n: number) => `Go on: mission ${n}`, resumeBattle: (n: number) => `Go on: battle, round ${n}`,
   difficulty: 'Difficulty',
-  difficulties: { easy: ['Easy', 'Endless lives. A hit tank is back when the map is set up again.'], medium: ['Medium', '3 lives, one more every 5 missions.'], hardcore: ['Hardcore', 'One hit and you are out for the rest of the run.'] } as Record<Difficulty, Named>,
+  difficulties: { easy: ['Easy', 'Endless lives. A hit tank is back when the map is set up again.'], medium: ['Medium', '3 lives. More only from supply tanks and bosses.'], hardcore: ['Hardcore', 'One hit and you are out for the rest of the run.'] } as Record<Difficulty, Named>,
   ratings: { drive: 'Speed', agility: 'Turning', shell: 'Shell speed', fire: 'Firepower', tricks: 'Tricks' } as Words<Rating>,
   player: (n: number) => `Player ${n}`, bot: 'Bot', addBot: 'Add a bot', remove: 'Remove', chance: 'By chance', tank: 'Tank', team: 'Team', level: 'Level',
   levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard', person: 'Normal' } as Words<BotLevel>,
@@ -26,13 +26,21 @@ const en = {
   problem: { teams: 'Two to four teams are needed.', seats: 'Two tanks are needed. Add a bot.', large: 'A team can have 7 tanks at most.' },
   setupPhone: 'On the phone: the left stick chooses and changes, Menu begins.',
   setupHow: (ok: string) => `Left and right change. ${ok} on a controller joins, Start begins.`,
-  choose: 'Choose an improvement', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, nothing: 'Nothing this time',
+  freeSeat: 'Free seat', toJoin: 'to join',
+  choose: 'Choose an improvement', chooseBig: 'Choose one. The other is gone.', yes: 'Yes', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, nothing: 'Nothing this time',
   upgrades: {
     shell: ['Faster shells', 'Your shells fly faster.'], magazine: ['Larger magazine', 'One shell more at once.'], reload: ['Quick loader', 'Less time between two shots.'],
     bounce: ['Extra bounce', 'Your shells bounce once more.'], drive: ['Stronger engine', 'You drive faster.'], turn: ['Better steering', 'You turn faster.'],
     mine: ['More mines', 'One mine more.'], blast: ['Bigger blast', 'Your mines reach further.'], rocket: ['Guided missile', 'You steer it and stand still. Replaces your second weapon.'],
     straight: ['Rocket', 'Flies straight and fast while you drive on. Replaces your second weapon.'], homing: ['Better guided missile', 'It turns faster and is ready sooner.'], armour: ['Armour', 'Stops one hit on the front each round. Sides and back stay open.'],
+    charge: ['Stronger charges', 'Your mines and rockets reach further.'], loader: ['Rocket crew', 'Your rocket is ready sooner.'], quiet: ['Quiet engine', 'Enemies at their posts notice you later.'],
+    breaker: ['Heavy shells', 'They blow away the cubes they hit.'], light: ['Light hull', 'You drive and turn much faster.'],
   } as Record<UpgradeId, Named>,
+  upgradeWhat: {
+    shell: 'Speed', magazine: 'Shots', reload: 'Delay', bounce: 'Bounces', drive: 'Speed', turn: 'Turn',
+    mine: 'Mines', blast: 'Range', rocket: '', straight: '', homing: 'Reload', armour: '',
+    charge: 'Range', loader: 'Reload', quiet: 'Sight', breaker: '', light: 'Speed',
+  } as Record<UpgradeId, string>,
   mines: 'Mines', rocket: 'Rocket', guided: 'Guided missile', front: 'Front', no: 'No', tiles: '',
   firstTo: (n: number) => `First to ${n} wins`, hardcore: 'One hit and you are out', out: 'Out', rocketReady: 'Rocket ready', rocketWaits: (s?: number) => (s ? `Rocket in ${s} s` : 'Rocket loading'), guidedReady: 'Missile ready', guidedWaits: (s?: number) => (s ? `Missile in ${s} s` : 'Missile loading'), guidedFlies: 'Missile flying', minesLeft: (n: number) => `Mines ${n}`, endless: 'endless',
   winner: (team: string) => `${team} wins`, wonEnough: 'You have won',
@@ -48,6 +56,14 @@ const en = {
   howPad: (l: Labels) => `Controller: drive with the left stick, aim with the right one. Shoot: ${l.fire}. Second weapon: ${l.mine}. Pause: ${l.start}. Back: ${l.back}.`,
   full: (on: boolean): string => (on ? 'Leave fullscreen' : 'Fullscreen'), noFullscreen: 'The browser only allows this with a click or a key: press F. F11 works, too.',
   careful: 'Hold fire to keep shooting. Shells bounce once. Your own can hit you.',
+  /** Titles of the missions, in their order, ten in a line. Whoever draws a map adds its title here and in German below. */
+  missions: [
+    'First steps', 'Around the corner', 'The paper wall', 'The sleeping guard', 'The minefield', 'Two bridges', 'The gatehouse', 'The long hall', 'The crossfire', 'The Colossus',
+    'The alleys', 'The shield bearer', 'The fuse', 'The market', 'The chase', 'Dead ends', 'The back door', 'The canal', 'Curfew', 'The Brothers',
+    'Off the wall', 'No cover', 'The sluice', 'Two towers', 'Dominoes', 'The hourglass', 'The hornets\' nest', 'Behind glass', 'The pincers', 'The Fortress',
+    'The outer wall', 'Moths', 'The ring road', 'The mined bridge', 'The arsenal', 'The hunt', 'The courtyard', 'The last gate', 'The bodyguard', 'The General',
+  ],
+  bosses: { giant: 'The Colossus', twin: 'The Brothers', fort: 'The Fortress', general: 'The General' } as Partial<Record<KindId, string>>, bossBack: (s: number) => `back in ${s} s`, bossOpen: 'open',
   mission: 'Mission', foes: (n: number) => (n === 1 ? '1 enemy' : `${n} enemies`), lives: 'Lives', left: 'Enemies', kills: 'Hits',
   clear: 'Cleared', down: 'Knocked out', won: 'The table is yours', over: 'Run over', overAt: (n: number) => `You got to mission ${n}.`,
   sure: 'Start over?', gone: (n: number) => `The run at mission ${n} will be gone.`, keep: 'Keep it', restart: 'Start over',
@@ -85,6 +101,25 @@ const en = {
   },
   teams: { germany: 'Germany', usa: 'USA', britain: 'Britain', france: 'France', poland: 'Poland', canada: 'Canada' } as Record<TeamId, string>,
   round: (n: number) => `Round ${n}`, roundTo: (team: string) => `Round to ${team}`, draw: 'Nobody takes it',
+  roundWin: (n: number, team: string) => `Round ${n} to ${team}`, roundDraw: (n: number) => `Round ${n}: nobody takes it`,
+  parts: {
+    title: 'Map table parts',
+    buttons: 'Buttons',
+    tiles: 'Improvement tiles',
+    plates: 'Brass plates, score & clock',
+    pennants: 'Pennant & tank plinth',
+    keys: 'Key caps',
+    tags: 'Player tags & notice',
+    ratings: 'Rating board',
+    icons: 'Icons',
+    colours: 'Colours',
+    type: 'Typography',
+    states: { rest: 'At rest', selected: 'Selected', pressed: 'Pressed', taken: 'Taken', disabled: 'Not possible' },
+    swatches: { map: 'Map', wood: 'Wood', brass: 'Brass', frame: 'Frame', felt: 'Felt' },
+    specimen: 'Alegreya Sans for lines: size, street, overlay.',
+    sampleDialog: 'The battle in round 4 will be gone.',
+    sampleClosing: 'The field closes in 6 s',
+  },
   closing: (s: number) => `The field closes in ${s} s`, closed: 'The field is closing in',
   nobody: 'Nobody is there. The game waits.',
   joins: (name: string) => `${name} joins when the tanks are set up next.`,
@@ -99,7 +134,7 @@ const de: typeof en = {
   campaign: 'Kampagne', campaignLine: 'Gemeinsam gegen den Computer', battle: 'Gefecht', battleLine: 'Team gegen Team, mit Bots',
   start: 'Los', again: 'Neuer Lauf', rematch: 'Nochmal', change: 'Ändern', resume: (n) => `Weiter: Mission ${n}`, resumeBattle: (n) => `Weiter: Gefecht, Runde ${n}`,
   difficulty: 'Stufe',
-  difficulties: { easy: ['Leicht', 'Endlos Leben. Wer getroffen wird, ist beim nächsten Aufbau zurück.'], medium: ['Mittel', '3 Leben, alle 5 Missionen eines dazu.'], hardcore: ['Hart', 'Ein Treffer, und du bist für den Rest des Laufs raus.'] },
+  difficulties: { easy: ['Leicht', 'Endlos Leben. Wer getroffen wird, ist beim nächsten Aufbau zurück.'], medium: ['Mittel', '3 Leben. Mehr nur von Versorgern und Bossen.'], hardcore: ['Hart', 'Ein Treffer, und du bist für den Rest des Laufs raus.'] },
   ratings: { drive: 'Tempo', agility: 'Wendigkeit', shell: 'Geschoss', fire: 'Feuerkraft', tricks: 'Kniffe' },
   player: (n) => `Person ${n}`, bot: 'Bot', addBot: 'Bot dazu', remove: 'Entfernen', chance: 'Zufall', tank: 'Panzer', team: 'Team', level: 'Stärke',
   levels: { easy: 'Leicht', normal: 'Normal', hard: 'Stark', person: 'Normal' },
@@ -108,12 +143,20 @@ const de: typeof en = {
   problem: { teams: 'Es braucht zwei bis vier Teams.', seats: 'Es braucht zwei Panzer. Nimm einen Bot dazu.', large: 'Ein Team hat höchstens 7 Panzer.' },
   setupPhone: 'Am Handy: Der linke Stick wählt und ändert, Menü startet.',
   setupHow: (ok) => `Links und rechts ändern. ${ok} am Controller: dazukommen, Start: los.`,
-  choose: 'Wähle eine Verbesserung', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, nothing: 'Diesmal nichts',
+  freeSeat: 'Freier Platz', toJoin: 'zum Mitspielen',
+  choose: 'Wähle eine Verbesserung', chooseBig: 'Wähle eine. Die andere ist weg.', yes: 'Ja', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, nothing: 'Diesmal nichts',
   upgrades: {
     shell: ['Schnellere Geschosse', 'Deine Geschosse fliegen schneller.'], magazine: ['Größeres Magazin', 'Ein Geschoss mehr auf einmal.'], reload: ['Schnelllader', 'Weniger Zeit zwischen zwei Schüssen.'],
     bounce: ['Noch ein Abpraller', 'Deine Geschosse prallen einmal mehr ab.'], drive: ['Stärkerer Motor', 'Du fährst schneller.'], turn: ['Bessere Lenkung', 'Du drehst schneller.'],
     mine: ['Mehr Minen', 'Eine Mine mehr.'], blast: ['Größere Sprengung', 'Deine Minen reichen weiter.'], rocket: ['Lenkrakete', 'Du lenkst sie und stehst dabei. Statt der zweiten Waffe.'],
     straight: ['Rakete', 'Fliegt schnell geradeaus, du fährst weiter. Statt der zweiten Waffe.'], homing: ['Bessere Lenkrakete', 'Sie dreht schneller und ist eher bereit.'], armour: ['Panzerung', 'Hält je Runde einen Treffer von vorn auf. Seiten und Heck nicht.'],
+    charge: ['Stärkere Ladung', 'Deine Minen und Raketen reichen weiter.'], loader: ['Raketentrupp', 'Deine Rakete ist eher bereit.'], quiet: ['Leiser Motor', 'Gegner auf Posten bemerken dich später.'],
+    breaker: ['Schwere Geschosse', 'Sie sprengen Würfel weg, die sie treffen.'], light: ['Leichte Wanne', 'Du fährst und drehst viel schneller.'],
+  },
+  upgradeWhat: {
+    shell: 'Tempo', magazine: 'Schuss', reload: 'Pause', bounce: 'Abpraller', drive: 'Tempo', turn: 'Drehung',
+    mine: 'Minen', blast: 'Reichweite', rocket: '', straight: '', homing: 'Ladezeit', armour: '',
+    charge: 'Reichweite', loader: 'Ladezeit', quiet: 'Sicht', breaker: '', light: 'Tempo',
   },
   mines: 'Minen', rocket: 'Rakete', guided: 'Lenkrakete', front: 'Vorn', no: 'Nein', tiles: '',
   firstTo: (n) => `${n} Siege gewinnen`, hardcore: 'Ein Treffer, und du bist raus', out: 'Raus', rocketReady: 'Rakete bereit', rocketWaits: (s) => (s ? `Rakete in ${s} s` : 'Rakete lädt'), guidedReady: 'Lenkrakete bereit', guidedWaits: (s) => (s ? `Lenkrakete in ${s} s` : 'Lenkrakete lädt'), guidedFlies: 'Lenkrakete fliegt', minesLeft: (n) => `Minen ${n}`, endless: 'endlos',
@@ -130,6 +173,13 @@ const de: typeof en = {
   howPad: (l) => `Controller: fahren mit dem linken Stick, zielen mit dem rechten. Schießen: ${l.fire}. Zweite Waffe: ${l.mine}. Pause: ${l.start}. Zurück: ${l.back}.`,
   full: (on) => (on ? 'Vollbild verlassen' : 'Vollbild'), noFullscreen: 'Das erlaubt der Browser nur mit einem Klick oder einer Taste: F drücken. F11 geht auch.',
   careful: 'Feuer gedrückt halten schießt weiter. Geschosse prallen einmal ab. Auch deine eigenen treffen dich.',
+  missions: [
+    'Erste Schritte', 'Um die Ecke', 'Die Papierwand', 'Die schlafende Wache', 'Das Minenfeld', 'Zwei Brücken', 'Das Torhaus', 'Die lange Halle', 'Im Kreuzfeuer', 'Der Koloss',
+    'Die Gassen', 'Der Schildträger', 'Die Zündschnur', 'Der Markt', 'Die Verfolgungsjagd', 'Sackgassen', 'Die Hintertür', 'Der Kanal', 'Ausgangssperre', 'Die Brüder',
+    'Über Bande', 'Keine Deckung', 'Die Schleuse', 'Zwei Türme', 'Domino', 'Die Sanduhr', 'Das Hornissennest', 'Hinter Glas', 'Die Zange', 'Die Festung',
+    'Die Außenmauer', 'Nachtfalter', 'Die Ringstraße', 'Die Minenbrücke', 'Das Arsenal', 'Die Jagd', 'Der Innenhof', 'Das letzte Tor', 'Die Leibwache', 'Der General',
+  ],
+  bosses: { giant: 'Der Koloss', twin: 'Die Brüder', fort: 'Die Festung', general: 'Der General' }, bossBack: (s) => `zurück in ${s} s`, bossOpen: 'offen',
   mission: 'Mission', foes: (n) => (n === 1 ? '1 Gegner' : `${n} Gegner`), lives: 'Leben', left: 'Gegner', kills: 'Treffer',
   clear: 'Geschafft', down: 'Abgeschossen', won: 'Der Tisch gehört dir', over: 'Vorbei', overAt: (n) => `Du bist bis Mission ${n} gekommen.`,
   sure: 'Neu anfangen?', gone: (n) => `Der Lauf bei Mission ${n} geht verloren.`, keep: 'Behalten', restart: 'Neu anfangen',
@@ -167,6 +217,25 @@ const de: typeof en = {
   },
   teams: { germany: 'Deutschland', usa: 'USA', britain: 'Großbritannien', france: 'Frankreich', poland: 'Polen', canada: 'Kanada' },
   round: (n) => `Runde ${n}`, roundTo: (team) => `Runde an ${team}`, draw: 'Niemand holt sie',
+  roundWin: (n, team) => `Runde ${n} an ${team}`, roundDraw: (n) => `Runde ${n}: niemand holt sie`,
+  parts: {
+    title: 'Teile des Kartentischs',
+    buttons: 'Knöpfe',
+    tiles: 'Verbesserungskarten',
+    plates: 'Messingplatten, Stand & Uhr',
+    pennants: 'Wimpel & Panzersockel',
+    keys: 'Tasten',
+    tags: 'Schilder & Hinweis',
+    ratings: 'Balken',
+    icons: 'Zeichen',
+    colours: 'Farben',
+    type: 'Schrift',
+    states: { rest: 'Normal', selected: 'Gewählt', pressed: 'Gedrückt', taken: 'Entschieden', disabled: 'Gesperrt' },
+    swatches: { map: 'Karte', wood: 'Holz', brass: 'Messing', frame: 'Rahmen', felt: 'Filz' },
+    specimen: 'Alegreya Sans für Zeilen: Größe, Straße, Überzug.',
+    sampleDialog: 'Das Gefecht in Runde 4 geht verloren.',
+    sampleClosing: 'Das Feld schrumpft in 6 s',
+  },
   closing: (s) => `Das Feld schrumpft in ${s} s`, closed: 'Das Feld schrumpft',
   nobody: 'Niemand ist da. Das Spiel wartet.',
   joins: (name) => `${name} ist dabei, sobald die Panzer neu aufgestellt werden.`,
@@ -175,10 +244,13 @@ const de: typeof en = {
   seal: { tin: 'Zinnsiegel', copper: 'Kupfersiegel', brass: 'Messingsiegel', steel: 'Stahlsiegel' },
 };
 const of = (language: string): typeof en => (language.startsWith('de') ? de : en);
-export let t = of(navigator.language);
+export let language: 'de' | 'en' = navigator.language.startsWith('de') ? 'de' : 'en';
+export let t = of(language);
+if (typeof document !== 'undefined') document.documentElement.lang = language;
 /** Several people in one sentence */
 export const names = (all: readonly string[]): string => all.join(', ');
-export function setLanguage(language: string): void {
+export function setLanguage(lang: string): void {
+  language = lang.startsWith('de') ? 'de' : 'en';
   t = of(language);
-  document.documentElement.lang = t === de ? 'de' : 'en';
+  document.documentElement.lang = language;
 }

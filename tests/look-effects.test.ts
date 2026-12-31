@@ -11,7 +11,7 @@ import { PENCIL, RING, STREAK, STRIDE, WAX } from '../look/effects-sprites';
 import { LOOKS as ALL } from '../look/kit';
 import type { Around, Moment } from '../scene/parts';
 
-const NAMES: Record<EventName, true> = { shot: true, dart: true, rocket: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true };
+const NAMES: Record<EventName, true> = { shot: true, dart: true, rocket: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true, warn: true, hurt: true, wake: true, box: true };
 const HEAPS = ['chips', 'clods', 'wheels', 'links', 'hatches', 'turrets'], MESHES = ['shells', 'mines', ...HEAPS];
 
 const LOOKS = ALL.filter((l) => l !== 'diorama');
@@ -41,7 +41,7 @@ test('both looks handle every event, the explosions shake, at most 15 draw calls
     const { part, mesh, sprites, shakes } = make(look);
     part.push(everything(), true);
     part.update(moment(everything()));
-    expect(shakes).toEqual([0.35, 0.25]);
+    expect(shakes).toEqual([0.35, 0.25, 0.3]);
     expect(sprites('bits').count).toBeGreaterThan(50);
     expect(mesh('turrets').count).toBe(1);
     expect(mesh('wheels').count).toBeGreaterThan(0);

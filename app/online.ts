@@ -14,6 +14,7 @@ import { forgetPresses, type Device } from './input';
 import { forgetScreen, justShown, warn } from './layer';
 import type { Visit } from './lobby';
 import { standIn } from './online-model';
+import { feltTray, initLook } from './parts';
 import { paint, pushFrame, stage, toPage } from './picture';
 import { BATTLE_SEATS, problem, seatsOf, restore, tankOf, teamOf } from './setup-model';
 import { colorOf, type State } from './state';
@@ -348,7 +349,10 @@ export class Online {
     const way = bad.key !== 'connecting' && bad.key !== 'reload';
     return {
       key: `net ${bad.key} ${t.lobby}`,
-      content: () => [h('h2', '', 'Ricotin'), h('p', '', bad.text), ...(way ? [button('lobby', () => this.v.lobby.leave(), 'second', t.lobby)] : [])],
+      content: () => {
+        initLook();
+        return [feltTray(h('h2', '', 'Ricotin'), h('p', 'mt-felt-sub', bad.text), ...(way ? [h('div', 'row mt-btn-row', button('lobby', () => this.v.lobby.leave(), 'mt-tile mt-btn', t.lobby))] : []))];
+      },
     };
   }
 }

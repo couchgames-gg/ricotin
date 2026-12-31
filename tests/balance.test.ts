@@ -72,7 +72,7 @@ function play(n: number, players: number, seed: number, out: Tally): void {
     if (f.seat >= 0) continue;
     out.foes++;
     if (!fired.has(f.id) && i * TICK > 15 && f.alive) out.mute++;
-    if (r.level.foes[f.id]!.kind === 'tack' || r.level.foes[f.id]!.kind === 'prism') continue;
+    if (f.kind === 'tack' || f.kind === 'prism') continue;
     out.walkers++;
     if ((moved.get(f.id)?.most ?? 0) > 8) out.stuck++;
   }

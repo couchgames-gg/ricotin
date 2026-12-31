@@ -4,8 +4,9 @@ import { decodeSnapshot, encodeFast, encodeSnapshot, fastOf, frameOfParts, slowO
 import { campaign, coreOf, fight, frameOf, step, worldOf, type Game } from '../app/game';
 import { fresh, toBattle, toRun } from '../app/setup-model';
 import { buildAt } from '../core/upgrades';
-import type { Frame } from '../core/frame';
-import { buildOf } from '../core/world';
+import { WAITING, WARNING, type Frame } from '../core/frame';
+import { MINE } from '../core/content';
+import { NOBODY, buildOf } from '../core/world';
 import { claim, groupOfAll, VISIT } from './net-harness';
 
 const hello = { t: 'hi', v: 'rules-1', visit: VISIT, seats: claim('p1'), group: groupOfAll(['p1', 'p2']) };
@@ -36,6 +37,21 @@ function trip(g: Game): { sent: Frame; back: Frame; bytes: number } {
 }
 
 describe('snapshots', () => {
+  it('bring everything of the drawn maps: boxes, bosses, posts, shields, announcements and mines that lie there', () => {
+    const r = toRun(3, 2, fresh(), 6), g = campaign(r), w = r.world;
+    while (r.phase !== 'play') step(g);
+    w.boxes!.push({ id: 900, x: 5.5, y: 6.25 });
+    w.mines.push({ id: 901, owner: NOBODY, x: 12.5, y: 1.5, t: MINE.fuse, age: 0 });
+    delete w.tanks[0]!.post;
+    Object.assign(w.tanks[0]!, { kind: 'giant', size: 1.7, hits: 2, wind: 0.5 });
+    Object.assign(w.tanks[1]!, { kind: 'twin', hits: 0, down: 3.2 });
+    const { sent, back } = trip(g);
+    near(sent, back, 'frame');
+    expect(back).toMatchObject({ boxes: [[900, 5.5, 6.25]], bosses: [{ kind: 'giant', hits: 2, most: 4 }, { kind: 'twin', back: 4 }] });
+    expect(back.tanks.slice(0, 3).map((t) => t[6])).toEqual([WARNING, WAITING, sent.tanks[2]![6]]);
+    expect(back.armoured).toContain(0);
+    expect(back.mines[back.mines.length - 1]![3]).toBe(2);
+  });
   it('give back the frame of a battle and of a campaign, moment by moment', () => {
     const games: Game[] = [fight(toBattle(3, 1, { ...fresh(), bots: [{ tank: 'tiger', team: 'usa', level: 'hard' }, { tank: 'kv1', team: 'germany', level: 'hard' }, { tank: 't34', team: 'usa', level: 'hard' }] })), campaign(toRun(9, 2, { ...fresh(), tanks: ['tiger', 'sherman'] }, 14))];
     // One with missiles, that load and fly

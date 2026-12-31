@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { Frame } from '../core/frame';
 import { SLOTS, TANKS, type Dress, type MakeShape, type Slot, type TankId, type TankShape } from '../look/kit';
 import { createTanks, fromMuzzles, muzzleAhead, recoil, rollSign, SIZE, tankMap, type TankParts } from '../look/tanks';
-import { KIND_IDS, MUZZLE } from '../core/content';
+import { KIND_IDS, MIXED, MUZZLE, kindOf } from '../core/content';
 import { TANK_OF } from '../core/roster';
 import { makeShape } from '../look/shapes';
 import { isDark } from '../look/plain';
@@ -76,7 +76,9 @@ test('every kind of enemy has the tank of the roster, players the one they are a
   const of = tankMap((seat) => (seat ? 't34' : 'tiger'));
   expect([of(-1), of(-2)]).toEqual(['tiger', 't34']);
   for (const [i, kind] of KIND_IDS.entries()) expect(of(i)).toBe(TANK_OF[kind]);
-  expect(new Set(Object.values(TANK_OF)).size).toBe(KIND_IDS.length);
+  // The first nine by their outline, the later ones by size or paint
+  expect(new Set(MIXED.map((kind) => TANK_OF[kind])).size).toBe(MIXED.length);
+  for (const kind of KIND_IDS.slice(MIXED.length)) expect(kindOf(kind).paint).toBeTruthy();
 });
 
 test('the hull follows the hull, turret and gun the horn', () => {

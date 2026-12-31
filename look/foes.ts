@@ -1,0 +1,101 @@
+/**
+ * What the enemies of the campaign have around them, on the paper like the marks of the players: the plate of a shield as wide as
+ * it holds and on a boss the open place in red, dashes around whoever stands at its post, a red ring and line before an attack that is
+ * announced. And the box with a life.
+ */
+import { BoxGeometry, BufferAttribute, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, RingGeometry, Vector3, type BufferGeometry } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { KIND_IDS, KINDS, type Kind } from '../core/content';
+import { WAITING, WARNING, type Frame } from '../core/frame';
+import type { Moment, Part } from '../scene/parts';
+
+const MOST = 24, RADIUS = 0.56, HALF = 0.05, RIM = 0.022, FLAT = -Math.PI / 2;
+const kindAt = (who: number): Kind | null => (who < 0 ? null : KINDS[KIND_IDS[who]!] ?? null);
+
+function tint(g: BufferGeometry, color: string): BufferGeometry {
+  const c = new Color(color), n = g.getAttribute('position').count, all = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) all.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new BufferAttribute(all, 3));
+  return g;
+}
+const join = (all: BufferGeometry[]): BufferGeometry => {
+  const flat = all.map((g) => (g.index ? g.toNonIndexed() : g)), made = mergeGeometries(flat)!;
+  for (const g of [...all, ...flat]) g.dispose();
+  return made;
+};
+const arc = (half: number, from: number, wide: number, color: string, y: number, r = RADIUS): BufferGeometry =>
+  tint(new RingGeometry(r - half, r + half, Math.max(4, Math.ceil(wide * 9)), 1, from, wide).rotateX(FLAT).translate(0, y, 0), color);
+
+/** The front looks along +x */
+function buildPlate(k: Kind): BufferGeometry {
+  const s = k.shield!, all = [arc(HALF + RIM, -s, s * 2, '#20252c', 0), arc(HALF, -s + 0.04, s * 2 - 0.08, '#c3d0da', 0.0006)];
+  if (k.boss && s < Math.PI) all.push(arc(HALF * 0.8, s + 0.12, (Math.PI - s) * 2 - 0.24, '#e0301c', 0));
+  return join(all);
+}
+const dashes = (n: number, half: number, color: string): BufferGeometry => join(Array.from({ length: n }, (_, i) => arc(half, (i * Math.PI * 2) / n, (Math.PI / n) * 1.1, color, 0)));
+const plain = (g: BufferGeometry, color: string): BufferGeometry => tint(g.index ? g.toNonIndexed() : g, color);
+function buildLine(): BufferGeometry {
+  // Dashes ahead of the gun, each a little paler to the end
+  return join(Array.from({ length: 9 }, (_, i) => plain(new RingGeometry(0, 0.055, 4, 1, Math.PI / 4).rotateX(FLAT).scale(2.2, 1, 1).translate(1 + i * 0.42, 0, 0), i < 6 ? '#ff2a10' : '#ff8a70')));
+}
+/** A crate with a white band and a red cross on its lid: a life */
+function buildBox(): BufferGeometry {
+  const box = (w: number, h: number, d: number, y: number, color: string): BufferGeometry => plain(new BoxGeometry(w, h, d).translate(0, y, 0), color);
+  return join([box(0.52, 0.34, 0.52, 0.17, '#b98a4c'), box(0.56, 0.06, 0.56, 0.05, '#7d5a2c'), box(0.56, 0.06, 0.56, 0.32, '#8f6934'), box(0.42, 0.02, 0.42, 0.355, '#fbf6ea'), box(0.32, 0.02, 0.11, 0.37, '#d8261c'), box(0.11, 0.021, 0.32, 0.371, '#d8261c')]);
+}
+
+export function createFoes(): Part {
+  const group = new Group(), made = new Map<string, InstancedMesh>(), spot = new Matrix4(), size = new Vector3();
+  group.name = 'foes';
+  const flat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const solid = new MeshBasicMaterial({ vertexColors: true, transparent: true });
+  function many(name: string, build: () => BufferGeometry, material = flat): InstancedMesh {
+    let mesh = made.get(name);
+    if (mesh) return mesh;
+    mesh = new InstancedMesh(build(), material, MOST);
+    mesh.name = name;
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = material === flat ? 10 : 3;
+    mesh.count = 0;
+    group.add(mesh);
+    made.set(name, mesh);
+    return mesh;
+  }
+  function put(mesh: InstancedMesh, x: number, y: number, z: number, angle: number, sx: number, sz = sx): void {
+    if (mesh.count >= MOST) return;
+    mesh.setMatrixAt(mesh.count++, spot.makeRotationY(-angle).scale(size.set(sx, 1, sz)).setPosition(x, y, z));
+  }
+  let frame: Frame | null = null;
+  return {
+    group,
+    push(f): void { frame = f; },
+    update(m: Moment): void {
+      for (const mesh of made.values()) mesh.count = 0;
+      const f = m.frame === frame ? m.frame : frame ?? m.frame, flags = new Map(f.tanks.map((t) => [t[0], t[6]]));
+      for (const p of m.poses) {
+        const k = kindAt(p.who), state = flags.get(p.id) ?? 0;
+        if (!k || p.hidden) continue;
+        const large = k.size ?? 1;
+        if (k.shield && f.armoured?.includes(p.id)) put(many(`shield-${k.name}`, () => buildPlate(k)), p.x, 0.02, p.z, p.hull, large);
+        if (state & WAITING) put(many('waiting', () => dashes(9, 0.022, '#3a3f48')), p.x, 0.018, p.z, 0, large * 1.12);
+        if (!(state & WARNING)) continue;
+        const beat = 1 + 0.09 * Math.sin(m.time * 22);
+        put(many('warning', () => join([arc(0.045, 0, Math.PI * 2, '#ff2a10', 0)])), p.x, 0.022, p.z, 0, large * 1.28 * beat);
+        put(many('warning-line', buildLine), p.x + Math.cos(p.horn) * (large - 1) * 0.5, 0.25, p.z + Math.sin(p.horn) * (large - 1) * 0.5, p.horn, 1);
+      }
+      for (const [, x, z] of f.boxes ?? []) {
+        put(many('box', buildBox, solid), x, 0, z, 0.35, 1);
+        put(many('box-ring', () => arc(0.03, 0, Math.PI * 2, '#ffd23a', 0)), x, 0.02, z, 0, 0.95 + 0.12 * Math.sin(m.time * 5));
+      }
+      for (const mesh of made.values()) { mesh.instanceMatrix.needsUpdate = true; mesh.visible = mesh.count > 0; }
+    },
+    dispose(): void {
+      for (const mesh of made.values()) { mesh.geometry.dispose(); mesh.dispose(); }
+      made.clear();
+      flat.dispose();
+      solid.dispose();
+      group.clear();
+    },
+  };
+}

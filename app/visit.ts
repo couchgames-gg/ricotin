@@ -84,6 +84,8 @@ export function sweep(r: Run, here: (seat: number) => boolean): void {
 
 /** A campaign counts as won from here on, hardly anybody gets to its end */
 export const WIN_AT = 20;
+/** A life for every so many missions, as it was for runs that were saved before the tries were counted */
+const LIFE_EVERY = 5;
 export const reached = (r: Run): boolean => r.phase === 'won' || (['clear', 'pick'].includes(r.phase) ? r.mission : r.mission - 1) >= WIN_AT;
 
 /**
@@ -92,7 +94,7 @@ export const reached = (r: Run): boolean => r.phase === 'won' || (['clear', 'pic
  */
 export function resultOf(r: Run, match: string, played: readonly string[]): Result {
   // A run saved before the tries were counted says it through the lives
-  const lost = r.lost ?? Math.max(0, RUN.lives + Math.floor(r.cleared / RUN.lifeEvery) - r.lives);
+  const lost = r.lost ?? Math.max(0, RUN.lives + Math.floor(r.cleared / LIFE_EVERY) - r.lives);
   return {
     match, together: true, rounds: r.cleared + lost,
     points: Object.fromEntries(played.map((id) => [id, 100 * r.cleared])),
