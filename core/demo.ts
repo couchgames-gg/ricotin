@@ -2,17 +2,17 @@
 import { BODY, MINE, SHELL, TICK, kindOf } from './content';
 import { between } from './foes';
 import { COLS, EMPTY, SUGAR, collide, flow, fly, stopsTank } from './map';
+import { next, range, type Dice } from './rng';
 import type { Run } from './run';
 import { NOBODY, angleDiff, bodyOf, buildOf, holds, laid, muzzle, reachOf, sideOf, type Mine, type Tank, type World } from './world';
 
 const AHEAD = 12, SPAN = 0.08;
 
 /** true: a shell fired this way gets a foe before it gets anybody of the own side */
-function lands(w: World, me: Tank, a: number): boolean {
+function lands(w: World, me: Tank, a: number, bounces = buildOf(me).bounces): boolean {
   const at = muzzle(w.grid, me, a);
   if (!at) return false;
   const s = { ...at, vx: Math.cos(a), vy: Math.sin(a) };
-  const bounces = buildOf(me).bounces;
   let left = bounces;
   for (let way = 0; way < 24; way += 0.12) {
     if (fly(w.grid, s, 0.12, SHELL) && --left < 0) return false;
@@ -48,19 +48,65 @@ const paths = (w: World, late: number): number[][] => w.shells.filter((s) => !la
 });
 
 /** late: seconds until it sees a new shell; shaky: how far off it aims (rad); rest: it fires every so many looks */
-export interface Hands { late: number; shaky: number; rest: number }
+export interface Hands { late: number; shaky: number; rest: number; stick?: true }
 const SURE: Hands = { late: 0, shaky: 0.04, rest: 3 };
 /** Somebody who plays for an evening now and then. A guess that npm run campaign measures with, until enough people have played. */
 export const AVERAGE: Hands = { late: 0.4, shaky: 0.09, rest: 5 };
+/** Somebody with a stick: rough aim, late notice of shells, no banks at first, bursts with rests. */
+export const STICK: Hands = { late: 0.45, shaky: 0.13, rest: 0, stick: true };
 
 /** Between two that are equally far away it would go back and forth for ever: after a minute, if all wait at their posts, only one of them counts */
 const undecided = (w: World, foes: Tank[]): Tank[] => (w.time > 60 && foes.every((f) => f.post) ? foes.slice().sort((a, b) => a.id - b.id).slice(0, 1) : foes);
 /** When an enemy was last hurt or gone, for each desk: after 15 quiet seconds the stand-in closes in rather than wait forever */
 const hurtAt = new WeakMap<World, { key: string; at: number }>();
 
+interface StickState {
+  dice: Dice; look: number; looks: number; target: number | null; since: number; error: number;
+  burst: number; wait: number; lastShot: number; steer: number; clear: boolean; aim: number;
+  cool: number; shells: Record<number, { at: number; ignored: boolean }>;
+}
+const sticks = new WeakMap<World, StickState[]>();
+/** A generator of its own per stand-in and mission, so chance never touches the state of the run. */
+function stickOf(w: World, seat: number): StickState {
+  let all = sticks.get(w);
+  if (!all) sticks.set(w, (all = []));
+  return (all[seat] ??= {
+    dice: { rng: (Math.imul(w.rng ^ 0x9e3779b9, 1664525) + seat * 1013904223 + 1) >>> 0 },
+    look: 0, looks: 0, target: null, since: -10, error: 0, burst: 0, wait: 0, lastShot: 0, steer: 0, clear: false, aim: 0, cool: 0, shells: {},
+  });
+}
+/** A bell curve with spread 1, from the stand-in's own dice */
+function bell(d: Dice): number {
+  const u = Math.max(1e-9, next(d)), v = next(d);
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+/** Shells the stick has noticed: one in four missed for good, only the two closest minded */
+function stickPaths(w: World, me: Tank, st: StickState): number[][] {
+  const live = new Set(w.shells.map((s) => s.id));
+  for (const key in st.shells) if (!live.has(Number(key))) delete st.shells[Number(key)];
+  for (const shell of w.shells) {
+    if (st.shells[shell.id]) continue;
+    st.shells[shell.id] = { at: (shell.born ?? w.time) + 0.45, ignored: next(st.dice) < 0.25 };
+  }
+  const near = w.shells.filter((s) => {
+    const eye = st.shells[s.id]!;
+    return !eye.ignored && w.time >= eye.at;
+  }).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, 2);
+  return near.map((shell) => {
+    const s = { x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy }, at: number[] = [];
+    let left = shell.left;
+    for (let i = 0; i < AHEAD; i++) {
+      if (fly(w.grid, s, SPAN, SHELL) && --left < 0) break;
+      at.push(s.x, s.y);
+    }
+    return at;
+  });
+}
+
 export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
   if (!me || !input) return;
+  if (hands.stick) { stick(w, me, input, seat); return; }
   const build = buildOf(me), side = sideOf(me);
   const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
   const spot = Math.floor(me.y) * COLS + Math.floor(me.x), boxes = w.boxes ?? [];
@@ -122,6 +168,123 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   let best = -1e9;
   for (let i = -1; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2, dx = i < 0 ? 0 : Math.cos(a), dy = i < 0 ? 0 : Math.sin(a);
+    const x = me.x + dx, y = me.y + dy;
+    if (i >= 0 && stopsTank(w.grid, me.x + dx * 0.6, me.y + dy * 0.6)) continue;
+    let score = i < 0 ? 0 : 0.3 * Math.cos(a - Math.sin(w.time * 0.6 + seat) * 3);
+    for (const path of shells)
+      for (let j = 0; j < path.length; j += 2) {
+        const far = (j / 2 + 1) * SPAN * build.speed;
+        const [px, py] = collide(w.grid, me.x + dx * far, me.y + dy * far, BODY);
+        const d = Math.hypot(path[j]! - px, path[j + 1]! - py);
+        if (d < BODY + SHELL + 0.3) { score -= (d < BODY + SHELL + 0.08 ? 20 : 6) * (1 - (j / 2) / (AHEAD + 2)); break; }
+      }
+    for (const b of w.blasts) if (Math.hypot(b.x - x, b.y - y) < reachOf(b) + 0.6) score -= 12;
+    for (const m of w.mines) {
+      const d = Math.hypot(m.x - x, m.y - y), wide = Math.max(0, 1 - d / (reachOf(m) + 0.8));
+      // One of the map only goes off if somebody touches or shoots it: past it, but not for long
+      score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : 8 * wide;
+    }
+    if (!blind) for (const f of foes) score -= 3 * Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / (f.kind && kindOf(f.kind).shield ? 1.6 + bodyOf(f) : 5));
+    for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - Math.hypot(o.x - x, o.y - y) / 2);
+    // Goes looking for them
+    const there = stepsAt(x, y);
+    if (here > keep && there >= 0) score += (here - there) * 0.9;
+    // Around whoever has a shield
+    for (const f of foes) {
+      const shield = f.kind && kindOf(f.kind).shield, d = Math.hypot(f.x - me.x, f.y - me.y);
+      if (!shield || shield > 3 || d > 7 || between(w, me, f) !== 'nothing') continue;
+      const side = (px: number, py: number): number => Math.abs(angleDiff(Math.atan2(py - f.y, px - f.x), f.hull));
+      score += (side(x, y) - side(me.x, me.y)) * (shield > 1.5 ? 6 : 2.2);
+      // Close enough to be quicker around it than it turns
+      if (shield > 1.5 && d > 3.2) score += (d - Math.hypot(f.x - x, f.y - y)) * 1.4;
+    }
+    if (score > best) { best = score; input.mx = dx; input.my = dy; }
+  }
+}
+
+/** Somebody with a stick: rough aim, late notice of shells, no banks at first, bursts with rests. */
+function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: number): void {
+  const st = stickOf(w, seat), build = buildOf(me), side = sideOf(me);
+  const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+  const spot = Math.floor(me.y) * COLS + Math.floor(me.x), boxes = w.boxes ?? [];
+
+  // A shot since the last look: the next one gets a new error and the burst counts down
+  if (me.cool > st.cool + 0.02) {
+    st.lastShot = w.time;
+    if (st.burst > 0) st.burst--;
+    if (!st.burst) st.wait = w.time + range(st.dice, 0.8, 1.5);
+    st.error = bell(st.dice) * 0.13;
+  }
+  st.cool = me.cool;
+
+  // Aim in short looks, with a little time to settle on a new target
+  if (w.time >= st.look) {
+    st.look = w.time + 0.1;
+    st.looks++;
+    let target: Tank | null = null, aim = 0, clear = false;
+    for (const foe of foes) {
+      const t = (Math.hypot(foe.x - me.x, foe.y - me.y) / build.shellSpeed) * 0.4;
+      const a = Math.atan2(foe.y + foe.vy * t - me.y, foe.x + foe.vx * t - me.x);
+      if (lands(w, me, a, 0)) { target = foe; aim = a; clear = true; break; }
+    }
+    if (!target && foes[0]) { target = foes[0]; aim = Math.atan2(foes[0].y - me.y, foes[0].x - me.x); }
+    // No shot for four seconds: once in eight looks, try around a corner after all
+    if (!clear && target && w.time - st.lastShot >= 4 && st.looks % 8 === 0)
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + st.looks * 0.0137;
+        if (lands(w, me, a)) { aim = a; clear = true; break; }
+      }
+    const id = target ? target.id : null;
+    if (id !== st.target) { st.target = id; st.since = w.time; }
+    st.aim = aim;
+    st.clear = clear;
+    if (target && w.time - st.since >= 0.4) input.aim = aim + st.error;
+    if (!clear) {
+      const shut = foes.length > 0 && flow(w.grid, foes)[spot]! < 0;
+      const mine = charge(w, me, shut, foes);
+      if (mine) {
+        input.aim = Math.atan2(mine.y - me.y, mine.x - me.x) + st.error * 0.4;
+        if (Math.round(w.time / TICK) % 18 === 0) input.fire = true;
+      }
+    }
+  }
+
+  // Bursts of two or three shots, then rest
+  if (st.clear && st.target !== null && w.time - st.since >= 0.4) {
+    if (!st.burst && w.time >= st.wait) st.burst = next(st.dice) < 0.5 ? 2 : 3;
+    if (st.burst > 0) {
+      input.aim = st.aim + st.error;
+      input.fire = true;
+    }
+  }
+
+  if (w.time < st.steer) return;
+  st.steer = w.time + 1 / 3;
+  const goals = boxes.length && !foes.some((f) => Math.hypot(f.x - me.x, f.y - me.y) < 5) ? boxes : undecided(w, foes);
+  let way = goals.length ? flow(w.grid, goals) : [];
+  // Nobody can be reached: through the cubes then, with whatever opens them
+  const shut = goals.length > 0 && way[spot]! < 0;
+  if (shut) {
+    way = flow(w.grid.map((c) => (c === SUGAR ? EMPTY : c)), goals);
+    if (!w.mines.some((m) => m.owner >= 100 && Math.hypot(m.x - me.x, m.y - me.y) < 5)) opens(w, me, input, way, spot);
+  }
+  const shells = stickPaths(w, me, st), own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
+  // While a charge of the own side lies there nobody goes on
+  const waits = shut && w.mines.some((m) => own(m) && Math.hypot(m.x - me.x, m.y - me.y) < 5);
+  const key = w.tanks.map((t) => (t.seat < 0 ? `${t.id}:${t.alive ? 1 : 0}:${t.hits ?? 0}` : '')).join('|'), before = hurtAt.get(w);
+  if (!before) hurtAt.set(w, { key, at: w.time });
+  else if (before.key !== key) { before.key = key; before.at = w.time; }
+  const blind = w.time - (before?.at ?? 0) > 15;
+  const keep = waits ? 1e9 : goals === boxes ? 0 : shut ? 1 : blind ? 1 : 6;
+  // Something for a shield to drive over, except the general: its ring is too tight for a mine that spares whoever laid it
+  const heavy = foes.find((f) => f.kind && f.kind !== 'general' && kindOf(f.kind).shield && kindOf(f.kind).speed && Math.hypot(f.x - me.x, f.y - me.y) < 4.2);
+  if (heavy && build.second === 'mine' && laid(w, me.id) < 1 && w.mines.every((m) => Math.hypot(m.x - me.x, m.y - me.y) > 2)) input.mine = true;
+  // Beyond the border the index would land in another row
+  const stepsAt = (x: number, y: number): number => (x < 0 || x >= COLS ? -1 : way[Math.floor(y) * COLS + Math.floor(x)] ?? -1);
+  const here = stepsAt(me.x, me.y);
+  let best = -1e9;
+  for (let i = -1; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, dx = i < 0 ? 0 : Math.cos(a), dy = i < 0 ? 0 : Math.sin(a);
     const x = me.x + dx, y = me.y + dy;
     if (i >= 0 && stopsTank(w.grid, me.x + dx * 0.6, me.y + dy * 0.6)) continue;
     let score = i < 0 ? 0 : 0.3 * Math.cos(a - Math.sin(w.time * 0.6 + seat) * 3);

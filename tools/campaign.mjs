@@ -5,6 +5,7 @@
  *   -- --only 7                   one mission (or 4,7,10), only tries
  *   -- --to 10                    up to this mission, 40 without it
  *   -- --difficulty easy
+ *   -- --hands average             stick if missing
  */
 import { availableParallelism, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,13 +14,13 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 const outDir = fileURLToPath(new URL('../dist-check/campaign', import.meta.url)), built = pathToFileURL(`${outDir}/play.js`).href;
 if (isMainThread) await main();
 else {
-  const { play } = await import(built), { jobs, players, to, difficulty } = workerData;
-  for (const [seed, first, only] of jobs) parentPort.postMessage({ only, ...play(seed, players, first, to, only, difficulty) });
+  const { play } = await import(built), { jobs, players, to, difficulty, hands } = workerData;
+  for (const [seed, first, only] of jobs) parentPort.postMessage({ only, ...play(seed, players, first, to, only, difficulty, hands) });
 }
 
 async function main() {
   const given = (name, other) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? other : process.argv[i + 1]; };
-  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium');
+  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium'), hands = given('hands', 'stick');
   setPriority(10);
   const { build } = await import('vite');
   await build({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, publicDir: false, logLevel: 'error', build: { ssr: 'tools/campaign/play.ts', outDir, emptyOutDir: true, target: 'node22', rolldownOptions: { output: { entryFileNames: 'play.js' } } } });
@@ -31,13 +32,13 @@ async function main() {
   // Half of the machine at most
   const count = Math.max(1, Math.min(jobs.length, Math.floor(availableParallelism() / 2))), tries = new Map(missions.map((m) => [m, []])), ends = [];
   await Promise.all(Array.from({ length: count }, (_, i) => new Promise((done, failed) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), players, to, difficulty } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), players, to, difficulty, hands } });
     w.on('message', (p) => { if (p.only) tries.get(p.tries[0].mission).push(p.tries[0]); else ends.push(p); });
     w.on('error', failed);
     w.on('exit', done);
   })));
   const share = (n, of) => `${Math.round((100 * n) / Math.max(1, of))}%`.padStart(4);
-  console.log(`${players} player(s), ${difficulty}, ${runs} tries at each mission with the tank of the beginning`);
+  console.log(`${players} player(s), ${difficulty}, ${hands}, ${runs} tries at each mission with the tank of the beginning`);
   console.log('mission  won  late  time  what destroys the players, per try');
   for (const [m, all] of tries) {
     const by = {};

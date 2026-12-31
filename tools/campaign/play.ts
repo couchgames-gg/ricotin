@@ -1,9 +1,11 @@
 /** Plays the campaign with the stand-in players of core/demo.ts, for tools/campaign.mjs */
 import { BODY, MINE, TICK, type Difficulty } from '../../core/content';
-import { AVERAGE, demo } from '../../core/demo';
+import { AVERAGE, STICK, demo, type Hands } from '../../core/demo';
 import { createRun, isOver, stepRun, type Run } from '../../core/run';
 import { botPick } from '../../core/upgrades';
 import { NOBODY } from '../../core/world';
+
+const HANDS: Record<string, Hands> = { stick: STICK, average: AVERAGE };
 
 export interface Try { mission: number; won: boolean; late: boolean; seconds: number; /** What the players were destroyed by */ by: Record<string, number>; boss: number }
 export interface Played { tries: Try[]; /** The mission at which the run ended */ end: number; lives: number }
@@ -22,14 +24,15 @@ function cause(r: Run, id: number, before: Run['world']['shells']): string {
   return gone ? who(gone.owner) : 'nothing';
 }
 
-/** only: one mission with one try, otherwise a run until it is over or past the last one */
-export function play(seed: number, players: number, first: number, last: number, only: boolean, difficulty: Difficulty): Played {
+/** only: one mission with one try, otherwise a run until it is over or past the last one. hands: stick if missing */
+export function play(seed: number, players: number, first: number, last: number, only: boolean, difficulty: Difficulty, hands = 'stick'): Played {
+  const grip = HANDS[hands] ?? STICK;
   const r = createRun(seed * 7919 + first, players, 100, first, undefined, { difficulty }), tries: Try[] = [];
   let now: Try | null = null, end = first;
   while (!isOver(r)) {
     if (r.phase === 'play') {
       now ??= { mission: r.mission, won: false, late: false, seconds: 0, by: {}, boss: 0 };
-      for (let s = 0; s < players; s++) demo(r, s, AVERAGE);
+      for (let s = 0; s < players; s++) demo(r, s, grip);
       now.seconds += TICK;
     }
     if (r.phase === 'pick') r.seats.forEach((_, s) => botPick(r, s, true));

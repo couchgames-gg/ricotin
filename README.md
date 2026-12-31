@@ -18,7 +18,7 @@ The tanks differ in speed, turning, shells, reload and their second weapon: mine
 - **Maps** are drawings in `core/campaign/`, a file for each chapter. The head of `core/campaign/index.ts` has all the signs and what a map must keep to, `tests/maps.test.ts` checks it. A mission without a drawing takes a map from the old plans in `core/levels.ts`. Titles are `missions` in `app/texts.ts`.
 - **Enemies** on drawn maps wait at a post until they see somebody or hear a blast. What the shield, the rocketeer and the supply tank do is in `core/foes.ts`, the four bosses are in `core/bosses.ts`, all numbers in `KINDS`, `POST`, `BOSSES` and `BOX` of `core/content.ts`. Whatever a boss is about to do is announced with a red ring or line.
 - **Improvements**: `SMALL` and `BIG` in `core/content.ts`. Those of `ONLY_CAMPAIGN` never come up in a battle.
-- **Measuring**: `npm run campaign -- --to 10 --players 2 --runs 40` lets stand-ins play and says for every mission how often one try is won, how long it takes and what destroys the players, and where whole runs end. They play about as well as `AVERAGE` in `core/demo.ts`, which is a guess: compare the numbers with each other, not with people.
+- **Measuring**: `npm run campaign -- --to 10 --players 2 --runs 40` lets stand-ins play and says for every mission how often one try is won, how long it takes and what destroys the players, and where whole runs end. They play about as well as `STICK` in `core/demo.ts`, which is a guess: compare the numbers with each other, not with people. `--hands average` uses the older, better stand-in `AVERAGE`.
 
 ## Controls
 
