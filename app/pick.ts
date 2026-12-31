@@ -7,7 +7,7 @@ import { TANKS, type UpgradeId } from '../core/content';
 import { buildAt } from '../core/upgrades';
 import { button, h, lock, type Child } from './dom';
 import { coreOf } from './game';
-import { held, holdKey } from './hold';
+import { held, holdKey, type Sign } from './hold';
 import { icon } from './icons';
 import { appendThread, brass, emptySlot, initLook, pegs, pennant, pin, plinth, watchPlate } from './parts';
 import { card } from './preview';
@@ -42,10 +42,11 @@ export function choosers(s: State): number[] {
 /** One choice is missing, and with it everybody goes on */
 export const isLast = (s: State): boolean => !!s.frame.pick && choosers(s).reduce((n, i) => n + (s.frame.pick!.left[i] ?? 0), 0) === 1;
 /** What is printed on the button of whoever has the last choice, null if it is not that far or they tap */
-export function lastSign(s: State): string | null {
+export function lastSign(s: State): Sign | null {
   const seat = isLast(s) ? choosers(s).find((i) => s.frame.pick!.left[i]) : undefined;
   if (seat === undefined || (s.online && !s.online.local(s.owners[seat] ?? ''))) return null;
-  return s.seats[seat]?.labels.ok ?? null;
+  const has = s.seats[seat]?.labels;
+  return has ? { text: has.ok, lower: !!has.placed } : null;
 }
 
 function changeRow(id: UpgradeId, before: string, after: string): HTMLElement {

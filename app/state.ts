@@ -38,6 +38,8 @@ export interface State {
   steering: boolean;
   /** Where the devices other than the one that leads are on their own card, by device id */
   cursors: Map<string, number>;
+  /** In the setup: who is asked whether they really want to give up their seat, by device id */
+  leaving: Set<string>;
   /** The browser cannot show the picture */
   no3d: boolean;
   /** The frame rate is shown */
@@ -58,6 +60,8 @@ export interface Actions {
   toggleFps(): void;
   toggleDirect(): void;
   toggleFull(): void;
+  /** In the setup: this device gives up its seat */
+  standUp(id: string): void;
   /** Back to the lobby, in a visit */
   leave(): void;
   choose(seat: number, index: number): void;

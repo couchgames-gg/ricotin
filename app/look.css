@@ -401,6 +401,9 @@ body.pick, body.setup { background: var(--map); }
 .mt-hold b { font: 700 21px/1 var(--title); padding-top: 2px; }
 .mt-btn .mt-hold { margin-left: 16px; }
 .mt-btn .mt-hold .mt-key { min-width: 32px; height: 28px; padding: 1px 8px 0; font-size: 18px; box-shadow: 0 0 0 2px var(--ink), 0 3px 0 1px var(--ink); }
+.mt-key .mt-icon { flex: none; }
+.mt-hold .mt-key, .mt-free-join .mt-key { gap: 6px; }
+.mt-hold .mt-key .mt-icon, .mt-free-join .mt-key .mt-icon { width: 1.05em; height: 1.05em; }
 /* In the setup the key stands below the word: next to it the button is so wide that the whole page gets smaller */
 @media (min-width: 701px) and (min-height: 601px) {
   .box.setup.table-ui:not(.is-many) .mt-main[data-hold] { flex-direction: column; gap: 3px; height: 70px; padding: 2px 24px 0; }
@@ -1320,6 +1323,10 @@ body.steer .table-ui .mt-btn.mt-main.cur {
 }
 .mt-free-join .mt-key { min-width: 34px; height: 32px; font-size: 18px; padding: 1px 8px 0; }
 body.touch .mt-free-join.by-keys { display: none; }
+/* ---- Give up the seat? In the place of what is on the card */
+.mt-leave-card { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.mt-leave-card .mt-btn { width: 100%; }
+.mt-leave-ask { font: 700 24px/1.15 var(--title); color: var(--ink); text-align: center; }
 .mt-add-btn {
   width: 100%;
   height: 52px;

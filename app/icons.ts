@@ -25,7 +25,7 @@ function polySpec(pts: readonly (readonly [number, number])[], k: number, x: num
   return ['polygon', { points: pointsOf(pts, k), fill: 'currentColor', ...(x || y || deg ? { transform: `translate(${x} ${y})${deg ? ` rotate(${deg})` : ''}` } : {}) }];
 }
 
-const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'back' | 'hit' | 'clock', readonly ElSpec[]> = {
+const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'back' | 'hit' | 'clock' | 'lower', readonly ElSpec[]> = {
   magazine: [
     full('M5 42V22c0-6 2.5-11 5-14 2.5 3 5 8 5 14v20zM19 42V22c0-6 2.5-11 5-14 2.5 3 5 8 5 14v20z'),
     path('M34 41V22c0-5.5 2-9.5 4-12.5 2 3 4 7 4 12.5v19z', { fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-dasharray': '4 3' }),
@@ -106,6 +106,8 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
   plus: [line('M24 8v32M8 24h32')],
   on: [line('M18 8l15 16-15 16')],
   back: [line('M30 8L15 24l15 16')],
+  /** The four buttons of a controller, the lower one is meant */
+  lower: [full('M24 27a10 10 0 1 0 .01 0z'), ...[[24, 9], [9, 24], [39, 24]].map(([cx, cy]): ElSpec => ['circle', { cx: cx!, cy: cy!, r: 5, fill: 'none', stroke: 'currentColor', 'stroke-width': 3 }])],
   hit: [line('M24 9a15 15 0 1 0 .01 0zM24 3v12M24 33v12M3 24h12M33 24h12')],
   clock: [line('M24 7a18 18 0 1 0 .01 0zM24 15v11l8 5')],
 };

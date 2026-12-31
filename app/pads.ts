@@ -1,5 +1,5 @@
 /**
- * From the zombie game Rotbox (src/pads.ts). Changed: this paragraph, nothing else. The comment below still speaks of
+ * From the zombie game Rotbox (src/pads.ts). Changed: this paragraph and menuButtons(). The comment below still speaks of
  * "the game"; key settings are not stored here yet.
  *
  * Which controller this is, what is printed on its buttons, and where the browser reports them. No DOM in here,
@@ -224,8 +224,12 @@ export function profileOf(p: RawPad, pref: PadPref = {}): Profile {
   };
 }
 
-/** On a Nintendo console the right button confirms and the lower one goes back, people press them without looking */
-export const inMenus = (family: Family, k: PadKey): PadKey => (family !== 'nintendo' ? k : k === 'A' ? 'B' : k === 'B' ? 'A' : k);
+export type MenuButton = 'confirm' | 'back';
+/**
+ * What the buttons do in menus, by their place and never by their letter: the lower one confirms and the left one goes back, on every
+ * controller. The right one does what people of that controller are used to. The first of each is the one that hints name.
+ */
+export const menuButtons = (family: Family): Record<MenuButton, readonly PadKey[]> => (family === 'nintendo' ? { confirm: ['A', 'B'], back: ['X'] } : { confirm: ['A'], back: ['X', 'B'] });
 
 // ── Reading ────────────────────────────────────────────────────────
 

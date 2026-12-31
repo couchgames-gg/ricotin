@@ -1,6 +1,6 @@
 /** From Rotbox (tests/unit/pads.test.ts). Left out: teaching a controller its buttons, this game has no screen for it. */
 import { describe, expect, it } from 'vitest';
-import { PadPrefs, inMenus, numbersOf, profileOf, readPad, type PadButton, type RawPad } from '../app/pads';
+import { PadPrefs, menuButtons, numbersOf, profileOf, readPad, type PadButton, type RawPad } from '../app/pads';
 
 const pad = (id: string, mapping: string, buttons: number, axes: number[]) => ({ id, mapping, axes, buttons: Array.from({ length: buttons }, () => ({ pressed: false, value: 0 })) });
 const standard = (id: string) => pad(id, 'standard', 17, [0, 0, 0, 0]);
@@ -50,9 +50,9 @@ describe('Labels', () => {
     expect([p.model, p.family, p.labels.Y, p.labels.A]).toEqual(['nintendo', 'nintendo', 'X', 'B']);
     expect(p.mapping).toEqual(profileOf(standard(XBOX)).mapping);
   });
-  it('on Nintendo the right button confirms and the lower one goes back', () => {
-    expect([inMenus('nintendo', 'A'), inMenus('nintendo', 'B'), inMenus('nintendo', 'X')]).toEqual(['B', 'A', 'X']);
-    expect([inMenus('xbox', 'A'), inMenus('playstation', 'B')]).toEqual(['A', 'B']);
+  it('in menus the lower button confirms and the left one goes back everywhere, the right one does what people of the controller are used to', () => {
+    expect(menuButtons('nintendo')).toEqual({ confirm: ['A', 'B'], back: ['X'] });
+    for (const family of ['xbox', 'playstation'] as const) expect(menuButtons(family)).toEqual({ confirm: ['A'], back: ['X', 'B'] });
   });
 });
 

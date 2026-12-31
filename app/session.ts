@@ -46,7 +46,7 @@ export const demoGame = (seedOf = Date.now()): Game => campaign(createRun(seedOf
 const game = demoGame();
 export const S: State = {
   screen: 'title', seats: [], owners: [], game, frame: frameOf(game), old: { campaign: null, battle: null }, visit: null, online: null,
-  mode: 'campaign', setup: restore(store.get('setup')), asking: false, lost: false, steering: false, cursors: new Map(),
+  mode: 'campaign', setup: restore(store.get('setup')), asking: false, lost: false, steering: false, cursors: new Map(), leaving: new Set(),
   no3d: false, fps: store.get<boolean>('fps') === true, muted: sound.muted,
 };
 
@@ -154,8 +154,10 @@ export function sit(d: Device): boolean {
   sound.unlock();
   return true;
 }
-export function standUp(d: Device): void {
-  if (!S.visit) S.seats = S.seats.filter((x) => x !== d);
+function standUp(id: string): void {
+  S.leaving.delete(id);
+  S.cursors.delete(id);
+  if (!S.visit) S.seats = S.seats.filter((d) => d?.id !== id);
 }
 
 /**
@@ -211,6 +213,7 @@ function openSetup(mode: Mode): void {
   S.screen = 'setup';
   S.asking = false;
   S.cursors.clear();
+  S.leaving.clear();
   if (S.visit) S.seats = S.visit.people.map((p) => S.visit!.device(p.id));
   S.seats = present().slice(0, mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS);
   // Whoever clicked here plays: a controller has joined with its press already
@@ -361,7 +364,7 @@ function toTitle(): void {
 }
 
 export const act: Actions = {
-  openSetup, start, resume, toTitle, goOn,
+  openSetup, start, resume, toTitle, goOn, standUp,
   changed: () => (S.online ? S.online.changed() : store.set('setup', S.setup)),
   toggleSound: () => { sound.mute(!sound.muted); S.muted = sound.muted; store.set('muted', sound.muted); },
   toggleFps: () => { S.fps = !S.fps; store.set('fps', S.fps); },
@@ -385,6 +388,7 @@ export const act: Actions = {
 
 /** A controller that is gone frees its seat and stops the game */
 export function unplugged(pad: Pad): void {
+  S.leaving.delete(pad.id);
   pads.delete(pad.index);
   if (!inGame()) { S.seats = S.seats.filter((d) => d !== pad); return; }
   const at = S.seats.indexOf(pad);

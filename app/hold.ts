@@ -4,6 +4,7 @@
  * has come up. This is the one place for it: held() makes such a button, Hold follows a press, menus.ts asks both.
  */
 import { h, hooks } from './dom';
+import { icon } from './icons';
 import { keyCap } from './parts';
 import { t } from './texts';
 
@@ -25,15 +26,17 @@ export class Hold {
 }
 
 const begins = new WeakMap<Element, () => void>();
+/** What is printed on the button that is held. lower: it is the lower one of the four, which is drawn next to it */
+export interface Sign { text: string; lower: boolean }
 /** The key and the word that belongs to it */
-export function holdKey(sign: string): HTMLElement {
-  const e = h('span', 'mt-hold by-keys', keyCap(sign), h('b', '', t.hold));
+export function holdKey({ text, lower }: Sign): HTMLElement {
+  const e = h('span', 'mt-hold by-keys', keyCap(lower ? icon('lower') : null, text), h('b', '', t.hold));
   // It is no part of what the button is called
   e.setAttribute('aria-hidden', 'true');
   return e;
 }
 /** Makes a button one that is held. sign: what is printed on the key, none if it stands somewhere else */
-export function held(b: HTMLButtonElement, sign?: string): HTMLButtonElement {
+export function held(b: HTMLButtonElement, sign?: Sign): HTMLButtonElement {
   const press = b.onclick as unknown as () => void;
   b.dataset.hold = '';
   // Until followed by the first picture after the page has settled, see settle()

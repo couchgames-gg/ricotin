@@ -76,7 +76,7 @@ async function hold(page: Page, b: number, there: () => Promise<unknown>, i = 0)
   await page.waitForTimeout(80);
 }
 /** Numbers of the buttons by their place: A is the lower one, B the right one */
-const A = 0, B = 1, RT = 7, START = 9, UP = 12, DOWN = 13, RIGHT = 15;
+const A = 0, B = 1, X = 2, RT = 7, START = 9, UP = 12, DOWN = 13, RIGHT = 15;
 /** The button a controller has selected */
 const selected = (page: Page, name: string | RegExp) => expect(button(page, name)).toHaveClass(/\bcur\b/);
 /** A screen that has just come up does not take A at once */
@@ -228,6 +228,10 @@ test('everything can be done with a controller', async ({ page }) => {
   await tap(page, A);
   await selected(page, 'Sound: off');
   await tap(page, B);
+  await expect(heading(page, 'Pause')).toBeHidden();
+  await tap(page, START);
+  await settle(page);
+  await tap(page, X);
   await expect(heading(page, 'Pause')).toBeHidden();
   await tap(page, START);
   for (let i = 0; i < 4; i++) await tap(page, DOWN);
@@ -443,26 +447,87 @@ test('the cursor shows while the mouse aims', async ({ page }) => {
   await expect.poll(cursor).toBe('none');
 });
 
-test('on a Nintendo controller the lower button goes back and does not join', async ({ page }) => {
+for (const [name, id] of [['a Nintendo', NINTENDO], ['an Xbox', XBOX]] as const) test(`${name} controller: the lower button takes a seat and confirms, the left one goes back, and neither shoots`, async ({ page }) => {
   await controllers(page);
   await leave(page, 2);
   await expect(heading(page, 'Pause')).toBeVisible();
-  await plug(page, 0, NINTENDO);
-  await page.waitForTimeout(100);
+  await plug(page, 0, id);
+  await settle(page);
   await tap(page, A);
-  await expect(heading(page, 'Pause')).toBeHidden();
-  expect((await saved(page))!.run.seats[1]!.active).toBe(false);
-  await tap(page, START);
+  await expect.poll(async () => (await saved(page))!.run.seats[1]!.active).toBe(true);
   await expect(heading(page, 'Pause')).toBeVisible();
-  expect((await saved(page))!.run.seats[1]!.active).toBe(true);
+  const loaded = async () => { const { shells, mines } = (await saved(page))!.run.world; return [shells.filter((s) => s.owner >= 100).length, mines.filter((m) => m.owner >= 100).length]; };
+  const menus: boolean[] = [];
+  for (const button of [A, X, A]) {
+    await settle(page);
+    await tap(page, button);
+    await expect(heading(page, 'Pause')).toBeHidden();
+    await playing(page);
+    await page.waitForTimeout(400);
+    expect(await loaded(), `after ${button}`).toEqual([0, 0]);
+    await tap(page, START);
+    await expect(heading(page, 'Pause')).toBeVisible();
+  }
+  // Mines and shots that were meant for an enemy do nothing in a menu that has just come up. Again if the machine took longer than that.
+  await expect(async () => {
+    if (await heading(page, 'Pause').isVisible()) await tap(page, START);
+    await expect(heading(page, 'Pause')).toBeHidden();
+    const [inTime, still] = await page.evaluate(async ([A, X, START]) => {
+      const w = window as unknown as Hands, picture = () => new Promise<void>((done) => { requestAnimationFrame(() => done()); }), shown = () => !!document.querySelector('.box.pause');
+      w.button(0, START!, true);
+      const since = performance.now();
+      while (!shown()) await picture();
+      for (const b of [A!, X!]) w.button(0, b, true);
+      await picture(); await picture();
+      const took = performance.now() - since, still = shown();
+      for (const b of [A!, X!, START!]) w.button(0, b, false);
+      return [took < 450, still];
+    }, [A, X, START]);
+    expect(inTime).toBe(true);
+    menus.push(still!);
+  }).toPass();
+  expect(menus).toEqual([true]);
 });
 
-for (const [name, id, confirm, label] of [['an Xbox', XBOX, A, 'A'], ['a PlayStation', PLAYSTATION, A, '✕'], ['a Nintendo', NINTENDO, B, 'A']] as const) {
+test('nobody loses their seat with one press: the card asks, and staying is selected', async ({ page }) => {
+  await controllers(page);
+  await page.goto('/?blind&seed=1');
+  await plug(page, 0);
+  await plug(page, 1, NINTENDO);
+  await page.waitForTimeout(100);
+  await tap(page, A, 0);
+  await tap(page, A, 1);
+  await expect(page.getByText('2 players')).toBeVisible();
+  await settle(page);
+  await tap(page, A, 0);
+  await expect(heading(page, 'Campaign')).toBeVisible();
+  await settle(page);
+  const card = page.locator('.card[data-seat="1"]'), asks = card.getByText('Give up your seat?');
+  await tap(page, X, 1);
+  await expect(asks).toBeVisible();
+  await expect(card.locator('.theirs')).toHaveText('Stay');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/leave.png` });
+  for (const stays of [A, X]) {
+    await tap(page, stays, 1);
+    await expect(asks).toBeHidden();
+    await expect(card).toBeVisible();
+    await tap(page, X, 1);
+    await expect(asks).toBeVisible();
+  }
+  await tap(page, DOWN, 1);
+  await tap(page, A, 1);
+  await expect(card).toHaveCount(0);
+  // Whoever leads goes back a page, and nobody loses anything
+  await tap(page, X, 0);
+  await expect(page.getByText('1 player')).toBeVisible();
+});
+
+for (const [name, id, confirm, label] of [['an Xbox', XBOX, A, 'A'], ['a PlayStation', PLAYSTATION, A, '✕'], ['a Nintendo', NINTENDO, A, 'B']] as const) {
   test(`joining and confirming with ${name} controller`, async ({ page }) => {
     await controllers(page);
     await page.goto('/?blind&seed=1');
     await plug(page, 0, id);
-    await expect(page.getByText(`or press ${label} on a controller`)).toBeVisible();
+    await expect(page.getByText(`press the lower button (${label}) on a controller`)).toBeVisible();
     await tap(page, confirm);
     await expect(page.getByText('1 player')).toBeVisible();
     await settle(page);

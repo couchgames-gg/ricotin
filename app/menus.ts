@@ -9,7 +9,7 @@ import { steps } from './dom';
 import { keepEscape } from './fullscreen';
 import { begin, drawHeld, Hold, isHeld, nudge } from './hold';
 import { choosers, isLast } from './pick';
-import { S, act, claim, covered, desk, inGame, inMenu, leader, present, sit, sound, standUp, thumbs, togglePause } from './session';
+import { S, act, claim, covered, desk, inGame, inMenu, leader, present, sit, sound, thumbs, togglePause } from './session';
 
 export interface Press { dir: Direction | null; ok: boolean; back: boolean; start: boolean; fire: boolean; /** Still down */ oking: boolean; starting: boolean }
 
@@ -81,10 +81,16 @@ export function drawCursors(): void {
 
 function onCard(d: Device, i: Press): void {
   const mine = rows(seatOf(d)), at = Math.min(cursorOf(d.id), mine.length - 1), row = mine[at];
-  if (i.back) return standUp(d);
+  // One press costs nobody their seat: the card asks, and staying is selected. In a visit the lobby gives the seats.
+  if (i.back && !S.visit && !justShown()) {
+    S.cursors.set(d.id, 0);
+    if (!S.leaving.delete(d.id)) S.leaving.add(d.id);
+    return;
+  }
   if (!row) return;
   if (i.dir === 'up' || i.dir === 'down') S.cursors.set(d.id, Math.max(0, Math.min(mine.length - 1, at + (i.dir === 'up' ? -1 : 1))));
   if (i.dir === 'left') steps.get(row)?.(-1);
+  if (i.ok && !justShown() && !steps.has(row)) return row.click();
   if (i.dir === 'right' || (i.ok && !justShown())) steps.get(row)?.(1);
 }
 const ownSpin = (d: Device): HTMLElement | null => (focus.current?.dataset.own === String(seatOf(d)) ? focus.current : null);
@@ -95,7 +101,7 @@ function leading(d: Device, i: Press, still: Still): void {
     if (own && (i.dir === 'left' || i.dir === 'right')) { S.steering = true; steps.get(own)?.(i.dir === 'left' ? -1 : 1); } else move(i.dir);
   }
   if (i.ok && !justShown()) press(d, still);
-  if (i.back) back();
+  if (i.back && !justShown()) back();
 }
 
 // ---- the choices
@@ -118,7 +124,7 @@ function choosing(d: Device, i: Press, still: Still): void {
 
 /** true: the press has been used to sit down. A controller joins with the button that confirms. */
 function join(d: Device, i: Press): boolean {
-  // Not with fire in a menu: on a Nintendo controller the lower button is fire and goes back
+  // Not with the trigger in a menu: whoever still shoots there does not mean a seat
   const asks = d === desk || d === thumbs ? i.fire : i.ok || (i.fire && !inMenu());
   if (S.visit || !asks || S.seats.includes(d)) return false;
   if (S.screen === 'title' || S.screen === 'setup') return !S.asking && sit(d);
@@ -172,7 +178,7 @@ export function handle(by: Device, i: Press, key?: Still): void {
   }
   if (i.dir) move(i.dir);
   if (i.ok && !justShown()) press(d, still);
-  if (i.back) back();
+  if (i.back && !justShown()) back();
 }
 
 // ---- keyboard and mouse

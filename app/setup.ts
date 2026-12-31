@@ -7,7 +7,7 @@ import { BOT_LEVELS, DIFFICULTIES, RATINGS, TANKS, ratingsOf, type Difficulty } 
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
 import { button, flag, h, hooks, lock, steps, type Child } from './dom';
-import { held } from './hold';
+import { held, type Sign } from './hold';
 import { icon } from './icons';
 import { brass, feltTray, initLook, keyCap, noticeBanner, pennant, pin, ratingBoard } from './parts';
 import { card } from './preview';
@@ -53,7 +53,27 @@ function bots(s: State, people: number, change: (list: BotSetup[]) => void, act:
   act.changed();
 }
 
+/** Somebody wants to give up their seat. Staying comes first, so a press too many changes nothing. */
+function leaveCard(s: State, seat: number, id: string, act: Actions): HTMLElement {
+  const color = colorOf(s, seat);
+  const own = (b: HTMLButtonElement): HTMLButtonElement => { b.dataset.own = String(seat); return b; };
+  const box = h('section', 'card mt-setup-card mt-leave-card',
+    h('header', 'mt-setup-head', pennant(seat, t.player(seat + 1), color)),
+    h('p', 'mt-leave-ask', t.leaveSeat),
+    own(button(`stay${seat}`, () => { s.leaving.delete(id); }, 'mt-tile mt-btn mt-main', t.stay)),
+    own(button(`up${seat}`, () => act.standUp(id), 'mt-tile mt-btn', t.standUp)));
+  box.style.setProperty('--seat', color);
+  box.dataset.seat = String(seat);
+  return box;
+}
+
 function personCard(s: State, seat: number, lead: number, act: Actions): HTMLElement {
+  const device = s.seats[seat]?.id;
+  if (device && s.leaving.has(device)) {
+    const asks = leaveCard(s, seat, device, act);
+    if (seat !== lead) for (const b of asks.querySelectorAll('button')) b.dataset.foreign = '';
+    return asks;
+  }
   const battle = s.mode === 'battle', id = tankOf(s.setup, s.mode, seat), team = battle ? teamOf(s.setup, seat) : null, color = colorOf(s, seat);
   const list = battle ? s.setup.battleTanks : s.setup.tanks;
   const set = <T>(into: T[], at: number, value: T, fallback: (i: number) => T): void => {
@@ -140,7 +160,7 @@ function rules(s: State, act: Actions): HTMLElement {
 function freeSlot(s: State, people: number, okLabel: string, act: Actions): HTMLElement {
   const add = button('addbot', () => bots(s, people, (l) => { l.push({ tank: 'random', team: l.length % 2 ? 'germany' : 'usa', level: 'normal' }); }, act),
     'mt-tile mt-btn mt-add-btn', icon('plus'), h('span', '', t.addBot));
-  const joinHint = !s.visit ? h('p', 'mt-free-join by-keys', keyCap(okLabel), h('span', '', t.toJoin)) : null;
+  const joinHint = !s.visit ? h('p', 'mt-free-join by-keys', keyCap(icon('lower'), okLabel), h('span', '', t.toJoin)) : null;
   return h('div', 'mt-free-card',
     h('div', 'mt-free-panel', h('strong', '', t.freeSeat), joinHint, add));
 }
@@ -162,7 +182,7 @@ function tooMany(s: State, act: Actions): HTMLElement[] {
 }
 
 /** sign: what is printed on the button that begins */
-export function setupScreen(s: State, act: Actions, okLabel: string, lead: number, sign: string): HTMLElement[] {
+export function setupScreen(s: State, act: Actions, okLabel: string, lead: number, sign: Sign): HTMLElement[] {
   if (s.visit && !s.visit.fits(s.mode)) return tooMany(s, act);
   initLook();
   const people = s.seats.length, list = s.mode === 'battle' ? botsOf(s.setup, people) : [];
@@ -208,4 +228,4 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
 export const wouldBegin = (s: State): boolean => !!s.seats.length && !s.old[s.mode] && !(s.mode === 'battle' && problem(s.setup, s.seats.length));
 
 /** Everything that changes what the setup shows */
-export const setupKey = (s: State): string => JSON.stringify([s.online?.key(), s.mode, s.setup, s.seats.map((d) => d?.id), s.visit?.revision, !!s.old[s.mode]]);
+export const setupKey = (s: State): string => JSON.stringify([s.online?.key(), s.mode, s.setup, s.seats.map((d) => d?.id), s.visit?.revision, !!s.old[s.mode], Array.from(s.leaving)]);

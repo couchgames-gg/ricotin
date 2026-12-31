@@ -24,13 +24,13 @@ The tanks differ in speed, turning, shells, reload and their second weapon: mine
 
 | | Keyboard and mouse | Controller | Touch |
 |---|---|---|---|
-| Take a seat | click beside the buttons, or Space | A (the right button on Nintendo controllers) or Start | tap beside the buttons |
+| Take a seat | click beside the buttons, or Space | the lower button or Start | tap beside the buttons |
 | Drive | WASD | left stick or d-pad | stick under the left thumb |
 | Aim | mouse or arrow keys | right stick | stick under the right thumb, or drag on a button |
 | Shoot, hold to keep shooting | left click, Space or J | RT or A (by place: the lower button) | the fire button: a short tap is one shot |
 | Second weapon (mine, rocket or guided missile) | right click, left Alt, V or K | LT or X (by place: the left button) | the button beside fire |
 | Pause | Esc or P | Start | the button at the top right |
-| Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, A to confirm, B to go back | tap |
+| Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, by place on every controller: the lower button confirms, the left one goes back. The right one does what people are used to, on Nintendo it confirms and elsewhere it goes back | tap |
 | Fullscreen | F, or the button in the title and the pause menu | the same button, but see below | the button in the title and the pause menu |
 | Sound on or off | M | in the pause menu | in the pause menu |
 
