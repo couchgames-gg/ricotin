@@ -136,12 +136,12 @@ test('nobody has to fetch it, there are never more than so many lives, and none 
 });
 
 const rest = (w: World, seconds = 1.5): void => { me(w).guard = 1e9; run(w, seconds); };
-test('the giant is open at the back only, keeps its wounds after a lost try and gets quicker', () => {
-  const r = runOf(level([foe('giant')])), w = calm(r.world), t = w.tanks[0]!, most = t.hits!;
+test('the giant is open at the sides and back, keeps its wounds after a lost try and gets quicker', () => {
+  const r = runOf(level([foe('giant')])), w = calm(r.world), t = w.tanks[0]!, most = t.hits!, arc = KINDS.giant.shield!;
   hit(w, t, 0);
-  hit(w, t, 1.6);
+  hit(w, t, arc - 0.05);
   expect(t.hits).toBe(most);
-  hit(w, t, Math.PI);
+  hit(w, t, arc + 0.05);
   expect(t.hits).toBe(most - 1);
   // A moment of rest after every hit
   hit(w, t, Math.PI);
