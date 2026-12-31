@@ -1,5 +1,5 @@
 /** Plays by itself: behind the title, in tests and for pictures. A decent player, not a perfect one: it looks a moment ahead, tries a few banks and misses a little. */
-import { BODY, MINE, ROCKET, SHELL, TICK, kindOf } from './content';
+import { BODY, MINE, ROCKET, SHELL, STRAIGHT, TICK, kindOf } from './content';
 import { between } from './foes';
 import { COLS, EMPTY, ROWS, SUGAR, collide, flow, fly, stopsShell, stopsTank } from './map';
 import { next, range, type Dice } from './rng';
@@ -33,7 +33,8 @@ function lands(w: World, me: Tank, a: number, bounces = buildOf(me).bounces): bo
 /** Something worth to be set off from here: a mine beside the cubes in the way, or beside one that only a mine gets at */
 function charge(w: World, me: Tank, shut: boolean, foes: readonly Tank[]): Mine | null {
   const cubes = (m: Mine): boolean => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => w.grid[Math.floor(m.y + dy!) * COLS + Math.floor(m.x + dx!)] === SUGAR && m.x + dx! > 0 && m.x + dx! < COLS);
-  const safe = (m: Mine): boolean => w.tanks.every((t) => !t.alive || sideOf(t) !== sideOf(me) || hypot(t.x - m.x, t.y - m.y) > reachOf(m) + 0.6);
+  // One takes the next ones along: far enough from all of them
+  const safe = (first: Mine): boolean => chainOf(w, first).every((m) => w.tanks.every((t) => !t.alive || sideOf(t) !== sideOf(me) || hypot(t.x - m.x, t.y - m.y) > reachOf(m) + 0.6));
   return w.mines.find((m) => (m.owner === me.id || m.owner === NOBODY) && m.age + (m.owner === NOBODY ? 1 : 0) > 0.6 && safe(m) && between(w, me, m) === 'nothing' &&
     ((shut && cubes(m)) || (m.owner === NOBODY && hypot(m.x - me.x, m.y - me.y) < 5.5) || foes.some((f) => f.kind && !!kindOf(f.kind).shield && !f.open && hypot(f.x - m.x, f.y - m.y) < reachOf(m) + bodyOf(f) * 0.4))) ?? null;
 }
@@ -386,7 +387,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
   if (w.time < st.steer) return;
   st.steer = w.time + skill.steer;
   const own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
-  const ownMines = w.mines.filter(own), hotMines = new Set(ownMines.filter((m) => mineThreat(w, m)));
+  const ownMines = w.mines.filter(own), hotMines = new Set(ownMines.filter((m) => m.t < 1.5 || mineThreat(w, m)));
   const escape = ownMines.find((m) => hypot(m.x - me.x, m.y - me.y) < reachOf(m) + 0.8);
   if (!st.trail.length || w.time - st.trail[st.trail.length - 1]!.t >= 0.25) st.trail.push({ x: me.x, y: me.y, t: w.time });
   while (st.trail.length && w.time - st.trail[0]!.t > 8) st.trail.shift();
@@ -428,9 +429,10 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
   let way = escape ? awayFlow(w, [escape], 1) : lying ? awayFlow(w, chainOf(w, lying), 0.9) : goals.length ? flow(w.grid, goals) : [];
   // Nobody can be reached: through the cubes then, with whatever opens them
   const shut = !escape && !lying && goals.length > 0 && way[spot]! < 0;
+  let cube: ReturnType<typeof blasts> = null;
   if (shut) {
     way = flow(w.grid.map((c) => (c === SUGAR ? EMPTY : c)), goals);
-    if (!w.mines.some((m) => m.owner >= 100 && hypot(m.x - me.x, m.y - me.y) < 5)) opens(w, me, input, way, spot);
+    if (!w.mines.some((m) => m.owner >= 100 && hypot(m.x - me.x, m.y - me.y) < 5)) cube = blasts(w, me, input, way, spot);
   }
   const shells = stickPaths(w, me, st, skill);
   // While a charge of the own side lies there nobody goes on
@@ -473,8 +475,9 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
         if (now < reach + 1.2) score += (d - now) * 6;
       }
       // One of the map only goes off if somebody touches or shoots it: past it, but not for long
-      score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : (hot ? 16 : 8) * wide;
+      score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : (hot || m.falls ? 16 : 8) * wide;
     }
+    if (cube) score -= 7 * Math.max(0, cube.off - hypot(cube.x - x, cube.y - y));
     if (!blind) foes.forEach((f, k) => { score -= 3 * Math.max(0, 1 - hypot(f.x - x, f.y - y) / off[k]!); });
     for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - hypot(o.x - x, o.y - y) / 2);
     // Goes looking for them
@@ -518,9 +521,29 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
 
 /** The next tile of the way is a stack of cubes: a mine beside it, or a rocket at it */
 function opens(w: World, me: Tank, input: Run['seats'][number]['input'], way: readonly number[], spot: number): void {
-  const next = [1, -1, COLS, -COLS].map((d) => spot + d).find((i) => way[i] === way[spot]! - 1 && w.grid[i] === SUGAR && Math.abs((i % COLS) - (spot % COLS)) <= 1);
+  const next = onward(way, spot).find((i) => w.grid[i] === SUGAR);
   if (next === undefined) return;
   if (buildOf(me).second === 'mine') { input.mine = true; return; }
   input.aim = Math.atan2(Math.floor(next / COLS) + 0.5 - me.y, (next % COLS) + 0.5 - me.x);
   input.mine = !me.second;
+}
+/** The tiles beside this one that are a step closer */
+const onward = (way: readonly number[], spot: number): number[] => [1, -1, COLS, -COLS].map((d) => spot + d).filter((i) => way[i] === way[spot]! - 1 && Math.abs((i % COLS) - (spot % COLS)) <= 1);
+/** As above for somebody who minds the own rocket: from so far away that its blast stays off. Where to keep away from, and how far. */
+function blasts(w: World, me: Tank, input: Run['seats'][number]['input'], way: readonly number[], spot: number): { x: number; y: number; off: number } | null {
+  const build = buildOf(me);
+  if (build.second === 'mine') { opens(w, me, input, way, spot); return null; }
+  let at: number | undefined = spot;
+  for (let k = 0; k < 4 && at !== undefined && w.grid[at] !== SUGAR; k++) at = onward(way, at)[0];
+  if (at === undefined || w.grid[at] !== SUGAR) return null;
+  const cube = { x: (at % COLS) + 0.5, y: Math.floor(at / COLS) + 0.5, off: (build.second === 'straight' ? STRAIGHT.blast : ROCKET.blast) + (build.charge ?? 0) + BODY + 0.8 };
+  if (between(w, me, cube) === 'wall') return null;
+  if (hypot(cube.x - me.x, cube.y - me.y) < cube.off - 0.2) return cube;
+  // Mines beside it go off as well, and whatever lies in their reach: out of all of that first
+  const reach = cube.off - BODY - 0.3;
+  for (const m of w.mines.filter((o) => hypot(o.x - cube.x, o.y - cube.y) < reach).flatMap((o) => chainOf(w, o)))
+    if (w.tanks.some((t) => t.alive && sideOf(t) === sideOf(me) && hypot(t.x - m.x, t.y - m.y) < reachOf(m) + 0.6)) return { x: m.x, y: m.y, off: reachOf(m) + 0.9 };
+  input.aim = Math.atan2(cube.y - me.y, cube.x - me.x);
+  input.mine = !me.second;
+  return cube;
 }

@@ -111,7 +111,7 @@ test('every kind has its time', () => {
   expect(last('crank')).toBeLessThanOrEqual(12);
   expect(when('crank').filter((n) => n > 5).length).toBeLessThan(6);
   expect(last('crumb')).toBeLessThanOrEqual(18);
-  for (const kind of ['flea', 'hornet', 'kite', 'stag'] as const) expect(first(kind)).toBeGreaterThan(12);
+  for (const kind of ['flea', 'hornet', 'kite', 'toad', 'stag'] as const) expect(first(kind)).toBeGreaterThan(12);
   // From one chapter to the next there is something new
   for (const chapter of [1, 2]) expect(KIND_IDS.filter((k) => !(kindOf(k).boss) && Math.ceil(first(k) / CHAPTER) === chapter + 1).length).toBeGreaterThan(1);
 });

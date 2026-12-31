@@ -316,19 +316,30 @@ export const KINDS = {
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.8, burst: 1, gap: 0, dart: false },
     aim: { turn: 1.8, every: 0.3, off: 0.14, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 9, push: 0.6, dodge: 0.5, mineEvery: 0 },
   },
+  toad: {
+    name: 'Toad', color: '#6b7a3a', paint: '#5f7034', speed: 1.1, turn: 3, mines: 0, wind: 0.8,
+    gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 4.4, burst: 1, gap: 0, dart: false },
+    aim: { turn: 1.8, every: 0.4, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 9, push: 0.5, dodge: 0.4, mineEvery: 0 },
+  },
 } satisfies Record<string, Kind>;
 export type KindId = keyof typeof KINDS;
 export const KIND_IDS = Object.keys(KINDS) as KindId[];
 /** The nine of the first campaign, from mild to nasty, which mixed missions choose from */
 export const MIXED = KIND_IDS.slice(0, KIND_IDS.indexOf('stag') + 1);
 /** Those that come after the last drawn mission, from mild to nasty */
-export const LATE: readonly KindId[] = ['trio', 'rocketeer', 'shield', 'prism', 'flea', 'moth', 'kite', 'hornet', 'stag'];
+export const LATE: readonly KindId[] = ['trio', 'rocketeer', 'shield', 'prism', 'flea', 'toad', 'moth', 'kite', 'hornet', 'stag'];
 /**
  * The guided missile of a kite, flown as bots do (rocket-bot.ts). recall: seconds for which it knows where it has seen somebody;
  * least: seconds of flight below which it is not fired, so that it can be seen, heard and shot down; wait: until the next one, shorter
  * the further the campaign is; look: steps between two thoughts about a launch.
  */
 export const KITE = { recall: 5, least: 1.1, wait: 7, look: 18 } as const;
+/**
+ * The grenades of a toad, lob() in world.ts. It throws at a place where it, or one of its own, has seen somebody not longer than recall
+ * seconds ago, at least `least` and at most `most` tiles away. time, far: seconds in the air, longer than those of a player, so that
+ * whoever goes on driving is out of the ring. row: with `more` of WITS there are up to so many, each `apart` tiles further the way they drive.
+ */
+export const TOAD = { recall: 2.5, least: 3, most: 14, time: 1.15, far: 0.05, reach: 1.25, row: 3, apart: 1.9 } as const;
 /** What the bosses do, see bosses.ts. Times in seconds. */
 export const BOSSES = {
   /** With every hit so much faster, quicker around and quicker with the gun. fan: from so many hits on every second attack is one of shells side by side, spread over so many radians. */

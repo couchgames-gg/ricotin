@@ -8,7 +8,7 @@ export type TankId = (typeof TANK_IDS)[number];
 /** The first nine kinds of enemies have a tank of their own and are known by its outline, the later ones by size, paint and what is around them */
 export const TANK_OF: Record<KindId, TankId> = {
   tack: 'panzer3', crank: 'panzer4', crumb: 'cromwell', needle: 'panther', trio: 'sherman', prism: 'tiger', hornet: 't34', moth: 'churchill', stag: 'kv1',
-  shield: 'churchill', rocketeer: 'panzer4', supply: 'cromwell', giant: 'tiger', twin: 't34', fort: 'kv1', general: 'panther', flea: 'cromwell', kite: 'panzer3',
+  shield: 'churchill', rocketeer: 'panzer4', supply: 'cromwell', giant: 'tiger', twin: 't34', fort: 'kv1', general: 'panther', flea: 'cromwell', kite: 'panzer3', toad: 'churchill',
 };
 
 /** Teams carry the plain civil flag of a country and nothing else: no emblem of any army, party or regime, on no tank. */

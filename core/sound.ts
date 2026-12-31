@@ -154,6 +154,8 @@ export class Sound {
   private readonly own: Partial<Record<string, () => void>> = {
     // The missile looks for its way: three quick pips that rise, over a whistle
     'warn kite': () => { [0, 0.13, 0.26].forEach((at, i) => this.tone('square', 980 + i * 260, 980 + i * 260, 0.06, 0.09, at)); this.tone('sine', 700, 1900, 0.75, 0.09, 0.3, this.mixer.sfx, 0.2); },
+    // A grenade slides into the tube: a ratchet that gets deeper, and a hollow croak
+    'warn toad': () => { [0, 0.09, 0.18].forEach((at, i) => this.knock(0.2, 1.5 - i * 0.35, at)); this.tone('sawtooth', 165, 88, 0.3, 0.2, 0.3); this.tone('square', 82, 58, 0.26, 0.12, 0.32); },
     // A pack comes: a rattle like small engines that start
     'wake flea': () => [0, 0.06, 0.12, 0.18, 0.24].forEach((at, i) => { this.tone('sawtooth', 210 + i * 45, 260 + i * 50, 0.05, 0.09, at); this.knock(0.08, 1.7, at); }),
   };

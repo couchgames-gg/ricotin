@@ -5,7 +5,7 @@
  *   -- --only 7                   one mission (or 4,7,10), only tries
  *   -- --to 10                    up to this mission, 40 without it
  *   -- --difficulty easy
- *   -- --hands average             stick if missing
+ *   -- --hands average             crew if missing: four of it got through the campaign of 2026 as easily as the real four
  *   -- --workers 3                so many at once, half of the machine if missing
  *   -- --runs-only                 only whole runs, no single tries
  *   -- --duels                     one kind alone on an open field, 200 tries each
@@ -18,13 +18,13 @@ const outDir = fileURLToPath(new URL(`../dist-check/campaign${process.env.CAMPAI
 if (isMainThread) await main();
 else {
   const { play, duel } = await import(built), { jobs, players, to, difficulty, hands, duels } = workerData;
-  if (duels) for (const [seed, kind] of jobs) parentPort.postMessage({ duel: kind, ...duel(kind, seed) });
+  if (duels) for (const [seed, kind] of jobs) parentPort.postMessage({ duel: kind, ...duel(kind, seed, hands) });
   else for (const [seed, first, only] of jobs) parentPort.postMessage({ only, ...play(seed, players, first, to, only, difficulty, hands) });
 }
 
 async function main() {
   const given = (name, other) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? other : process.argv[i + 1]; };
-  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', process.argv.includes('--duels') ? 200 : 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium'), hands = given('hands', 'stick'), duels = process.argv.includes('--duels');
+  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', process.argv.includes('--duels') ? 200 : 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium'), hands = given('hands', 'crew'), duels = process.argv.includes('--duels');
   const workers = Number(given('workers', Math.floor(availableParallelism() / 2))), whole = process.argv.includes('--runs-only');
   // Whoever has made it nicer already must not take that back
   if (getPriority() < 10) setPriority(10);
@@ -34,7 +34,7 @@ async function main() {
     const { DUELS } = await import(built), jobs = DUELS.flatMap(({ kind }) => Array.from({ length: runs }, (_, i) => [i + 1, kind]));
     const count = Math.max(1, Math.min(jobs.length, workers)), tries = new Map(DUELS.map(({ kind }) => [kind, []]));
     await Promise.all(Array.from({ length: count }, (_, i) => new Promise((done, failed) => {
-      const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), duels: true } });
+      const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), duels: true, hands } });
       w.on('message', (p) => { if (p.duel) tries.get(p.duel).push(p); });
       w.on('error', failed);
       w.on('exit', done);
@@ -72,6 +72,11 @@ async function main() {
     console.log(`${String(m).padStart(7)} ${share(all.filter((t) => t.won).length, all.length)}  ${share(all.filter((t) => t.late).length, all.length)} ${(all.reduce((a, t) => a + t.seconds, 0) / Math.max(1, all.length)).toFixed(0).padStart(4)}s  ${kills}`);
   }
   if (!ends.length) return;
+  // With lives without end this says how hard it is, the end of a run does not
+  const chapters = Array.from({ length: Math.ceil(to / 10) }, (_, c) => ends.flatMap((e) => e.tries.filter((t) => Math.ceil(t.mission / 10) === c + 1)));
+  console.log(`\nTries won in whole runs, by chapter: ${chapters.map((all) => (all.length ? `${share(all.filter((t) => t.won).length, all.length)} of ${all.length}` : '-')).join(', ')}`);
+  const stuck = Array.from({ length: to }, (_, i) => ends.flatMap((e) => e.tries.filter((t) => t.mission === i + 1))).map((all, i) => ({ m: i + 1, all, lost: all.filter((t) => !t.won).length }));
+  console.log(`Most tries lost at: ${stuck.filter((o) => o.lost).sort((a, b) => b.lost - a.lost).slice(0, 8).map(({ m, all, lost }) => `${m} (${lost} of ${all.length}, ${all.filter((t) => t.late).length} late)`).join(', ')}`);
   const at = ends.map((e) => e.end).sort((a, b) => a - b), middle = (q) => at[Math.min(at.length - 1, Math.floor(at.length * q))];
   const past = at.filter((e) => e > to).length;
   console.log(`\nWhole runs end at mission ${middle(0.25)} to ${middle(0.75)}, half of them by ${middle(0.5)}${past ? `, ${past} of ${at.length} got past ${to}` : ''}`);

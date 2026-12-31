@@ -11,7 +11,7 @@ const HANDS: Record<string, Hands> = { crew: CREW, stick: STICK, average: AVERAG
 
 export interface Try { mission: number; won: boolean; late: boolean; seconds: number; /** What the players were destroyed by */ by: Record<string, number>; boss: number }
 export interface Played { tries: Try[]; /** The mission at which the run ended */ end: number; lives: number }
-const LIMIT = 150;
+const LIMIT = 150, /** Tries of one run: with lives without end it might never be over */ MOST = 250;
 
 /** What destroyed a player in this step */
 function cause(r: Run, id: number, before: Run['world']['shells']): string {
@@ -26,9 +26,9 @@ function cause(r: Run, id: number, before: Run['world']['shells']): string {
   return gone ? who(gone.owner) : 'nothing';
 }
 
-/** only: one mission with one try, otherwise a run until it is over or past the last one. hands: stick if missing */
-export function play(seed: number, players: number, first: number, last: number, only: boolean, difficulty: Difficulty, hands = 'stick'): Played {
-  const grip = HANDS[hands] ?? STICK;
+/** only: one mission with one try, otherwise a run until it is over or past the last one. hands: crew if missing */
+export function play(seed: number, players: number, first: number, last: number, only: boolean, difficulty: Difficulty, hands = 'crew'): Played {
+  const grip = HANDS[hands] ?? CREW;
   const r = createRun(seed * 7919 + first, players, 100, first, undefined, { difficulty }), tries: Try[] = [];
   let now: Try | null = null, end = first;
   while (!isOver(r)) {
@@ -49,7 +49,7 @@ export function play(seed: number, players: number, first: number, last: number,
     now.boss = r.world.tanks.reduce((a, t) => a + (t.hits ?? 0), 0);
     tries.push(now);
     end = r.mission;
-    if (only || (now.won && r.mission >= last)) break;
+    if (only || (now.won && r.mission >= last) || tries.length >= MOST) break;
     // Nobody gets on any more: the try counts as lost
     if (now.late) { for (const t of r.world.tanks) if (t.seat >= 0) t.alive = false; stepRun(r); r.events = []; }
     now = null;
@@ -60,17 +60,20 @@ export function play(seed: number, players: number, first: number, last: number,
 
 /** One kind alone on an open field with one block of walls in the middle, with the WITS row of its first chapter. */
 export const DUELS: readonly { kind: KindId; mission: number; aim: readonly [number, number] }[] = [
-  { kind: 'tack', mission: 1, aim: [97, 99] },
-  { kind: 'crank', mission: 2, aim: [92, 96] },
-  { kind: 'crumb', mission: 3, aim: [90, 95] },
-  { kind: 'needle', mission: 6, aim: [78, 86] },
-  { kind: 'trio', mission: 11, aim: [72, 82] },
-  { kind: 'shield', mission: 7, aim: [70, 80] },
-  { kind: 'prism', mission: 14, aim: [68, 80] },
-  { kind: 'rocketeer', mission: 8, aim: [82, 92] },
-  { kind: 'hornet', mission: 16, aim: [50, 62] },
-  { kind: 'moth', mission: 32, aim: [65, 76] },
-  { kind: 'stag', mission: 33, aim: [45, 58] },
+  { kind: 'tack', mission: 1, aim: [0, 100] },
+  { kind: 'crank', mission: 2, aim: [0, 100] },
+  { kind: 'crumb', mission: 3, aim: [0, 100] },
+  { kind: 'needle', mission: 6, aim: [0, 100] },
+  { kind: 'trio', mission: 9, aim: [0, 100] },
+  { kind: 'shield', mission: 12, aim: [0, 100] },
+  { kind: 'prism', mission: 11, aim: [0, 100] },
+  { kind: 'rocketeer', mission: 8, aim: [0, 100] },
+  { kind: 'flea', mission: 13, aim: [0, 100] },
+  { kind: 'hornet', mission: 16, aim: [0, 100] },
+  { kind: 'toad', mission: 16, aim: [0, 100] },
+  { kind: 'moth', mission: 19, aim: [0, 100] },
+  { kind: 'kite', mission: 21, aim: [0, 100] },
+  { kind: 'stag', mission: 26, aim: [0, 100] },
 ];
 export interface DuelResult { won: boolean; late: boolean; seconds: number }
 const DUEL_MISSION = Object.fromEntries(DUELS.map((d) => [d.kind, d.mission])) as Record<KindId, number>;
@@ -79,7 +82,8 @@ const duelLevel = (kind: KindId): Level => {
   for (const r of [7, 8]) for (const c of [10, 11]) grid[r * COLS + c] = BOOK;
   return { grid, start: { x: 2.5, y: 11.5 }, starts: [{ x: 2.5, y: 11.5 }, { x: 2.5, y: 12.5 }, { x: 2.5, y: 10.5 }, { x: 3.5, y: 11.5 }], foes: [{ kind, x: 19.5, y: 11.5 }] };
 };
-export function duel(kind: KindId, seed: number): DuelResult {
+export function duel(kind: KindId, seed: number, hands = 'crew'): DuelResult {
+  const grip = HANDS[hands] ?? CREW;
   const mission = DUEL_MISSION[kind], level = duelLevel(kind);
   const r = createRun(seed * 7919 + mission, 1, 100, mission, undefined, { difficulty: 'medium', upgrades: false });
   r.level = level;
@@ -88,7 +92,7 @@ export function duel(kind: KindId, seed: number): DuelResult {
   r.phase = 'play'; r.t = 0; r.events = [];
   let seconds = 0, late = false, won = false;
   for (let i = 0; i < Math.ceil(LIMIT / TICK) + 5 && r.phase === 'play'; i++) {
-    demo(r, 0, STICK);
+    demo(r, 0, grip);
     seconds += TICK;
     stepRun(r);
     r.events = [];

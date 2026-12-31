@@ -48,7 +48,7 @@ export const CHAPTERS: readonly (readonly Mission[])[] = [ONE, TWO, THREE, FOUR]
 /** The boss of every chapter */
 export const BOSS_OF: readonly KindId[] = ['giant', 'twin', 'fort', 'general'];
 const GROUND: Record<string, number> = { '.': EMPTY, '#': BOOK, '+': SUGAR, '~': INK };
-const LETTERS: Record<string, KindId> = { t: 'tack', c: 'crank', b: 'crumb', n: 'needle', r: 'trio', p: 'prism', h: 'hornet', m: 'moth', s: 'stag', a: 'shield', k: 'rocketeer', v: 'supply', f: 'flea', e: 'kite', d: 'trio' };
+const LETTERS: Record<string, KindId> = { t: 'tack', c: 'crank', b: 'crumb', n: 'needle', r: 'trio', p: 'prism', h: 'hornet', m: 'moth', s: 'stag', a: 'shield', k: 'rocketeer', v: 'supply', f: 'flea', e: 'kite', d: 'toad' };
 
 /** Which enemy a letter is, and whether it keeps its post. null: none */
 function foeOf(sign: string, chapter: number): Pick<Foe, 'kind' | 'post'> | null {

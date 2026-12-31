@@ -1,7 +1,8 @@
 /**
  * What the enemies of the campaign have around them, on the paper like the marks of the players: the plate of a shield as wide as
  * it holds and on a boss the open place in red, dashes around whoever stands at its post, a red ring and line before an attack that is
- * announced. What a kind carries on top so that it is known from above: the missile of a kite on its rail, the arrow of a flea.
+ * announced. What a kind carries on top so that it is known from above: the missile of a kite on its rail, the arrow of a flea, the
+ * fat tube of a toad.
  * And the box with a life.
  */
 import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, RingGeometry, Vector3, type BufferGeometry } from 'three';
@@ -60,10 +61,20 @@ function buildArrow(): BufferGeometry {
   const half = (x: number, side: 1 | -1, long: number, wide: number, color: string, y: number): BufferGeometry => plain(new BoxGeometry(long, 0.02, wide).rotateY(side * 0.75).translate(x - 0.09, y, side * 0.1), color);
   return join([-0.2, 0.12].flatMap((x) => ([1, -1] as const).flatMap((side) => [half(x, side, 0.36, 0.13, '#5c1238', 0), half(x, side, 0.32, 0.08, '#fff27a', 0.012)])));
 }
+/** A short tube as wide as half the tank that looks up, with a black mouth and a yellow rim, on a plate with four grenades next to it */
+function buildMortar(): BufferGeometry {
+  const up = (r: number, h: number, x: number, y: number, z: number, color: string, top = r): BufferGeometry => plain(new CylinderGeometry(top, r, h, 14).translate(x, y, z), color);
+  const lean = (g: BufferGeometry): BufferGeometry => g.rotateZ(-0.5).translate(0.02, 0.02, 0);
+  return join([
+    block(0.5, 0.05, 0.52, -0.04, 0, 0, '#23271a'), lean(up(0.19, 0.34, 0, 0.14, 0, '#3a4224', 0.215)), lean(up(0.235, 0.05, 0, 0.31, 0, '#ffc21a')), lean(up(0.165, 0.012, 0, 0.342, 0, '#0d0e0a')),
+    ...[-1, 1].flatMap((side) => [-0.22, -0.06].map((x) => up(0.055, 0.12, x, 0.07, side * 0.235, '#ffc21a', 0.03))),
+  ]);
+}
 /** name of the pool, what it is, how high it lies, and whether it turns with the turret. flown: gone while what it is flies. */
 export const TOPS: Partial<Record<KindId, { name: string; build: () => BufferGeometry; y: number; horn: boolean; flown?: true }>> = {
   kite: { name: 'top-kite', build: buildLoad, y: 0.4, horn: true, flown: true },
   flea: { name: 'top-flea', build: buildArrow, y: 0.42, horn: false },
+  toad: { name: 'top-toad', build: buildMortar, y: 0.42, horn: true },
 };
 
 export function createFoes(): Part {

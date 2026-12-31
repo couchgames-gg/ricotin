@@ -1,10 +1,10 @@
 /** The enemies that came with the drawn maps: those at their posts, the shield, the rocketeer and the supply tank. Numbers are in content.ts. */
-import { BOSSES, KITE, LYING, MUZZLE, POST, ROCKET, TICK, type Kind, type KindId } from './content';
+import { BOSSES, KITE, LYING, MUZZLE, POST, ROCKET, TICK, TOAD, type Kind, type KindId } from './content';
 import { SUGAR, cellAt, lineBetween } from './map';
 import { thinkFort, thinkGeneral, thinkGiant, thinkTwin } from './bosses';
 import { think } from './mind';
 import { course, flying } from './rocket-bot';
-import { angleDiff, buildOf, explode, launch, muzzle, rocketOf, sideOf, steer, still, turnTo, type Input, type Tank, type World } from './world';
+import { angleDiff, buildOf, explode, launch, lob, muzzle, rocketOf, sideOf, steer, still, turnTo, type Input, type Tank, type World } from './world';
 
 type Place = { x: number; y: number };
 const far = (a: Place, b: Place): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -98,7 +98,7 @@ function thinkRocketeer(w: World, t: Tank, k: Kind): Input {
     // The last moment it does not turn any more: whoever has seen it coming is out of the way
     if (foe && t.wind > 0.45) t.horn = turnTo(t.horn, Math.atan2(foe.y - t.y, foe.x - t.x), turn);
     t.wind = Math.max(0, t.wind - TICK);
-    if (!t.wind) { rocket(w, t, k); t.cool = k.gun.cooldown; }
+    if (!t.wind) { rocket(w, t, k); t.cool = k.gun.cooldown / (w.wits?.fire ?? 1); }
     return still();
   }
   if (!foe) {
@@ -147,6 +147,41 @@ function thinkKite(w: World, t: Tank, k: Kind): Input {
   return out;
 }
 
+/** Where a toad throws: the closest place where somebody has been seen just now, by itself or by one that it hears from, and nobody of its own is */
+function targetOf(w: World, t: Tank): Place | null {
+  const near = Math.max(6, w.wits?.call ?? 0), spots: Place[] = [];
+  for (const o of w.tanks) if (o.alive && o.seen && sideOf(o) === sideOf(t) && (o === t || far(o, t) < near) && w.time - o.seen.at < TOAD.recall) spots.push(o.seen);
+  return spots.filter((s) => far(s, t) > TOAD.least && far(s, t) < TOAD.most && !w.tanks.some((o) => o.alive && sideOf(o) === sideOf(t) && far(o, s) < TOAD.reach + 0.6))
+    .sort((a, b) => far(a, t) - far(b, t))[0] ?? null;
+}
+/** Has no gun and does not need to see anybody: its grenades come over the wall, to where somebody was. What stands still behind cover is its food. */
+function thinkToad(w: World, t: Tank, k: Kind): Input {
+  if (!t.wind) {
+    const horn = t.horn, out = think(w, t, k);
+    out.fire = false;
+    t.horn = horn;
+    const spot = targetOf(w, t);
+    if (!spot) return out;
+    t.horn = turnTo(t.horn, Math.atan2(spot.y - t.y, spot.x - t.x), k.aim.turn * (w.wits?.turret ?? 1) * TICK);
+    if (t.cool > 0 || w.time < 2) return out;
+    t.wind = k.wind!;
+    w.events.push(['warn', t.x, t.y, t.id]);
+    return still();
+  }
+  t.wind = Math.max(0, t.wind - TICK);
+  const spot = targetOf(w, t) ?? t.seen;
+  if (spot) t.horn = turnTo(t.horn, Math.atan2(spot.y - t.y, spot.x - t.x), k.aim.turn * TICK);
+  if (t.wind) return still();
+  t.cool = k.gun.cooldown / (w.wits?.fire ?? 1);
+  if (!spot || far(spot, t) < TOAD.least) return still();
+  // The first one at the place, the others along the way that whoever is there drives
+  const who = closestTo(w, spot), fast = who ? Math.hypot(who.vx, who.vy) : 0, a = fast > 0.5 ? Math.atan2(who!.vy, who!.vx) : t.horn;
+  const row = Math.min(TOAD.row, 1 + Math.floor(w.wits?.more ?? 0));
+  for (let i = 0; i < row; i++) lob(w, t.id, { x: spot.x + Math.cos(a) * TOAD.apart * i, y: spot.y + Math.sin(a) * TOAD.apart * i }, { time: TOAD.time + TOAD.far * far(spot, t) + i * 0.18, reach: TOAD.reach });
+  t.shown = 0.5;
+  return still();
+}
+
 /** It has no gun and only wants to be where nobody is */
 function thinkSupply(w: World, t: Tank, k: Kind): Input {
   const out = think(w, t, k);
@@ -156,5 +191,5 @@ function thinkSupply(w: World, t: Tank, k: Kind): Input {
 
 /** Those that do not think like all the others */
 export const FOES: Partial<Record<KindId, (w: World, t: Tank, k: Kind) => Input>> = {
-  rocketeer: thinkRocketeer, supply: thinkSupply, kite: thinkKite, giant: thinkGiant, twin: thinkTwin, fort: thinkFort, general: thinkGeneral,
+  rocketeer: thinkRocketeer, supply: thinkSupply, kite: thinkKite, toad: thinkToad, giant: thinkGiant, twin: thinkTwin, fort: thinkFort, general: thinkGeneral,
 };
