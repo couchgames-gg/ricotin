@@ -1,5 +1,5 @@
 /** A whole evening at the desk: missions one after the other, lives, kills. Plain JSON as well, so it can be saved and sent. */
-import { BIG, BOX, DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, type Build, type Difficulty, type UpgradeId } from './content';
+import { BIG, BOX, DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, witsFor, type Build, type Difficulty, type UpgradeId } from './content';
 import { hasBoss, mission, type Level } from './levels';
 import type { Dice } from './rng';
 import type { TankId } from './roster';
@@ -67,6 +67,7 @@ function place(r: Run, again = false): void {
   r.world = createWorld(r.fallen.length || grid.length === 0 ? { ...r.level, grid: grid.length ? grid : r.level.grid } : r.level, active(r), r.fallen, r.rng, r.seats.map((_, i) => r.builds?.[i] ?? TANKS[r.tanks?.[i] ?? 'sherman']));
   const { react } = difficultyOf(r);
   if (react) r.world.slow = react;
+  r.world.wits = { ...witsFor(r.mission, r.difficulty ?? 'medium') };
   if (counts(r)) r.world.boxes = again ? was.boxes ?? [] : [];
   if (again) {
     if (r.fallen.length) r.world.mines = was.mines.filter((m) => m.owner === NOBODY).map((m, i) => ({ ...m, id: 1000 + i }));
@@ -88,11 +89,17 @@ function open(r: Run, n: number): void {
 }
 function enter(r: Run, phase: Phase): void { r.phase = phase; r.t = 0; }
 
+/** A person alone has more lives to carry on; easy and hardcore use their own rules. */
+const startLives = (players: number, difficulty: Difficulty): number => {
+  const d = DIFFICULTIES[difficulty];
+  if (d.outForGood) return 1;
+  return difficulty === 'medium' && players === 1 ? Math.min(RUN.most, RUN.alone) : RUN.lives;
+};
 export function createRun(seed: number, players: number, last: number = RUN.last, first = 1, tanks?: readonly TankId[], options: RunOptions = {}): Run {
   const r = {
     ...(tanks && { tanks: [...tanks] }),
     ...options,
-    rng: seed >>> 0, mission: first, last, lives: DIFFICULTIES[options.difficulty ?? 'medium'].outForGood ? 1 : RUN.lives, cleared: 0, lost: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
+    rng: seed >>> 0, mission: first, last, lives: startLives(players, options.difficulty ?? 'medium'), cleared: 0, lost: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
     fallen: [], world: { grid: [] as number[] }, events: [],
   } as unknown as Run;
   open(r, first);

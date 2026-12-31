@@ -26,7 +26,7 @@ function asKind(t: OldTank, p: Profile): Kind {
   const b = buildOf(t);
   return {
     name: 'bot', color: '', speed: b.speed, turn: b.turn, mines: b.second === 'mine' ? b.mines : 0,
-    aim: { turn: Math.min(p.hand, b.turret), every: p.every, off: 0, lead: p.lead, bank: p.sweep! },
+    aim: { turn: Math.min(p.hand, b.turret), every: p.every, off: 0, lead: p.lead, walls: 0, bank: p.sweep! },
     // Off walls only once it has had the time to work that out
     gun: { speed: b.shellSpeed, bounces: (t.dry ?? 0) >= p.bank ? b.bounces : 0, most: b.magazine, cooldown: b.cooldown, burst: 1, gap: 0, dart: false },
     // Without a shot it goes and looks for one

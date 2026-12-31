@@ -5,6 +5,8 @@
  *   -- --only 7                   one mission (or 4,7,10), only tries
  *   -- --to 10                    up to this mission, 40 without it
  *   -- --difficulty easy
+ *   -- --hands average             stick if missing
+ *   -- --duels                     one kind alone on an open field, 200 tries each
  */
 import { availableParallelism, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,16 +15,35 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 const outDir = fileURLToPath(new URL('../dist-check/campaign', import.meta.url)), built = pathToFileURL(`${outDir}/play.js`).href;
 if (isMainThread) await main();
 else {
-  const { play } = await import(built), { jobs, players, to, difficulty } = workerData;
-  for (const [seed, first, only] of jobs) parentPort.postMessage({ only, ...play(seed, players, first, to, only, difficulty) });
+  const { play, duel } = await import(built), { jobs, players, to, difficulty, hands, duels } = workerData;
+  if (duels) for (const [seed, kind] of jobs) parentPort.postMessage({ duel: kind, ...duel(kind, seed) });
+  else for (const [seed, first, only] of jobs) parentPort.postMessage({ only, ...play(seed, players, first, to, only, difficulty, hands) });
 }
 
 async function main() {
   const given = (name, other) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? other : process.argv[i + 1]; };
-  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium');
+  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', process.argv.includes('--duels') ? 200 : 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium'), hands = given('hands', 'stick'), duels = process.argv.includes('--duels');
   setPriority(10);
   const { build } = await import('vite');
   await build({ root: fileURLToPath(new URL('..', import.meta.url)), configFile: false, publicDir: false, logLevel: 'error', build: { ssr: 'tools/campaign/play.ts', outDir, emptyOutDir: true, target: 'node22', rolldownOptions: { output: { entryFileNames: 'play.js' } } } });
+  if (duels) {
+    const { DUELS } = await import(built), jobs = DUELS.flatMap(({ kind }) => Array.from({ length: runs }, (_, i) => [i + 1, kind]));
+    const count = Math.max(1, Math.min(jobs.length, Math.floor(availableParallelism() / 2))), tries = new Map(DUELS.map(({ kind }) => [kind, []]));
+    await Promise.all(Array.from({ length: count }, (_, i) => new Promise((done, failed) => {
+      const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), duels: true } });
+      w.on('message', (p) => { if (p.duel) tries.get(p.duel).push(p); });
+      w.on('error', failed);
+      w.on('exit', done);
+    })));
+    const share = (n, of) => `${Math.round((100 * n) / Math.max(1, of))}%`.padStart(4);
+    console.log(`duels, medium, ${hands}, ${runs} tries each on an open field`);
+    console.log('kind        won  late  time  aim');
+    for (const { kind, aim } of DUELS) {
+      const all = tries.get(kind);
+      console.log(`${kind.padEnd(10)} ${share(all.filter((t) => t.won).length, all.length)}  ${share(all.filter((t) => t.late).length, all.length)} ${(all.reduce((a, t) => a + t.seconds, 0) / Math.max(1, all.length)).toFixed(1).padStart(5)}s  ${aim[0]} to ${aim[1]}%`);
+    }
+    return;
+  }
   const missions = only ? only.split(',').map(Number) : Array.from({ length: to }, (_, i) => i + 1), jobs = [];
   for (let seed = 1; seed <= runs; seed++) {
     if (!only) jobs.push([seed, 1, false]);
@@ -31,13 +52,13 @@ async function main() {
   // Half of the machine at most
   const count = Math.max(1, Math.min(jobs.length, Math.floor(availableParallelism() / 2))), tries = new Map(missions.map((m) => [m, []])), ends = [];
   await Promise.all(Array.from({ length: count }, (_, i) => new Promise((done, failed) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), players, to, difficulty } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), players, to, difficulty, hands } });
     w.on('message', (p) => { if (p.only) tries.get(p.tries[0].mission).push(p.tries[0]); else ends.push(p); });
     w.on('error', failed);
     w.on('exit', done);
   })));
   const share = (n, of) => `${Math.round((100 * n) / Math.max(1, of))}%`.padStart(4);
-  console.log(`${players} player(s), ${difficulty}, ${runs} tries at each mission with the tank of the beginning`);
+  console.log(`${players} player(s), ${difficulty}, ${hands}, ${runs} tries at each mission with the tank of the beginning`);
   console.log('mission  won  late  time  what destroys the players, per try');
   for (const [m, all] of tries) {
     const by = {};

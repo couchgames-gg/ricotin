@@ -10,6 +10,18 @@ export const stopsShell = (g: Grid, x: number, y: number): boolean => { const c 
 /** Ink stops beetles, but shells fly over it */
 export const stopsTank = (g: Grid, x: number, y: number): boolean => cellAt(g, x, y) !== EMPTY;
 
+/** What is in the way from one place to another: nothing, only cubes, or a wall (ink does not block sight) */
+export function lineBetween(g: Grid, a: { x: number; y: number }, b: { x: number; y: number }): 'nothing' | 'cubes' | 'wall' {
+  const d = Math.hypot(a.x - b.x, a.y - b.y), n = Math.ceil(d / 0.2);
+  let cubes = false;
+  for (let i = 1; i < n; i++) {
+    const c = cellAt(g, a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n);
+    if (c === BOOK) return 'wall';
+    if (c === SUGAR) cubes = true;
+  }
+  return cubes ? 'cubes' : 'nothing';
+}
+
 /** Pushes a circle out of everything a beetle cannot cross */
 export function collide(g: Grid, x: number, y: number, rad: number): [number, number] {
   x = Math.min(COLS - rad, Math.max(rad, x));
