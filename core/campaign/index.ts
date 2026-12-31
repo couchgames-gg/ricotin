@@ -39,7 +39,7 @@ import { TWO } from './two';
 import { THREE } from './three';
 import { FOUR } from './four';
 
-export interface Mission { map: string; more?: { three?: string; four?: string } }
+export interface Mission { map: string; more?: { two?: string; three?: string; four?: string } }
 
 export const CHAPTER = 10;
 export const CHAPTERS: readonly (readonly Mission[])[] = [ONE, TWO, THREE, FOUR];
@@ -81,6 +81,7 @@ export function parse(m: Mission, chapter: number, players: number): Level {
     });
   });
   if (starts.length !== 4) throw new Error(`${starts.length} starts instead of 4`);
+  if (players > 1) foes.push(...extra(m.more?.two, chapter));
   if (players > 2) foes.push(...extra(m.more?.three, chapter));
   if (players > 3) foes.push(...extra(m.more?.four, chapter));
   return { grid, start: starts[0]!, starts, foes, ...(mines.length && { mines }) };

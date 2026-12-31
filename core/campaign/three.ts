@@ -2,7 +2,7 @@
 import type { Mission } from './index';
 
 export const THREE: readonly Mission[] = [
-  // 21. Prisms wait behind walls at corners, and a supply tank flees through the serpentine.
+  // 21. A prism waits behind a wall at the corner, and a supply tank flees through the serpentine.
   {
     map: `
       .....##....###........
@@ -14,14 +14,14 @@ export const THREE: readonly Mission[] = [
       .............###......
       .....###.....###......
       .....###.....###......
-      .....###............P.
+      .....###............T.
       ###..#################
       ............##........
       ...T...##...##.P...C..
       ............##........
       .........B..........C.
     `,
-    more: { three: 'C 17,2', four: 'T 2,12' }
+    more: { two: 'T 0,6; C 8,7', three: 'C 17,2', four: 'T 2,12' }
   },
   // 22. The near cover is cubes and a rocketeer takes it away; only the solid walls farther back hold.
   {
@@ -42,16 +42,16 @@ export const THREE: readonly Mission[] = [
       .B....#..SS....#......
       ......#........#....C.
     `,
-    more: { three: 'P 12,3', four: 'T 21,13' }
+    more: { two: 'T 0,0; C 17,0; B 4,10', three: 'P 12,3', four: 'T 21,13' }
   },
-  // 23. Three chambers in a row, each cube door opened by a mine on this side only, with a hornet in the second.
+  // 23. Three chambers in a row, each cube door opened by a mine on this side only.
   {
     map: `
-      ######....#....#....P.
+      ######....#....#....C.
       #...##....#....#......
       #...##.##.#.##.#.##...
       ######.##.#.##.#.##...
-      .....#....#C.H.#......
+      .....#....#C.C.#......
       SS...#..C.#....#......
       SS...+....+....+......
       ....o+...o+...o+.##...
@@ -60,18 +60,18 @@ export const THREE: readonly Mission[] = [
       ######.##.#.##.#....##
       ######.##.#.##.#....##
       ######....#C...#C...C.
-      ######..B.#....#......
+      ######..C.#....#......
       ######....#....#......
     `,
-    more: { three: 'T 12,5', four: 'C 20,8' }
+    more: { two: 'T 6,0; C 18,4', three: 'T 12,5', four: 'C 20,8' }
   },
-  // 24. Two prisms on islands in the ink cover the straight lane, while the outer way is long.
+  // 24. Ink islands divide the straight lane, while the outer way is long.
   {
     map: `
       ......................
       .######~~~~~T~~T..###.
       .######~++++++++..###.
-      .######~~~~~P.~...###.
+      .######~~~~~T.~...###.
       .######~~~~~..~.....B.
       .######~~~~~~~~...###.
       .######~~~~~~~~...###.
@@ -79,12 +79,12 @@ export const THREE: readonly Mission[] = [
       .SS......+.......#####
       .SS......++......#####
       .######+++~~~~~.....C.
-      .######~~~~~P.~...###.
+      .######~~~~~C.~...###.
       .######~++++++++..###.
       .######~~~~~.~~...###.
       .........C.......B....
     `,
-    more: { three: 'C 15,6', four: 'T 21,12' }
+    more: { two: 'T 0,0; C 2,14', three: 'C 15,6', four: 'T 21,12' }
   },
   // 25. Special: chains of mines everywhere; one good shot clears half the map, a bad one half the players.
   {
@@ -105,7 +105,7 @@ export const THREE: readonly Mission[] = [
       ....##.#.R........T...
       .....C.#..............
     `,
-    more: { three: 'T 12,5', four: 'C 6,12' }
+    more: { two: 'T 13,0; C 21,6', three: 'T 12,5', four: 'C 6,12' }
   },
   // 26. Two rooms joined by a waist of two tiles with a trio behind it, and cube tunnels at the sides.
   {
@@ -126,28 +126,28 @@ export const THREE: readonly Mission[] = [
       #####..########.....C.
       .......########.......
     `,
-    more: { three: 'T 15,4', four: 'C 20,11' }
+    more: { two: 'T 18,5; C 15,14', three: 'T 15,4', four: 'C 20,11' }
   },
   // 27. Three hornets shut in by cubes, and the players choose when to open which.
   {
     map: `
       ######################
-      #v......#......#######
+      #.......#......#######
       #..+++..#.+++..#######
       #..+H+....+H+..#######
       #..+++....+++..#######
       #T......#....T.#######
       #.....T.#......#######
-      ###########..#########
+      #####..####..#########
       #.......#.....########
       #.......#...T.########
       #..+++..#.....#.......
       #..+H+................
-      #.T+++.............SS.
-      #.......#.....#....SS.
+      #..+++.............SS.
+      #.......#...T.#....SS.
       ###############.......
     `,
-    more: { three: 'T 6,5', four: 'C 10,8' }
+    more: { two: 'T 7,1; C 7,13', three: 'T 6,5', four: 'C 10,8' }
   },
   // 28. Lines of ink are windows where everybody sees everybody, and the ways around them are long.
   {
@@ -158,7 +158,7 @@ export const THREE: readonly Mission[] = [
       ###....~.##B..~.##....
       ###....~.##..B~.##....
       .......~....C.~.......
-      .......~......~.T.....
+      .......~......~.T....T
       ...##..~...##T~...##..
       T..##..~...##.~...##..
       ...##..~......~.......
@@ -166,9 +166,9 @@ export const THREE: readonly Mission[] = [
       ###....~.##...~.##....
       .......~.##...~.##..R.
       .......~...K..~.......
-      ..............~....C..
+      ..........B...~....C..
     `,
-    more: { three: 'T 9,7', four: 'C 18,13' }
+    more: { two: 'T 20,3; C 0,14; C 12,9', three: 'T 9,7', four: 'C 18,13' }
   },
   // 29. The players start in the middle, with the posts on one side to clear first and the other after.
   {
@@ -189,7 +189,7 @@ export const THREE: readonly Mission[] = [
       ..C....########....B..
       .....B.########...B...
     `,
-    more: { three: 'T 4,10', four: 'C 19,9' }
+    more: { two: 'T 21,0; C 0,3; B 6,0; T 17,4', three: 'T 4,10', four: 'C 16,3' }
   },
   // 30. The fortress sits among solid blocks at different distances, with every passage two tiles wide.
   {
@@ -210,6 +210,6 @@ export const THREE: readonly Mission[] = [
       .SS...................
       ......................
     `,
-    more: { three: 'T 17,7', four: 'C 15,12' }
+    more: { two: 'T 21,0; C 1,5', three: 'T 17,7', four: 'C 15,12' }
   },
 ];

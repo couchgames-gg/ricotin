@@ -245,23 +245,23 @@ export const KINDS = {
   },
   prism: {
     name: 'Prism', color: '#2fb3a5', speed: 0, turn: 0, mines: 0,
-    gun: { speed: 5, bounces: 2, most: 2, cooldown: 7, burst: 1, gap: 0, dart: true },
-    aim: { turn: 0.9, every: 0.65, off: 0.2, lead: 0, walls: 2, bank: 2 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    gun: { speed: 6.5, bounces: 2, most: 2, cooldown: 2.8, burst: 1, gap: 0, dart: true },
+    aim: { turn: 1.6, every: 0.25, off: 0.12, lead: 0.3, walls: 2, bank: 30 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   hornet: {
-    name: 'Hornet', color: '#d9b310', speed: 2, turn: 6, mines: 2,
-    gun: { speed: 5, bounces: 1, most: 5, cooldown: 8, burst: 1, gap: 0.2, dart: false },
-    aim: { turn: 2, every: 0.5, off: 0.4, lead: 0, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
+    name: 'Hornet', color: '#d9b310', speed: 2.4, turn: 7, mines: 2,
+    gun: { speed: 4, bounces: 1, most: 5, cooldown: 1.43, burst: 2, gap: 0.2, dart: false },
+    aim: { turn: 2.4, every: 0.2, off: 0.17, lead: 0.56, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
   },
   moth: {
-    name: 'Moth', color: '#cfc6dd', speed: 1.7, turn: 5, mines: 1,
-    gun: { speed: 4.8, bounces: 1, most: 3, cooldown: 1.7, burst: 1, gap: 0, dart: false },
-    aim: { turn: 2.6, every: 0.3, off: 0.06, lead: 0.5, walls: 1, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
+    name: 'Moth', color: '#cfc6dd', speed: 1.6, turn: 5, mines: 1,
+    gun: { speed: 4.4, bounces: 1, most: 3, cooldown: 2.2, burst: 1, gap: 0, dart: false },
+    aim: { turn: 2, every: 0.38, off: 0.14, lead: 0.35, walls: 1, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
   },
   stag: {
-    name: 'Stag', color: '#4a3b57', speed: 2.8, turn: 8, mines: 2,
-    gun: { speed: 8.5, bounces: 0, most: 2, cooldown: 1.6, burst: 1, gap: 0, dart: true },
-    aim: { turn: 3.6, every: 0.15, off: 0.05, lead: 0.8, walls: 0, bank: 0 }, mind: { range: 3, push: 1.2, dodge: 1, mineEvery: 6, blind: true },
+    name: 'Stag', color: '#4a3b57', speed: 2.2, turn: 7, mines: 2,
+    gun: { speed: 7.5, bounces: 0, most: 2, cooldown: 2, burst: 1, gap: 0, dart: true },
+    aim: { turn: 2.6, every: 0.19, off: 0.12, lead: 0.58, walls: 0, bank: 0 }, mind: { range: 3, push: 1.2, dodge: 1, mineEvery: 6, blind: true },
   },
   // New in the campaign of forty maps. What makes them special is in foes.ts and bosses.ts.
   shield: {
@@ -270,9 +270,9 @@ export const KINDS = {
     aim: { turn: 1.6, every: 0.4, off: 0.08, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
   },
   rocketeer: {
-    name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 2,
-    gun: { speed: 5, bounces: 0, most: 1, cooldown: 20, burst: 1, gap: 0, dart: true },
-    aim: { turn: 1, every: 0.4, off: 0.15, lead: 0.05, walls: 0, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
+    name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 1.4,
+    gun: { speed: 5.5, bounces: 0, most: 1, cooldown: 4.5, burst: 1, gap: 0, dart: true },
+    aim: { turn: 1.4, every: 0.38, off: 0.13, lead: 0.25, walls: 0, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
   },
   supply: {
     name: 'Supply', color: '#d8c27a', paint: '#d9bd5a', speed: 2, turn: 6, mines: 0,
@@ -295,7 +295,7 @@ export const KINDS = {
     aim: { turn: 1.6, every: 0.25, off: 0.05, lead: 0.4, walls: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   general: {
-    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: Math.PI, wind: 1.2, boss: { hits: 5, crew: 1, guard: 2.5 },
+    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: Math.PI, wind: 1.2, boss: { hits: 8, crew: 1, guard: 2.5 },
     gun: { speed: 3.5, bounces: 1, most: 12, cooldown: 4.2, burst: 2, gap: 0.18, dart: false },
     aim: { turn: 0.22, every: 0.4, off: 1.2, lead: 0, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
   },
@@ -313,7 +313,7 @@ export const BOSSES = {
   /** It lays a mine next to itself every so often, at most so many. A blast there opens its plates for a while. star: every third attack goes to all sides. */
   fort: { every: 3.2, most: 3, away: 2, open: 4, star: 10 },
   /** Calls so many escorts after the listed hits, one after the other from its list. open: seconds its shield is down after each attack; wait: seconds before its first attack. */
-  general: { escorts: ['needle', 'hornet'] as readonly KindId[], calls: 1, after: [2, 4] as readonly number[], arrive: 1.5, mineEvery: 8, mines: 2, open: 0.45, wait: 5 },
+  general: { escorts: ['needle', 'hornet'] as readonly KindId[], calls: 1, after: [2, 4] as readonly number[], arrive: 1.5, mineEvery: 8, mines: 2, open: 2, wait: 5 },
 };
 export const kindOf = (id: KindId): Kind => KINDS[id];
 
@@ -339,7 +339,7 @@ export const WITS: readonly Wits[] = [
   { from: 11, sight: true, react: 0.5, dodge: 0.4, speed: 0.85, turret: 0.9 },
   { from: 21, sight: true, react: 0.49, dodge: 0.41, speed: 0.86, turret: 0.91 },
   { from: 31, sight: true, react: 0.42, dodge: 0.48, speed: 0.9, turret: 0.94 },
-  { from: 41, sight: false, react: 0, dodge: 1, speed: 1, turret: 1 },
+  { from: 41, sight: false, react: 0.15, dodge: 0.8, speed: 0.98, turret: 0.99 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium'): Wits => {
