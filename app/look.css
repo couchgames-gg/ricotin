@@ -1387,6 +1387,20 @@ body.touch .mt-free-join.by-keys { display: none; }
   box-shadow: 0 1px 0 var(--dark-hi) inset, 0 6px 0 var(--dark-low), 4px 12px 8px rgba(44, 24, 8, .45);
   font: 500 20px/1.2 var(--plain);
 }
+/* Which way to have the shield (core/shield.ts): a drawing, its name and one line, in the setup, the pause and before a mission */
+.table-ui .mt-shield { width: 50px; height: 50px; margin: -3px 0; flex: none; }
+.mt-shield-words { display: block; min-width: 0; text-align: left; white-space: normal; }
+.mt-shield-words strong { display: block; font: 700 21px/1.1 var(--title); }
+.mt-shield-words em { display: block; margin-top: 1px; font: 500 18px/1.15 var(--plain); }
+.mt-spin-val .mt-shield-words em { color: var(--soft); }
+.mt-shield-spin .mt-spin-val { justify-content: flex-start; }
+.mt-shield-line { --under: #2c4a38; --shield: #8fc4ff; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; color: var(--light); }
+.box.setup.table-ui .rules { flex-wrap: wrap; }
+/* A row of its own that does not make the page any wider */
+.box.setup.table-ui .rules .mt-shield-spin { flex: none; width: 0; min-width: 100%; }
+.mt-pause-btns .mt-shield-spin { width: 100%; height: auto; min-height: 58px; padding: 8px 10px 6px; }
+/* Whoever is playing knows what it is */
+.mt-pause-btns .mt-shield-words em { display: none; }
 .mt-setup-go {
   display: flex;
   align-items: center;
@@ -1548,6 +1562,11 @@ body.touch .mt-free-join.by-keys { display: none; }
   }
   .box.setup.table-ui .mt-rule-spin { width: 100%; min-width: 0; min-height: 44px; height: auto; padding: 4px 10px; font-size: 16px; }
   .box.setup.table-ui .mt-rule-note { min-height: 0; font-size: 14px; padding: 6px 10px; }
+  .table-ui .mt-shield { width: 40px; height: 40px; }
+  .box.setup.table-ui .rules .mt-shield-spin { flex: none; width: 100%; min-height: 56px; padding: 8px 10px; }
+  .mt-shield-words strong { font-size: 16px; }
+  .mt-shield-words em { font-size: 14px; }
+  .mt-pause-btns .mt-shield-spin { grid-column: 1 / -1; min-height: 44px; font-size: 16px; padding: 4px 10px; }
   .box.setup.table-ui .mt-notice.wrong { height: auto; min-height: 44px; padding: 6px 14px 6px 0; font-size: 16px; white-space: normal; width: 100%; }
   .box.setup.table-ui .mt-bar { width: 32px; margin-right: 12px; }
   .box.setup.table-ui .row.go.mt-setup-go {

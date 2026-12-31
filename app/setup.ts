@@ -6,9 +6,10 @@ import { ARENAS, arena } from '../core/arenas';
 import { BOT_LEVELS, DIFFICULTIES, RATINGS, TANKS, ratingsOf, type Difficulty } from '../core/content';
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
+import { SHIELD_WAYS, type ShieldWay } from '../core/shield';
 import { button, flag, h, hooks, lock, steps, type Child } from './dom';
 import { held, type Sign } from './hold';
-import { icon } from './icons';
+import { icon, shieldIcon } from './icons';
 import { brass, feltTray, initLook, keyCap, noticeBanner, pennant, pin, ratingBoard } from './parts';
 import { card } from './preview';
 import { BATTLE_SEATS, CHOICES, WINS, botsOf, problem, tankOf, teamOf, type BotSetup, type Choice } from './setup-model';
@@ -141,20 +142,28 @@ function mapPicture(index: number): HTMLElement {
   return c;
 }
 
+/** Which way to have the shield, on this page and in the pause */
+export const shieldSpin = (now: ShieldWay, onChange: (way: ShieldWay) => void): HTMLButtonElement =>
+  mtSpin('shield', t.shield, (by) => onChange(cycle(SHIELD_WAYS, now, by)), [shieldIcon(now), h('span', 'mt-shield-words', h('strong', '', t.shields[now][0]), h('em', '', t.shields[now][1]))],
+    { css: 'mt-tile mt-spin mt-rule-spin mt-shield-spin' });
+/** The same for whoever only has to know it */
+export const shieldLine = (way: ShieldWay): HTMLElement =>
+  h('p', 'mt-shield-line', shieldIcon(way), h('span', 'mt-shield-words', h('strong', '', t.shields[way][0]), h('em', '', t.shields[way][1])));
+
 function rules(s: State, act: Actions): HTMLElement {
-  const set = s.setup;
+  const set = s.setup, shield = shieldSpin(set.shield, (way) => { set.shield = way; act.changed(); });
   if (s.mode === 'campaign') {
     const [name, line] = t.difficulties[set.difficulty], all = Object.keys(DIFFICULTIES) as Difficulty[];
     return h('div', 'rules mt-rules-campaign',
       mtSpin('difficulty', t.difficulty, (by) => { set.difficulty = cycle(all, set.difficulty, by); act.changed(); }, [h('strong', '', name)], { css: 'mt-tile mt-spin mt-rule-spin' }),
-      h('p', 'mt-rule-note', line));
+      h('p', 'mt-rule-note', line), shield);
   }
   const maps = [-1, ...ARENAS.map((_, i) => i)];
   return h('div', 'rules mt-rules-battle',
     mtSpin('wins', t.winsLabel, (by) => { set.wins = cycle<number>(WINS, set.wins, by); act.changed(); }, [h('strong', '', t.wins(set.wins))], { css: 'mt-tile mt-spin mt-rule-spin' }),
     mtSpin('map', t.map, (by) => { set.map = cycle(maps, set.map, by); act.changed(); }, [h('strong', '', set.map < 0 ? t.chance : t.maps[set.map]!)],
       { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map) }),
-    mtSpin('friendly', t.friendly, () => { set.friendly = !set.friendly; act.changed(); }, [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin' }));
+    mtSpin('friendly', t.friendly, () => { set.friendly = !set.friendly; act.changed(); }, [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin' }), shield);
 }
 
 function freeSlot(s: State, people: number, okLabel: string, act: Actions): HTMLElement {

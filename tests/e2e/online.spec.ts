@@ -222,8 +222,14 @@ test('two devices reach the menu, only the leader starts, and each drives their 
   await expect(bruno.game().getByText(/Ada starts/)).toBeVisible();
   await expect(bruno.button('start')).toHaveCount(0);
   expect((await bruno.room())!.stage).toBe('setup');
+  // Which way to have the shield is up to her, and he is told before it begins
+  await expect(bruno.button('shield')).toHaveCount(0);
+  await ada.button('shield').click();
+  await ada.button('shield').click();
   await ada.button('start').click();
+  await expect(bruno.game().locator('.box.card')).toContainText('Front and back');
   for (const d of all) await playing(d);
+  expect(await Promise.all(all.map(async (d) => (await d.slow())!.shield))).toEqual(['both', 'both']);
   for (const d of all) for (const who of [ADA, BRUNO]) await expect.poll(async () => !!(await tankOf(d, who)), { message: `${NAMES[d.who]} sees the tank of ${NAMES[who]}` }).toBe(true);
 
   // Ada with the keyboard, seen on the phone

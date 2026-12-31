@@ -94,6 +94,8 @@ for (const locale of LANGUAGES) for (const [width, height] of SIZES) {
       await usable(page, '2-setup-campaign');
       await id(page, 'difficulty').tap();
       await usable(page, '2-setup-campaign-hardcore');
+      await id(page, 'shield').tap();
+      await usable(page, '2-setup-campaign-shield');
       await id(page, 'start').tap();
       await expect(page.locator('.box.card')).toBeVisible();
       await usable(page, '3-card');
@@ -122,6 +124,7 @@ for (const locale of LANGUAGES) for (const [width, height] of SIZES) {
       await id(page, 'battle').tap();
       await usable(page, '2-setup-battle');
       await id(page, 'map').tap();
+      await id(page, 'shield').tap();
       await id(page, 'addbot').tap();
       await id(page, 'addbot').tap();
       await usable(page, '2-setup-battle-five');

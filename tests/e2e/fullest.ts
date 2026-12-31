@@ -18,7 +18,7 @@ export const ROOT = join(import.meta.dirname, '../..');
 const BOT: BotSetup = { tank: 'random', team: 'britain', level: 'normal' };
 /** Four teams, and bots up to eight tanks */
 export const setupFor = (people: number, bots = 8 - people): Setup => ({
-  ...fresh(), difficulty: 'easy', wins: 7, map: 5,
+  ...fresh(), difficulty: 'easy', wins: 7, map: 5, shield: 'tank',
   tanks: TANK_IDS.slice(1, 1 + people), battleTanks: TANK_IDS.slice(1, 1 + people), teams: Array.from({ length: people }, (_, i) => TEAM_IDS[i % 4]!),
   bots: Array.from({ length: bots }, (_, i) => ({ ...BOT, team: TEAM_IDS[(people + i) % 4]! })),
 });
