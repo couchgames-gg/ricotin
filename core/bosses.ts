@@ -4,11 +4,11 @@
  * beside it; the general does some of everything and calls escorts. Every attack is announced (Tank.wind). Numbers are in content.ts.
  */
 import { BOSSES, MINE, TICK, kindOf, type Kind } from './content';
-import { closestTo, playersOf, rocket, worthRocket } from './foes';
+import { playersOf, rocket } from './foes';
 import { COLS, EMPTY, ROWS, SUGAR, cellAt, flow, type Grid } from './map';
 import { think } from './mind';
 import { range } from './rng';
-import { bodyOf, destroy, muzzle, NOBODY, still, tank, turnTo, type Input, type Tank, type World } from './world';
+import { bodyOf, destroy, muzzle, NOBODY, still, tank, type Input, type Tank, type World } from './world';
 
 type What = NonNullable<Tank['plan']>['what'];
 const hurtOf = (t: Tank): number => Math.max(0, kindOf(t.kind!).boss!.hits - (t.hits ?? 0));
@@ -169,23 +169,27 @@ export function thinkFort(w: World, t: Tank, k: Kind): Input {
 
 export function thinkGeneral(w: World, t: Tank, k: Kind): Input {
   const g = BOSSES.general;
-  if (t.open) {
-    t.open = Math.max(0, t.open - TICK);
-    return still();
-  }
+  if (t.open) t.open = Math.max(0, t.open - TICK);
   if (w.time < g.wait) t.cool = Math.max(t.cool, g.wait - w.time);
-  const horn = t.horn, out = lumber(w, t, k, false), hurt = hurtOf(t), foe = closestTo(w, t), third = Math.floor((hurt * 3) / k.boss!.hits);
-  attacks(w, t, k, horn, out, Math.max(1, k.gun.cooldown - third * 0.3), (n, aimed) => {
-    if (n % 3 === 1 && foe && worthRocket(w, t, foe)) { t.horn = turnTo(t.horn, Math.atan2(foe.y - t.y, foe.x - t.x), 1); return { what: 'rocket', left: 1 }; }
-    if (n % 3 === 2 && third > 0) return { what: 'fan', left: 1 };
-    return aimed ? { what: 'burst', left: 2 + third } : null;
-  }, () => { t.open = g.open; });
-  if (third > (t.called ?? 0) && third < 3) { t.called = third; call(w, t, g.calls + (playersOf(w).length > 2 ? 1 : 0)); }
-  if (third > 0 && (t.layIn = (t.layIn ?? 1) - TICK) <= 0) {
-    t.layIn = 0.5;
-    if (lying(w) < g.mines && lay(w, t.x - Math.cos(t.hull) * 1.4, t.y - Math.sin(t.hull) * 1.4, 1.3)) t.layIn = g.mineEvery;
+  let horn = t.horn, out: Input;
+  if (t.wind || t.plan) out = still();
+  else {
+    out = lumber(w, t, k, false);
+    for (let i = 1; !muzzle(w.grid, t, t.horn) && i <= 16; i++) {
+      let found = false;
+      for (const s of [1, -1]) if (muzzle(w.grid, t, t.horn + s * i * 0.15)) { t.horn += s * i * 0.15; found = true; break; }
+      if (found) break;
+    }
+    horn = t.horn;
   }
-  return out;
+  const hurt = hurtOf(t), third = Math.floor((hurt * 3) / k.boss!.hits);
+  attacks(w, t, k, horn, out, Math.max(1, k.gun.cooldown - third * 0.3), () => ({ what: 'burst', left: k.gun.burst }), () => { t.open = g.open; });
+  for (let n = t.called ?? 0; n < g.after.length && hurt >= g.after[n]!; n++) { call(w, t, g.calls); t.called = n + 1; }
+  if ((t.layIn = (t.layIn ?? 1) - TICK) <= 0) {
+    t.layIn = 0.5;
+    if (w.time >= g.wait && lying(w) < g.mines && lay(w, t.x - Math.cos(t.hull) * 1.4, t.y - Math.sin(t.hull) * 1.4, 1.3)) t.layIn = g.mineEvery;
+  }
+  return t.wind || t.plan ? still() : out;
 }
 
 /** Escorts come up far from the players and need a moment until they do anything */
@@ -201,7 +205,7 @@ function call(w: World, t: Tank, count: number): void {
     if (!at) return;
     const id = Math.max(39, ...w.tanks.filter((o) => o.seat < 0).map((o) => o.id)) + 1, face = Math.atan2(t.y - at.y, t.x - at.x);
     // In the order of the calls, not before the players: the seats find their tank by its id
-    w.tanks.push({ ...tank(id, -1, kinds[(i + (t.called ?? 0) * 2) % kinds.length]!, at.x, at.y, face), arrives: BOSSES.general.arrive });
+    w.tanks.push({ ...tank(id, -1, kinds[(i + (t.called ?? 0)) % kinds.length]!, at.x, at.y, face), arrives: BOSSES.general.arrive });
     w.events.push(['wake', at.x, at.y, id]);
   }
 }
