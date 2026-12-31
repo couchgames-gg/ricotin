@@ -58,7 +58,7 @@ const en = {
   careful: 'Hold fire to keep shooting. Shells bounce once. Your own can hit you.',
   /** Titles of the missions, in their order, ten in a line. Whoever draws a map adds its title here and in German below. */
   missions: [
-    'First steps', 'Around the corner', 'The paper wall', 'The sleeping guard', 'The minefield', 'Two bridges', 'The gatehouse', 'The long hall', 'The crossfire', 'The Colossus',
+    'First steps', 'Around the corner', 'The paper wall', 'The sleeping guard', 'The minefield', 'Two bridges', 'The gatehouse', 'The long hall', 'The pillars', 'The Colossus',
     'The alleys', 'The shield bearer', 'The fuse', 'The market', 'The chase', 'Dead ends', 'The back door', 'The canal', 'Curfew', 'The Brothers',
     'Off the wall', 'No cover', 'The sluice', 'Two towers', 'Dominoes', 'The hourglass', 'The hornets\' nest', 'Behind glass', 'The pincers', 'The Fortress',
     'The outer wall', 'Moths', 'The ring road', 'The mined bridge', 'The arsenal', 'The hunt', 'The courtyard', 'The last gate', 'The bodyguard', 'The General',
@@ -174,7 +174,7 @@ const de: typeof en = {
   full: (on) => (on ? 'Vollbild verlassen' : 'Vollbild'), noFullscreen: 'Das erlaubt der Browser nur mit einem Klick oder einer Taste: F drücken. F11 geht auch.',
   careful: 'Feuer gedrückt halten schießt weiter. Geschosse prallen einmal ab. Auch deine eigenen treffen dich.',
   missions: [
-    'Erste Schritte', 'Um die Ecke', 'Die Papierwand', 'Die schlafende Wache', 'Das Minenfeld', 'Zwei Brücken', 'Das Torhaus', 'Die lange Halle', 'Im Kreuzfeuer', 'Der Koloss',
+    'Erste Schritte', 'Um die Ecke', 'Die Papierwand', 'Die schlafende Wache', 'Das Minenfeld', 'Zwei Brücken', 'Das Torhaus', 'Die lange Halle', 'Die Säulen', 'Der Koloss',
     'Die Gassen', 'Der Schildträger', 'Die Zündschnur', 'Der Markt', 'Die Verfolgungsjagd', 'Sackgassen', 'Die Hintertür', 'Der Kanal', 'Ausgangssperre', 'Die Brüder',
     'Über Bande', 'Keine Deckung', 'Die Schleuse', 'Zwei Türme', 'Domino', 'Die Sanduhr', 'Das Hornissennest', 'Hinter Glas', 'Die Zange', 'Die Festung',
     'Die Außenmauer', 'Nachtfalter', 'Die Ringstraße', 'Die Minenbrücke', 'Das Arsenal', 'Die Jagd', 'Der Innenhof', 'Das letzte Tor', 'Die Leibwache', 'Der General',
