@@ -7,7 +7,18 @@ import { t } from './texts';
 const box = h('div');
 box.id = 'boss';
 box.hidden = true;
-document.getElementById('hud')!.after(box);
+const hud = document.getElementById('hud')!;
+hud.after(box);
+/** Below the line at the top, whose height changes when it wraps on a phone */
+let at = '';
+const place = (): void => {
+  const top = `${Math.ceil(hud.getBoundingClientRect().bottom) + 4}px`;
+  if (top === at) return;
+  at = top;
+  box.style.top = top;
+};
+new ResizeObserver(place).observe(hud);
+addEventListener('resize', place);
 
 function bar(b: BossFrame): HTMLElement {
   const note = b.open ? t.bossOpen : b.back ? t.bossBack(b.back) : '';
@@ -19,6 +30,7 @@ export function drawBoss(s: State): void {
   const all = s.screen === 'play' ? s.frame.bosses ?? [] : [], key = JSON.stringify([all, t.mission]);
   if (key === shown) return;
   shown = key;
+  place();
   box.hidden = !all.length;
   box.replaceChildren(...all.map(bar));
 }
