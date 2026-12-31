@@ -23,10 +23,12 @@ const valueLabels = (): ValueLabels => ({
 });
 const nameOf = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
 
-/** Remember which slot (0..2) a seat picked in this round so the taken tile stays right in place */
+/** Remember which slot (0..2) and formatted before/after values a seat saw so a taken tile keeps its exact layout */
 const chosenSlot = new Map<number, number>();
+const shownPair = new Map<string, [string, string]>();
 export function forgetPickSlots(): void {
   if (chosenSlot.size) chosenSlot.clear();
+  if (shownPair.size) shownPair.clear();
 }
 
 /** The seats of people who have a tank that can be improved */
@@ -36,13 +38,21 @@ export function choosers(s: State): number[] {
   return pick.offers.flatMap((_, i) => (game.mode === 'battle' ? (s.owners[i] && !game.battle.seats[i]?.crew.bot ? [i] : []) : game.run.seats[i]?.active && !game.run.seats[i]?.out ? [i] : []));
 }
 
+function changeRow(id: UpgradeId, before: string, after: string): HTMLElement {
+  const what = t.upgradeWhat[id];
+  return h('div', 'mt-change', what ? h('small', 'mt-what', what) : null, h('span', '', before), icon('arrow'), h('b', '', after));
+}
+
 function tileContent(id: UpgradeId, before: string, after: string, compactHead: boolean): Child[] {
   const [title, line] = t.upgrades[id];
-  const change = h('div', 'mt-change', h('span', '', before), icon('arrow'), h('b', '', after));
+  const change = changeRow(id, before, after);
   if (compactHead) {
     return [icon(id), h('div', 'mt-offer-head', h('strong', '', title), change), h('span', '', line)];
   }
-  return [icon(id), h('strong', '', title), h('span', '', line), change];
+  return [
+    h('div', 'mt-offer-body', icon(id), h('div', 'mt-offer-copy', h('strong', '', title), h('span', '', line))),
+    change,
+  ];
 }
 
 function takenTile(seat: number, taken: readonly UpgradeId[], color: string, many: boolean): HTMLElement[] {
@@ -51,15 +61,16 @@ function takenTile(seat: number, taken: readonly UpgradeId[], color: string, man
   const [title, line] = t.upgrades[id];
   const note = taken.length > 1 ? taken.map((x) => t.upgrades[x][0]).join(', ') : line;
   const keepAt = chosenSlot.get(seat) ?? 1;
+  const body = many
+    ? [icon(id), h('strong', '', title), h('span', '', note)]
+    : [h('div', 'mt-offer-body', icon(id), h('div', 'mt-offer-copy', h('strong', '', title), h('span', '', note)))];
   const tile = h('div', 'mt-tile mt-offer taken',
-    icon(id),
-    h('strong', '', title),
-    h('span', '', note),
+    ...body,
     pin(color),
     brass('mt-ready', icon('tick'), t.ready));
   tile.dataset.slot = String(keepAt);
-  const hPx = many ? 92 : 146;
-  return [0, 1, 2].map((i) => (i === keepAt ? tile : emptySlot(316, hPx, seat * 3 + i + 2)));
+  const hPx = many ? 92 : 144;
+  return [0, 1, 2].map((i) => (i === keepAt ? tile : emptySlot(308, hPx, seat * 3 + i + 2)));
 }
 
 /** Big boss choice: two large cards side by side, each with the tank and that card's changed part painted red */
@@ -73,16 +84,20 @@ function bigColumn(s: State, seat: number, cursor: number, act: Actions, solo: b
   const labels = valueLabels();
 
   const makeBigCard = (id: UpgradeId, i: number, isTaken: boolean): HTMLElement => {
+    const remembered = isTaken ? shownPair.get(`${seat}|${id}`) : undefined;
     const [rawBefore, rawAfter] = valuesOf(id, build ?? TANKS[tank]);
-    const [before, after] = formatPair(rawBefore, rawAfter, labels, language, id);
+    let [before, after] = remembered ?? formatPair(rawBefore, rawAfter, labels, language, id);
+    if (isTaken && before === after) [before, after] = formatPair(...valuesOf(id, TANKS[tank]), labels, language, id);
+    if (!isTaken) shownPair.set(`${seat}|${id}`, [before, after]);
     const [title, line] = t.upgrades[id];
     const preview = card(tank, team, color, { upgrade: id, seat: seat * 10 + i, pick: true, large: solo });
-    const change = h('div', 'mt-change', h('span', '', before), icon('arrow'), h('b', '', after));
+    const change = changeRow(id, before, after);
     const head = h('div', 'mt-big-head', icon(id), h('div', 'mt-big-copy', h('strong', '', title), h('span', '', line)));
     if (isTaken) {
       return h('div', 'mt-tile mt-big-card taken',
         h('div', 'mt-big-model', preview),
         head,
+        change,
         pin(color),
         brass('mt-ready', icon('tick'), t.ready));
     }

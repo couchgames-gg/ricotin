@@ -222,7 +222,7 @@ body.pick, body.setup { background: var(--map); }
 }
 .mt-brass::after { left: auto; right: 10px; }
 
-.mt-rim { height: 36px; font-size: 21px; padding: 3px 32px 1px; }
+.mt-rim { height: 38px; font-size: 22px; padding: 3px 32px 1px; }
 .mt-rim::before { left: 8px; width: 10px; height: 10px; margin-top: -5px; }
 .mt-rim::after { right: 8px; width: 10px; height: 10px; margin-top: -5px; }
 .mt-watch { height: 56px; font-size: 34px; font-weight: 900; padding: 4px 34px 1px; }
@@ -499,7 +499,7 @@ body.pick, body.setup { background: var(--map); }
   position: relative;
   display: block;
   width: 100%;
-  height: 146px;
+  height: 148px;
   pointer-events: none;
 }
 .mt-empty svg { width: 100%; height: 100%; overflow: visible; display: block; }
@@ -507,46 +507,78 @@ body.pick, body.setup { background: var(--map); }
 /* ---- Improvement offer tile */
 .mt-offer {
   width: 100%;
-  height: 146px;
-  padding: 9px 12px 9px 74px;
+  height: 148px;
+  padding: 12px 14px 10px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  box-shadow:
+    0 2px 0 rgba(255, 250, 230, .75) inset,
+    0 -1px 0 rgba(125, 85, 48, .5) inset,
+    0 8px 0 var(--front),
+    0 10px 0 var(--low),
+    5px 18px 12px rgba(44, 24, 8, .45);
 }
-.mt-offer > .mt-icon {
-  position: absolute;
-  left: 11px;
-  top: 13px;
-  width: 50px;
-  height: 50px;
+.mt-offer.at {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 1.5px var(--ink) inset,
+    0 0 0 6px var(--seat, var(--ink)) inset,
+    0 8px 0 var(--front),
+    0 10px 0 var(--low),
+    10px 24px 16px rgba(44, 24, 8, .48);
+}
+.mt-offer-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.mt-offer-body > .mt-icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
   color: var(--dark);
+}
+.mt-offer-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 .mt-offer strong {
   display: block;
-  font: 700 22px/1.08 var(--title);
+  font: 700 22px/1.1 var(--title);
   color: var(--ink);
   padding-right: 16px;
   letter-spacing: -.35px;
 }
+.mt-offer-copy > span,
 .mt-offer > span {
   display: block;
   margin-top: 2px;
-  font: 500 20px/1.13 var(--plain);
+  font: 500 20px/1.12 var(--plain);
   color: var(--soft);
-  flex: 1;
 }
 .mt-change {
   display: flex;
-  align-items: center;
-  margin: 4px 0 0 -62px;
+  align-items: baseline;
+  margin: 5px 0 0;
   padding-top: 6px;
   border-top: 2px solid rgba(93, 65, 37, .34);
   font: 700 22px/1 var(--title);
   white-space: nowrap;
 }
+.mt-change .mt-what {
+  font: 500 20px/1 var(--plain);
+  color: var(--soft);
+  margin-right: 8px;
+}
 .mt-change span { color: var(--soft); }
-.mt-change b { font-size: 28px; font-weight: 900; color: var(--ink); }
-.mt-change .mt-icon { width: 22px; height: 22px; margin: -2px 8px 0; color: var(--ink); }
+.mt-change b { font-size: 27px; font-weight: 900; color: var(--ink); }
+.mt-change .mt-icon { width: 21px; height: 21px; align-self: center; margin: -2px 7px 0; color: var(--ink); }
 .mt-offer .mt-ready { position: absolute; right: 12px; bottom: -18px; z-index: 3; }
 
 /* ---- Pick screen on the open map table (no dark box) */
@@ -555,7 +587,7 @@ body.pick, body.setup { background: var(--map); }
   background: none;
   box-shadow: none;
   border-radius: 0;
-  padding: 6px 18px 14px;
+  padding: 4px 8px 14px;
   max-width: none;
   width: max-content;
 }
@@ -581,17 +613,22 @@ body.pick, body.setup { background: var(--map); }
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
 }
-.mt-headline h1 { flex: 1; white-space: nowrap; padding-top: 4px; }
-.mt-headline .mt-meta { display: flex; align-items: center; gap: 18px; flex: none; }
+.mt-headline h1 { flex: 1; font-size: 46px; white-space: nowrap; padding-top: 4px; }
+.mt-headline .mt-meta { display: flex; align-items: center; gap: 14px; flex: none; }
+.box.pick.table-ui .mt-pegs.dense { height: 46px; padding: 0 5px; }
+.box.pick.table-ui .mt-pegs.dense .mt-team { padding: 0 7px; }
+.box.pick.table-ui .mt-pegs.dense canvas.flag { width: 26px; height: 17px; }
+.box.pick.table-ui .mt-pegs.dense b { font-size: 24px; margin: 2px 6px 0 5px; }
+.box.pick.table-ui .mt-pegs.dense .mt-hole { width: 9px; height: 9px; margin-right: 3px; }
 
 /* 2 to 4 players: columns inside the wooden rails of the map, like ricotin-c2-pick */
 .box.pick.table-ui .cards {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 316px;
-  grid-gap: 22px;
+  grid-auto-columns: 308px;
+  grid-gap: 18px;
   justify-content: center;
   align-items: start;
   margin-top: 0;
@@ -609,7 +646,7 @@ body.pick, body.setup { background: var(--map); }
   position: relative;
   display: flex;
   flex-direction: column;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .mt-stage-id { display: contents; }
 .mt-stage .mt-pennant-wrap { position: absolute; left: 0; top: 0; z-index: 4; max-width: 100%; order: 0; }
@@ -617,16 +654,16 @@ body.pick, body.setup { background: var(--map); }
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  padding-top: 26px;
+  padding-top: 22px;
   margin-bottom: 0;
   position: relative;
   z-index: 2;
   pointer-events: none;
   order: 1;
 }
-.mt-stage .model canvas.tank { width: 288px; height: 171px; }
-.mt-stage .mt-plinth { position: relative; z-index: 4; order: 2; height: 38px; font-size: 24px; }
-.mt-offers { display: flex; flex-direction: column; gap: 16px; }
+.mt-stage .model canvas.tank { width: 256px; height: 152px; }
+.mt-stage .mt-plinth { position: relative; z-index: 4; order: 2; height: 38px; font-size: 23px; }
+.mt-offers { display: flex; flex-direction: column; gap: 20px; }
 .mt-more {
   margin: -6px 0 8px;
   font: 700 20px/1.1 var(--title);
@@ -668,27 +705,28 @@ body.pick, body.setup { background: var(--map); }
 .box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 640px; height: 380px; }
 .box.pick.table-ui .cards.solo .mt-plinth { height: 56px; font-size: 34px; padding: 4px 20px 0; }
 .box.pick.table-ui .cards.solo .mt-plinth canvas.flag { width: 42px; height: 28px; margin-right: 16px; }
-.box.pick.table-ui .cards.solo .mt-offers { gap: 36px; }
-.box.pick.table-ui .cards.solo .mt-offer { height: 176px; padding: 18px 20px 14px 110px; }
-.box.pick.table-ui .cards.solo .mt-offer > .mt-icon { width: 72px; height: 72px; left: 20px; top: 20px; }
+.box.pick.table-ui .cards.solo .mt-offers { gap: 32px; }
+.box.pick.table-ui .cards.solo .mt-offer { height: 176px; padding: 16px 20px; }
+.box.pick.table-ui .cards.solo .mt-offer-body { gap: 18px; }
+.box.pick.table-ui .cards.solo .mt-offer-body > .mt-icon { width: 68px; height: 68px; }
 .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 33px; padding-right: 36px; }
+.box.pick.table-ui .cards.solo .mt-offer-copy > span,
 .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 24px; line-height: 1.18; }
-.box.pick.table-ui .cards.solo .mt-change { margin: 10px 0 0 -90px; padding-top: 10px; font-size: 29px; }
-.box.pick.table-ui .cards.solo .mt-change b { font-size: 38px; }
-.box.pick.table-ui .cards.solo .mt-change .mt-icon { width: 30px; height: 30px; margin: -3px 12px 0; }
+.box.pick.table-ui .cards.solo .mt-change { margin: 10px 0 0; padding-top: 10px; font-size: 28px; }
+.box.pick.table-ui .cards.solo .mt-change .mt-what { font-size: 23px; margin-right: 12px; }
+.box.pick.table-ui .cards.solo .mt-change b { font-size: 36px; }
+.box.pick.table-ui .cards.solo .mt-change .mt-icon { width: 28px; height: 28px; margin: -3px 10px 0; }
 .box.pick.table-ui .cards.solo .mt-pin { width: 44px; height: 52px; top: -26px; left: -14px; right: auto; }
 .box.pick.table-ui .cards.solo .mt-empty { height: 176px; }
 .box.pick.table-ui .cards.solo .mt-offer .mt-ready { height: 48px; font-size: 28px; bottom: -22px; right: 16px; }
 
-/* Desktop map-table layers stay strictly inside the wooden rails of the 3D table */
+/* Desktop map-table layers: exact paper inset between rulers is set by placeLayer() in app/layer.ts */
 @media not all and (pointer: coarse) { @media (min-width: 701px) and (min-height: 601px) {
-  body.pick #layer { top: 4.5%; bottom: 6.5%; left: 4%; right: 4%; }
-  body.pick.couch #layer { top: 8.5%; bottom: 6.5%; left: 4%; right: 4%; }
-  body.setup #layer { top: 4.5%; bottom: 6.5%; left: 7.5%; right: 7.5%; }
-  body.setup.couch #layer { top: 8.5%; bottom: 6.5%; left: 7.5%; right: 7.5%; }
-  .box.pick.table-ui.is-many { padding: 4px 12px 12px; }
+  body.pick #layer,
+  body.setup #layer { padding: 0; }
+  .box.pick.table-ui.is-many { padding: 4px 8px 12px; }
   .box.pick.table-ui.is-many .mt-top { flex-direction: row; align-items: center; gap: 10px; margin-bottom: 8px; width: 100%; }
-  .box.pick.table-ui.is-many .mt-top .mt-rim { margin-bottom: 0; height: 36px; font-size: 20px; padding: 3px 26px 1px; flex: none; }
+  .box.pick.table-ui.is-many .mt-top .mt-rim { margin-bottom: 0; height: 38px; font-size: 22px; padding: 3px 26px 1px; flex: none; }
   .box.pick.table-ui.is-many .mt-headline { gap: 10px; flex: 1; min-width: 0; }
   .box.pick.table-ui.is-many .mt-headline h1 { font-size: 29px; }
   .box.pick.table-ui.is-many .mt-headline .mt-meta { gap: 10px; }
@@ -703,11 +741,12 @@ body.pick, body.setup { background: var(--map); }
   .box.pick.table-ui .cards.many {
     display: grid;
     grid-auto-flow: row;
-    grid-template-columns: repeat(4, 330px);
+    grid-template-columns: repeat(4, 320px);
     grid-gap: 12px 14px;
     margin-top: 0;
   }
-  .box.pick.table-ui .cards.many.six { grid-template-columns: repeat(3, 424px); }
+  .box.pick.table-ui .cards.many.six { grid-template-columns: repeat(3, 412px); }
+  .box.pick.table-ui .cards.many .mt-change .mt-what { display: none; }
   .box.pick.table-ui .cards.many .mt-stage {
     flex-direction: row;
     align-items: center;
@@ -725,32 +764,32 @@ body.pick, body.setup { background: var(--map); }
   .box.pick.table-ui .cards.many .mt-stage .mt-pennant-wrap { position: relative; }
   .box.pick.table-ui .cards.many .mt-pole { height: 34px; top: -2px; width: 5px; }
   .box.pick.table-ui .cards.many .mt-pole::after { display: none; }
-  .box.pick.table-ui .cards.many .mt-pennant { height: 28px; font-size: 15.5px; padding-right: 16px; }
-  .box.pick.table-ui .cards.many .mt-pennant i { width: 21px; margin-right: 5px; }
+  .box.pick.table-ui .cards.many .mt-pennant { height: 28px; font-size: 17px; padding-right: 16px; }
+  .box.pick.table-ui .cards.many .mt-pennant i { width: 22px; margin-right: 5px; }
   .box.pick.table-ui .cards.many .mt-plinth { height: 28px; font-size: 18px; padding: 2px 9px 0; box-shadow: 0 1px 0 var(--dark-hi) inset, 0 5px 0 var(--dark-low), 3px 9px 7px rgba(44, 24, 8, .45); }
   .box.pick.table-ui .cards.many .mt-plinth canvas.flag { width: 22px; height: 15px; margin-right: 7px; }
   .box.pick.table-ui .cards.many .mt-stage .model { padding-top: 0; margin-bottom: 0; flex: none; }
-  .box.pick.table-ui .cards.many .mt-stage .model canvas.tank { width: 102px; height: 61px; }
-  .box.pick.table-ui .cards.many .mt-offers { gap: 10px; }
+  .box.pick.table-ui .cards.many .mt-stage .model canvas.tank { width: 96px; height: 57px; }
+  .box.pick.table-ui .cards.many .mt-offers { gap: 9px; }
   .box.pick.table-ui .cards.many .mt-offer {
-    height: 92px;
-    padding: 6px 10px 6px 46px;
+    height: 90px;
+    padding: 5px 10px 5px 46px;
     box-shadow: 0 2px 0 rgba(255, 250, 230, .75) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 4px 12px 9px rgba(44, 24, 8, .45);
   }
   .box.pick.table-ui .cards.many .mt-offer.at {
-    transform: translateY(-4px);
+    transform: translateY(-3px);
     box-shadow: 0 0 0 1px var(--ink) inset, 0 0 0 4.5px var(--seat, var(--ink)) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 8px 18px 12px rgba(44, 24, 8, .5);
   }
-  .box.pick.table-ui .cards.many .mt-offer > .mt-icon { left: 9px; top: 10px; width: 30px; height: 30px; }
+  .box.pick.table-ui .cards.many .mt-offer > .mt-icon { position: absolute; left: 9px; top: 10px; width: 30px; height: 30px; color: var(--dark); }
   .box.pick.table-ui .cards.many .mt-offer-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; padding-right: 16px; }
-  .box.pick.table-ui .cards.many .mt-offer strong { font-size: 17.5px; padding-right: 0; letter-spacing: -.3px; }
-  .box.pick.table-ui .cards.many .mt-offer > span { font-size: 15.5px; line-height: 1.15; margin-top: 2px; }
-  .box.pick.table-ui .cards.many .mt-change { margin: 0; padding-top: 0; border-top: 0; font-size: 15.5px; flex: none; }
-  .box.pick.table-ui .cards.many .mt-change b { font-size: 17.5px; }
-  .box.pick.table-ui .cards.many .mt-change .mt-icon { width: 14px; height: 14px; margin: -2px 4px 0; }
+  .box.pick.table-ui .cards.many .mt-offer strong { font-size: 18px; padding-right: 0; letter-spacing: -.3px; }
+  .box.pick.table-ui .cards.many .mt-offer > span { font-size: 17px; line-height: 1.12; margin-top: 2px; }
+  .box.pick.table-ui .cards.many .mt-change { margin: 0; padding-top: 0; border-top: 0; font-size: 17px; flex: none; }
+  .box.pick.table-ui .cards.many .mt-change b { font-size: 18.5px; }
+  .box.pick.table-ui .cards.many .mt-change .mt-icon { width: 15px; height: 15px; margin: -2px 4px 0; }
   .box.pick.table-ui .cards.many .mt-pin { width: 24px; height: 30px; top: -15px; right: -4px; }
-  .box.pick.table-ui .cards.many .mt-empty { height: 92px; }
-  .box.pick.table-ui .cards.many .mt-offer .mt-ready { height: 30px; font-size: 16px; padding: 2px 22px 0; bottom: -12px; right: 8px; }
+  .box.pick.table-ui .cards.many .mt-empty { height: 90px; }
+  .box.pick.table-ui .cards.many .mt-offer .mt-ready { height: 30px; font-size: 17.5px; padding: 2px 22px 0; bottom: -12px; right: 8px; }
   .box.pick.table-ui .cards.many .mt-offer .mt-ready::before,
   .box.pick.table-ui .cards.many .mt-offer .mt-ready::after { width: 8px; height: 8px; margin-top: -4px; left: 7px; }
   .box.pick.table-ui .cards.many .mt-offer .mt-ready::after { left: auto; right: 7px; }
@@ -840,21 +879,24 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .mt-stage .model, .box.pick.table-ui .cards.solo .mt-stage .model { padding-top: 0; margin: 0; flex: none; }
   .box.pick.table-ui .mt-stage .model canvas.tank, .box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 122px; height: 72px; }
 
-  .box.pick.table-ui .mt-offers, .box.pick.table-ui .cards.solo .mt-offers { gap: 10px; }
+  .box.pick.table-ui .mt-offers, .box.pick.table-ui .cards.solo .mt-offers { gap: 12px; }
   .box.pick.table-ui .mt-offer, .box.pick.table-ui .cards.solo .mt-offer {
     height: auto;
     min-height: 76px;
-    padding: 8px 12px 8px 54px;
+    padding: 10px 12px;
     box-shadow: 0 2px 0 rgba(255, 250, 230, .75) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 4px 12px 8px rgba(44, 24, 8, .45);
   }
   .box.pick.table-ui .mt-offer.at, .box.pick.table-ui .cards.solo .mt-offer.at {
-    transform: translateY(-4px);
+    transform: translateY(-3px);
     box-shadow: 0 0 0 1px var(--ink) inset, 0 0 0 4.5px var(--seat, var(--ink)) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 8px 18px 12px rgba(44, 24, 8, .48);
   }
-  .box.pick.table-ui .mt-offer > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer > .mt-icon { left: 10px; top: 10px; width: 34px; height: 34px; }
+  .box.pick.table-ui .mt-offer-body, .box.pick.table-ui .cards.solo .mt-offer-body { gap: 10px; }
+  .box.pick.table-ui .mt-offer-body > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer-body > .mt-icon { width: 34px; height: 34px; }
   .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 18px; padding-right: 22px; }
-  .box.pick.table-ui .mt-offer > span, .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 15px; line-height: 1.15; }
-  .box.pick.table-ui .mt-change, .box.pick.table-ui .cards.solo .mt-change { margin: 5px 0 0 -42px; padding-top: 5px; font-size: 17px; }
+  .box.pick.table-ui .mt-offer-copy > span, .box.pick.table-ui .mt-offer > span,
+  .box.pick.table-ui .cards.solo .mt-offer-copy > span, .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 15px; line-height: 1.15; }
+  .box.pick.table-ui .mt-change, .box.pick.table-ui .cards.solo .mt-change { margin: 6px 0 0; padding-top: 5px; font-size: 17px; }
+  .box.pick.table-ui .mt-change .mt-what, .box.pick.table-ui .cards.solo .mt-change .mt-what { font-size: 15px; margin-right: 6px; }
   .box.pick.table-ui .mt-change b, .box.pick.table-ui .cards.solo .mt-change b { font-size: 21px; }
   .box.pick.table-ui .mt-change .mt-icon, .box.pick.table-ui .cards.solo .mt-change .mt-icon { width: 17px; height: 17px; margin: -2px 6px 0; }
   .box.pick.table-ui .mt-pin, .box.pick.table-ui .cards.solo .mt-pin { width: 26px; height: 32px; top: -15px; left: auto; right: 4px; }
@@ -899,24 +941,29 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .mt-offer, .box.pick.table-ui .cards.solo .mt-offer {
     height: auto;
     min-height: 236px;
-    padding: 12px 10px 10px 12px;
+    padding: 12px 12px 10px;
   }
-  .box.pick.table-ui .mt-offer > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer > .mt-icon {
-    position: static;
+  .box.pick.table-ui .mt-offer-body, .box.pick.table-ui .cards.solo .mt-offer-body {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .box.pick.table-ui .mt-offer-body > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer-body > .mt-icon {
     width: 48px;
     height: 48px;
-    margin: 8px 0 4px;
     order: 2;
   }
-  .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 18px; order: 0; }
-  .box.pick.table-ui .mt-offer > span, .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 15px; order: 1; }
+  .box.pick.table-ui .mt-offer-copy, .box.pick.table-ui .cards.solo .mt-offer-copy { order: 0; justify-content: flex-start; }
+  .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 18px; }
+  .box.pick.table-ui .mt-offer-copy > span, .box.pick.table-ui .cards.solo .mt-offer-copy > span { font-size: 15px; }
   .box.pick.table-ui .mt-change, .box.pick.table-ui .cards.solo .mt-change {
     margin: 6px 0 0;
     padding-top: 8px;
-    order: 3;
-    font-size: 18px;
+    font-size: 17px;
   }
-  .box.pick.table-ui .mt-change b, .box.pick.table-ui .cards.solo .mt-change b { font-size: 23px; }
+  .box.pick.table-ui .mt-change .mt-what, .box.pick.table-ui .cards.solo .mt-change .mt-what { font-size: 14px; margin-right: 5px; }
+  .box.pick.table-ui .mt-change b, .box.pick.table-ui .cards.solo .mt-change b { font-size: 21px; }
   .box.pick.table-ui .mt-empty, .box.pick.table-ui .cards.solo .mt-empty { height: 236px; }
 }
 
@@ -942,21 +989,26 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
     min-height: 148px;
     padding: 6px 8px 6px 9px;
   }
-  .box.pick.table-ui .mt-offer > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer > .mt-icon {
-    position: static;
+  .box.pick.table-ui .mt-offer-body, .box.pick.table-ui .cards.solo .mt-offer-body {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .box.pick.table-ui .mt-offer-body > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer-body > .mt-icon {
     width: 28px;
     height: 28px;
-    margin: 2px 0;
     order: 2;
   }
-  .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 16px; padding-right: 16px; order: 0; }
-  .box.pick.table-ui .mt-offer > span, .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 13.5px; order: 1; }
+  .box.pick.table-ui .mt-offer-copy, .box.pick.table-ui .cards.solo .mt-offer-copy { order: 0; justify-content: flex-start; }
+  .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 16px; padding-right: 16px; }
+  .box.pick.table-ui .mt-offer-copy > span, .box.pick.table-ui .cards.solo .mt-offer-copy > span { font-size: 13.5px; }
   .box.pick.table-ui .mt-change, .box.pick.table-ui .cards.solo .mt-change {
     margin: 4px 0 0;
     padding-top: 4px;
-    order: 3;
     font-size: 15px;
   }
+  .box.pick.table-ui .mt-change .mt-what, .box.pick.table-ui .cards.solo .mt-change .mt-what { display: none; }
   .box.pick.table-ui .mt-change b, .box.pick.table-ui .cards.solo .mt-change b { font-size: 17px; }
   .box.pick.table-ui .mt-change .mt-icon, .box.pick.table-ui .cards.solo .mt-change .mt-icon { width: 15px; height: 15px; margin: -1px 4px 0; }
   .box.pick.table-ui .mt-empty, .box.pick.table-ui .cards.solo .mt-empty { height: 148px; }
@@ -975,7 +1027,7 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   background: none;
   box-shadow: none;
   border-radius: 0;
-  padding: 6px 18px 12px;
+  padding: 4px 8px 10px;
   max-width: none;
   width: max-content;
 }
@@ -1009,15 +1061,15 @@ body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { displa
 .box.setup.table-ui .cards {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 286px;
-  grid-gap: 20px;
+  grid-auto-columns: 280px;
+  grid-gap: 18px;
   justify-content: center;
   align-items: stretch;
   margin-top: 0;
 }
 .box.setup.table-ui .cards.five {
-  grid-auto-columns: 256px;
-  grid-gap: 16px;
+  grid-auto-columns: 244px;
+  grid-gap: 14px;
 }
 .box.setup.table-ui .mt-setup-card {
   position: relative;
@@ -1052,7 +1104,7 @@ body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { displa
   justify-content: center;
   height: 36px;
   padding: 2px 12px 0;
-  font: 700 17px/1 var(--title);
+  font: 700 19px/1 var(--title);
   white-space: nowrap;
   box-shadow:
     0 1px 0 rgba(255, 250, 230, .75) inset,
@@ -1212,7 +1264,7 @@ body.steer .table-ui .mt-btn.mt-main.cur {
   margin-top: 14px;
   padding: 10px 10px 10px 12px;
   grid-gap: 5px 8px;
-  font-size: 19px;
+  font-size: 20px;
 }
 .box.setup.table-ui .mt-board .mt-hole { width: 13px; height: 13px; margin-right: 5px; }
 
@@ -1330,22 +1382,22 @@ body.touch .mt-free-join.by-keys { display: none; }
 
 /* 5 to 8 tanks on desktop: compact 4x2 grid inside the rails */
 @media not all and (pointer: coarse) { @media (min-width: 701px) and (min-height: 601px) {
-  .box.setup.table-ui.is-many { padding: 4px 14px 10px; }
+  .box.setup.table-ui.is-many { padding: 4px 8px 10px; }
   .box.setup.table-ui.is-many .mt-setup-top { margin-bottom: 8px; }
   .box.setup.table-ui.is-many .mt-setup-top h1 { font-size: 38px; }
-  .box.setup.table-ui.is-many .mt-hint-bar { min-height: 40px; font-size: 18px; }
+  .box.setup.table-ui.is-many .mt-hint-bar { min-height: 40px; font-size: 20px; }
   .box.setup.table-ui .cards.many {
     display: grid;
     grid-auto-flow: row;
-    grid-template-columns: repeat(4, 324px);
-    grid-gap: 12px 16px;
+    grid-template-columns: repeat(4, 316px);
+    grid-gap: 12px 14px;
   }
   .box.setup.table-ui .cards.many .mt-setup-stage {
     display: grid;
-    grid-template-columns: 1fr 92px;
+    grid-template-columns: 1fr 76px;
     grid-template-rows: auto auto;
     align-items: center;
-    grid-gap: 4px 6px;
+    grid-gap: 4px 4px;
   }
   .box.setup.table-ui .cards.many .mt-setup-head {
     position: relative;
@@ -1356,23 +1408,23 @@ body.touch .mt-free-join.by-keys { display: none; }
   }
   .box.setup.table-ui .cards.many .mt-pole { height: 34px; top: -2px; width: 5px; }
   .box.setup.table-ui .cards.many .mt-pole::after { display: none; }
-  .box.setup.table-ui .cards.many .mt-pennant { height: 30px; font-size: 18px; padding-right: 17px; }
+  .box.setup.table-ui .cards.many .mt-pennant { height: 30px; font-size: 19.5px; padding-right: 14px; }
   .box.setup.table-ui .cards.many .mt-pennant i { width: 24px; margin-right: 5px; }
-  .box.setup.table-ui .cards.many .mt-remove { height: 40px; font-size: 17px; padding: 2px 10px 0; }
+  .box.setup.table-ui .cards.many .mt-remove { height: 45px; font-size: 19.5px; padding: 2px 10px 0; }
   .box.setup.table-ui .cards.many .mt-setup-stage .model { padding-top: 0; }
-  .box.setup.table-ui .cards.many .mt-setup-stage .model canvas.tank { width: 92px; height: 55px; }
-  .box.setup.table-ui .cards.many .mt-unknown { width: 88px; height: 56px; margin: 2px 0; font-size: 32px; }
-  .box.setup.table-ui .cards.many .mt-plinth-spin { grid-column: 1 / -1; height: 44px; padding: 0 6px; }
-  .box.setup.table-ui .cards.many .mt-tank-plate { height: 32px; font-size: 18px; padding: 2px 22px 0; }
-  .box.setup.table-ui .cards.many .mt-spin { height: 40px; margin-top: 8px; font-size: 18px; padding: 2px 8px 0; }
-  .box.setup.table-ui .cards.many .mt-spin small { font-size: 18px; }
+  .box.setup.table-ui .cards.many .mt-setup-stage .model canvas.tank { width: 76px; height: 45px; }
+  .box.setup.table-ui .cards.many .mt-unknown { width: 74px; height: 48px; margin: 2px 0; font-size: 30px; }
+  .box.setup.table-ui .cards.many .mt-plinth-spin { grid-column: 1 / -1; height: 46px; padding: 0 6px; }
+  .box.setup.table-ui .cards.many .mt-tank-plate { height: 34px; font-size: 20px; padding: 2px 22px 0; }
+  .box.setup.table-ui .cards.many .mt-spin { height: 45px; margin-top: 8px; font-size: 20px; padding: 2px 8px 0; }
+  .box.setup.table-ui .cards.many .mt-spin small { font-size: 20px; }
   .box.setup.table-ui .cards.many .mt-board { display: none; }
   .box.setup.table-ui .cards.many .mt-free-card { min-height: 170px; padding: 10px; }
   .box.setup.table-ui .cards.many .mt-free-panel { padding: 12px; gap: 8px; }
-  .box.setup.table-ui .cards.many .mt-free-panel > strong { font-size: 20px; }
-  .box.setup.table-ui .cards.many .mt-add-btn { height: 44px; font-size: 19px; }
+  .box.setup.table-ui .cards.many .mt-free-panel > strong { font-size: 21px; }
+  .box.setup.table-ui .cards.many .mt-add-btn { height: 46px; font-size: 20px; }
   .box.setup.table-ui.is-many .mt-setup-bar { margin-top: 12px; gap: 12px; }
-  .box.setup.table-ui.is-many .mt-rule-spin { height: 50px; font-size: 19px; min-width: 168px; }
+  .box.setup.table-ui.is-many .mt-rule-spin { height: 50px; font-size: 20px; min-width: 168px; }
   .box.setup.table-ui.is-many .mt-map-spin { min-width: 256px; }
   .box.setup.table-ui.is-many .mt-btn { height: 50px; font-size: 23px; padding: 3px 22px 0; }
 } }
@@ -1604,12 +1656,13 @@ body.couch .mt-boss-tag { height: 3vh; font-size: 1.9vh; padding: .2vh 2.2vh 0; 
 .mt-big-card {
   width: 100%;
   min-height: 410px;
-  padding: 18px 22px 16px;
+  padding: 18px 22px 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
 }
+.mt-big-card.at { transform: translateY(-4px); }
 .mt-big-model {
   display: flex;
   justify-content: center;
@@ -1630,15 +1683,16 @@ body.couch .mt-boss-tag { height: 3vh; font-size: 1.9vh; padding: .2vh 2.2vh 0; 
 .mt-big-copy span { display: block; margin-top: 4px; font: 500 21px/1.2 var(--plain); color: var(--soft); }
 .box.pick.table-ui .mt-big-card .mt-change,
 .box.pick.table-ui .cards.solo .mt-big-card .mt-change { margin: 4px 0 0; padding-top: 10px; font-size: 27px; }
+.box.pick.table-ui .mt-big-card .mt-change .mt-what { font-size: 22px; margin-right: 10px; }
 .mt-big-card .mt-change b { font-size: 34px; }
-.mt-big-card .mt-ready { position: absolute; right: 16px; bottom: -20px; z-index: 3; }
+.mt-big-card .mt-ready { position: absolute; right: 16px; bottom: -22px; z-index: 4; }
 
 /* 2 to 4 players in a campaign big A-or-B choice */
 .box.pick.table-ui .cards.big:not(.solo) {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 340px;
-  grid-gap: 20px;
+  grid-auto-columns: 314px;
+  grid-gap: 16px;
   align-items: start;
 }
 .box.pick.table-ui .cards.big.n2 { grid-auto-columns: 560px; }
@@ -1648,14 +1702,24 @@ body.couch .mt-boss-tag { height: 3vh; font-size: 1.9vh; padding: .2vh 2.2vh 0; 
   grid-gap: 16px;
 }
 .box.pick.table-ui .cards.big:not(.solo) .mt-big-col { display: flex; flex-direction: column; gap: 12px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-offers { display: flex; flex-direction: column; gap: 18px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card { min-height: 270px; padding: 10px 14px 10px; gap: 8px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-model canvas.tank { width: 224px; height: 133px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-offers { display: flex; flex-direction: column; gap: 24px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-card { min-height: 278px; padding: 12px 14px 18px; gap: 8px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-model canvas.tank { width: 218px; height: 129px; }
 .box.pick.table-ui .cards.big:not(.solo) .mt-big-head > .mt-icon { width: 38px; height: 38px; }
 .box.pick.table-ui .cards.big:not(.solo) .mt-big-copy strong { font-size: 22px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-copy span { font-size: 18px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-change { font-size: 21px; padding-top: 6px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-copy span { font-size: 19px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-change { font-size: 21px; padding-top: 7px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-change .mt-what { font-size: 19px; margin-right: 7px; }
 .box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-change b { font-size: 26px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-ready {
+  height: 32px;
+  font-size: 18px;
+  padding: 2px 22px 0;
+  right: 10px;
+  bottom: -18px;
+}
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-ready::before { left: 7px; width: 8px; height: 8px; margin-top: -4px; }
+.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-ready::after { right: 7px; width: 8px; height: 8px; margin-top: -4px; }
 
 body.no-preview .mt-big-model { display: none; }
 

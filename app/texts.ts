@@ -36,6 +36,11 @@ const en = {
     charge: ['Stronger charges', 'Your mines and rockets reach further.'], loader: ['Rocket crew', 'Your rocket is ready sooner.'], quiet: ['Quiet engine', 'Enemies at their posts notice you later.'],
     breaker: ['Heavy shells', 'They blow away the cubes they hit.'], light: ['Light hull', 'You drive and turn much faster.'],
   } as Record<UpgradeId, Named>,
+  upgradeWhat: {
+    shell: 'Speed', magazine: 'Shots', reload: 'Delay', bounce: 'Bounces', drive: 'Speed', turn: 'Turn',
+    mine: 'Mines', blast: 'Range', rocket: '', straight: '', homing: 'Reload', armour: '',
+    charge: 'Range', loader: 'Reload', quiet: 'Sight', breaker: '', light: 'Speed',
+  } as Record<UpgradeId, string>,
   mines: 'Mines', rocket: 'Rocket', guided: 'Guided missile', front: 'Front', no: 'No', tiles: '',
   firstTo: (n: number) => `First to ${n} wins`, hardcore: 'One hit and you are out', out: 'Out', rocketReady: 'Rocket ready', rocketWaits: (s?: number) => (s ? `Rocket in ${s} s` : 'Rocket loading'), guidedReady: 'Missile ready', guidedWaits: (s?: number) => (s ? `Missile in ${s} s` : 'Missile loading'), guidedFlies: 'Missile flying', minesLeft: (n: number) => `Mines ${n}`, endless: 'endless',
   winner: (team: string) => `${team} wins`, wonEnough: 'You have won',
@@ -147,6 +152,11 @@ const de: typeof en = {
     straight: ['Rakete', 'Fliegt schnell geradeaus, du fährst weiter. Statt der zweiten Waffe.'], homing: ['Bessere Lenkrakete', 'Sie dreht schneller und ist eher bereit.'], armour: ['Panzerung', 'Hält je Runde einen Treffer von vorn auf. Seiten und Heck nicht.'],
     charge: ['Stärkere Ladung', 'Deine Minen und Raketen reichen weiter.'], loader: ['Raketentrupp', 'Deine Rakete ist eher bereit.'], quiet: ['Leiser Motor', 'Gegner auf Posten bemerken dich später.'],
     breaker: ['Schwere Geschosse', 'Sie sprengen Würfel weg, die sie treffen.'], light: ['Leichte Wanne', 'Du fährst und drehst viel schneller.'],
+  },
+  upgradeWhat: {
+    shell: 'Tempo', magazine: 'Schuss', reload: 'Pause', bounce: 'Abpraller', drive: 'Tempo', turn: 'Drehung',
+    mine: 'Minen', blast: 'Reichweite', rocket: '', straight: '', homing: 'Ladezeit', armour: '',
+    charge: 'Reichweite', loader: 'Ladezeit', quiet: 'Sicht', breaker: '', light: 'Tempo',
   },
   mines: 'Minen', rocket: 'Rakete', guided: 'Lenkrakete', front: 'Vorn', no: 'Nein', tiles: '',
   firstTo: (n) => `${n} Siege gewinnen`, hardcore: 'Ein Treffer, und du bist raus', out: 'Raus', rocketReady: 'Rakete bereit', rocketWaits: (s) => (s ? `Rakete in ${s} s` : 'Rakete lädt'), guidedReady: 'Lenkrakete bereit', guidedWaits: (s) => (s ? `Lenkrakete in ${s} s` : 'Lenkrakete lädt'), guidedFlies: 'Lenkrakete fliegt', minesLeft: (n) => `Minen ${n}`, endless: 'endlos',

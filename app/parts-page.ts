@@ -40,13 +40,11 @@ function btnRow(main: boolean): HTMLElement {
 }
 
 function sampleTile(id: UpgradeId, before: string, after: string, state: 'rest' | 'at' | 'down' | 'taken' | 'off', color: string): HTMLElement {
-  const [title, line] = t.upgrades[id];
+  const [title, line] = t.upgrades[id], what = t.upgradeWhat[id];
   const css = state === 'rest' ? 'mt-tile mt-offer' : `mt-tile mt-offer ${state}`;
-  const change = h('div', 'mt-change', h('span', '', before), icon('arrow'), h('b', '', after));
+  const change = h('div', 'mt-change', what ? h('small', 'mt-what', what) : null, h('span', '', before), icon('arrow'), h('b', '', after));
   const tile = h('div', css,
-    icon(id),
-    h('strong', '', title),
-    h('span', '', line),
+    h('div', 'mt-offer-body', icon(id), h('div', 'mt-offer-copy', h('strong', '', title), h('span', '', line))),
     change,
     state === 'at' || state === 'taken' ? pin(color) : null,
     state === 'taken' ? brass('mt-ready', icon('tick'), t.ready) : null);

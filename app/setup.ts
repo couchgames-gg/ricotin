@@ -98,8 +98,8 @@ function botCard(s: State, people: number, at: number, bot: BotSetup, act: Actio
   const box = h('section', 'card bot mt-setup-card',
     stage,
     mtSpin(`bteam${at}`, '', (by) => set({ team: cycle(TEAM_IDS, bot.team, by) }), [flag(bot.team), h('strong', '', t.teams[bot.team])], { pinColor: color }),
-    mtSpin(`blevel${at}`, t.level, (by) => set({ level: cycle(BOT_LEVELS, bot.level, by) }), [h('strong', '', t.levels[bot.level])], { pinColor: color }),
-    bot.tank === 'random' ? null : ratingsOfTank(bot.tank));
+    bot.tank === 'random' ? null : ratingsOfTank(bot.tank),
+    mtSpin(`blevel${at}`, t.level, (by) => set({ level: cycle(BOT_LEVELS, bot.level, by) }), [h('strong', '', t.levels[bot.level])], { pinColor: color }));
   box.style.setProperty('--seat', color);
   return box;
 }

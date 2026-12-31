@@ -89,6 +89,7 @@ export function fit(box: HTMLElement): void {
   const wanted = document.body.classList.contains('couch') ? innerHeight / 720 : 1;
   // The room of the layer, which in a visit is less than the whole window
   const room = box.parentElement!;
-  const scale = Math.min(wanted, (room.clientWidth - 24) / box.offsetWidth, (room.clientHeight - 24) / box.offsetHeight);
+  const pad = box.classList.contains('pick') || box.classList.contains('setup') ? 8 : 24;
+  const scale = Math.min(wanted, (room.clientWidth - pad) / box.offsetWidth, (room.clientHeight - pad) / box.offsetHeight);
   if (scale !== 1) box.style.transform = `scale(${scale})`;
 }

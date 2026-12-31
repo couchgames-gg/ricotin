@@ -73,11 +73,12 @@ canvas.flag { border: 1px solid #1b0a04; display: block; }
   gap: 12px;
   width: 380px;
 }
-.parts-tiles .mt-offer { height: auto; min-height: 108px; padding: 9px 12px 8px 72px; }
-.parts-tiles .mt-offer > .mt-icon { width: 44px; height: 44px; left: 14px; top: 12px; }
+.parts-tiles .mt-offer { height: auto; min-height: 112px; padding: 10px 14px; }
+.parts-tiles .mt-offer-body > .mt-icon { width: 44px; height: 44px; }
 .parts-tiles .mt-offer strong { font-size: 21px; }
-.parts-tiles .mt-offer > span { font-size: 19px; }
-.parts-tiles .mt-change { margin: 4px 0 0 -58px; padding-top: 5px; font-size: 21px; }
+.parts-tiles .mt-offer-copy > span { font-size: 19px; }
+.parts-tiles .mt-change { margin: 6px 0 0; padding-top: 5px; font-size: 21px; }
+.parts-tiles .mt-change .mt-what { font-size: 18px; margin-right: 7px; }
 .parts-tiles .mt-change b { font-size: 25px; }
 .parts-tiles .mt-empty { height: 64px; }
 .parts-tile-wrap {
