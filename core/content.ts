@@ -295,7 +295,7 @@ export const KINDS = {
     aim: { turn: 1.6, every: 0.25, off: 0.05, lead: 0.4, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   general: {
-    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: 0.9, wind: 0.8, boss: { hits: 5, crew: 1, guard: 1.2 },
+    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: 0.9, wind: 0.8, boss: { hits: 2, crew: 1, guard: 1.2 },
     gun: { speed: 5.4, bounces: 1, most: 12, cooldown: 1.9, burst: 2, gap: 0.18, dart: false },
     aim: { turn: 2.4, every: 0.2, off: 0.05, lead: 0.6, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
   },
