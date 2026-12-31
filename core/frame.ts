@@ -14,6 +14,12 @@ export type TankFrame = [id: number, /** Index into KIND_IDS, or -1 - seat for a
 export type RocketFrame = [id: number, x: number, y: number, angle: number, seat: number, left: number];
 /** dart 1: a rocket that flies straight, of an enemy or of a player */
 export type ShellFrame = [id: number, x: number, y: number, angle: number, dart: number];
+/**
+ * A grenade in the air. x, y: where it comes down, there is its ring; fx, fy: where it was fired; left, of: seconds until it comes down,
+ * and of how many; reach: of its blast, the size of the ring; owner: id of the tank, 100 + seat for a player, -1 for nobody's;
+ * above: 1 if it falls from the sky.
+ */
+export type LobFrame = [id: number, x: number, y: number, fx: number, fy: number, left: number, of: number, reach: number, owner: number, above: number];
 export type MineFrame = [id: number, x: number, y: number, /** 1: about to go off, 2: one of the map, it lies there until something sets it off */ flash: number];
 export interface Frame {
   phase: Phase;
@@ -42,6 +48,8 @@ export interface Frame {
   /** Only in a battle */
   battle?: BattleFrame;
   rockets?: RocketFrame[];
+  /** Left out if there is none */
+  lobs?: LobFrame[];
   /** Ids of the tanks that stand still because they steer a rocket */
   steering?: number[];
   /**
@@ -108,6 +116,8 @@ export function loadedOf(f: Frame, seat: number): number | null {
 }
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
+/** Seconds of a flight: rounded to hundredths a grenade would tremble on its way */
+const r4 = (v: number): number => Math.round(v * 10000) / 10000;
 const waitOf = (b: Build): number => (b.second === 'straight' ? STRAIGHT.wait : b.rocketWait) * (b.loader ?? 1);
 /** See Frame.loaded */
 function loaded(w: World, seats: number): { loaded?: (number | null)[] } {
@@ -172,6 +182,7 @@ function field(game: { world: World; events: Event[] }) {
     mines: w.mines.map((m): MineFrame => [m.id, r2(m.x), r2(m.y), mineLook(m)]),
     rockets: (w.rockets ?? []).map((o): RocketFrame => [o.id, r2(o.x), r2(o.y), r2(o.angle), w.tanks.find((t) => t.id === o.owner)!.seat, r2(o.t)]),
     steering: (w.rockets ?? []).map((o) => o.owner),
+    ...(w.lobs?.length && { lobs: w.lobs.map((o): LobFrame => [o.id, r2(o.x), r2(o.y), r2(o.fx), r2(o.fy), r4(o.t), r4(o.of), r2(o.reach), o.owner, o.above ? 1 : 0]) }),
   };
 }
 

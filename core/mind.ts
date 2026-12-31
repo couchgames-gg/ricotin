@@ -2,7 +2,7 @@
 import { BODY, ROCKET, SEARCH, SHELL, TICK, type Kind, type Wits } from './content';
 import { COLS, ROWS, cellAt, flow, fly, lineBetween, stopsShell, stopsTank, type Flying, type Grid } from './map';
 import { next, range } from './rng';
-import { angleDiff, buildOf, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
+import { angleDiff, buildOf, charges, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
 const FAR = 34;
 /** Directions of the sweep for shots over two walls, fine enough for a beetle across the desk */
@@ -197,7 +197,7 @@ function worth(w: World, t: Tank, k: Kind, a: number | null, goal: Goal, coming:
   }
   const x = t.x + dx * 1.3, y = t.y + dy * 1.3;
   const side = sideOf(t), wary = m.wary ?? 1;
-  for (const mine of w.mines) {
+  for (const mine of charges(w)) {
     if (m.blind && w.tanks.some((o) => o.id === mine.owner && sideOf(o) !== side)) continue;
     const blast = reachOf(mine);
     score -= 9 * wary * Math.max(0, 1 - Math.hypot(mine.x - x, mine.y - y) / (blast + 0.9));

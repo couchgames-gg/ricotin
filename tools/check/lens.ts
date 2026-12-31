@@ -1,9 +1,10 @@
 /** Looks at what the picture was made of, and says which things are in it and where they are drawn. The game does not know. */
 import type { Thing } from 'couchgames-sdk/check';
-import { InstancedMesh, Matrix4, Quaternion, Vector3, type Camera, type Mesh, type Object3D, type Scene, type ShaderMaterial, type InstancedBufferGeometry } from 'three';
+import { InstancedMesh, Matrix4, Quaternion, Vector3, type Camera, type Mesh, type Object3D, type Scene, type ShaderMaterial, type InstancedBufferGeometry, type InterleavedBufferAttribute } from 'three';
 import { KIND_IDS, KINDS, type Kind } from '../../core/content';
 import { HIDDEN, WAITING, WARNING, shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
 import { COLS, ROWS } from '../../core/map';
+import { STRIDE } from '../../look/effects-sprites';
 import { HIGH, WIDE } from './pretended';
 
 /** Things that are thrown and then lie there (Heap in look/effects.ts), and about how large they are */
@@ -66,6 +67,8 @@ export class Lens {
     pool('shells', (i) => drawn(`shell ${shells[i]![0]}`, 'shell', 0.25, matrix));
     pool('darts', (i) => drawn(`rocket ${darts[i]![0]}`, 'rocket', 0.45, matrix));
     pool('rockets', (i) => drawn(`missile ${frame.rockets![i]![0]}`, 'missile', 0.4, matrix));
+    pool('grenades', (i) => drawn(`grenade ${frame.lobs![i]![0]}`, 'grenade', 0.3, matrix));
+    this.landing(frame, out);
     pool('mines', (i) => drawn(`mine ${frame.mines[i]![0]}`, 'mine', 0.3, matrix, true));
     pool('sugar', () => { matrix.decompose(at, turn, size); return drawn(stackAt(at.x, at.z), 'stack', 0.9, matrix); });
     for (const [name, [kind, large]] of Object.entries(PIECES)) {
@@ -91,6 +94,14 @@ export class Lens {
     if (lies) this.landed.push(id);
     this.pieces.set(id, { thing, lies });
     return thing;
+  }
+
+  /** Where the grenades come down: the ring stays where it is, and what fills it only grows */
+  private landing(frame: Frame, out: Thing[]): void {
+    const { geometry, visible } = this.parts.get('landing') as Mesh<InstancedBufferGeometry>;
+    if (!visible) return;
+    const data = (geometry.getAttribute('at') as InterleavedBufferAttribute).data.array;
+    for (let i = 0; i < geometry.instanceCount; i++) out.push({ id: `ring ${frame.lobs![i]![0]}`, kind: 'ring', at: [data[i * STRIDE]!, data[i * STRIDE + 1]!, data[i * STRIDE + 2]!], size: data[i * STRIDE + 3]! });
   }
 
   /** The table as a whole, in pixels: a blast shakes the camera */

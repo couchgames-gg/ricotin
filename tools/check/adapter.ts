@@ -17,6 +17,7 @@ import battle from '../../tests/plays/battle.json';
 import eight from '../../tests/plays/eight.json';
 import fort from '../../tests/plays/fort.json';
 import yard from '../../tests/plays/yard.json';
+import grenades from '../../tests/plays/grenades.json';
 import missions from '../../tests/plays/missions.json';
 import online from '../../tests/plays/online.json';
 import rockets from '../../tests/plays/rockets.json';
@@ -118,10 +119,10 @@ const AIMS: Limits = { ...TANK, jumpTurn: 360 };
 
 const subject: Subject<Said> = {
   name: 'ricotin', step: 1000 * TICK, begin,
-  plays: { battle, eight, missions, yard, fort, rockets, online } as unknown as Record<string, Recording<Said>>,
+  plays: { battle, eight, missions, yard, fort, rockets, grenades, online } as unknown as Record<string, Recording<Said>>,
   kinds: {
     picture: { back: 0.5 }, hull: TANK, turret: AIMS, barrel: AIMS, armour: ON_TANK, number: ON_TANK, shot: ON_TANK,
-    shell: SMALL, rocket: SMALL, missile: SMALL, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, box: SMALL,
+    shell: SMALL, rocket: SMALL, missile: SMALL, grenade: SMALL, ring: SMALL, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, box: SMALL,
   },
   // One more small shape than fits in the pool of look/effects.ts, and the last ones are not drawn: tracers and aim
   counts: { sprites: 1119, calls: 150 },

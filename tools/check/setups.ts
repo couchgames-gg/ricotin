@@ -5,7 +5,7 @@ import { TANKS, type BotLevel, type Build } from '../../core/content';
 import type { TankId, TeamId } from '../../core/roster';
 import { parse } from '../../core/campaign/index';
 import { createRun, type Run } from '../../core/run';
-import { createWorld } from '../../core/world';
+import { createWorld, lob } from '../../core/world';
 import { campaign, fight, type Game } from '../../app/game';
 
 /** One seat, "tiger germany": its tank and its team. The people have the first seats. */
@@ -24,6 +24,8 @@ export interface Setup {
   mission?: number;
   /** Campaign: one of DRAWINGS instead of that mission */
   drawing?: keyof typeof DRAWINGS;
+  /** Grenades that are in the air when it begins, one of each seat in turn: where they come down and after how many seconds, from above or not */
+  lobs?: [x: number, y: number, seconds: number, above?: boolean][];
   /** So many steps are over when it begins. Nobody looks at them, that is much quicker. */
   skip?: number;
 }
@@ -70,7 +72,7 @@ function drawn(r: Run, people: number, { map, chapter }: (typeof DRAWINGS)[keyof
   return r;
 }
 
-export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, mission, drawing }: Setup): Game {
+export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, mission, drawing, lobs }: Setup): Game {
   const all = seats.map((s) => s.split(' ') as [TankId, TeamId]);
   if (drawing) return campaign(drawn(createRun(seed, people, 100, 1, all.map(([tank]) => tank), { difficulty: 'medium' }), people, DRAWINGS[drawing]));
   if (mode === 'campaign') return campaign(createRun(seed, people, 100, mission, all.map(([tank]) => tank), { difficulty: 'easy' }));
@@ -79,5 +81,6 @@ export function freshGame(seed: number, { mode, people, seats, map, level, build
     map: ARENAS.findIndex((a) => a.name === map), wins: 7,
   });
   if (clock !== undefined) Object.assign(battle, { phase: 'play', t: clock });
+  lobs?.forEach(([x, y, time, above], i) => lob(battle.world, 100 + (i % seats.length), { x, y }, { time, above }));
   return fight(battle);
 }

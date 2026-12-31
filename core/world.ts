@@ -2,7 +2,7 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId, type Wits } from './content';
+import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, GRENADE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
 import { EMPTY, SUGAR, COLS, ROWS, cellAt, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
@@ -46,13 +46,20 @@ export interface Rocket { id: number; owner: number; x: number; y: number; angle
 export interface Shell extends Flying { id: number; owner: number; left: number; dart: boolean; /** World time it was fired */ born?: number; /** A straight rocket: does not bounce and goes off on what it touches */ rocket?: boolean; /** Blows the cubes away that it hits */ breaks?: boolean }
 /** One of NOBODY's lies there until it is shot or driven over: its time only runs from then on */
 export interface Mine { id: number; owner: number; x: number; y: number; t: number; age: number; /** Whose shell has set it off: the kill is theirs */ by?: number; /** Radius of its blast, MINE.blast if missing */ reach?: number }
+/**
+ * A grenade in the air, over everything: nothing meets it. fx, fy: where it comes from; x, y: where it comes down; t: seconds until
+ * then, of so many; above: it falls from the sky instead of rising first.
+ */
+export interface Lob { id: number; owner: number; fx: number; fy: number; x: number; y: number; t: number; of: number; reach: number; above?: boolean }
 export const NOBODY = -1;
 /** What a supply tank has dropped: a life */
 export interface Box { id: number; x: number; y: number }
-export interface Blast { x: number; y: number; t: number; owner: number; reach?: number }
+export interface Blast { x: number; y: number; t: number; owner: number; reach?: number; /** From above: no shield holds it */ over?: boolean }
 export type EventName = 'shot' | 'dart' | 'bounce' | 'puff' | 'boom' | 'crumble' | 'dead' | 'mine' | 'rocket' | 'go' | 'clear' | 'down' | 'life'
   /** An attack is announced, a boss is hit, one at its post has noticed somebody, a box has been dropped */
-  | 'warn' | 'hurt' | 'wake' | 'box';
+  | 'warn' | 'hurt' | 'wake' | 'box'
+  /** A grenade is lobbed */
+  | 'lob';
 /** id: the beetle it is about, -1 for none */
 export type Event = [name: EventName, x: number, y: number, id: number, /** boom only: radius of a blast that is not a mine's */ size?: number];
 
@@ -73,6 +80,7 @@ export interface World {
   /** false: shells and mines spare the own team, but never whoever fired them */
   friendly?: boolean;
   rockets?: Rocket[];
+  lobs?: Lob[];
   /** Seconds before an enemy of the campaign sees a new shell, see DIFFICULTIES */
   slow?: number;
   /** Campaign only: what enemies know and can do in this mission, see WITS */
@@ -303,6 +311,38 @@ function stepRockets(w: World): void {
   }
 }
 
+/**
+ * Lobs a grenade over the walls, for whoever wants to: a player, an enemy, a boss several at once. It comes down at that place (or the
+ * closest one on the table), and everybody sees the ring there from now on. owner: whose it is, for its colour and for whom it spares.
+ * from: the owner if left out; time: seconds in the air, after the distance if left out; above: it falls out of the sky, right over the place.
+ */
+export function lob(w: World, owner: number, to: { x: number; y: number }, how: { from?: { x: number; y: number }; time?: number; reach?: number; above?: boolean } = {}): Lob {
+  const x = Math.max(0, Math.min(COLS, to.x)), y = Math.max(0, Math.min(ROWS, to.y)), by = w.tanks.find((t) => t.id === owner), start = how.from ?? (how.above ? undefined : by) ?? { x, y };
+  const of = Math.min(GRENADE.longest, how.time ?? GRENADE.time + GRENADE.far * Math.hypot(x - start.x, y - start.y));
+  const made: Lob = { id: w.nextId++, owner, fx: start.x, fy: start.y, x, y, t: of, of, reach: how.reach ?? GRENADE.reach, ...(how.above && { above: true }) };
+  (w.lobs ??= []).push(made);
+  w.events.push(['lob', by?.x ?? start.x, by?.y ?? start.y, owner]);
+  return made;
+}
+/** They come down by the clock alone, whatever has become of whoever fired them */
+function stepLobs(w: World): void {
+  if (!w.lobs?.length) return;
+  for (const o of w.lobs) {
+    o.t -= TICK;
+    if (o.t > 1e-9) continue;
+    w.blasts.push({ x: o.x, y: o.y, t: MINE.lasts, owner: o.owner, reach: o.reach, over: true });
+    w.events.push(['boom', o.x, o.y, o.owner, o.reach]);
+  }
+  w.lobs = w.lobs.filter((o) => o.t > 1e-9);
+}
+/** Something on the table that is about to go off. falls: a grenade that is still in the air, nothing but its time sets it off */
+export type Charge = Mine & { falls?: true };
+/** For whoever thinks: all that one has to stay out of, the mines and the rings of the grenades in the air. late: seconds until it notices a ring */
+export const charges = (w: World, late = 0): readonly Charge[] => {
+  const seen = w.lobs?.filter((o) => o.of - o.t >= late);
+  return seen?.length ? [...w.mines, ...seen.map((o): Charge => ({ id: o.id, owner: o.owner, x: o.x, y: o.y, t: o.t, age: o.of - o.t, reach: o.reach, falls: true }))] : w.mines;
+};
+
 function burst(w: World, s: Shell): void {
   const reach = charge(w, s.owner, STRAIGHT.blast);
   w.blasts.push({ x: s.x, y: s.y, t: MINE.lasts, owner: s.owner, reach });
@@ -382,7 +422,7 @@ function stepMines(w: World): void {
   for (const b of w.blasts) {
     b.t -= TICK;
     const within = (o: { x: number; y: number }, more = 0) => Math.hypot(o.x - b.x, o.y - b.y) < reachOf(b) + more;
-    const hit = reachOf(b) < LYING.rocket ? 'blast' : 'mine';
+    const hit = reachOf(b) < LYING.rocket && !b.over ? 'blast' : 'mine';
     for (const t of w.tanks) if (t.alive && within(t, bodyOf(t) * 0.5) && !spares(w, t, b.owner)) strike(w, t, b.owner, b, hit);
     for (const m of w.mines) if (within(m)) m.t = Math.min(m.t, 0.05);
     w.shells = w.shells.filter((s) => !within(s));
@@ -446,6 +486,7 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
   }
   stepShells(w);
   stepRockets(w);
+  stepLobs(w);
   stepMines(w);
   if (w.boxes?.length) fetch(w);
   if (w.tanks.some((t) => t.alive && t.kind)) impatient(w, inputs);

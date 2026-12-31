@@ -93,7 +93,7 @@ export class Stage3D {
     const all: Frame = {
       ...nothing, grid, tanks: [[1, -1, 5, 5, 0, 0, 0], [2, 0, 9, 5, 0, 0, 0], [6, KIND_IDS.indexOf('shield'), 12, 5, 0, 0, WARNING]], boxes: [[7, 11, 8]], shells: [[3, 7, 7, 0, 0]], mines: [[4, 8, 8, 0]],
       crew: [{ tank: 'sherman', team: TEAM_IDS[0]!, bot: false }], kit: [{ shots: 5, mines: 1, blast: 1, second: 'rocket' }],
-      rockets: [[5, 6, 7, 0, 0, 1]], steering: [1], armoured: [1, 6],
+      rockets: [[5, 6, 7, 0, 0, 1]], lobs: [[8, 9, 9, 6, 6, 0.5, 1, 1.3, 100, 0]], steering: [1], armoured: [1, 6],
     };
     this.crew = all.crew!;
     for (const p of this.parts) p.push(all, true);
