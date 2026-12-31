@@ -78,6 +78,13 @@ test('the shield holds where it is, and is used up by one hit', () => {
   expect(holds('turret')).toEqual([false, true, false, false, false, false]);
 });
 
+test('a second shell right after the one that broke it does nothing, and that is seen', () => {
+  const w = open('both', { ...at(), armoured: true }), events: string[] = [];
+  for (const [id, x] of [[5, 12.5], [6, 12.9]] as const) w.shells.push({ id, owner: 1, x, y: 7.5, vx: -5, vy: 0, left: 0, dart: false });
+  for (let i = 0; i < 30; i++) { w.events = []; stepWorld(w, []); events.push(...w.events.map(([name]) => name)); }
+  expect([w.shells.length, w.tanks[0]!.alive, events]).toEqual([0, true, ['bounce', 'bounce']]);
+});
+
 const armoured = (w: World): (boolean | undefined)[] => w.tanks.filter((t) => !t.kind).map((t) => t.armoured);
 const until = (b: Battle | Run, step: () => void, done: () => boolean): void => { for (let i = 0; i < 6000 && !done(); i++) step(); expect(done(), b.phase).toBe(true); };
 

@@ -243,7 +243,7 @@ function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, h
   const said = w.events.length;
   if ((t.guard ?? 0) > 0 || (t.kind && sturdy(w, t, by, from, hit))) {
     // Whoever shoots at one that it does nothing to sees that
-    if (t.kind && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
+    if ((t.kind || w.shield) && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
     return;
   }
   if (!t.armoured || !shieldHolds(w, t, from)) { destroy(w, t, by); return; }
