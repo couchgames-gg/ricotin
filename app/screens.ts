@@ -1,29 +1,40 @@
-/** What lies over the picture: title, cards between, pause and the ends. The setup and the choices have files of their own. */
+/**
+ * Map-table overlay screens: title, mission/round cards, pause, start-over confirmation and results.
+ * Every screen is built out of the shared map-table parts (feltTray, brass, pegs, wooden/brass buttons, pins).
+ */
 import { ENDLESS, sealFor } from '../core/content';
-import { badge, flag, button, h, lock } from './dom';
+import { button, flag, h, lock } from './dom';
 import type { Mode } from './game';
 import type { Device } from './input';
 import { PLAY_WITH_OTHERS, offersOthers } from './online-model';
-import { manned, reached, watching } from './visit';
-import { colorOf, isCrowd, isFull, type Actions, type State } from './state';
+import { brass, feltTray, initLook, noticeBanner, onSeat, pegs, pin } from './parts';
+import { colorOf, isFull, type Actions, type State } from './state';
 import { store } from './store';
 import { names, t } from './texts';
+import { manned, reached, watching } from './visit';
 
 const p = (css: string, text: string): HTMLElement => h('p', css, text);
 const first = <T extends HTMLElement>(e: T): T => { e.dataset.first = ''; return e; };
 
+/** Player colour badge (circle with seat number if given, or dot) with WCAG contrast */
+function seatDot(color: string, seat?: number): HTMLElement {
+  const el = h('i', seat !== undefined ? 'mt-seat-num' : 'mt-seat-dot', seat !== undefined ? String(seat + 1) : '');
+  el.style.background = color;
+  if (seat !== undefined) el.style.color = onSeat(color);
+  return el;
+}
+
 /** A coloured dot and what belongs to it. Names come from outside: textContent only */
 export function marked(tag: 'p' | 'span', color: string, ...content: (Node | string)[]): HTMLElement {
-  const dot = h('i', 'dot');
-  dot.style.background = color;
-  return h(tag, 'seat', dot, ...content);
+  return h(tag, 'seat mt-seat-line', seatDot(color), ...content);
 }
+
 /** Back to the lobby, in a visit only. The game stays where it is. */
-const wayOut = (s: State, act: Actions): HTMLButtonElement[] => (s.visit ? [button('lobby', act.leave, 'second', t.lobby)] : []);
+const wayOut = (s: State, act: Actions): HTMLButtonElement[] => (s.visit ? [button('lobby', act.leave, 'mt-tile mt-btn', t.lobby)] : []);
 /** An iPhone has no full screen for pages: no button that does nothing */
-const full = (act: Actions): HTMLButtonElement[] => (typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false ? [button('full', act.toggleFull, 'second', t.full(isFull()))] : []);
+const full = (act: Actions): HTMLButtonElement[] => (typeof document.documentElement.requestFullscreen === 'function' && document.fullscreenEnabled !== false ? [button('full', act.toggleFull, 'mt-tile mt-btn', t.full(isFull()))] : []);
 /** Only seen on a phone that is held upright, see style.css */
-const turn = (): HTMLElement => p('dim turn', t.turn);
+const turn = (): HTMLElement => p('dim turn mt-felt-dim', t.turn);
 const label = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
 
 const resumeText = (mode: Mode, s: State): string => (mode === 'campaign' ? t.resume(s.old.campaign!.run!.mission) : t.resumeBattle(s.old.battle!.battle!.round));
@@ -32,105 +43,190 @@ export const titleKey = (s: State, labels: Device['labels']): string =>
 
 /** For a page that is on its own: the lobby brings others to it */
 const others = (s: State): HTMLElement[] => (offersOthers(window.parent !== window, !!s.visit)
-  ? [button('others', () => location.assign(PLAY_WITH_OTHERS), 'second', t.others), p('dim', t.othersLine)] : []);
+  ? [h('div', 'mt-others-row', button('others', () => location.assign(PLAY_WITH_OTHERS), 'mt-tile mt-btn', t.others), p('dim mt-felt-dim', t.othersLine))] : []);
 /** Online only the leader decides, the others are told whom they are waiting for */
 const decides = (s: State): boolean => !s.online || s.online.leads;
 
 /** How it is steered: in a visit only with what somebody there really has. Alone, style.css shows keys or fingers. */
 function hints(v: State['visit'], labels: Device['labels']): HTMLElement[] {
-  if (!v) return [p('dim by-keys', `${t.how} ${t.howFull}`), p('dim by-keys', t.howPad(labels)), p('dim by-touch', t.howTouch)];
+  if (!v) return [p('dim by-keys mt-felt-dim', `${t.how} ${t.howFull}`), p('dim by-keys mt-felt-dim', t.howPad(labels)), p('dim by-touch mt-felt-dim', t.howTouch)];
   const real = v.lobby.seats.some((s) => typeof s.pad === 'number');
-  return [...(v.has('keyboard') ? [t.how] : []), ...(real ? [t.howPad(labels)] : []), ...(v.has('phone') ? [t.howPhone] : []), ...(v.lobby.seats.some((s) => s.input === 'touch') ? [t.howTouch] : [])].map((line) => p('dim', line));
+  return [...(v.has('keyboard') ? [t.how] : []), ...(real ? [t.howPad(labels)] : []), ...(v.has('phone') ? [t.howPhone] : []), ...(v.lobby.seats.some((s) => s.input === 'touch') ? [t.howTouch] : [])].map((line) => p('dim mt-felt-dim', line));
 }
 
+const closed = (b: HTMLButtonElement): HTMLButtonElement => { b.className = 'mt-tile mt-mode mode off closed'; return lock(b); };
+
 export function titleScreen(s: State, act: Actions, labels: Device['labels']): HTMLElement[] {
+  initLook();
   const best = store.get<number>('best') ?? 0, seal = sealFor(best), v = s.visit;
-  const who = v ? h('div', 'who', ...v.people.map((person) => marked('span', person.color, h('em', '', person.name))))
-    : p(s.seats.length ? '' : 'join', s.seats.length ? t.seats(s.seats.length) : t.join(labels.ok));
+  const who = v
+    ? h('div', 'who mt-who', ...v.people.map((person, i) => h('span', 'seat mt-who-chip', seatDot(person.color, i), h('em', '', person.name))))
+    : p(s.seats.length ? 'mt-felt-sub' : 'join mt-felt-sub', s.seats.length ? t.seats(s.seats.length) : t.join(labels.ok));
   const kept = (['campaign', 'battle'] as const).filter((mode) => s.old[mode] && (!v || v.fits(mode)));
-  // With more than four the campaign is still there to be seen, and says why it cannot be chosen
   const crowded = !!v && !v.fits('campaign'), waits = crowded && s.old.campaign ? ` ${t.keptAt(s.old.campaign.run!.mission)}` : '';
-  const go = kept.map((mode) => button(`resume-${mode}`, () => act.resume(mode), 'big', resumeText(mode, s)));
-  const mode = (id: Mode, name: string, line: string): HTMLButtonElement => button(id, () => act.openSetup(id), kept.length ? 'mode second' : 'mode', h('strong', '', name), h('small', '', line));
+  const go = kept.map((mode) => button(`resume-${mode}`, () => act.resume(mode), 'mt-tile mt-btn mt-main big', resumeText(mode, s)));
+  const mode = (id: Mode, name: string, line: string): HTMLButtonElement =>
+    button(id, () => act.openSetup(id), kept.length ? 'mt-tile mt-mode mode' : 'mt-tile mt-mode mt-main mode', h('strong', '', name), h('small', '', line));
+  const no3dBar = s.no3d ? (() => { const n = noticeBanner(t.no3d); n.classList.add('wrong'); return n; })() : null;
+  const extraBtns = v ? wayOut(s, act) : full(act);
+  const record = best ? brass('mt-rim mt-best', [t.best(best), ...(seal ? [t.seal[seal]] : [])].join(', ')) : null;
+
   return [
-    h('h1', '', 'Ricotin'), p('', t.claim), ...(s.no3d ? [p('wrong', t.no3d)] : []), who,
-    ...(decides(s) ? [
-      ...(go.length ? [h('div', 'row', ...go)] : []),
-      h('div', 'row', crowded ? closed(mode('campaign', t.campaign, t.upToFour + waits)) : mode('campaign', t.campaign, t.campaignLine), mode('battle', t.battle, t.battleLine)),
-    ] : [p('', t.online.chooses(s.online!.leaderName))]),
-    ...(v ? wayOut(s, act) : full(act)),
-    ...others(s),
-    turn(), ...hints(v, labels), p('dim', t.careful),
-    ...(best ? [p('dim', [t.best(best), ...(seal ? [t.seal[seal]] : [])].join(', '))] : []),
+    feltTray(
+      h('header', 'mt-title-head', h('h1', '', 'Ricotin'), record),
+      p('mt-felt-claim', t.claim),
+      no3dBar,
+      who,
+      ...(decides(s) ? [
+        ...(go.length ? [h('div', 'row mt-btn-row', ...go)] : []),
+        h('div', 'row mt-mode-row', crowded ? closed(mode('campaign', t.campaign, t.upToFour + waits)) : mode('campaign', t.campaign, t.campaignLine), mode('battle', t.battle, t.battleLine)),
+      ] : [p('mt-felt-sub', t.online.chooses(s.online!.leaderName))]),
+      ...(extraBtns.length ? [h('div', 'row mt-btn-row mt-btn-sub', ...extraBtns)] : []),
+      ...others(s),
+      turn(),
+      h('div', 'mt-hints-foot', ...hints(v, labels), p('dim mt-felt-dim', t.careful)),
+    ),
   ];
 }
 
-const closed = (b: HTMLButtonElement): HTMLButtonElement => { b.className = 'mode second closed'; return lock(b); };
-
 /** A kept game would be thrown away by a new one */
 export function askScreen(s: State, act: Actions): HTMLElement[] {
+  initLook();
   const old = s.old[s.mode]!;
+  const keepBtn = button('keep', () => { s.asking = false; }, 'mt-tile mt-btn mt-main', t.keep, pin(colorOf(s, 0)));
+  keepBtn.style.setProperty('--seat', colorOf(s, 0));
   return [
-    h('h2', '', t.sure), p('', s.mode === 'campaign' ? t.gone(old.run!.mission) : t.goneBattle(old.battle!.round)),
-    h('div', 'row', button('keep', () => { s.asking = false; }, '', t.keep), button('restart', () => act.start(true), 'second', t.restart)),
-    ...wayOut(s, act),
+    feltTray(
+      h('h2', '', t.sure),
+      p('mt-felt-sub', s.mode === 'campaign' ? t.gone(old.run!.mission) : t.goneBattle(old.battle!.round)),
+      h('div', 'row mt-btn-row mt-ask-row', keepBtn, button('restart', () => act.start(true), 'mt-tile mt-btn', t.restart)),
+      ...(s.visit ? [h('div', 'row mt-btn-row mt-btn-sub', ...wayOut(s, act))] : []),
+    ),
   ];
 }
 
 /** Online: which of the tanks on the table is one's own */
-const yours = (s: State): HTMLElement[] => (s.online?.client.seats ?? []).map(({ seat }) => marked('p', colorOf(s, seat), t.online.yours(label(s, seat))));
+const yours = (s: State): HTMLElement[] => (s.online?.client.seats ?? []).map(({ seat }) =>
+  h('p', 'seat mt-seat-line mt-yours', seatDot(colorOf(s, seat), seat), h('span', '', t.online.yours(label(s, seat)))));
+
 export function cardScreen(s: State): HTMLElement[] {
+  initLook();
   const f = s.frame, b = f.battle;
-  if (b) return [h('h2', '', t.round(b.round)), p('', t.maps[t.mapIds.indexOf(b.map)] ?? b.map), p('', t.firstTo(b.need)), ...yours(s), turn()];
+  if (b) {
+    return [
+      feltTray(
+        brass('mt-rim', t.round(b.round)),
+        h('h2', 'mt-card-title', t.maps[t.mapIds.indexOf(b.map)] ?? b.map),
+        p('mt-felt-sub', t.firstTo(b.need)),
+        ...yours(s),
+        turn(),
+      ),
+    ];
+  }
   const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
   const title = t.missions[f.mission - 1];
-  return [h('h2', '', `${t.mission} ${f.mission}`), ...(title ? [p('title', title)] : []), p('', t.foes(f.foes)), ...(lives ? [p('', lives)] : []), ...yours(s), turn()];
+  return [
+    feltTray(
+      h('h2', 'mt-brass mt-rim', `${t.mission} ${f.mission}`),
+      ...(title ? [p('mt-card-title title', title)] : []),
+      p('mt-felt-sub', lives ? `${t.foes(f.foes)} — ${lives}` : t.foes(f.foes)),
+      ...yours(s),
+      turn(),
+    ),
+  ];
 }
 
 export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, s.visit?.revision, isFull(), ok, s.fps]);
 /** In a campaign with more than four: who is not in it, and why */
 const looksOn = (s: State): HTMLElement[] => {
   const who = s.visit ? watching(s.visit.people, s.owners) : [];
-  return who.length ? [p('', t.looksOn(names(who.map((x) => x.name))))] : [];
+  return who.length ? [p('mt-felt-sub', t.looksOn(names(who.map((x) => x.name))))] : [];
 };
 /** What this pause means for the others */
 function meaning(s: State): HTMLElement[] {
   const online = s.online;
   if (!online) return [];
-  if (online.leads) return [p('', t.online.pausedAll)];
-  return [p('', online.paused ? t.online.pausedBy(online.leaderName) : t.online.goesOn(online.leaderName))];
+  if (online.leads) return [p('mt-felt-sub', t.online.pausedAll)];
+  return [p('mt-felt-sub', online.paused ? t.online.pausedBy(online.leaderName) : t.online.goesOn(online.leaderName))];
 }
+
+/** Compact hits ledger displayed beside pause buttons (like ricotin-c-pause) */
+function pauseScores(s: State): HTMLElement | null {
+  const g = s.game;
+  const entries = g.mode === 'campaign'
+    ? g.run.seats.map((seat, i) => ({ i, name: label(s, i), kills: seat.kills, show: !s.visit || !!s.owners[i] })).filter((x) => x.show)
+    : g.battle.seats.map((seat, i) => ({ i, name: seat.crew.bot && !s.owners[i] ? t.bot : label(s, i), kills: seat.kills })).slice(0, 8);
+  if (entries.length < 2) return null;
+  return h('div', 'mt-pause-scores',
+    h('h3', '', t.kills),
+    ...entries.map((e) => h('div', 'mt-score-row', seatDot(colorOf(s, e.i), e.i), h('em', '', e.name), h('b', '', String(e.kills)))));
+}
+
 export function pauseScreen(s: State, act: Actions, free: number, ok: string): HTMLElement[] {
-  // Somebody else's pause cannot be ended from here
+  initLook();
   const v = s.visit, empty = !!v && s.game.mode === 'campaign' && !manned(s.owners, v.here());
   const go = s.online ? s.online.leads || !s.online.paused : !empty;
+  const goBtn = go ? (() => {
+    const b = button('go', act.goOn, 'mt-tile mt-btn mt-main', t.go, pin(colorOf(s, 0)));
+    b.style.setProperty('--seat', colorOf(s, 0));
+    return b;
+  })() : null;
+  const btns = [
+    ...(goBtn ? [goBtn] : []),
+    button('sound', act.toggleSound, 'mt-tile mt-btn', t.sound(!s.muted)),
+    button('fps', act.toggleFps, 'mt-tile mt-btn', t.showFps(s.fps)),
+    ...(s.online ? [button('direct', act.toggleDirect, 'mt-tile mt-btn', t.localHost(s.online.client.directAllowed))] : []),
+    ...(s.visit ? [] : full(act)),
+    ...(decides(s) ? [button('quit', act.toTitle, 'mt-tile mt-btn', t.quit)] : []),
+    ...wayOut(s, act),
+  ];
+  const notes = [
+    ...meaning(s),
+    ...(v && s.game.mode === 'campaign' ? looksOn(s) : []),
+    ...(s.lost ? [p('mt-felt-sub', !v ? t.lost : v.here().size ? t.noCrew : t.nobody)] : []),
+    ...(free ? [p('mt-felt-sub', s.game.mode === 'battle' ? t.freeBattle(free, ok) : t.free(free, ok))] : []),
+  ];
+  const ledger = pauseScores(s);
   return [
-    h('h2', '', t.pause),
-    ...meaning(s), ...(v && s.game.mode === 'campaign' ? looksOn(s) : []),
-    ...(s.lost ? [p('', !v ? t.lost : v.here().size ? t.noCrew : t.nobody)] : []),
-    ...(free ? [p('', s.game.mode === 'battle' ? t.freeBattle(free, ok) : t.free(free, ok))] : []),
-    ...(go ? [button('go', act.goOn, '', t.go)] : []), button('sound', act.toggleSound, 'second', t.sound(!s.muted)), button('fps', act.toggleFps, 'second', t.showFps(s.fps)),
-    ...(s.online ? [button('direct', act.toggleDirect, 'second', t.localHost(s.online.client.directAllowed))] : []),
-    ...(s.visit ? [] : full(act)), ...(decides(s) ? [button('quit', act.toTitle, 'second', t.quit)] : []), ...wayOut(s, act), turn(),
+    feltTray(
+      h('h2', '', t.pause),
+      ...notes,
+      h('div', ledger ? 'mt-pause-body has-scores' : 'mt-pause-body',
+        h('div', 'mt-pause-btns', ...btns),
+        ledger),
+      turn(),
+    ),
   ];
 }
 
 export function endScreen(s: State, act: Actions): HTMLElement[] {
-  const game = s.game, quit = button('quit', act.toTitle, 'second', t.quit);
+  initLook();
+  const game = s.game, quit = button('quit', act.toTitle, 'mt-tile mt-btn', t.quit);
   if (game.mode === 'campaign') {
     const fits = !s.visit || s.visit.fits('campaign'), run = game.run, seats = run.seats.map((seat, i) => ({ seat, i })).filter(({ i }) => !s.visit || s.owners[i]);
+    const mainBtn = first(fits ? button('again', () => act.start(true), 'mt-tile mt-btn mt-main', t.again) : button('battle', () => act.openSetup('battle'), 'mt-tile mt-btn mt-main', t.playBattle));
     return [
-      h('h2', '', run.phase === 'won' ? t.won : reached(run) ? t.wonEnough : t.over), p('', t.overAt(run.mission)),
-      h('div', 'scores', ...seats.map(({ seat, i }) => marked('p', colorOf(s, i), h('em', '', label(s, i)), h('b', '', String(seat.kills)), h('span', '', t.kills)))),
-      ...(fits ? [] : [p('', t.upToFour)]),
-      ...(decides(s) ? [h('div', 'row', first(fits ? button('again', () => act.start(true), '', t.again) : button('battle', () => act.openSetup('battle'), '', t.playBattle)), quit)] : [p('', t.online.decides(s.online!.leaderName))]), ...wayOut(s, act),
+      feltTray(
+        brass('mt-rim', t.overAt(run.mission)),
+        h('h2', 'mt-end-title', run.phase === 'won' ? t.won : reached(run) ? t.wonEnough : t.over),
+        h('div', 'scores mt-end-scores', ...seats.map(({ seat, i }) =>
+          h('p', 'seat mt-score-row', seatDot(colorOf(s, i), i), h('em', '', label(s, i)), h('b', '', String(seat.kills)), h('span', '', t.kills)))),
+        ...(fits ? [] : [p('mt-felt-sub', t.upToFour)]),
+        ...(decides(s) ? [h('div', 'row mt-btn-row', mainBtn, quit, ...wayOut(s, act))] : [p('mt-felt-sub', t.online.decides(s.online!.leaderName)), ...(s.visit ? [h('div', 'row mt-btn-row mt-btn-sub', ...wayOut(s, act))] : [])]),
+      ),
     ];
   }
   const b = game.battle, winner = b.winner!;
+  const standings = b.teams.map((team, i) => ({ team, wins: b.wins[i]! }));
   return [
-    h('div', 'trophy', flag(winner)), h('h2', '', t.winner(t.teams[winner])),
-    h('div', 'standing', ...b.teams.map((team, i) => h('span', team === winner ? 'took' : '', flag(team), ` ${t.teams[team]} `, h('b', '', String(b.wins[i]))))),
-    h('div', 'scores', ...b.seats.map((seat, i) => h('p', 'seat', badge(colorOf(s, i), i, isCrowd(s)), h('em', '', seat.crew.bot && !s.owners[i] ? t.bot : label(s, i)), flag(seat.crew.team!), h('b', '', String(seat.kills)), h('span', '', t.kills)))),
-    ...(decides(s) ? [h('div', 'row', first(button('again', () => act.start(true), '', t.rematch)), button('change', () => act.openSetup('battle'), 'second', t.change), quit)] : [p('', t.online.decides(s.online!.leaderName))]), ...wayOut(s, act),
+    feltTray(
+      h('div', 'mt-end-head', h('div', 'trophy mt-trophy', flag(winner)), h('h2', 'mt-end-title', t.winner(t.teams[winner]))),
+      h('div', 'standing mt-end-pegs', pegs(standings, b.need, winner)),
+      h('div', 'scores mt-end-scores', ...b.seats.map((seat, i) =>
+        h('p', 'seat mt-score-row', seatDot(colorOf(s, i), i), h('em', '', seat.crew.bot && !s.owners[i] ? t.bot : label(s, i)), flag(seat.crew.team!), h('b', '', String(seat.kills)), h('span', '', t.kills)))),
+      ...(decides(s)
+        ? [h('div', 'row mt-btn-row', first(button('again', () => act.start(true), 'mt-tile mt-btn mt-main', t.rematch)), button('change', () => act.openSetup('battle'), 'mt-tile mt-btn', t.change), quit, ...wayOut(s, act))]
+        : [p('mt-felt-sub', t.online.decides(s.online!.leaderName)), ...(s.visit ? [h('div', 'row mt-btn-row mt-btn-sub', ...wayOut(s, act))] : [])]),
+    ),
   ];
 }

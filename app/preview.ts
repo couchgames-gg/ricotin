@@ -3,7 +3,7 @@
  * part an improvement changes and paints it red. All cards share one WebGL renderer that is copied to each 2D canvas.
  * Without WebGL the cards stay empty. three.js is only loaded when needed.
  */
-import { UPGRADE_IDS, type UpgradeId } from '../core/content';
+import { UPGRADES, type UpgradeId } from '../core/content';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
 import type { PoseAngle } from '../look/parts';
 
@@ -26,7 +26,7 @@ function read(canvas: HTMLCanvasElement, index: number): Shown {
     color: canvas.dataset.color!,
     tank: TANK_IDS.find((id) => id === canvas.dataset.tank) ?? 'sherman',
     team: TEAM_IDS.find((id) => id === canvas.dataset.team) ?? null,
-    upgrade: UPGRADE_IDS.find((id) => id === canvas.dataset.upgrade) ?? null,
+    upgrade: canvas.dataset.upgrade && canvas.dataset.upgrade in UPGRADES ? (canvas.dataset.upgrade as UpgradeId) : null,
     seat: canvas.dataset.seat ?? String(index),
   };
 }

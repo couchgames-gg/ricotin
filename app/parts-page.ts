@@ -4,7 +4,7 @@
  */
 import './look.css';
 import './parts-page.css';
-import { UPGRADE_IDS, type UpgradeId } from '../core/content';
+import { UPGRADES, type UpgradeId } from '../core/content';
 import { fit, h } from './dom';
 import { icon } from './icons';
 import { brass, emptySlot, feltTray, initLook, keyCap, noticeBanner, pegs, pennant, pin, playerTag, plinth, ratingBoard, watchPlate } from './parts';
@@ -121,7 +121,7 @@ const col3 = h('div', 'parts-col',
       ])),
   ),
   section(p.icons,
-    h('div', 'parts-icons', ...UPGRADE_IDS.map((id) => h('span', 'parts-icon-chip', icon(id))))),
+    h('div', 'parts-icons', ...(Object.keys(UPGRADES) as UpgradeId[]).map((id) => h('span', 'parts-icon-chip', icon(id))))),
   section(p.colours,
     h('div', 'parts-swatches', ...swatches.map(([c, label]) => {
       const box = h('i');

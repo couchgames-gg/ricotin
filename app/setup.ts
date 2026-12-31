@@ -64,7 +64,7 @@ function personCard(s: State, seat: number, lead: number, act: Actions): HTMLEle
   const tankSpin = mtSpin(`tank${seat}`, '', (by) => set(list, seat, cycle(TANK_IDS, id, by), () => 'sherman'),
     [brass('mt-tank-plate', h('strong', '', TANK_NAMES[id]))], { own: seat, css: 'mt-plinth-spin', pinColor: color });
   const stage = h('div', 'mt-setup-stage',
-    h('div', 'mt-setup-head', pennant(seat, name, color)),
+    h('header', 'mt-setup-head', pennant(seat, name, color)),
     h('div', 'model', card(id, team, color)),
     tankSpin);
   const box = h('section', 'card mt-setup-card',
@@ -92,7 +92,7 @@ function botCard(s: State, people: number, at: number, bot: BotSetup, act: Actio
   const tankSpin = mtSpin(`btank${at}`, '', (by) => set({ tank: cycle<Choice>(CHOICES, bot.tank, by) }),
     [brass('mt-tank-plate', h('strong', '', tankName))], { css: 'mt-plinth-spin', pinColor: color });
   const stage = h('div', 'mt-setup-stage',
-    h('div', 'mt-setup-head', pennant(seat, t.bot, color), removeBtn),
+    h('header', 'mt-setup-head', pennant(seat, t.bot, color), removeBtn),
     h('div', 'model', bot.tank === 'random' ? h('div', 'tank unknown mt-unknown', '?') : card(bot.tank, bot.team, color)),
     tankSpin);
   const box = h('section', 'card bot mt-setup-card',

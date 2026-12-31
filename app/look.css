@@ -682,8 +682,8 @@ body.pick, body.setup { background: var(--map); }
 
 /* Desktop map-table layers stay strictly inside the wooden rails of the 3D table */
 @media not all and (pointer: coarse) { @media (min-width: 701px) and (min-height: 601px) {
-  body.pick #layer { top: 4.5%; bottom: 6.5%; left: 4%; right: 4%; }
-  body.pick.couch #layer { top: 8.5%; bottom: 6.5%; left: 4%; right: 4%; }
+  body.pick #layer { top: 4.5%; bottom: 6.5%; left: 9%; right: 9%; }
+  body.pick.couch #layer { top: 8.5%; bottom: 6.5%; left: 9%; right: 9%; }
   body.setup #layer { top: 4.5%; bottom: 6.5%; left: 7.5%; right: 7.5%; }
   body.setup.couch #layer { top: 8.5%; bottom: 6.5%; left: 7.5%; right: 7.5%; }
   .box.pick.table-ui.is-many { padding: 4px 12px 12px; }
@@ -1141,7 +1141,7 @@ body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { displa
 }
 .mt-spin small {
   flex: none;
-  font: 500 18px/1 var(--plain);
+  font: 500 20px/1 var(--plain);
   color: var(--soft);
   margin-right: 4px;
 }
@@ -1365,7 +1365,7 @@ body.touch .mt-free-join.by-keys { display: none; }
   .box.setup.table-ui .cards.many .mt-plinth-spin { grid-column: 1 / -1; height: 44px; padding: 0 6px; }
   .box.setup.table-ui .cards.many .mt-tank-plate { height: 32px; font-size: 18px; padding: 2px 22px 0; }
   .box.setup.table-ui .cards.many .mt-spin { height: 40px; margin-top: 8px; font-size: 18px; padding: 2px 8px 0; }
-  .box.setup.table-ui .cards.many .mt-spin small { font-size: 16px; }
+  .box.setup.table-ui .cards.many .mt-spin small { font-size: 18px; }
   .box.setup.table-ui .cards.many .mt-board { display: none; }
   .box.setup.table-ui .cards.many .mt-free-card { min-height: 170px; padding: 10px; }
   .box.setup.table-ui .cards.many .mt-free-panel { padding: 12px; gap: 8px; }
@@ -1628,7 +1628,8 @@ body.couch .mt-boss-tag { height: 3vh; font-size: 1.9vh; padding: .2vh 2.2vh 0; 
 .mt-big-copy { flex: 1; min-width: 0; }
 .mt-big-copy strong { display: block; font: 900 30px/1.08 var(--title); color: var(--ink); }
 .mt-big-copy span { display: block; margin-top: 4px; font: 500 21px/1.2 var(--plain); color: var(--soft); }
-.mt-big-card .mt-change { margin: 4px 0 0; padding-top: 10px; font-size: 27px; }
+.box.pick.table-ui .mt-big-card .mt-change,
+.box.pick.table-ui .cards.solo .mt-big-card .mt-change { margin: 4px 0 0; padding-top: 10px; font-size: 27px; }
 .mt-big-card .mt-change b { font-size: 34px; }
 .mt-big-card .mt-ready { position: absolute; right: 16px; bottom: -20px; z-index: 3; }
 
@@ -1805,7 +1806,9 @@ body.couch #hud.table-ui {
   justify-content: center;
   overflow: visible;
 }
-body.couch #hud.table-ui .mt-hud-round { height: 3.8vh; font-size: 2vh; padding: .2vh 2.4vh 0; }
+body.couch #hud.table-ui .mt-hud-round { height: 3.8vh; font-size: 2vh; padding: .2vh 3.2vh 0; }
+body.couch #hud.table-ui .mt-hud-round::before { left: .9vh; width: 1vh; height: 1vh; margin-top: -.5vh; }
+body.couch #hud.table-ui .mt-hud-round::after { right: .9vh; width: 1vh; height: 1vh; margin-top: -.5vh; }
 body.couch #hud.table-ui .mt-hud-pegs { height: 3.8vh; padding: 0 .5vh; }
 body.couch #hud.table-ui .mt-hud-pegs canvas.flag { width: 2.7vh; height: 1.8vh; }
 body.couch #hud.table-ui .mt-hud-pegs b { font-size: 2.3vh; }
@@ -1976,4 +1979,281 @@ body.couch #crew.table-ui .mt-crew-hits .mt-icon { width: 1.9vh; height: 1.9vh; 
   .mt-boss-bar { height: 28px; padding: 2px 10px 0; font-size: 14px; gap: 8px; }
   .mt-boss-pip { width: 12px; height: 8px; }
   .mt-boss-tag { height: 22px; font-size: 12.5px; padding: 1px 16px 0; }
+}
+
+/* ============================================================================
+ * Felt-tray overlay screens: title, mission/round card, pause, ask, results, online walls
+ * ============================================================================ */
+
+.box.title.table-ui,
+.box.pause.table-ui,
+.box.ask.table-ui,
+.box.card.table-ui,
+.box.end.table-ui,
+.box.net.table-ui {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  max-width: none;
+  width: max-content;
+  text-align: left;
+}
+.box.table-ui > .mt-tray { width: max-content; min-width: 460px; max-width: 920px; }
+.box.title.table-ui > .mt-tray { min-width: 680px; max-width: 820px; }
+.box.card.table-ui > .mt-tray { min-width: 440px; max-width: 680px; text-align: center; }
+.box.ask.table-ui > .mt-tray { min-width: 480px; max-width: 660px; }
+.box.pause.table-ui > .mt-tray { min-width: 440px; max-width: 860px; }
+.box.end.table-ui > .mt-tray { min-width: 580px; max-width: 960px; }
+.box.net.table-ui > .mt-tray { min-width: 440px; max-width: 640px; text-align: center; }
+
+.mt-tray .mt-felt h1 { font: 900 58px/1 var(--title); color: var(--light); letter-spacing: -.5px; margin: 0; }
+.mt-tray .mt-felt h2:not(.mt-brass) { font: 900 44px/1.05 var(--title); color: var(--light); margin: 0; }
+.mt-tray .mt-felt h2.mt-brass { margin: 0 0 12px; color: var(--ink); font: 700 22px/1 var(--title); }
+.mt-tray .mt-felt h3 { font: 700 22px/1.1 var(--title); color: var(--brass-hi); margin: 0 0 10px; }
+.mt-felt-claim { font: 500 22px/1.25 var(--plain); color: var(--light); margin-top: 8px; }
+.mt-felt-sub { font: 500 21px/1.3 var(--plain); color: var(--light); margin-top: 10px; }
+.mt-felt-dim { font: 500 17px/1.3 var(--plain); color: #e2d4b7; margin-top: 6px; }
+.mt-tray .mt-felt .mt-btn { height: 54px; font-size: 24px; padding: 3px 24px 0; }
+.mt-tray .mt-felt .mt-btn .mt-pin { display: none; }
+body.steer .mt-tray .mt-felt .mt-btn.cur .mt-pin { display: block; }
+
+.mt-title-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.mt-best { height: 34px; font-size: 18px; padding: 2px 26px 0; }
+.mt-who { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 14px; justify-content: flex-start; }
+.mt-who-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px 0 0;
+  border-radius: var(--r-plate);
+  background-color: var(--wood);
+  background-image: var(--grain);
+  color: var(--ink);
+  font: 700 18px/1 var(--title);
+}
+.mt-who-chip em { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.mt-seat-num,
+.seat i.mt-seat-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: 0;
+  border-radius: 50%;
+  font: 900 18px/1 var(--title);
+  font-style: normal;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.mt-who-chip i.mt-seat-num { width: 30px; height: 100%; border-radius: var(--r-plate) 0 0 var(--r-plate); box-shadow: none; margin-right: 0; }
+.mt-seat-dot,
+.seat i.mt-seat-dot {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--light);
+}
+.mt-seat-line { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--light); font: 700 20px/1.2 var(--plain); margin-top: 10px; }
+
+.mt-btn-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; justify-content: flex-start; }
+.box.card.table-ui .mt-btn-row,
+.box.net.table-ui .mt-btn-row { justify-content: center; }
+.mt-btn-sub { margin-top: 16px; }
+.mt-ask-row { margin-top: 26px; }
+.mt-mode-row { display: grid; grid-template-columns: repeat(2, 1fr); grid-gap: 18px; margin-top: 18px; }
+.mt-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 98px;
+  padding: 14px 20px 12px;
+  width: 100%;
+}
+.mt-mode.mt-main {
+  background-color: var(--brass);
+  background-image: linear-gradient(#f3d27e, #dbab45);
+  box-shadow: 0 2px 0 #fdeebd inset, 0 10px 0 #a8781f, 0 12px 0 #6d4a10, 6px 20px 14px rgba(44, 24, 8, .48);
+}
+.mt-mode.mt-main.cur {
+  box-shadow: 0 0 0 1.5px var(--ink) inset, 0 0 0 5px var(--ink) inset, 0 10px 0 #a8781f, 0 12px 0 #6d4a10, 10px 24px 16px rgba(44, 24, 8, .5);
+}
+.mt-mode strong { font: 900 29px/1.1 var(--title); color: var(--ink); display: block; }
+.mt-mode small { font: 500 18px/1.25 var(--plain); color: var(--soft); display: block; margin-top: 4px; }
+.mt-mode.mt-main small { color: #3a230b; }
+.mt-mode.closed { border: 3px dashed #c7b897; color: #e2d4b7; background: rgba(0, 0, 0, .18); }
+.mt-mode.closed strong, .mt-mode.closed small { color: #e2d4b7; }
+.mt-others-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 16px; }
+.mt-others-row .mt-felt-dim { margin-top: 0; flex: 1; min-width: 200px; }
+.mt-hints-foot { margin-top: 16px; padding-top: 12px; border-top: 2px solid rgba(248, 236, 210, .2); }
+.box.title.table-ui .mt-notice.wrong { margin-top: 14px; height: auto; min-height: 48px; padding: 8px 18px 8px 0; font-size: 19px; white-space: normal; }
+
+/* Card screen (mission & round intro) */
+.box.card.table-ui .mt-rim { margin-bottom: 12px; }
+.mt-card-title { font: 900 44px/1.1 var(--title); color: var(--light); }
+
+/* Pause screen (like ricotin-c-pause) */
+.mt-pause-body { display: grid; grid-template-columns: 1fr; grid-gap: 24px; margin-top: 22px; align-items: start; }
+.mt-pause-body.has-scores { grid-template-columns: 290px 1fr; }
+.mt-pause-btns { display: flex; flex-direction: column; gap: 16px; }
+.mt-pause-btns .mt-btn { width: 100%; justify-content: flex-start; padding-left: 22px; }
+.mt-pause-scores { display: flex; flex-direction: column; gap: 10px; min-width: 240px; padding-top: 4px; }
+.mt-score-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(248, 236, 210, .22);
+  color: var(--light);
+  font: 700 22px/1.1 var(--title);
+}
+.mt-score-row em { font-style: normal; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.mt-score-row b { font-size: 26px; font-weight: 900; color: var(--brass-hi); }
+.mt-score-row span { font: 500 18px/1 var(--plain); color: #e2d4b7; }
+.mt-score-row canvas.flag { width: 28px; height: 19px; margin: 0; border-color: #1b0a04; flex: none; }
+
+/* End / Results screen */
+.mt-end-head { display: flex; align-items: center; gap: 18px; }
+.mt-trophy { flex: none; }
+.mt-trophy canvas.flag { width: 84px; height: 56px; margin: 0; border: 2px solid var(--brass); box-shadow: 0 4px 10px rgba(0, 0, 0, .45); }
+.mt-end-title { font: 900 46px/1.05 var(--title); color: var(--light); }
+.mt-end-pegs { margin-top: 16px; display: flex; justify-content: flex-start; max-width: 100%; }
+.mt-end-pegs .mt-pegs { max-width: 100%; }
+.mt-end-pegs .mt-pegs.dense { height: 46px; padding: 0 6px; }
+.mt-end-pegs .mt-pegs.dense .mt-team { padding: 0 9px; }
+.mt-end-pegs .mt-pegs.dense canvas.flag { width: 28px; height: 19px; }
+.mt-end-pegs .mt-pegs.dense b { font-size: 24px; margin: 2px 7px 0 6px; }
+.mt-end-pegs .mt-pegs.dense .mt-hole { width: 10px; height: 10px; margin-right: 3px; }
+.box.table-ui > .mt-tray button { margin: 0; min-width: 0; }
+.box.pause.table-ui button { display: inline-flex; min-width: 0; margin: 0; }
+.box.title.table-ui .mt-mode { width: 100%; max-width: none; margin: 0; }
+.box.end.table-ui .scores.mt-end-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(240px, 1fr));
+  grid-gap: 10px 28px;
+  margin-top: 18px;
+  width: 100%;
+}
+.box.end.table-ui .scores.mt-end-scores p.seat { margin-top: 0; }
+
+/* Round clear / knocked out brass banner (.say) */
+.say.table-ui { display: flex; align-items: center; justify-content: center; text-shadow: none; }
+.mt-say-plate {
+  height: auto;
+  padding: 16px 52px 12px;
+  font: 900 58px/1.05 var(--title);
+  box-shadow: 0 2px 0 #fbe6a8 inset, 0 0 0 2px var(--brass-low), 6px 16px 20px rgba(24, 12, 4, .6);
+}
+.mt-say-plate::before { left: 16px; width: 16px; height: 16px; margin-top: -8px; }
+.mt-say-plate::after { right: 16px; width: 16px; height: 16px; margin-top: -8px; }
+body.couch .mt-say-plate { font-size: 8.5vh; padding: 2vh 7vh 1.6vh; }
+
+/* Mobile & compact felt-tray screens */
+@media (pointer: coarse), (max-width: 700px), (max-height: 600px) {
+  .box.title.table-ui,
+  .box.pause.table-ui,
+  .box.ask.table-ui,
+  .box.end.table-ui,
+  .box.net.table-ui {
+    width: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 0;
+  }
+  .box.card.table-ui {
+    width: auto;
+    max-width: 100%;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 0;
+  }
+  body.thumbs .box.card.table-ui { max-width: min(320px, calc(100% - 144px)); }
+  .box.table-ui > .mt-tray,
+  .box.title.table-ui > .mt-tray,
+  .box.ask.table-ui > .mt-tray,
+  .box.pause.table-ui > .mt-tray,
+  .box.end.table-ui > .mt-tray,
+  .box.net.table-ui > .mt-tray {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding: 10px;
+  }
+  .box.card.table-ui > .mt-tray {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 8px;
+  }
+  .box.table-ui > .mt-tray .mt-felt { padding: 12px 12px 14px; }
+  .box.card.table-ui > .mt-tray .mt-felt { padding: 10px 14px 12px; }
+  .box.table-ui > .mt-tray .mt-corner { width: 28px; height: 28px; }
+  .box.table-ui > .mt-tray .mt-brass.mt-rim {
+    max-width: 100%;
+    height: auto;
+    min-height: 30px;
+    padding: 4px 22px 3px;
+    font-size: 16px;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
+  .box.table-ui > .mt-tray .mt-brass.mt-rim::before { left: 7px; width: 7px; height: 7px; margin-top: -3.5px; }
+  .box.table-ui > .mt-tray .mt-brass.mt-rim::after { right: 7px; width: 7px; height: 7px; margin-top: -3.5px; }
+  .mt-tray .mt-felt h1 { font-size: 34px; }
+  .mt-tray .mt-felt h2:not(.mt-brass), .mt-card-title, .mt-end-title { font-size: 26px; }
+  .mt-tray .mt-felt h2.mt-brass { font-size: 16px; margin-bottom: 6px; }
+  .box.card.table-ui .mt-card-title { font-size: 22px; }
+  .mt-felt-claim { font-size: 16px; margin-top: 4px; }
+  .mt-felt-sub { font-size: 15px; margin-top: 6px; }
+  .mt-felt-dim { font-size: 13px; margin-top: 4px; }
+  .mt-who { gap: 6px; margin-top: 8px; }
+  .mt-who-chip { height: 28px; font-size: 14px; padding-right: 10px; max-width: 100%; }
+  .mt-who-chip i.mt-seat-num { width: 24px; height: 100%; font-size: 14px; }
+  .mt-seat-num, .seat i.mt-seat-num { width: 24px; height: 24px; font-size: 14px; }
+  .mt-seat-line { font-size: 15px; margin-top: 6px; }
+  .mt-mode-row { grid-template-columns: 1fr; grid-gap: 10px; margin-top: 10px; }
+  .mt-mode { min-height: 64px; padding: 10px 14px; }
+  .mt-mode strong { font-size: 20px; }
+  .mt-mode small { font-size: 14px; }
+  .mt-btn-row { gap: 10px; margin-top: 12px; }
+  .mt-tray .mt-felt .mt-btn { min-height: 44px; height: auto; font-size: 18px; padding: 6px 14px; white-space: normal; text-align: center; }
+  .mt-pause-body, .mt-pause-body.has-scores { grid-template-columns: 1fr; grid-gap: 12px; margin-top: 12px; }
+  .mt-pause-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 10px; }
+  .mt-pause-btns .mt-btn { justify-content: center; padding: 6px 10px; width: 100%; }
+  .mt-pause-scores { min-width: 0; gap: 6px; }
+  .mt-score-row { font-size: 16px; padding-bottom: 5px; gap: 8px; min-width: 0; }
+  .mt-score-row b { font-size: 18px; }
+  .mt-score-row span { font-size: 14px; flex: none; }
+  .mt-trophy canvas.flag { width: 54px; height: 36px; }
+  .mt-end-pegs { margin-top: 10px; max-width: 100%; }
+  .mt-end-pegs .mt-pegs { height: auto; min-height: 36px; max-width: 100%; flex-wrap: wrap; row-gap: 4px; padding: 3px 4px; }
+  .mt-end-pegs .mt-pegs .mt-team { padding: 0 6px; }
+  .mt-end-pegs .mt-pegs canvas.flag { width: 22px; height: 15px; }
+  .mt-end-pegs .mt-pegs b { font-size: 19px; margin: 1px 4px 0; }
+  .mt-end-pegs .mt-pegs .mt-hole { width: 9px; height: 9px; margin-right: 3px; }
+  .box.end.table-ui .scores.mt-end-scores { grid-template-columns: minmax(0, 1fr); grid-gap: 6px; margin-top: 10px; }
+  .mt-hints-foot { margin-top: 10px; padding-top: 8px; }
+  .mt-say-plate { font-size: 32px; padding: 10px 34px 8px; }
+  .mt-say-plate::before { left: 10px; width: 10px; height: 10px; margin-top: -5px; }
+  .mt-say-plate::after { right: 10px; width: 10px; height: 10px; margin-top: -5px; }
+}
+@media (max-width: 440px) {
+  .mt-pause-btns { grid-template-columns: minmax(0, 1fr); }
+  .mt-end-pegs .mt-pegs .mt-hole { display: none; }
+}
+@media (max-height: 600px) and (min-width: 520px) {
+  .mt-mode-row { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-height: 600px) and (min-width: 660px) {
+  .box.end.table-ui .scores.mt-end-scores { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 6px 16px; }
 }

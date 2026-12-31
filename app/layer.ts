@@ -4,6 +4,7 @@
  */
 import { Focus } from './focus';
 import { fit, h } from './dom';
+import { brass, initLook } from './parts';
 import { updateThreads } from './pick';
 
 export const layer = document.getElementById('layer')!;
@@ -42,7 +43,7 @@ export function show(key: string, content: () => HTMLElement[]): void {
   if (!parts.length) return layer.replaceChildren();
   const box = old ?? h('div', `box ${screen}`);
   box.replaceChildren(...parts);
-  box.classList.toggle('table-ui', screen === 'pick' || screen === 'setup');
+  box.classList.add('table-ui');
   box.classList.toggle('is-many', (screen === 'pick' || screen === 'setup') && !!box.querySelector('.cards.many'));
   if (!old) layer.replaceChildren(box);
   size(box);
@@ -53,7 +54,9 @@ export function show(key: string, content: () => HTMLElement[]): void {
   fresh = false;
 }
 export function say(key: string, text: string): void {
-  if (enter(key)) layer.replaceChildren(h('div', 'say', text));
+  if (!enter(key)) return;
+  initLook();
+  layer.replaceChildren(h('div', 'say table-ui', brass('mt-say-plate', text)));
 }
 /** The next screen is built again, whatever its key */
 export function forgetScreen(): void { shown = ''; }
