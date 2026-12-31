@@ -66,7 +66,7 @@ test('does not shoot at somebody behind a wall or cubes, aims at last seen, and 
   expect(shotsOf(step(w, 5))).toBeGreaterThan(0);
 });
 
-test('prism still shoots off walls in mission 1, while normal enemies wait until mission 21 for one-wall shots', () => {
+test('shots off walls belong to the kind: tack never, trio off one wall, prism off two', () => {
   // Wall blocks direct line; top border gives a clean one-wall bank shot
   const setup = (kind: KindId, mission: number): World => {
     const l = level([{ kind, x: 14.5, y: 5.5 }], { x: 6.5, y: 5.5 }, (g) => {
@@ -77,8 +77,11 @@ test('prism still shoots off walls in mission 1, while normal enemies wait until
     return w;
   };
   expect(shotsOf(step(setup('prism', 1), 6))).toBeGreaterThan(0);
-  expect(shotsOf(step(setup('tack', 11), 6))).toBe(0);
-  expect(shotsOf(step(setup('tack', 21), 6))).toBeGreaterThan(0);
+  expect(shotsOf(step(setup('trio', 1), 6))).toBeGreaterThan(0);
+  expect(shotsOf(step(setup('trio', 11), 6))).toBeGreaterThan(0);
+  expect(shotsOf(step(setup('tack', 1), 6))).toBe(0);
+  expect(shotsOf(step(setup('tack', 21), 6))).toBe(0);
+  expect(shotsOf(step(setup('tack', 100), 6))).toBe(0);
 });
 
 test('does not move for a shell behind a wall', () => {
@@ -86,7 +89,7 @@ test('does not move for a shell behind a wall', () => {
   const l = level([{ kind: 'hornet', x: 13.5, y: 7.5 }], { x: 2.5, y: 2.5 }, (g) => {
     for (let r = 0; r < ROWS; r++) g[r * COLS + 10] = BOOK;
   });
-  const w = world(l, { from: 4, sight: true, shots: 'seen', react: 0, dodge: 1, speed: 1, turret: 1 });
+  const w = world(l, { from: 4, sight: true, react: 0, dodge: 1, speed: 1, turret: 1 });
   const t = foe(w);
   t.cool = 1e9;
   // Let it settle in waiting state (has never seen player, < 12 s)
@@ -104,7 +107,7 @@ test('notices a shell after react counted from entering sight, with easy slow on
     const w = world(level([{ kind: 'hornet', x: 15.5, y: 7.5 }], { x: 2.5, y: 2.5 }, (g) => {
       for (let r = 0; r < ROWS; r++) g[r * COLS + 4] = BOOK;
       g[7 * COLS + 10] = BOOK;
-    }), { from: 4, sight: true, shots: 'seen', react: 0.6, dodge: 1, speed: 1, turret: 1 });
+    }), { from: 4, sight: true, react: 0.6, dodge: 1, speed: 1, turret: 1 });
     if (slow) w.slow = slow;
     const h = foe(w);
     h.cool = 1e9;
@@ -143,7 +146,7 @@ test('the dodge dice roll is kept per shell and enemy, and respects kind dodge s
   });
   let ignored = 0, dodged = 0;
   for (let seed = 1; seed <= 60; seed++) {
-    const w = world(l, { from: 4, sight: true, shots: 'seen', react: 0, dodge: 0.5, speed: 1, turret: 1 }, seed);
+    const w = world(l, { from: 4, sight: true, react: 0, dodge: 0.5, speed: 1, turret: 1 }, seed);
     const t = foe(w);
     t.cool = 1e9;
     step(w, 0.3);
@@ -174,7 +177,7 @@ test('drives to the last seen place, waits there, and goes looking after 12 seco
   const l = level([{ kind: 'hornet', x: 14.5, y: 11.5 }], { x: 14.5, y: 2.5 }, (g) => {
     for (let r = 4; r < ROWS; r++) g[r * COLS + 10] = BOOK;
   });
-  const w = world(l, { from: 4, sight: true, shots: 'seen', react: 0.6, dodge: 0.25, speed: 1, turret: 1 });
+  const w = world(l, { from: 4, sight: true, react: 0.6, dodge: 0.25, speed: 1, turret: 1 });
   const t = foe(w), p = me(w);
   t.cool = 1e9;
   t.mineIn = 1e9;
@@ -207,8 +210,8 @@ test('scales non-boss speed and turret, while bosses keep their own numbers and 
     step(w, 0.5);
     return Math.abs(t.horn);
   };
-  const slowWits: Wits = { from: 1, sight: true, shots: 'seen', react: null, dodge: 0, speed: 0.5, turret: 0.5 };
-  const fullWits: Wits = { from: 41, sight: false, shots: 'all', react: 0, dodge: 1, speed: 1, turret: 1 };
+  const slowWits: Wits = { from: 1, sight: true, react: null, dodge: 0, speed: 0.5, turret: 0.5 };
+  const fullWits: Wits = { from: 41, sight: false, react: 0, dodge: 1, speed: 1, turret: 1 };
   // Non-boss tack turns half as fast with turret 0.5
   expect(measureTurret('tack', slowWits)).toBeCloseTo(measureTurret('tack', fullWits) * 0.5, 1);
   // Boss twin keeps its own turret speed
@@ -242,7 +245,7 @@ test('scales non-boss speed and turret, while bosses keep their own numbers and 
   // With dodge enabled in WITS, the boss tracks shells by sight
   const bossSees = world(level([{ kind: 'twin', x: 14.5, y: 7.5 }], { x: 2.5, y: 2.5 }, (g) => {
     for (let r = 0; r < ROWS; r++) g[r * COLS + 5] = BOOK;
-  }), { from: 4, sight: true, shots: 'seen', react: 0.6, dodge: 1, speed: 0.5, turret: 0.5 });
+  }), { from: 4, sight: true, react: 0.6, dodge: 1, speed: 0.5, turret: 0.5 });
   foe(bossSees).cool = 1e9;
   bossSees.shells.push({ id: 801, owner: 100, x: 10.5, y: 7.5, vx: 4, vy: 0, left: 0, dart: false, born: 0 });
   step(bossSees, 0.1);
@@ -251,6 +254,12 @@ test('scales non-boss speed and turret, while bosses keep their own numbers and 
 
 test('hardcore is ten missions ahead in WITS, while easy and medium use the table as is', () => {
   expect(witsFor(1, 'medium')).toEqual(WITS[0]);
+  expect(witsFor(2, 'medium')).toEqual(WITS[0]);
+  expect(witsFor(3, 'medium')).toEqual(WITS[0]);
+  expect(witsFor(5, 'medium').speed).toBeGreaterThan(witsFor(4, 'medium').speed);
+  expect(witsFor(10, 'medium').speed).toBeLessThan(witsFor(11, 'medium').speed);
+  expect(witsFor(15, 'medium').dodge).toBeGreaterThan(witsFor(11, 'medium').dodge);
+  expect(witsFor(15, 'medium').dodge).toBeLessThan(witsFor(21, 'medium').dodge);
   expect(witsFor(1, 'easy')).toEqual(WITS[0]);
   expect(witsFor(1, 'hardcore')).toEqual(witsFor(11, 'medium'));
   expect(witsFor(11, 'hardcore')).toEqual(witsFor(21, 'medium'));

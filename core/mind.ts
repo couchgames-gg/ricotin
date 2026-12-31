@@ -123,9 +123,12 @@ function aimAtLast(t: Tank): void {
   if (t.seen && Math.hypot(t.seen.x - t.x, t.seen.y - t.y) > 0.2) t.aim = Math.atan2(t.seen.y - t.y, t.seen.x - t.x);
 }
 
+const SHOT_MODES = ['seen', 'one', 'all'] as const;
+type ShotMode = (typeof SHOT_MODES)[number];
+
 /** others: more foes to shoot at straight away if the closest one is covered */
-function takeAim(w: World, t: Tank, k: Kind, closest: Tank | null, others: readonly Tank[], shots: Wits['shots'] = 'all', sight = false): void {
-  if (shots === 'seen') {
+function takeAim(w: World, t: Tank, k: Kind, closest: Tank | null, others: readonly Tank[], mode: ShotMode = 'all', sight = false): void {
+  if (mode === 'seen') {
     if (!closest) { aimAtLast(t); return; }
     const direct = k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
     const open = (o: Tank): boolean => lineBetween(w.grid, t, o) === 'nothing' && wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), direct);
@@ -137,8 +140,8 @@ function takeAim(w: World, t: Tank, k: Kind, closest: Tank | null, others: reado
     t.aim = straight + range(w, -k.aim.off, k.aim.off);
     return;
   }
-  const direct = shots === 'one' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
-  const open = (o: Tank): boolean => (shots === 'all' || lineBetween(w.grid, t, o) === 'nothing') && wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), direct);
+  const direct = mode === 'one' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
+  const open = (o: Tank): boolean => (mode === 'all' || lineBetween(w.grid, t, o) === 'nothing') && wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), direct);
   const seen = open(closest!) ? closest! : others.find((o) => o !== closest && open(o));
   const foe = seen ?? closest!;
   const d = Math.hypot(foe.x - t.x, foe.y - t.y), ahead = (d / k.gun.speed) * k.aim.lead;
@@ -146,10 +149,10 @@ function takeAim(w: World, t: Tank, k: Kind, closest: Tank | null, others: reado
   const plain = Math.atan2(foe.y - t.y, foe.x - t.x), off = () => range(w, -k.aim.off, k.aim.off);
   if (seen) { t.lock = true; t.aim = straight + off(); return; }
   if (k.gun.bounces) {
-    const bankKind = shots === 'one' && k.gun.bounces > 1 ? { ...k, gun: { ...k.gun, bounces: 1 } } : k;
+    const bankKind = mode === 'one' && k.gun.bounces > 1 ? { ...k, gun: { ...k.gun, bounces: 1 } } : k;
     // An aim around the corner that still works is kept
     if (t.lock && wouldHit(w, t, t.aim, bankKind)) return;
-    const a = bankShot(w, t, bankKind, foe, shots === 'all');
+    const a = bankShot(w, t, bankKind, foe, mode === 'all');
     if (a !== null) {
       // Over a long way a small error is a clean miss, and the cannon never fires at those
       const rough = a + off() * 0.3;
@@ -249,7 +252,7 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   if (!foes.length) return out;
   const closestOf = (list: readonly Tank[]): Tank => list.reduce((a, b) => (Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a));
   const wits = w.wits, limited = !!wits && !k.boss, sight = limited && wits.sight;
-  const shots: Wits['shots'] = !limited || t.kind === 'prism' ? 'all' : wits.shots;
+  const mode: ShotMode = limited ? SHOT_MODES[k.aim.walls]! : 'all';
   const speed = limited ? k.speed * wits.speed : k.speed;
   const turret = limited ? k.aim.turn * wits.turret : k.aim.turn;
   const visible = sight ? foes.filter((o) => lineBetween(w.grid, t, o) === 'nothing') : foes;
@@ -258,12 +261,12 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
     t.seen = { x: spot.x, y: spot.y, at: w.time };
   }
 
-  const aimTarget = shots === 'seen' ? (visible.length ? closestOf(visible) : null) : (visible.length ? closestOf(visible) : closestOf(foes));
-  const aimOthers = shots === 'seen' ? visible : (any ? foes : []);
-  if ((t.look -= TICK) <= 0) { t.look = k.aim.every * range(w, 0.8, 1.2); takeAim(w, t, k, aimTarget, aimOthers, shots, sight); }
+  const aimTarget = mode === 'seen' ? (visible.length ? closestOf(visible) : null) : (visible.length ? closestOf(visible) : closestOf(foes));
+  const aimOthers = mode === 'seen' ? visible : (any ? foes : []);
+  if ((t.look -= TICK) <= 0) { t.look = k.aim.every * range(w, 0.8, 1.2); takeAim(w, t, k, aimTarget, aimOthers, mode, sight); }
   t.horn = turnTo(t.horn, t.aim, turret * TICK);
-  const direct = shots === 'seen' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
-  const aimsSeen = shots !== 'seen' || visible.some((o) => Math.abs(angleDiff(Math.atan2(o.y - t.y, o.x - t.x), t.horn)) < 0.65);
+  const direct = mode === 'seen' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
+  const aimsSeen = mode !== 'seen' || visible.some((o) => Math.abs(angleDiff(Math.atan2(o.y - t.y, o.x - t.x), t.horn)) < 0.65);
   // The first second belongs to the players
   if (aimsSeen && t.lock && t.cool <= 0 && w.time > 1 && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || wouldHit(w, t, t.horn, direct))) {
     out.fire = true;

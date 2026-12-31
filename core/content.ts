@@ -199,7 +199,7 @@ export interface Kind extends Body {
   boss?: Boss;
   gun: Gun & { /** Shells in one go and the time between them */ burst: number; gap: number; dart: boolean };
   /** How quickly the horn turns, how often it looks for a new aim, how far off it is, how much it aims ahead */
-  aim: { turn: number; every: number; off: number; lead: number; /** Shots over one wall are always found. For more walls: directions of the sweep tried each time */ bank: number };
+  aim: { turn: number; every: number; off: number; lead: number; /** Shots off walls: 0 never, 1 off one wall, 2 off two walls. Bosses keep their own rules. */ walls: 0 | 1 | 2; /** Shots over one wall are always found. For more walls: directions of the sweep tried each time */ bank: number };
   mind: {
     /** Preferred way to the closest player in tiles, and how much it wants that */
     range: number; push: number;
@@ -221,83 +221,83 @@ export const KINDS = {
   tack: {
     name: 'Tack', color: '#b9793f', speed: 0, turn: 0, mines: 0,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.6, burst: 1, gap: 0, dart: false },
-    aim: { turn: 0.6, every: 0.7, off: 0.12, lead: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    aim: { turn: 0.6, every: 0.7, off: 0.12, lead: 0, walls: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   crank: {
     name: 'Crank', color: '#7f93a8', speed: 1.3, turn: 3, mines: 0,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 1.9, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.8, every: 0.5, off: 0.09, lead: 0.3, bank: 0 }, mind: { range: 7, push: 0.6, dodge: 0.4, mineEvery: 0 },
+    aim: { turn: 1.8, every: 0.5, off: 0.09, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 7, push: 0.6, dodge: 0.4, mineEvery: 0 },
   },
   crumb: {
     name: 'Crumb', color: '#e07b2e', speed: 2.1, turn: 6, mines: 3,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 3.2, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.6, every: 0.6, off: 0.14, lead: 0, bank: 0 }, mind: { range: 5, push: 0.3, dodge: 0.3, mineEvery: 3.2 },
+    aim: { turn: 1.6, every: 0.6, off: 0.14, lead: 0, walls: 0, bank: 0 }, mind: { range: 5, push: 0.3, dodge: 0.3, mineEvery: 3.2 },
   },
   needle: {
     name: 'Needle', color: '#9fc131', speed: 1.1, turn: 3, mines: 0,
     gun: { speed: 9.5, bounces: 0, most: 1, cooldown: 2.4, burst: 1, gap: 0, dart: true },
-    aim: { turn: 2, every: 0.3, off: 0.03, lead: 0.7, bank: 0 }, mind: { range: 8, push: 0.5, dodge: 0.4, mineEvery: 0 },
+    aim: { turn: 2, every: 0.3, off: 0.03, lead: 0.7, walls: 0, bank: 0 }, mind: { range: 8, push: 0.5, dodge: 0.4, mineEvery: 0 },
   },
   trio: {
     name: 'Trio', color: '#a8324a', speed: 1.4, turn: 3.5, mines: 0,
     gun: { speed: 4.8, bounces: 1, most: 3, cooldown: 2, burst: 3, gap: 0.22, dart: false },
-    aim: { turn: 2.4, every: 0.3, off: 0.08, lead: 0.4, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
+    aim: { turn: 2.4, every: 0.3, off: 0.08, lead: 0.4, walls: 1, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
   },
   prism: {
     name: 'Prism', color: '#2fb3a5', speed: 0, turn: 0, mines: 0,
     gun: { speed: 9, bounces: 2, most: 2, cooldown: 2.2, burst: 1, gap: 0, dart: true },
-    aim: { turn: 2.2, every: 0.2, off: 0.015, lead: 0.4, bank: 40 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    aim: { turn: 2.2, every: 0.2, off: 0.015, lead: 0.4, walls: 2, bank: 40 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   hornet: {
     name: 'Hornet', color: '#d9b310', speed: 2.4, turn: 7, mines: 2,
     gun: { speed: 5, bounces: 1, most: 5, cooldown: 1.1, burst: 2, gap: 0.16, dart: false },
-    aim: { turn: 3.4, every: 0.2, off: 0.05, lead: 0.8, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
+    aim: { turn: 3.4, every: 0.2, off: 0.05, lead: 0.8, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
   },
   moth: {
     name: 'Moth', color: '#cfc6dd', speed: 1.7, turn: 5, mines: 1,
     gun: { speed: 4.8, bounces: 1, most: 3, cooldown: 1.7, burst: 1, gap: 0, dart: false },
-    aim: { turn: 2.6, every: 0.3, off: 0.06, lead: 0.5, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
+    aim: { turn: 2.6, every: 0.3, off: 0.06, lead: 0.5, walls: 1, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
   },
   stag: {
     name: 'Stag', color: '#4a3b57', speed: 2.8, turn: 8, mines: 2,
     gun: { speed: 8.5, bounces: 0, most: 2, cooldown: 1.6, burst: 1, gap: 0, dart: true },
-    aim: { turn: 3.6, every: 0.15, off: 0.05, lead: 0.8, bank: 0 }, mind: { range: 3, push: 1.2, dodge: 1, mineEvery: 6, blind: true },
+    aim: { turn: 3.6, every: 0.15, off: 0.05, lead: 0.8, walls: 0, bank: 0 }, mind: { range: 3, push: 1.2, dodge: 1, mineEvery: 6, blind: true },
   },
   // New in the campaign of forty maps. What makes them special is in foes.ts and bosses.ts.
   shield: {
     name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 1, turn: 1.3, mines: 0, shield: 0.95,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.4, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.6, every: 0.4, off: 0.08, lead: 0.3, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
+    aim: { turn: 1.6, every: 0.4, off: 0.08, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
   },
   rocketeer: {
     name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 1.1,
     gun: { speed: 7.5, bounces: 0, most: 1, cooldown: 3.6, burst: 1, gap: 0, dart: true },
-    aim: { turn: 1.8, every: 0.3, off: 0.02, lead: 0.3, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
+    aim: { turn: 1.8, every: 0.3, off: 0.02, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
   },
   supply: {
     name: 'Supply', color: '#d8c27a', paint: '#d9bd5a', speed: 2, turn: 6, mines: 0,
     gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 9, burst: 1, gap: 0, dart: false },
-    aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, bank: 0 }, mind: { range: 40, push: 1, dodge: 0.6, mineEvery: 0 },
+    aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 40, push: 1, dodge: 0.6, mineEvery: 0 },
   },
   giant: {
     name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.7, turn: 0.55, mines: 0, size: 1.7, shield: 2.05, wind: 0.7, boss: { hits: 3, crew: 1, guard: 1.4 },
     gun: { speed: 4.8, bounces: 1, most: 12, cooldown: 2.6, burst: 1, gap: 0.24, dart: false },
-    aim: { turn: 1.5, every: 0.3, off: 0.05, lead: 0.3, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
+    aim: { turn: 1.5, every: 0.3, off: 0.05, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
   },
   twin: {
     name: 'Twin', color: '#5a3f86', paint: '#6a4aa0', speed: 1.9, turn: 5, mines: 1, size: 1.25, wind: 0.45, boss: { hits: 3, crew: 0, guard: 1 },
     gun: { speed: 5, bounces: 1, most: 4, cooldown: 1.8, burst: 2, gap: 0.2, dart: false },
-    aim: { turn: 2.6, every: 0.25, off: 0.06, lead: 0.5, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.6, mineEvery: 8 },
+    aim: { turn: 2.6, every: 0.25, off: 0.06, lead: 0.5, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.6, mineEvery: 8 },
   },
   fort: {
     name: 'Fort', color: '#4a5a4a', paint: '#56694f', speed: 0, turn: 0.35, mines: 0, size: 2, shield: Math.PI, wind: 0.9, boss: { hits: 4, crew: 1, guard: 1.2 },
     gun: { speed: 4.8, bounces: 1, most: 20, cooldown: 2.4, burst: 3, gap: 0.2, dart: false },
-    aim: { turn: 1.6, every: 0.25, off: 0.05, lead: 0.4, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    aim: { turn: 1.6, every: 0.25, off: 0.05, lead: 0.4, walls: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   general: {
     name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: Math.PI, wind: 1.2, boss: { hits: 5, crew: 1, guard: 2.5 },
     gun: { speed: 3.5, bounces: 1, most: 12, cooldown: 4.2, burst: 2, gap: 0.18, dart: false },
-    aim: { turn: 0.22, every: 0.4, off: 1.2, lead: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
+    aim: { turn: 0.22, every: 0.4, off: 1.2, lead: 0, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
   },
 } satisfies Record<string, Kind>;
 export type KindId = keyof typeof KINDS;
@@ -319,14 +319,13 @@ export const kindOf = (id: KindId): Kind => KINDS[id];
 
 /**
  * What campaign enemies know and can do, by mission. sight: only sees shells and players along a free line;
- * shots: direct sight only, also off one wall, or as in battles; react: seconds from a shell entering sight until
- * it is noticed (null: never); dodge: share of shells it tries to dodge, multiplied with the kind's own;
- * speed and turret: shares of the kind's numbers.
+ * react: seconds from a shell entering sight until it is noticed (null: never); dodge: share of shells it tries
+ * to dodge, multiplied with the kind's own; speed and turret: shares of the kind's numbers. The rows are anchors:
+ * react, dodge, speed and turret rise evenly from mission to mission between them, and missions 1 to 3 keep the first row.
  */
 export interface Wits {
   from: number;
   sight: boolean;
-  shots: 'seen' | 'one' | 'all';
   react: number | null;
   dodge: number;
   speed: number;
@@ -335,16 +334,26 @@ export interface Wits {
 /** Seconds without seeing any player until an enemy goes looking as usual */
 export const SEARCH = 12;
 export const WITS: readonly Wits[] = [
-  { from: 1, sight: true, shots: 'seen', react: null, dodge: 0, speed: 0.6, turret: 0.7 },
-  { from: 4, sight: true, shots: 'seen', react: 0.6, dodge: 0.25, speed: 0.75, turret: 0.8 },
-  { from: 11, sight: true, shots: 'seen', react: 0.5, dodge: 0.4, speed: 0.85, turret: 0.9 },
-  { from: 21, sight: true, shots: 'one', react: 0.4, dodge: 0.6, speed: 0.95, turret: 1 },
-  { from: 31, sight: true, shots: 'one', react: 0.3, dodge: 0.8, speed: 1, turret: 1 },
-  { from: 41, sight: false, shots: 'all', react: 0, dodge: 1, speed: 1, turret: 1 },
+  { from: 1, sight: true, react: null, dodge: 0, speed: 0.6, turret: 0.7 },
+  { from: 4, sight: true, react: 0.6, dodge: 0.25, speed: 0.75, turret: 0.8 },
+  { from: 11, sight: true, react: 0.5, dodge: 0.4, speed: 0.85, turret: 0.9 },
+  { from: 21, sight: true, react: 0.4, dodge: 0.6, speed: 0.95, turret: 1 },
+  { from: 31, sight: true, react: 0.3, dodge: 0.8, speed: 1, turret: 1 },
+  { from: 41, sight: false, react: 0, dodge: 1, speed: 1, turret: 1 },
 ];
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium'): Wits => {
   const at = mission + DIFFICULTIES[difficulty].ahead;
-  return WITS.filter((row) => at >= row.from).pop() ?? WITS[0]!;
+  const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
+  if (!i || !next) return row;
+  const t = Math.min(1, Math.max(0, (at - row.from) / (next.from - row.from)));
+  return {
+    ...row,
+    react: row.react === null || next.react === null ? null : lerp(row.react, next.react, t),
+    dodge: lerp(row.dodge, next.dodge, t),
+    speed: lerp(row.speed, next.speed, t),
+    turret: lerp(row.turret, next.turret, t),
+  };
 };
 
 /** A battle of teams. After limit seconds the field closes in from every side by shrink tiles a second, so that every round ends. */
