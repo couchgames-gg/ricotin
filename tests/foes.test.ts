@@ -185,10 +185,10 @@ test('the fortress is closed until a mine beside it goes off', () => {
 });
 test('the general calls escorts, and nobody goes on without him', () => {
   const w = calm(world(level([foe('general')]))), t = w.tanks[0]!, wait = KINDS.general.boss!.guard + 0.1;
-  for (let i = 0; i < 9 && t.alive && w.tanks.length < 3; i++) { hit(w, t, Math.PI); rest(w, wait); }
+  for (let i = 0; i < 9 && t.alive && w.tanks.length < 3; i++) { blast(w, t); rest(w, wait); }
   const escorts = w.tanks.filter((o) => o.seat < 0 && o !== t);
   expect(escorts).toHaveLength(BOSSES.general.calls);
-  for (let i = 0; t.alive && i < 20; i++) { hit(w, t, Math.PI); rest(w, wait); }
+  for (let i = 0; t.alive && i < 20; i++) { blast(w, t); rest(w, wait); }
   expect(w.tanks.filter((o) => o.seat < 0 && o.alive)).toEqual([]);
 });
 
