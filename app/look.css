@@ -682,8 +682,8 @@ body.pick, body.setup { background: var(--map); }
 
 /* Desktop map-table layers stay strictly inside the wooden rails of the 3D table */
 @media not all and (pointer: coarse) { @media (min-width: 701px) and (min-height: 601px) {
-  body.pick #layer { top: 4.5%; bottom: 6.5%; left: 9%; right: 9%; }
-  body.pick.couch #layer { top: 8.5%; bottom: 6.5%; left: 9%; right: 9%; }
+  body.pick #layer { top: 4.5%; bottom: 6.5%; left: 4%; right: 4%; }
+  body.pick.couch #layer { top: 8.5%; bottom: 6.5%; left: 4%; right: 4%; }
   body.setup #layer { top: 4.5%; bottom: 6.5%; left: 7.5%; right: 7.5%; }
   body.setup.couch #layer { top: 8.5%; bottom: 6.5%; left: 7.5%; right: 7.5%; }
   .box.pick.table-ui.is-many { padding: 4px 12px 12px; }
