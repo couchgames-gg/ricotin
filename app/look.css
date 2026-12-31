@@ -1,0 +1,964 @@
+/*
+ * Map table look: basics (fonts, colours, type scale, spaces) and reusable parts (wooden tiles, brass plates, pennants,
+ * pins, key caps, player tags, score pegboard, rating board, felt tray). Everything is scoped to .table-ui or .mt-* so
+ * pages that still use the former look are untouched.
+ */
+@font-face {
+  font-family: 'Vollkorn';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('/fonts/vollkorn-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Vollkorn';
+  font-style: normal;
+  font-weight: 900;
+  font-display: block;
+  src: url('/fonts/vollkorn-latin-900-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: block;
+  src: url('/fonts/alegreya-sans-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url('/fonts/alegreya-sans-latin-700-normal.woff2') format('woff2');
+}
+
+:root {
+  --map: #d6caa9;
+  --wood: #efd8ab;
+  --front: #bd8d53;
+  --low: #7d5530;
+  --dark: #4d2412;
+  --dark-hi: #8a4b2c;
+  --dark-low: #2b1308;
+  --brass: #dcae49;
+  --brass-hi: #f0cc72;
+  --brass-mid: #d5a43c;
+  --brass-deep: #c18f2b;
+  --brass-low: #94691c;
+  --felt: #1d3b31;
+  --ink: #2a190c;
+  --soft: #5d4125;
+  --light: #f8ecd2;
+  --red: #a92318;
+  --s1: 20px;
+  --s2: 23px;
+  --s3: 28px;
+  --s4: 40px;
+  --s5: 56px;
+  --r-tile: 6px;
+  --r-plate: 4px;
+  --r-board: 5px;
+  --space-1: 8px;
+  --space-2: 14px;
+  --space-3: 24px;
+  --title: 'Vollkorn', Georgia, serif;
+  --plain: 'Alegreya Sans', 'Segoe UI', sans-serif;
+}
+
+/* Warm map ground when the table is blind or without WebGL during pick */
+body.pick { background: var(--map); }
+
+.table-ui {
+  font: 500 var(--s2)/1.2 var(--plain);
+  color: var(--ink);
+  --under: var(--wood);
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+/* Vollkorn uses old-style numerals unless told otherwise, and font shorthand resets it */
+.table-ui, .table-ui * { font-variant-numeric: lining-nums tabular-nums !important; }
+.table-ui h1 { font: 900 var(--s5)/1 var(--title); letter-spacing: -.5px; color: var(--ink); margin: 0; }
+.table-ui h2 { font: 700 var(--s3)/1.05 var(--title); color: var(--ink); margin: 0; }
+.table-ui p { margin: 0; }
+.table-ui .mt-icon { width: 1.3em; height: 1.3em; flex: none; display: block; }
+
+/* ---- Wooden tile (counter & buttons) */
+.mt-tile {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-tile);
+  background-color: var(--wood);
+  background-image: var(--grain);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  box-shadow:
+    0 2px 0 rgba(255, 250, 230, .75) inset,
+    0 -1px 0 rgba(125, 85, 48, .5) inset,
+    0 10px 0 var(--front),
+    0 12px 0 var(--low),
+    6px 20px 14px rgba(44, 24, 8, .48);
+  transition: transform .12s ease-out, box-shadow .12s ease-out;
+}
+.table-ui button.mt-tile { cursor: pointer; }
+.table-ui button.mt-tile:hover:not(:disabled):not(.at):not(.down) {
+  filter: brightness(1.04);
+  outline: 0;
+}
+.table-ui button.mt-tile:focus-visible { outline: 0; }
+.mt-tile.at {
+  transform: translateY(-10px);
+  outline: 0;
+  box-shadow:
+    0 0 0 1.5px var(--ink) inset,
+    0 0 0 6px var(--seat, var(--ink)) inset,
+    0 10px 0 var(--front),
+    0 12px 0 var(--low),
+    14px 38px 20px rgba(44, 24, 8, .5);
+  z-index: 5;
+}
+.mt-tile.down, .table-ui button.mt-tile:active:not(:disabled):not(.off) {
+  transform: translateY(7px);
+  box-shadow:
+    0 2px 4px rgba(44, 24, 8, .4) inset,
+    0 3px 0 var(--front),
+    0 5px 0 var(--low),
+    3px 7px 5px rgba(44, 24, 8, .48);
+}
+.mt-tile.taken {
+  transform: none;
+  box-shadow:
+    0 2px 0 rgba(255, 250, 230, .75) inset,
+    0 -1px 0 rgba(125, 85, 48, .5) inset,
+    0 10px 0 var(--front),
+    0 12px 0 var(--low),
+    6px 20px 14px rgba(44, 24, 8, .48);
+}
+.mt-tile.off, .table-ui button.mt-tile.off:disabled {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: 3px dashed var(--soft);
+  color: var(--soft);
+  transform: none;
+  cursor: default;
+  filter: none;
+  opacity: 1;
+}
+
+.mt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  padding: 4px 28px 0;
+  font: 700 var(--s3)/1 var(--title);
+  white-space: nowrap;
+}
+.mt-btn.mt-main {
+  background-color: var(--brass);
+  background-image: linear-gradient(#f3d27e, #dbab45);
+  box-shadow:
+    0 2px 0 #fdeebd inset,
+    0 10px 0 #a8781f,
+    0 12px 0 #6d4a10,
+    6px 20px 14px rgba(44, 24, 8, .48);
+}
+.mt-btn.mt-main.at {
+  box-shadow:
+    0 0 0 1.5px var(--ink) inset,
+    0 0 0 6px var(--seat, var(--ink)) inset,
+    0 10px 0 #a8781f,
+    0 12px 0 #6d4a10,
+    14px 38px 20px rgba(44, 24, 8, .5);
+}
+.mt-btn.mt-main.down, .table-ui button.mt-btn.mt-main:active:not(:disabled):not(.off) {
+  transform: translateY(7px);
+  box-shadow:
+    0 2px 4px rgba(44, 24, 8, .4) inset,
+    0 3px 0 #a8781f,
+    0 5px 0 #6d4a10,
+    3px 7px 5px rgba(44, 24, 8, .48);
+}
+.mt-btn.mt-main.off {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: 3px dashed var(--soft);
+  color: var(--soft);
+}
+
+/* ---- Brass plate with slotted screws */
+.mt-brass {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(var(--brass-hi), var(--brass-mid) 46%, var(--brass-deep));
+  border-radius: var(--r-plate);
+  box-shadow:
+    0 1px 0 #fbe6a8 inset,
+    0 0 0 1px var(--brass-low),
+    2px 5px 6px rgba(44, 24, 8, .48);
+  font: 700 var(--s3)/1 var(--title);
+  color: var(--ink);
+  padding: 4px 34px 2px;
+  white-space: nowrap;
+}
+.mt-brass::before, .mt-brass::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: linear-gradient(35deg, transparent 43%, #5d410d 43%, #5d410d 57%, transparent 57%) #b98827;
+  box-shadow: 0 0 0 1px var(--brass-low);
+}
+.mt-brass::after { left: auto; right: 10px; }
+
+.mt-rim { height: 36px; font-size: 21px; padding: 3px 32px 1px; }
+.mt-rim::before { left: 8px; width: 10px; height: 10px; margin-top: -5px; }
+.mt-rim::after { right: 8px; width: 10px; height: 10px; margin-top: -5px; }
+.mt-watch { height: 56px; font-size: 34px; font-weight: 900; padding: 4px 34px 1px; }
+.mt-watch .mt-icon { width: 30px; height: 30px; margin: -3px 9px 0 0; }
+.mt-ready { height: 42px; font-size: 23px; padding: 3px 30px 1px; }
+.mt-ready .mt-icon { width: 22px; height: 22px; margin: -2px 7px 0 0; }
+
+/* ---- Dark wood score pegboard & tank plinth & rating board */
+.mt-pegs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  height: 56px;
+  padding: 0 8px;
+  border-radius: var(--r-board);
+  background-color: var(--dark);
+  background-image: var(--grain-dark);
+  color: var(--light);
+  box-shadow: 0 1px 0 var(--dark-hi) inset, 0 7px 0 var(--dark-low), 5px 14px 9px rgba(44, 24, 8, .5);
+  font: 700 var(--s3)/1 var(--title);
+}
+.mt-pegs .mt-team { display: inline-flex; align-items: center; padding: 0 12px; white-space: nowrap; }
+.mt-pegs .mt-team.took { border-radius: 4px; background: rgba(248, 236, 210, .12); }
+.mt-pegs b { margin: 3px 10px 0 10px; font-size: 34px; font-weight: 900; }
+.mt-pegs canvas.flag { width: 33px; height: 22px; margin: 0; border-color: #1b0a04; }
+.mt-hole {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #1b0a04;
+  box-shadow: 0 -1px 0 #000, 0 1px 0 rgba(255, 220, 170, .35);
+  flex: none;
+}
+.mt-hole:last-child { margin-right: 0; }
+.mt-hole.in {
+  background: #f1cb6a;
+  box-shadow: 0 3px 0 #9a6d1d, 0 0 0 1px #6c4a10;
+  transform: translateY(-2px);
+}
+.mt-pegs.dense .mt-team { padding: 0 8px; }
+.mt-pegs.dense b { margin: 3px 7px 0 7px; font-size: 28px; }
+.mt-pegs.dense .mt-hole { width: 11px; height: 11px; margin-right: 4px; }
+
+.mt-plinth {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 3px 14px 0;
+  border-radius: var(--r-board);
+  background-color: var(--dark);
+  background-image: var(--grain-dark);
+  color: var(--light);
+  box-shadow: 0 1px 0 var(--dark-hi) inset, 0 8px 0 var(--dark-low), 5px 15px 10px rgba(44, 24, 8, .48);
+  font: 700 25px/1 var(--title);
+  white-space: nowrap;
+}
+.mt-plinth canvas.flag { width: 32px; height: 21px; margin: -3px 12px 0 0; border-color: #1b0a04; flex: none; }
+.mt-plinth span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.mt-board {
+  display: grid;
+  grid-template-columns: 1fr max-content;
+  grid-gap: 7px 10px;
+  align-items: center;
+  padding: 12px 10px 12px 14px;
+  border-radius: var(--r-board);
+  background-color: var(--dark);
+  background-image: var(--grain-dark);
+  color: var(--light);
+  box-shadow: 0 1px 0 var(--dark-hi) inset, 0 7px 0 var(--dark-low), 5px 14px 9px rgba(44, 24, 8, .48);
+  font-size: var(--s1);
+}
+.mt-board b { display: flex; align-items: center; }
+
+/* ---- Pennant in player colour on a brass pole */
+.mt-pennant-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  padding-left: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.mt-pole {
+  position: absolute;
+  left: 0;
+  top: -6px;
+  width: 7px;
+  height: 92px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(90deg, #e8c878, #8a5f1e);
+  box-shadow: 0 0 0 1px rgba(60, 34, 8, .6);
+  pointer-events: none;
+}
+.mt-pole::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 87px;
+  width: 52px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(44, 24, 8, .28);
+  transform: rotate(14deg);
+  transform-origin: 0 50%;
+}
+.mt-pennant {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 3px 26px 0 0;
+  background: var(--seat);
+  color: var(--on, var(--ink));
+  font: 900 23px/1 var(--title);
+  -webkit-clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 50%, 100% 100%, 0 100%);
+  white-space: nowrap;
+}
+.mt-pennant i {
+  flex: none;
+  font-style: normal;
+  width: 32px;
+  text-align: center;
+  margin-right: 8px;
+  border-right: 2px solid var(--on, var(--ink));
+}
+.mt-pennant em {
+  font-style: normal;
+  line-height: 1.4;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Push pin */
+.mt-pin {
+  position: absolute;
+  width: 36px;
+  height: 44px;
+  right: 3px;
+  top: -18px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 4;
+}
+.mt-btn .mt-pin { width: 32px; height: 38px; top: -20px; right: 2px; }
+
+/* ---- Key cap */
+.mt-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 36px;
+  padding: 2px 10px 0;
+  border-radius: 7px;
+  background: var(--light);
+  box-shadow: 0 0 0 2px var(--ink), 0 5px 0 1px var(--ink);
+  font: 700 21px/1 var(--title);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.mt-key .mt-icon { width: 20px; height: 20px; }
+
+/* ---- Player status tag & notice banner */
+.mt-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding-right: 7px;
+  border-radius: var(--r-plate);
+  background-color: var(--wood);
+  background-image: var(--grain);
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 rgba(255, 250, 230, .8) inset,
+    0 6px 0 var(--front),
+    0 7px 0 var(--low),
+    3px 10px 7px rgba(44, 24, 8, .45);
+  font: 700 22px/1 var(--title);
+  white-space: nowrap;
+}
+.mt-tag > i {
+  font-style: normal;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 36px;
+  margin-right: 10px;
+  border-radius: 4px 0 0 4px;
+  font-size: 23px;
+  background: var(--seat);
+  color: var(--on, var(--ink));
+}
+.mt-tag > em { position: relative; font-style: normal; padding-top: 2px; }
+.mt-tag .mt-hits { display: inline-flex; align-items: center; margin: 0 11px; padding-top: 2px; }
+.mt-tag .mt-hits .mt-icon { width: 21px; height: 21px; margin: -2px 4px 0 0; }
+.mt-arm {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px 10px 0 6px;
+  font-size: 19px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.mt-arm .mt-icon { width: 22px; height: 22px; margin: -2px 5px 0 0; }
+.mt-arm.ready { background: linear-gradient(#f6d989, #dbab45); box-shadow: 0 0 0 2px var(--ink); }
+.mt-arm.wait { background: #cfae78; box-shadow: 0 2px 3px rgba(60, 34, 8, .55) inset, 0 0 0 1px var(--soft); }
+.mt-arm.wait u { position: absolute; left: 0; top: 0; bottom: 0; background: #f6e8c6; text-decoration: none; }
+.mt-arm.wait > * { position: relative; }
+.mt-arm.fly { border: 2px dashed var(--ink); }
+.mt-tag.out { background-color: #b59b73; box-shadow: 0 2px 4px rgba(44, 24, 8, .45); transform: translateY(4px); }
+.mt-tag.out .mt-arm { color: #6a0f09; font-size: 20px; }
+.mt-tag em svg { position: absolute; left: -3px; top: 1px; width: calc(100% + 6px); height: 24px; color: var(--red); overflow: visible; }
+
+.mt-notice {
+  display: inline-flex;
+  align-items: center;
+  height: 58px;
+  padding: 3px 26px 0 0;
+  font: 700 var(--s3)/1 var(--title);
+  white-space: nowrap;
+}
+.mt-bar {
+  align-self: stretch;
+  width: 68px;
+  margin: -3px 18px 0 0;
+  border-radius: var(--r-tile) 0 0 var(--r-tile);
+  background: repeating-linear-gradient(115deg, var(--red) 0, var(--red) 14px, #fbf3df 14px, #fbf3df 28px);
+}
+
+/* ---- Felt tray (for parts showcase & future dialogs) */
+.mt-tray {
+  position: relative;
+  padding: 24px;
+  border-radius: 8px;
+  background-color: var(--dark);
+  background-image: var(--grain-dark);
+  box-shadow: 0 2px 0 var(--dark-hi) inset, 0 14px 0 var(--dark-low), 10px 34px 24px rgba(0, 0, 0, .55);
+}
+.mt-tray .mt-felt {
+  position: relative;
+  background: var(--felt);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, .55) inset, 0 0 0 2px #22100a;
+  color: var(--light);
+  padding: 28px 32px;
+}
+.mt-tray .mt-felt h2 { color: var(--light); }
+.mt-corner {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  background: linear-gradient(135deg, var(--brass-hi), var(--brass-deep));
+  -webkit-clip-path: polygon(0 0, 100% 0, 100% 36%, 36% 36%, 36% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 36%, 36% 36%, 36% 100%, 0 100%);
+  pointer-events: none;
+}
+.mt-corner.a { left: 0; top: 0; }
+.mt-corner.b { right: 0; top: 0; transform: rotate(90deg); }
+.mt-corner.c { right: 0; bottom: 0; transform: rotate(180deg); }
+.mt-corner.d { left: 0; bottom: 0; transform: rotate(270deg); }
+
+/* ---- Dashed grease-pencil outline for empty/gone tile slots */
+.mt-empty {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 146px;
+  pointer-events: none;
+}
+.mt-empty svg { width: 100%; height: 100%; overflow: visible; display: block; }
+
+/* ---- Improvement offer tile */
+.mt-offer {
+  width: 100%;
+  height: 146px;
+  padding: 9px 12px 9px 74px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mt-offer > .mt-icon {
+  position: absolute;
+  left: 11px;
+  top: 13px;
+  width: 50px;
+  height: 50px;
+  color: var(--dark);
+}
+.mt-offer strong {
+  display: block;
+  font: 700 22px/1.08 var(--title);
+  color: var(--ink);
+  padding-right: 16px;
+  letter-spacing: -.35px;
+}
+.mt-offer > span {
+  display: block;
+  margin-top: 2px;
+  font: 500 20px/1.13 var(--plain);
+  color: var(--soft);
+  flex: 1;
+}
+.mt-change {
+  display: flex;
+  align-items: center;
+  margin: 4px 0 0 -62px;
+  padding-top: 6px;
+  border-top: 2px solid rgba(93, 65, 37, .34);
+  font: 700 22px/1 var(--title);
+  white-space: nowrap;
+}
+.mt-change span { color: var(--soft); }
+.mt-change b { font-size: 28px; font-weight: 900; color: var(--ink); }
+.mt-change .mt-icon { width: 22px; height: 22px; margin: -2px 8px 0; color: var(--ink); }
+.mt-offer .mt-ready { position: absolute; right: 12px; bottom: -18px; z-index: 3; }
+
+/* ---- Pick screen on the open map table (no dark box) */
+.box.pick.table-ui {
+  position: relative;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 6px 18px 14px;
+  max-width: none;
+  width: max-content;
+}
+.box.pick.table-ui .mt-threads {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 6;
+}
+.box.pick.table-ui .mt-threads svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.mt-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.mt-top .mt-rim { margin-bottom: 6px; }
+.mt-headline {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.mt-headline h1 { flex: 1; white-space: nowrap; padding-top: 4px; }
+.mt-headline .mt-meta { display: flex; align-items: center; gap: 18px; flex: none; }
+
+/* 2 to 4 players: columns inside the wooden rails of the map, like ricotin-c2-pick */
+.box.pick.table-ui .cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 316px;
+  grid-gap: 22px;
+  justify-content: center;
+  align-items: start;
+  margin-top: 0;
+}
+.box.pick.table-ui .card.pick {
+  position: relative;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mt-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 24px;
+}
+.mt-stage-id { display: contents; }
+.mt-stage .mt-pennant-wrap { position: absolute; left: 0; top: 0; z-index: 4; max-width: 100%; order: 0; }
+.mt-stage .model {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-top: 26px;
+  margin-bottom: 0;
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+  order: 1;
+}
+.mt-stage .model canvas.tank { width: 288px; height: 171px; }
+.mt-stage .mt-plinth { position: relative; z-index: 4; order: 2; height: 38px; font-size: 24px; }
+.mt-offers { display: flex; flex-direction: column; gap: 16px; }
+.mt-more {
+  margin: -6px 0 8px;
+  font: 700 20px/1.1 var(--title);
+  color: var(--ink);
+}
+.mt-nothing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 146px;
+  padding: 18px;
+  border: 3px dashed var(--soft);
+  border-radius: var(--r-tile);
+  font: 700 24px/1.2 var(--title);
+  color: var(--soft);
+  text-align: center;
+}
+
+/* 1 player: large tank on the left, 3 large wooden tiles on the right (ricotin-c2-large) */
+.box.pick.table-ui .cards.solo {
+  display: block;
+  width: 1220px;
+}
+.box.pick.table-ui .cards.solo .card.pick {
+  display: grid;
+  grid-template-columns: 1fr 480px;
+  grid-gap: 44px;
+  align-items: center;
+}
+.box.pick.table-ui .cards.solo .mt-stage {
+  margin-bottom: 0;
+  min-height: 540px;
+  justify-content: space-between;
+}
+.box.pick.table-ui .cards.solo .mt-stage .mt-pennant-wrap { position: relative; }
+.box.pick.table-ui .cards.solo .mt-stage .mt-pole { height: 120px; }
+.box.pick.table-ui .cards.solo .mt-stage .mt-pole::after { top: 114px; }
+.box.pick.table-ui .cards.solo .mt-stage .model { padding-top: 0; margin: -10px 0 -8px; }
+.box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 640px; height: 380px; }
+.box.pick.table-ui .cards.solo .mt-plinth { height: 56px; font-size: 34px; padding: 4px 20px 0; }
+.box.pick.table-ui .cards.solo .mt-plinth canvas.flag { width: 42px; height: 28px; margin-right: 16px; }
+.box.pick.table-ui .cards.solo .mt-offers { gap: 36px; }
+.box.pick.table-ui .cards.solo .mt-offer { height: 176px; padding: 18px 20px 14px 110px; }
+.box.pick.table-ui .cards.solo .mt-offer > .mt-icon { width: 72px; height: 72px; left: 20px; top: 20px; }
+.box.pick.table-ui .cards.solo .mt-offer strong { font-size: 33px; padding-right: 36px; }
+.box.pick.table-ui .cards.solo .mt-offer > span { font-size: 24px; line-height: 1.18; }
+.box.pick.table-ui .cards.solo .mt-change { margin: 10px 0 0 -90px; padding-top: 10px; font-size: 29px; }
+.box.pick.table-ui .cards.solo .mt-change b { font-size: 38px; }
+.box.pick.table-ui .cards.solo .mt-change .mt-icon { width: 30px; height: 30px; margin: -3px 12px 0; }
+.box.pick.table-ui .cards.solo .mt-pin { width: 44px; height: 52px; top: -26px; left: -14px; right: auto; }
+.box.pick.table-ui .cards.solo .mt-empty { height: 176px; }
+.box.pick.table-ui .cards.solo .mt-offer .mt-ready { height: 48px; font-size: 28px; bottom: -22px; right: 16px; }
+
+/* Desktop pick layer stays strictly inside the wooden rails of the 3D map table */
+@media not all and (pointer: coarse) { @media (min-width: 701px) and (min-height: 601px) {
+  body.pick #layer { top: 4.5%; bottom: 6.5%; left: 4%; right: 4%; }
+  body.pick.couch #layer { top: 8.5%; bottom: 6.5%; left: 4%; right: 4%; }
+  .box.pick.table-ui.is-many { padding: 4px 12px 12px; }
+  .box.pick.table-ui.is-many .mt-top { flex-direction: row; align-items: center; gap: 10px; margin-bottom: 8px; width: 100%; }
+  .box.pick.table-ui.is-many .mt-top .mt-rim { margin-bottom: 0; height: 36px; font-size: 20px; padding: 3px 26px 1px; flex: none; }
+  .box.pick.table-ui.is-many .mt-headline { gap: 10px; flex: 1; min-width: 0; }
+  .box.pick.table-ui.is-many .mt-headline h1 { font-size: 29px; }
+  .box.pick.table-ui.is-many .mt-headline .mt-meta { gap: 10px; }
+  .box.pick.table-ui.is-many .mt-pegs { height: 42px; padding: 0 5px; }
+  .box.pick.table-ui.is-many .mt-pegs .mt-team { padding: 0 6px; }
+  .box.pick.table-ui.is-many .mt-pegs canvas.flag { width: 25px; height: 17px; }
+  .box.pick.table-ui.is-many .mt-pegs b { font-size: 22px; margin: 2px 6px 0; }
+  .box.pick.table-ui.is-many .mt-pegs.dense .mt-hole { width: 9px; height: 9px; margin-right: 3px; }
+  .box.pick.table-ui.is-many .mt-watch { height: 42px; font-size: 24px; padding: 3px 26px 1px; }
+  .box.pick.table-ui.is-many .mt-watch .mt-icon { width: 20px; height: 20px; margin-right: 6px; }
+
+  .box.pick.table-ui .cards.many {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, 330px);
+    grid-gap: 12px 14px;
+    margin-top: 0;
+  }
+  .box.pick.table-ui .cards.many.six { grid-template-columns: repeat(3, 424px); }
+  .box.pick.table-ui .cards.many .mt-stage {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+  .box.pick.table-ui .cards.many .mt-stage-id {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    flex: 1;
+  }
+  .box.pick.table-ui .cards.many .mt-stage .mt-pennant-wrap { position: relative; }
+  .box.pick.table-ui .cards.many .mt-pole { height: 34px; top: -2px; width: 5px; }
+  .box.pick.table-ui .cards.many .mt-pole::after { display: none; }
+  .box.pick.table-ui .cards.many .mt-pennant { height: 28px; font-size: 15.5px; padding-right: 16px; }
+  .box.pick.table-ui .cards.many .mt-pennant i { width: 21px; margin-right: 5px; }
+  .box.pick.table-ui .cards.many .mt-plinth { height: 28px; font-size: 18px; padding: 2px 9px 0; box-shadow: 0 1px 0 var(--dark-hi) inset, 0 5px 0 var(--dark-low), 3px 9px 7px rgba(44, 24, 8, .45); }
+  .box.pick.table-ui .cards.many .mt-plinth canvas.flag { width: 22px; height: 15px; margin-right: 7px; }
+  .box.pick.table-ui .cards.many .mt-stage .model { padding-top: 0; margin-bottom: 0; flex: none; }
+  .box.pick.table-ui .cards.many .mt-stage .model canvas.tank { width: 102px; height: 61px; }
+  .box.pick.table-ui .cards.many .mt-offers { gap: 10px; }
+  .box.pick.table-ui .cards.many .mt-offer {
+    height: 92px;
+    padding: 6px 10px 6px 46px;
+    box-shadow: 0 2px 0 rgba(255, 250, 230, .75) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 4px 12px 9px rgba(44, 24, 8, .45);
+  }
+  .box.pick.table-ui .cards.many .mt-offer.at {
+    transform: translateY(-4px);
+    box-shadow: 0 0 0 1px var(--ink) inset, 0 0 0 4.5px var(--seat, var(--ink)) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 8px 18px 12px rgba(44, 24, 8, .5);
+  }
+  .box.pick.table-ui .cards.many .mt-offer > .mt-icon { left: 9px; top: 10px; width: 30px; height: 30px; }
+  .box.pick.table-ui .cards.many .mt-offer-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; padding-right: 16px; }
+  .box.pick.table-ui .cards.many .mt-offer strong { font-size: 17.5px; padding-right: 0; letter-spacing: -.3px; }
+  .box.pick.table-ui .cards.many .mt-offer > span { font-size: 15.5px; line-height: 1.15; margin-top: 2px; }
+  .box.pick.table-ui .cards.many .mt-change { margin: 0; padding-top: 0; border-top: 0; font-size: 15.5px; flex: none; }
+  .box.pick.table-ui .cards.many .mt-change b { font-size: 17.5px; }
+  .box.pick.table-ui .cards.many .mt-change .mt-icon { width: 14px; height: 14px; margin: -2px 4px 0; }
+  .box.pick.table-ui .cards.many .mt-pin { width: 24px; height: 30px; top: -15px; right: -4px; }
+  .box.pick.table-ui .cards.many .mt-empty { height: 92px; }
+  .box.pick.table-ui .cards.many .mt-offer .mt-ready { height: 30px; font-size: 16px; padding: 2px 22px 0; bottom: -12px; right: 8px; }
+  .box.pick.table-ui .cards.many .mt-offer .mt-ready::before,
+  .box.pick.table-ui .cards.many .mt-offer .mt-ready::after { width: 8px; height: 8px; margin-top: -4px; left: 7px; }
+  .box.pick.table-ui .cards.many .mt-offer .mt-ready::after { left: auto; right: 7px; }
+  .box.pick.table-ui .cards.many .mt-offer .mt-ready .mt-icon { width: 15px; height: 15px; margin-right: 5px; }
+} }
+
+/* Without WebGL: hide empty tank canvas cleanly */
+body.no-preview .box.pick.table-ui .model { display: none; }
+
+/* ---- Phones & compact viewports (no threads; >= 44px touch targets) */
+@media (pointer: coarse), (max-width: 700px), (max-height: 600px) {
+  .box.pick.table-ui {
+    width: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    padding: 8px 12px 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .box.pick.table-ui .mt-threads { display: none; }
+  .box.pick.table-ui .mt-top { margin-bottom: 8px; }
+  .box.pick.table-ui .mt-top .mt-rim { display: none; }
+  .box.pick.table-ui .mt-headline { flex-wrap: wrap; gap: 6px 10px; }
+  .box.pick.table-ui .mt-headline h1 {
+    flex: 0 1 auto;
+    font-size: 22px;
+    white-space: normal;
+    padding: 5px 14px 3px;
+    border-radius: 5px;
+    background-color: var(--wood);
+    background-image: var(--grain);
+    box-shadow: 0 1px 0 rgba(255, 250, 230, .75) inset, 0 4px 0 var(--front), 0 5px 0 var(--low), 3px 8px 6px rgba(44, 24, 8, .45);
+  }
+  .box.pick.table-ui .mt-headline .mt-meta { gap: 8px; margin-left: auto; }
+  .box.pick.table-ui .mt-pegs { height: 34px; padding: 0 4px; box-shadow: 0 1px 0 var(--dark-hi) inset, 0 4px 0 var(--dark-low), 3px 8px 6px rgba(44, 24, 8, .45); }
+  .box.pick.table-ui .mt-pegs .mt-team { padding: 0 6px; }
+  .box.pick.table-ui .mt-pegs b { font-size: 20px; margin: 2px 6px 0; }
+  .box.pick.table-ui .mt-pegs canvas.flag { width: 22px; height: 15px; }
+  .box.pick.table-ui .mt-hole { width: 10px; height: 10px; margin-right: 4px; }
+  .box.pick.table-ui .mt-watch { height: 34px; font-size: 20px; padding: 2px 22px 0; }
+  .box.pick.table-ui .mt-watch .mt-icon { width: 18px; height: 18px; margin-right: 5px; }
+  .box.pick.table-ui .mt-brass::before, .box.pick.table-ui .mt-brass::after { width: 8px; height: 8px; margin-top: -4px; left: 6px; }
+  .box.pick.table-ui .mt-brass::after { left: auto; right: 6px; }
+
+  .box.pick.table-ui .cards, .box.pick.table-ui .cards.solo, .box.pick.table-ui .cards.many {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 12px;
+    margin-top: 0;
+  }
+  .box.pick.table-ui .cards.solo .card.pick,
+  .box.pick.table-ui .cards > .card.pick {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    flex: none;
+    margin: 0;
+  }
+  .box.pick.table-ui .mt-stage {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    min-height: 0;
+  }
+  .box.pick.table-ui .cards.solo .mt-stage { min-height: 0; }
+  .box.pick.table-ui .mt-stage-id { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+  .box.pick.table-ui .mt-stage .mt-pennant-wrap { position: relative; }
+  .box.pick.table-ui .mt-pole { height: 34px; top: -2px; width: 5px; }
+  .box.pick.table-ui .mt-pole::after { display: none; }
+  .box.pick.table-ui .mt-pennant { height: 28px; font-size: 17px; padding-right: 20px; }
+  .box.pick.table-ui .mt-pennant i { width: 24px; margin-right: 6px; border-right-width: 1px; }
+  .box.pick.table-ui .mt-plinth, .box.pick.table-ui .cards.solo .mt-plinth {
+    height: 28px;
+    font-size: 17px;
+    padding: 2px 10px 0;
+    box-shadow: 0 1px 0 var(--dark-hi) inset, 0 4px 0 var(--dark-low), 3px 8px 6px rgba(44, 24, 8, .4);
+  }
+  .box.pick.table-ui .mt-plinth canvas.flag, .box.pick.table-ui .cards.solo .mt-plinth canvas.flag { width: 22px; height: 15px; margin-right: 7px; }
+  .box.pick.table-ui .mt-stage .model, .box.pick.table-ui .cards.solo .mt-stage .model { padding-top: 0; margin: 0; flex: none; }
+  .box.pick.table-ui .mt-stage .model canvas.tank, .box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 122px; height: 72px; }
+
+  .box.pick.table-ui .mt-offers, .box.pick.table-ui .cards.solo .mt-offers { gap: 10px; }
+  .box.pick.table-ui .mt-offer, .box.pick.table-ui .cards.solo .mt-offer {
+    height: auto;
+    min-height: 76px;
+    padding: 8px 12px 8px 54px;
+    box-shadow: 0 2px 0 rgba(255, 250, 230, .75) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 4px 12px 8px rgba(44, 24, 8, .45);
+  }
+  .box.pick.table-ui .mt-offer.at, .box.pick.table-ui .cards.solo .mt-offer.at {
+    transform: translateY(-4px);
+    box-shadow: 0 0 0 1px var(--ink) inset, 0 0 0 4.5px var(--seat, var(--ink)) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 8px 18px 12px rgba(44, 24, 8, .48);
+  }
+  .box.pick.table-ui .mt-offer > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer > .mt-icon { left: 10px; top: 10px; width: 34px; height: 34px; }
+  .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 18px; padding-right: 22px; }
+  .box.pick.table-ui .mt-offer > span, .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 15px; line-height: 1.15; }
+  .box.pick.table-ui .mt-change, .box.pick.table-ui .cards.solo .mt-change { margin: 5px 0 0 -42px; padding-top: 5px; font-size: 17px; }
+  .box.pick.table-ui .mt-change b, .box.pick.table-ui .cards.solo .mt-change b { font-size: 21px; }
+  .box.pick.table-ui .mt-change .mt-icon, .box.pick.table-ui .cards.solo .mt-change .mt-icon { width: 17px; height: 17px; margin: -2px 6px 0; }
+  .box.pick.table-ui .mt-pin, .box.pick.table-ui .cards.solo .mt-pin { width: 26px; height: 32px; top: -15px; left: auto; right: 4px; }
+  .box.pick.table-ui .mt-empty, .box.pick.table-ui .cards.solo .mt-empty { height: 76px; }
+  .box.pick.table-ui .mt-offer .mt-ready, .box.pick.table-ui .cards.solo .mt-offer .mt-ready { height: 30px; font-size: 16px; bottom: -12px; right: 8px; padding: 2px 22px 0; }
+}
+
+/* Landscape phone (844x390, 915x412): tank on the left, 3 tall wooden tiles side by side, like ricotin-c-phone */
+@media (max-height: 600px) and (min-width: 720px) {
+  .box.pick.table-ui { padding: 8px 16px 12px; }
+  .box.pick.table-ui .mt-top { margin-bottom: 18px; }
+  .box.pick.table-ui .mt-headline h1 { font-size: 24px; }
+  .box.pick.table-ui .cards.solo .card.pick,
+  .box.pick.table-ui .cards > .card.pick {
+    display: grid;
+    grid-template-columns: 196px 1fr;
+    grid-gap: 16px;
+    align-items: stretch;
+  }
+  .box.pick.table-ui .mt-stage {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    margin-bottom: 0;
+    padding-top: 4px;
+  }
+  .box.pick.table-ui .mt-stage-id { display: contents; }
+  .box.pick.table-ui .mt-stage .mt-pennant-wrap { position: relative; order: 0; }
+  .box.pick.table-ui .mt-stage .model { order: 1; }
+  .box.pick.table-ui .mt-stage .mt-plinth { order: 2; }
+  .box.pick.table-ui .mt-stage .mt-pole { height: 78px; top: -4px; width: 6px; }
+  .box.pick.table-ui .mt-stage .mt-pole::after { display: block; top: 74px; width: 40px; }
+  .box.pick.table-ui .mt-stage .mt-pennant { height: 32px; font-size: 19px; padding-right: 22px; }
+  .box.pick.table-ui .mt-stage .model canvas.tank,
+  .box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 196px; height: 116px; }
+  .box.pick.table-ui .mt-offers, .box.pick.table-ui .cards.solo .mt-offers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-gap: 12px;
+    align-items: stretch;
+  }
+  .box.pick.table-ui .mt-offer, .box.pick.table-ui .cards.solo .mt-offer {
+    height: auto;
+    min-height: 236px;
+    padding: 12px 10px 10px 12px;
+  }
+  .box.pick.table-ui .mt-offer > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer > .mt-icon {
+    position: static;
+    width: 48px;
+    height: 48px;
+    margin: 8px 0 4px;
+    order: 2;
+  }
+  .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 18px; order: 0; }
+  .box.pick.table-ui .mt-offer > span, .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 15px; order: 1; }
+  .box.pick.table-ui .mt-change, .box.pick.table-ui .cards.solo .mt-change {
+    margin: 6px 0 0;
+    padding-top: 8px;
+    order: 3;
+    font-size: 18px;
+  }
+  .box.pick.table-ui .mt-change b, .box.pick.table-ui .cards.solo .mt-change b { font-size: 23px; }
+  .box.pick.table-ui .mt-empty, .box.pick.table-ui .cards.solo .mt-empty { height: 236px; }
+}
+
+/* Tiny landscape phone (560x360, 640x320): full-width player strip on top + 3 tiles across the full width so long names & weapon labels fit */
+@media (max-height: 600px) and (min-width: 500px) and (max-width: 719px) {
+  .box.pick.table-ui { padding: 4px 10px 6px; }
+  .box.pick.table-ui .mt-top { margin-bottom: 4px; }
+  .box.pick.table-ui .mt-headline h1 { font-size: 18px; padding: 2px 10px 1px; }
+  .box.pick.table-ui .mt-stage { margin-bottom: 4px; gap: 8px; }
+  .box.pick.table-ui .mt-stage-id { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 8px; }
+  .box.pick.table-ui .mt-pennant { height: 28px; font-size: 16px; padding-right: 18px; }
+  .box.pick.table-ui .mt-plinth, .box.pick.table-ui .cards.solo .mt-plinth { height: 28px; font-size: 15px; padding: 2px 8px 0; flex: none; }
+  .box.pick.table-ui .mt-stage .model canvas.tank,
+  .box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 76px; height: 45px; }
+  .box.pick.table-ui .mt-offers, .box.pick.table-ui .cards.solo .mt-offers {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-gap: 8px;
+    align-items: stretch;
+  }
+  .box.pick.table-ui .mt-offer, .box.pick.table-ui .cards.solo .mt-offer {
+    height: auto;
+    min-height: 148px;
+    padding: 6px 8px 6px 9px;
+  }
+  .box.pick.table-ui .mt-offer > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer > .mt-icon {
+    position: static;
+    width: 28px;
+    height: 28px;
+    margin: 2px 0;
+    order: 2;
+  }
+  .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 16px; padding-right: 16px; order: 0; }
+  .box.pick.table-ui .mt-offer > span, .box.pick.table-ui .cards.solo .mt-offer > span { font-size: 13.5px; order: 1; }
+  .box.pick.table-ui .mt-change, .box.pick.table-ui .cards.solo .mt-change {
+    margin: 4px 0 0;
+    padding-top: 4px;
+    order: 3;
+    font-size: 15px;
+  }
+  .box.pick.table-ui .mt-change b, .box.pick.table-ui .cards.solo .mt-change b { font-size: 17px; }
+  .box.pick.table-ui .mt-change .mt-icon, .box.pick.table-ui .cards.solo .mt-change .mt-icon { width: 15px; height: 15px; margin: -1px 4px 0; }
+  .box.pick.table-ui .mt-empty, .box.pick.table-ui .cards.solo .mt-empty { height: 148px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-tile { transition: none; }
+}

@@ -85,6 +85,25 @@ const en = {
   },
   teams: { germany: 'Germany', usa: 'USA', britain: 'Britain', france: 'France', poland: 'Poland', canada: 'Canada' } as Record<TeamId, string>,
   round: (n: number) => `Round ${n}`, roundTo: (team: string) => `Round to ${team}`, draw: 'Nobody takes it',
+  roundWin: (n: number, team: string) => `Round ${n} to ${team}`, roundDraw: (n: number) => `Round ${n}: nobody takes it`,
+  parts: {
+    title: 'Map table parts',
+    buttons: 'Buttons',
+    tiles: 'Improvement tiles',
+    plates: 'Brass plates, score & clock',
+    pennants: 'Pennant & tank plinth',
+    keys: 'Key caps',
+    tags: 'Player tags & notice',
+    ratings: 'Rating board',
+    icons: 'Icons',
+    colours: 'Colours',
+    type: 'Typography',
+    states: { rest: 'At rest', selected: 'Selected', pressed: 'Pressed', taken: 'Taken', disabled: 'Not possible' },
+    swatches: { map: 'Map', wood: 'Wood', brass: 'Brass', frame: 'Frame', felt: 'Felt' },
+    specimen: 'Alegreya Sans for lines: size, street, overlay.',
+    sampleDialog: 'The battle in round 4 will be gone.',
+    sampleClosing: 'The field closes in 6 s',
+  },
   closing: (s: number) => `The field closes in ${s} s`, closed: 'The field is closing in',
   nobody: 'Nobody is there. The game waits.',
   joins: (name: string) => `${name} joins when the tanks are set up next.`,
@@ -167,6 +186,25 @@ const de: typeof en = {
   },
   teams: { germany: 'Deutschland', usa: 'USA', britain: 'Großbritannien', france: 'Frankreich', poland: 'Polen', canada: 'Kanada' },
   round: (n) => `Runde ${n}`, roundTo: (team) => `Runde an ${team}`, draw: 'Niemand holt sie',
+  roundWin: (n, team) => `Runde ${n} an ${team}`, roundDraw: (n) => `Runde ${n}: niemand holt sie`,
+  parts: {
+    title: 'Teile des Kartentischs',
+    buttons: 'Knöpfe',
+    tiles: 'Verbesserungskarten',
+    plates: 'Messingplatten, Stand & Uhr',
+    pennants: 'Wimpel & Panzersockel',
+    keys: 'Tasten',
+    tags: 'Schilder & Hinweis',
+    ratings: 'Balken',
+    icons: 'Zeichen',
+    colours: 'Farben',
+    type: 'Schrift',
+    states: { rest: 'Normal', selected: 'Gewählt', pressed: 'Gedrückt', taken: 'Entschieden', disabled: 'Gesperrt' },
+    swatches: { map: 'Karte', wood: 'Holz', brass: 'Messing', frame: 'Rahmen', felt: 'Filz' },
+    specimen: 'Alegreya Sans für Zeilen: Größe, Straße, Überzug.',
+    sampleDialog: 'Das Gefecht in Runde 4 geht verloren.',
+    sampleClosing: 'Das Feld schrumpft in 6 s',
+  },
   closing: (s) => `Das Feld schrumpft in ${s} s`, closed: 'Das Feld schrumpft',
   nobody: 'Niemand ist da. Das Spiel wartet.',
   joins: (name) => `${name} ist dabei, sobald die Panzer neu aufgestellt werden.`,
@@ -175,10 +213,13 @@ const de: typeof en = {
   seal: { tin: 'Zinnsiegel', copper: 'Kupfersiegel', brass: 'Messingsiegel', steel: 'Stahlsiegel' },
 };
 const of = (language: string): typeof en => (language.startsWith('de') ? de : en);
-export let t = of(navigator.language);
+export let language: 'de' | 'en' = navigator.language.startsWith('de') ? 'de' : 'en';
+export let t = of(language);
+if (typeof document !== 'undefined') document.documentElement.lang = language;
 /** Several people in one sentence */
 export const names = (all: readonly string[]): string => all.join(', ');
-export function setLanguage(language: string): void {
+export function setLanguage(lang: string): void {
+  language = lang.startsWith('de') ? 'de' : 'en';
   t = of(language);
-  document.documentElement.lang = t === de ? 'de' : 'en';
+  document.documentElement.lang = language;
 }
