@@ -4,6 +4,7 @@ export const HEADERS = {
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'", // element.style in code is allowed by this, style="..." in markup is not
+    "font-src 'self'", // bundled Vollkorn and Alegreya Sans woff2 fonts
     "img-src 'self' data:", // data: is the icon of index.html
     // 'self': old Safaris fetch() the parts that Vite preloads. wss: Safari 14 does not count it as 'self'.
     "connect-src 'self' wss://ricotin.maxkroner.de",
