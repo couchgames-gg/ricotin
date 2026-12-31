@@ -77,7 +77,7 @@ const DO: Record<What, (w: World, t: Tank, k: Kind) => void> = {
   rocket: (w, t, k) => rocket(w, t, k, 8),
 };
 /** Announces an attack and then does it. out: what think() has said, its gun is not used. pick: what comes next, null: nothing now. */
-function attacks(w: World, t: Tank, k: Kind, horn: number, out: Input, pause: number, pick: (n: number, aimed: boolean) => { what: What; left: number } | null): void {
+function attacks(w: World, t: Tank, k: Kind, horn: number, out: Input, pause: number, pick: (n: number, aimed: boolean) => { what: What; left: number } | null, done?: (what: What) => void): void {
   const aimed = out.fire;
   out.fire = false;
   t.burst = 0;
@@ -91,7 +91,7 @@ function attacks(w: World, t: Tank, k: Kind, horn: number, out: Input, pause: nu
     if ((t.plan.next -= TICK) > 0) return;
     DO[t.plan.what](w, t, k);
     t.plan.next = k.gun.gap;
-    if (--t.plan.left <= 0) { delete t.plan; t.cool = pause; }
+    if (--t.plan.left <= 0) { const what = t.plan.what; delete t.plan; t.cool = pause; done?.(what); }
     return;
   }
   if (t.cool > 0 || w.time < 1.5) return;
@@ -168,12 +168,18 @@ export function thinkFort(w: World, t: Tank, k: Kind): Input {
 }
 
 export function thinkGeneral(w: World, t: Tank, k: Kind): Input {
-  const horn = t.horn, out = lumber(w, t, k, false), hurt = hurtOf(t), g = BOSSES.general, foe = closestTo(w, t), third = Math.floor((hurt * 3) / k.boss!.hits);
+  const g = BOSSES.general;
+  if (t.open) {
+    t.open = Math.max(0, t.open - TICK);
+    return still();
+  }
+  if (w.time < g.wait) t.cool = Math.max(t.cool, g.wait - w.time);
+  const horn = t.horn, out = lumber(w, t, k, false), hurt = hurtOf(t), foe = closestTo(w, t), third = Math.floor((hurt * 3) / k.boss!.hits);
   attacks(w, t, k, horn, out, Math.max(1, k.gun.cooldown - third * 0.3), (n, aimed) => {
     if (n % 3 === 1 && foe && worthRocket(w, t, foe)) { t.horn = turnTo(t.horn, Math.atan2(foe.y - t.y, foe.x - t.x), 1); return { what: 'rocket', left: 1 }; }
     if (n % 3 === 2 && third > 0) return { what: 'fan', left: 1 };
     return aimed ? { what: 'burst', left: 2 + third } : null;
-  });
+  }, () => { t.open = g.open; });
   if (third > (t.called ?? 0) && third < 3) { t.called = third; call(w, t, g.calls + (playersOf(w).length > 2 ? 1 : 0)); }
   if (third > 0 && (t.layIn = (t.layIn ?? 1) - TICK) <= 0) {
     t.layIn = 0.5;

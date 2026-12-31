@@ -29,8 +29,6 @@ const MEANT = [
   ...row('suddenly-gone', 'shield', 'opens or closes', 'a mine has blown the plates of the fortress open', NOW),
   ...row('suddenly-there', 'shield', 'opens or closes', 'the plates of the fortress close again', NOW),
   ...row('suddenly-there', 'box', 'drops or is fetched', 'a supply tank has lost it', NOW),
-  ...row('suddenly-gone', 'box', 'drops or is fetched', 'somebody has it now', NOW),
-  ...row('suddenly-there', 'hull, turret, barrel, post', 'arrives', 'the general has called it', NOW),
   ...row('suddenly-there', 'cube, wreck, chip', 'is thrown', 'it flies out of a flash', NOW),
   ...row('jump', 'shell', 'bounces', 'it flies on in another direction', { ...NOW, mostTurn: 181 }),
   ...row('jump', 'shot', 'shoots or loads', 'the place of a shell in the ring flashes and grows when it is used or filled', { most: 0.15 }),

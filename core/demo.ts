@@ -55,6 +55,8 @@ export const AVERAGE: Hands = { late: 0.4, shaky: 0.09, rest: 5 };
 
 /** Between two that are equally far away it would go back and forth for ever: after a minute, if all wait at their posts, only one of them counts */
 const undecided = (w: World, foes: Tank[]): Tank[] => (w.time > 60 && foes.every((f) => f.post) ? foes.slice().sort((a, b) => a.id - b.id).slice(0, 1) : foes);
+/** When an enemy was last hurt or gone, for each desk: after 15 quiet seconds the stand-in closes in rather than wait forever */
+const hurtAt = new WeakMap<World, { key: string; at: number }>();
 
 export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
@@ -106,9 +108,13 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const shells = paths(w, hands.late), own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
   // While a charge of the own side lies there nobody goes on
   const waits = shut && w.mines.some((m) => own(m) && Math.hypot(m.x - me.x, m.y - me.y) < 5);
-  const keep = waits ? 1e9 : goals === boxes ? 0 : shut ? 1 : 6;
-  // Something for a shield to drive over
-  const heavy = foes.find((f) => f.kind && kindOf(f.kind).shield && kindOf(f.kind).speed && Math.hypot(f.x - me.x, f.y - me.y) < 4.2);
+  const key = w.tanks.map((t) => (t.seat < 0 ? `${t.id}:${t.alive ? 1 : 0}:${t.hits ?? 0}` : '')).join('|'), before = hurtAt.get(w);
+  if (!before) hurtAt.set(w, { key, at: w.time });
+  else if (before.key !== key) { before.key = key; before.at = w.time; }
+  const blind = w.time - (before?.at ?? 0) > 15;
+  const keep = waits ? 1e9 : goals === boxes ? 0 : shut ? 1 : blind ? 1 : 6;
+  // Something for a shield to drive over, except the general: its ring is too tight for a mine that spares whoever laid it
+  const heavy = foes.find((f) => f.kind && f.kind !== 'general' && kindOf(f.kind).shield && kindOf(f.kind).speed && Math.hypot(f.x - me.x, f.y - me.y) < 4.2);
   if (heavy && build.second === 'mine' && laid(w, me.id) < 1 && w.mines.every((m) => Math.hypot(m.x - me.x, m.y - me.y) > 2)) input.mine = true;
   // Beyond the border the index would land in another row
   const stepsAt = (x: number, y: number): number => (x < 0 || x >= COLS ? -1 : way[Math.floor(y) * COLS + Math.floor(x)] ?? -1);
@@ -132,7 +138,7 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
       // One of the map only goes off if somebody touches or shoots it: past it, but not for long
       score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : 8 * wide;
     }
-    for (const f of foes) score -= 3 * Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / (f.kind && kindOf(f.kind).shield ? 1.6 + bodyOf(f) : 5));
+    if (!blind) for (const f of foes) score -= 3 * Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / (f.kind && kindOf(f.kind).shield ? 1.6 + bodyOf(f) : 5));
     for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - Math.hypot(o.x - x, o.y - y) / 2);
     // Goes looking for them
     const there = stepsAt(x, y);
