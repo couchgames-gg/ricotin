@@ -52,7 +52,7 @@ export interface Hands { late: number; shaky: number; rest: number; stick?: true
 const SURE: Hands = { late: 0, shaky: 0.04, rest: 3 };
 /** Somebody who plays for an evening now and then. A guess that npm run campaign measures with, until enough people have played. */
 export const AVERAGE: Hands = { late: 0.4, shaky: 0.09, rest: 5 };
-/** Somebody with a stick: rough aim, late notice of shells, no banks at first, bursts with rests. */
+/** Somebody with a stick: rough aim, late notice of shells, banks off one wall after a while, bursts with rests. */
 export const STICK: Hands = { late: 0.45, shaky: 0.13, rest: 0, stick: true };
 
 /** Between two that are equally far away it would go back and forth for ever: after a minute, if all wait at their posts, only one of them counts */
@@ -64,6 +64,8 @@ interface StickState {
   dice: Dice; look: number; looks: number; target: number | null; since: number; error: number;
   burst: number; wait: number; lastShot: number; steer: number; clear: boolean; aim: number;
   cool: number; shells: Record<number, { at: number; ignored: boolean }>;
+  freeAt: number; bankTry: number; bankIndex: number; tryAt: number;
+  twist: number; twistAt: number; coverUntil: number; avoidAt: number; avoidX: number; avoidY: number;
 }
 const sticks = new WeakMap<World, StickState[]>();
 /** A generator of its own per stand-in and mission, so chance never touches the state of the run. */
@@ -73,7 +75,29 @@ function stickOf(w: World, seat: number): StickState {
   return (all[seat] ??= {
     dice: { rng: (Math.imul(w.rng ^ 0x9e3779b9, 1664525) + seat * 1013904223 + 1) >>> 0 },
     look: 0, looks: 0, target: null, since: -10, error: 0, burst: 0, wait: 0, lastShot: 0, steer: 0, clear: false, aim: 0, cool: 0, shells: {},
+    freeAt: 0, bankTry: 0, bankIndex: 0, tryAt: 0, twist: -1, twistAt: 0, coverUntil: 0, avoidAt: -10, avoidX: 0, avoidY: 0,
   });
+}
+
+/** true: a shell along a would get the own side or set off a mine that reaches them within 1.2 s */
+function riskyShot(w: World, me: Tank, a: number): boolean {
+  const build = buildOf(me), at = muzzle(w.grid, me, a);
+  if (!at) return false;
+  const side = sideOf(me), s = { ...at, vx: Math.cos(a) * build.shellSpeed, vy: Math.sin(a) * build.shellSpeed };
+  let left = build.bounces;
+  for (let t = 0; t < 1.2; t += TICK) {
+    if (fly(w.grid, s, TICK, SHELL) && --left < 0) break;
+    if (w.tanks.some((o) => o.alive && sideOf(o) === side && Math.hypot(o.x - s.x, o.y - s.y) < bodyOf(o) + SHELL)) return true;
+    if (w.tanks.some((o) => o.alive && sideOf(o) !== side && Math.hypot(o.x - s.x, o.y - s.y) < bodyOf(o) + SHELL)) return false;
+    for (const m of w.mines) {
+      if (Math.hypot(m.x - s.x, m.y - s.y) >= 0.32 || (m.owner === me.id && m.age < 0.5)) continue;
+      const reach = reachOf(m), from = w.tanks.find((o) => o.id === m.owner), own = m.owner === me.id || (!!from && sideOf(from) === side);
+      if (w.tanks.some((o) => o.alive && sideOf(o) === side && Math.hypot(o.x - m.x, o.y - m.y) < reach + bodyOf(o) * 0.5)) return true;
+      if (own) return !w.tanks.some((o) => o.alive && sideOf(o) !== side && Math.hypot(o.x - m.x, o.y - m.y) < reach + bodyOf(o) * 0.5);
+      return false;
+    }
+  }
+  return false;
 }
 /** A bell curve with spread 1, from the stand-in's own dice */
 function bell(d: Dice): number {
@@ -202,7 +226,7 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   }
 }
 
-/** Somebody with a stick: rough aim, late notice of shells, no banks at first, bursts with rests. */
+/** Somebody with a stick: rough aim, late notice of shells, banks off one wall after a while, bursts with rests. */
 function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: number): void {
   const st = stickOf(w, seat), build = buildOf(me), side = sideOf(me);
   const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
@@ -227,13 +251,15 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
       const a = Math.atan2(foe.y + foe.vy * t - me.y, foe.x + foe.vx * t - me.x);
       if (lands(w, me, a, 0)) { target = foe; aim = a; clear = true; break; }
     }
+    if (clear) st.freeAt = w.time;
     if (!target && foes[0]) { target = foes[0]; aim = Math.atan2(foes[0].y - me.y, foes[0].x - me.x); }
-    // No shot for four seconds: once in eight looks, try around a corner after all
-    if (!clear && target && w.time - st.lastShot >= 4 && st.looks % 8 === 0)
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2 + st.looks * 0.0137;
-        if (lands(w, me, a)) { aim = a; clear = true; break; }
-      }
+    // No free shot for about a second: one try around one wall every quarter second
+    if (!clear && target && build.bounces > 0 && w.time - st.freeAt >= 1 && w.time >= st.bankTry) {
+      st.bankTry = w.time + 0.25;
+      st.bankIndex = (st.bankIndex + 1) % 16;
+      const a = (st.bankIndex / 16) * Math.PI * 2 - Math.PI;
+      if (lands(w, me, a, 1)) { aim = a; clear = true; }
+    }
     const id = target ? target.id : null;
     if (id !== st.target) { st.target = id; st.since = w.time; }
     st.aim = aim;
@@ -249,17 +275,32 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     }
   }
 
-  // Bursts of two or three shots, then rest
+  // Bursts of two or three shots, then rest; never a shell that comes back to the own side
   if (st.clear && st.target !== null && w.time - st.since >= 0.4) {
     if (!st.burst && w.time >= st.wait) st.burst = next(st.dice) < 0.5 ? 2 : 3;
-    if (st.burst > 0) {
-      input.aim = st.aim + st.error;
-      input.fire = true;
+    if (st.burst > 0 && me.cool <= 0 && w.time >= st.tryAt) {
+      const a = st.aim + st.error;
+      if (riskyShot(w, me, a)) { st.error = bell(st.dice) * 0.13; st.tryAt = w.time + 0.15; }
+      else { input.aim = a; input.fire = true; }
     }
+  }
+
+  // A shell that came close makes it stay behind cover for a moment and come out on the other side
+  const close = w.shells.some((s) => {
+    const from = w.tanks.find((o) => o.id === s.owner);
+    if (from && sideOf(from) === side) return false;
+    return Math.hypot(s.x - me.x, s.y - me.y) < 1.3;
+  });
+  if (close && w.time >= st.coverUntil) {
+    st.coverUntil = w.time + range(st.dice, 1.2, 2);
+    st.twist = -st.twist;
+    st.twistAt = w.time + range(st.dice, 0.8, 1.2);
   }
 
   if (w.time < st.steer) return;
   st.steer = w.time + 1 / 3;
+  if (w.time >= st.twistAt) { st.twist = -st.twist; st.twistAt = w.time + range(st.dice, 0.8, 1.2); }
+  if (st.coverUntil && w.time >= st.coverUntil) { st.avoidAt = w.time; st.avoidX = me.x; st.avoidY = me.y; st.coverUntil = 0; }
   const goals = boxes.length && !foes.some((f) => Math.hypot(f.x - me.x, f.y - me.y) < 5) ? boxes : undecided(w, foes);
   let way = goals.length ? flow(w.grid, goals) : [];
   // Nobody can be reached: through the cubes then, with whatever opens them
@@ -268,7 +309,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     way = flow(w.grid.map((c) => (c === SUGAR ? EMPTY : c)), goals);
     if (!w.mines.some((m) => m.owner >= 100 && Math.hypot(m.x - me.x, m.y - me.y) < 5)) opens(w, me, input, way, spot);
   }
-  const shells = stickPaths(w, me, st), own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
+  const shells = stickPaths(w, me, st);
   // While a charge of the own side lies there nobody goes on
   const waits = shut && w.mines.some((m) => own(m) && Math.hypot(m.x - me.x, m.y - me.y) < 5);
   const key = w.tanks.map((t) => (t.seat < 0 ? `${t.id}:${t.alive ? 1 : 0}:${t.hits ?? 0}` : '')).join('|'), before = hurtAt.get(w);
@@ -277,8 +318,14 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
   const blind = w.time - (before?.at ?? 0) > 15;
   const keep = waits ? 1e9 : goals === boxes ? 0 : shut ? 1 : blind ? 1 : 6;
   // Something for a shield to drive over, except the general: its ring is too tight for a mine that spares whoever laid it
-  const heavy = foes.find((f) => f.kind && f.kind !== 'general' && kindOf(f.kind).shield && kindOf(f.kind).speed && Math.hypot(f.x - me.x, f.y - me.y) < 4.2);
+  const heavy = foes.find((f) => f.kind && f.kind !== 'general' && kindOf(f.kind).shield && kindOf(f.kind).speed && Math.hypot(f.x - me.x, f.y - me.y) < 5.5);
   if (heavy && build.second === 'mine' && laid(w, me.id) < 1 && w.mines.every((m) => Math.hypot(m.x - me.x, m.y - me.y) > 2)) input.mine = true;
+  const own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
+  const luring = (f: Tank): boolean => f.kind === 'shield' && w.mines.some((m) => own(m) && Math.hypot(m.x - f.x, m.y - f.y) < 9);
+  const lines = foes.filter((f) => !f.post && !f.arrives && !luring(f) && between(w, me, f) === 'nothing').map((f) => {
+    const d = Math.hypot(me.x - f.x, me.y - f.y) || 1;
+    return { ux: (me.x - f.x) / d, uy: (me.y - f.y) / d };
+  });
   // Beyond the border the index would land in another row
   const stepsAt = (x: number, y: number): number => (x < 0 || x >= COLS ? -1 : way[Math.floor(y) * COLS + Math.floor(x)] ?? -1);
   const here = stepsAt(me.x, me.y);
@@ -304,16 +351,41 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     if (!blind) for (const f of foes) score -= 3 * Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / (f.kind && kindOf(f.kind).shield ? 1.6 + bodyOf(f) : 5));
     for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - Math.hypot(o.x - x, o.y - y) / 2);
     // Goes looking for them
-    const there = stepsAt(x, y);
-    if (here > keep && there >= 0) score += (here - there) * 0.9;
-    // Around whoever has a shield
+    const there = stepsAt(x, y), noChase = foes.length === 1 && foes[0]!.kind === 'shield';
+    if (here > keep && there >= 0 && !noChase) score += (here - there) * 0.9;
+    // Across the line of an awake turret, changing side now and then
+    for (const l of lines) {
+      const along = dx * l.ux + dy * l.uy, across = -dx * l.uy + dy * l.ux;
+      score += (Math.abs(across) - Math.abs(along)) * 0.3 + across * st.twist * 0.4;
+    }
+    // Stay behind cover for a moment after a shell came close, and come out elsewhere
+    if (w.time < st.coverUntil) {
+      const exposed = foes.some((f) => !f.post && !f.arrives && between(w, { x, y }, f) === 'nothing');
+      score += exposed ? -12 : 4;
+    }
+    if (w.time < st.avoidAt + 1.5) score -= 2 * Math.max(0, 1 - Math.hypot(x - st.avoidX, y - st.avoidY) / 2);
+    // Around whoever has a shield, and keep five tiles until beside it or a mine is in its way
     for (const f of foes) {
       const shield = f.kind && kindOf(f.kind).shield, d = Math.hypot(f.x - me.x, f.y - me.y);
-      if (!shield || shield > 3 || d > 7 || between(w, me, f) !== 'nothing') continue;
-      const side = (px: number, py: number): number => Math.abs(angleDiff(Math.atan2(py - f.y, px - f.x), f.hull));
-      score += (side(x, y) - side(me.x, me.y)) * (shield > 1.5 ? 6 : 2.2);
+      if (!shield) continue;
+      const nd = Math.hypot(f.x - x, f.y - y);
+      const beside = Math.abs(angleDiff(Math.atan2(me.y - f.y, me.x - f.x), f.hull)) > shield + 0.15;
+      const ownMine = w.mines.find((m) => (m.owner === me.id || w.tanks.some((o) => o.id === m.owner && sideOf(o) === side)) && Math.hypot(m.x - f.x, m.y - f.y) < 9);
+      if (!beside && !ownMine) {
+        score -= (Math.max(0, 5 - nd) - Math.max(0, 5 - d)) * 4;
+        if (f.kind === 'shield' && d > 5.2) score += (d - nd) * 3;
+      }
+      if (shield > 3 || d > 7 || between(w, me, f) !== 'nothing') continue;
+      const off = (px: number, py: number): number => Math.abs(angleDiff(Math.atan2(py - f.y, px - f.x), f.hull));
+      score += (off(x, y) - off(me.x, me.y)) * (shield > 1.5 ? 6 : 2.2);
       // Close enough to be quicker around it than it turns
       if (shield > 1.5 && d > 3.2) score += (d - Math.hypot(f.x - x, f.y - y)) * 1.4;
+      if (f.kind === 'shield' && (ownMine || beside)) {
+        // With a mine laid or once beside, go round the shield to its side and back
+        score += (off(x, y) - off(me.x, me.y)) * 8;
+        if (nd > 1.5) score += (d - nd) * 3.2;
+        if (nd < 1.1) score -= (1.1 - nd) * 6;
+      }
     }
     if (score > best) { best = score; input.mx = dx; input.my = dy; }
   }

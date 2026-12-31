@@ -1,9 +1,11 @@
 /** Plays the campaign with the stand-in players of core/demo.ts, for tools/campaign.mjs */
-import { BODY, MINE, TICK, type Difficulty } from '../../core/content';
+import { BODY, MINE, TANKS, TICK, witsFor, type Difficulty, type KindId } from '../../core/content';
 import { AVERAGE, STICK, demo, type Hands } from '../../core/demo';
+import type { Level } from '../../core/levels';
+import { BOOK, COLS, EMPTY, ROWS } from '../../core/map';
 import { createRun, isOver, stepRun, type Run } from '../../core/run';
 import { botPick } from '../../core/upgrades';
-import { NOBODY } from '../../core/world';
+import { NOBODY, createWorld } from '../../core/world';
 
 const HANDS: Record<string, Hands> = { stick: STICK, average: AVERAGE };
 
@@ -53,4 +55,45 @@ export function play(seed: number, players: number, first: number, last: number,
     now = null;
   }
   return { tries, end: isOver(r) ? end : end + 1, lives: r.lives };
+}
+
+
+/** One kind alone on an open field with one block of walls in the middle, with the WITS row of its first chapter. */
+export const DUELS: readonly { kind: KindId; mission: number; aim: readonly [number, number] }[] = [
+  { kind: 'tack', mission: 1, aim: [97, 99] },
+  { kind: 'crank', mission: 2, aim: [92, 96] },
+  { kind: 'crumb', mission: 3, aim: [90, 95] },
+  { kind: 'needle', mission: 6, aim: [78, 86] },
+  { kind: 'trio', mission: 11, aim: [72, 82] },
+  { kind: 'shield', mission: 7, aim: [70, 80] },
+  { kind: 'prism', mission: 14, aim: [68, 80] },
+  { kind: 'rocketeer', mission: 8, aim: [82, 92] },
+  { kind: 'hornet', mission: 16, aim: [50, 62] },
+  { kind: 'moth', mission: 32, aim: [65, 76] },
+  { kind: 'stag', mission: 33, aim: [45, 58] },
+];
+export interface DuelResult { won: boolean; late: boolean; seconds: number }
+const DUEL_MISSION = Object.fromEntries(DUELS.map((d) => [d.kind, d.mission])) as Record<KindId, number>;
+const duelLevel = (kind: KindId): Level => {
+  const grid = new Array<number>(COLS * ROWS).fill(EMPTY);
+  for (const r of [7, 8]) for (const c of [10, 11]) grid[r * COLS + c] = BOOK;
+  return { grid, start: { x: 2.5, y: 11.5 }, starts: [{ x: 2.5, y: 11.5 }, { x: 2.5, y: 12.5 }, { x: 2.5, y: 10.5 }, { x: 3.5, y: 11.5 }], foes: [{ kind, x: 19.5, y: 11.5 }] };
+};
+export function duel(kind: KindId, seed: number): DuelResult {
+  const mission = DUEL_MISSION[kind], level = duelLevel(kind);
+  const r = createRun(seed * 7919 + mission, 1, 100, mission, undefined, { difficulty: 'medium', upgrades: false });
+  r.level = level;
+  r.world = createWorld(level, [0], [], (seed * 7919 + mission * 31) >>> 0, [TANKS.sherman]);
+  r.world.wits = { ...witsFor(mission) };
+  r.phase = 'play'; r.t = 0; r.events = [];
+  let seconds = 0, late = false, won = false;
+  for (let i = 0; i < Math.ceil(LIMIT / TICK) + 5 && r.phase === 'play'; i++) {
+    demo(r, 0, STICK);
+    seconds += TICK;
+    stepRun(r);
+    r.events = [];
+    if ((r.phase as string) === 'clear') won = true;
+    if (seconds > LIMIT && String(r.phase) === 'play') { late = true; break; }
+  }
+  return { won, late, seconds };
 }

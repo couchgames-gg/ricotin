@@ -267,8 +267,13 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   t.horn = turnTo(t.horn, t.aim, turret * TICK);
   const direct = mode === 'seen' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
   const aimsSeen = mode !== 'seen' || visible.some((o) => Math.abs(angleDiff(Math.atan2(o.y - t.y, o.x - t.x), t.horn)) < 0.65);
+  // A shot at a lead aim would miss the current spot of a moving target; check the line to where it is now
+  const aimed = (): boolean => {
+    if (mode !== 'seen' || !visible.length) return wouldHit(w, t, t.horn, direct);
+    return visible.some((o) => wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), direct));
+  };
   // The first second belongs to the players
-  if (aimsSeen && t.lock && t.cool <= 0 && w.time > 1 && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || wouldHit(w, t, t.horn, direct))) {
+  if (aimsSeen && t.lock && t.cool <= 0 && w.time > 1 && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || aimed())) {
     out.fire = true;
     if (t.burst <= 0) t.burst = k.gun.burst;
   }
