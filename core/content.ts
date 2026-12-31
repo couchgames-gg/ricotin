@@ -231,7 +231,7 @@ export const KINDS = {
   crumb: {
     name: 'Crumb', color: '#e07b2e', speed: 2.1, turn: 6, mines: 3,
     gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.1, burst: 1, gap: 0, dart: false },
-    aim: { turn: 1.6, every: 0.6, off: 0.07, lead: 0, walls: 0, bank: 0 }, mind: { range: 5, push: 0.3, dodge: 0.3, mineEvery: 3.2 },
+    aim: { turn: 1.6, every: 0.6, off: 0.09, lead: 0, walls: 0, bank: 0 }, mind: { range: 5, push: 0.3, dodge: 0.3, mineEvery: 3.2 },
   },
   needle: {
     name: 'Needle', color: '#9fc131', speed: 1.1, turn: 3, mines: 0,
@@ -240,22 +240,22 @@ export const KINDS = {
   },
   trio: {
     name: 'Trio', color: '#a8324a', speed: 1.4, turn: 3.5, mines: 0,
-    gun: { speed: 5.8, bounces: 1, most: 3, cooldown: 0.85, burst: 3, gap: 0.22, dart: false },
+    gun: { speed: 5.8, bounces: 1, most: 3, cooldown: 0.8, burst: 3, gap: 0.22, dart: false },
     aim: { turn: 2.4, every: 0.3, off: 0.04, lead: 0.5, walls: 1, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
   },
   prism: {
     name: 'Prism', color: '#2fb3a5', speed: 0, turn: 0, mines: 0,
-    gun: { speed: 9, bounces: 2, most: 2, cooldown: 3.0, burst: 1, gap: 0, dart: true },
+    gun: { speed: 9, bounces: 2, most: 2, cooldown: 2.7, burst: 1, gap: 0, dart: true },
     aim: { turn: 2.2, every: 0.2, off: 0.04, lead: 0.4, walls: 2, bank: 40 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   hornet: {
     name: 'Hornet', color: '#d9b310', speed: 2.4, turn: 7, mines: 2,
-    gun: { speed: 5, bounces: 1, most: 5, cooldown: 0.45, burst: 2, gap: 0.16, dart: false },
-    aim: { turn: 3.4, every: 0.2, off: 0.02, lead: 0.95, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
+    gun: { speed: 5.3, bounces: 1, most: 7, cooldown: 0.33, burst: 2, gap: 0.16, dart: false },
+    aim: { turn: 3.4, every: 0.5, off: 0.0, lead: 1, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
   },
   moth: {
     name: 'Moth', color: '#cfc6dd', speed: 1.7, turn: 5, mines: 1,
-    gun: { speed: 6.5, bounces: 1, most: 3, cooldown: 1.05, burst: 1, gap: 0, dart: false },
+    gun: { speed: 6.5, bounces: 1, most: 3, cooldown: 0.85, burst: 1, gap: 0, dart: false },
     aim: { turn: 2.6, every: 0.3, off: 0.04, lead: 0.5, walls: 1, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
   },
   stag: {
