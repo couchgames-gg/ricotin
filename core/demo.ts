@@ -4,7 +4,7 @@ import { between } from './foes';
 import { COLS, EMPTY, SUGAR, collide, flow, fly, stopsTank } from './map';
 import { next, range, type Dice } from './rng';
 import type { Run } from './run';
-import { NOBODY, angleDiff, bodyOf, buildOf, holds, laid, muzzle, reachOf, sideOf, type Mine, type Tank, type World } from './world';
+import { NOBODY, angleDiff, bodyOf, buildOf, holds, laid, muzzle, reachOf, sideOf, type Mine, type Shell, type Tank, type World } from './world';
 
 const AHEAD = 12, SPAN = 0.08;
 
@@ -85,16 +85,19 @@ function riskyShot(w: World, me: Tank, a: number): boolean {
   if (!at) return false;
   const side = sideOf(me), s = { ...at, vx: Math.cos(a) * build.shellSpeed, vy: Math.sin(a) * build.shellSpeed };
   let left = build.bounces;
-  for (let t = 0; t < 1.2; t += TICK) {
+  for (let t = 0; t < 6; t += TICK) {
     if (fly(w.grid, s, TICK, SHELL) && --left < 0) break;
-    if (w.tanks.some((o) => o.alive && sideOf(o) === side && Math.hypot(o.x - s.x, o.y - s.y) < bodyOf(o) + SHELL)) return true;
+    const at = t + TICK, px = (o: Tank): number => Math.min(COLS - 0.43, Math.max(0.43, o.x + o.vx * at)), py = (o: Tank): number => Math.min(14.57, Math.max(0.43, o.y + o.vy * at));
+    if (w.tanks.some((o) => o.alive && sideOf(o) === side && (Math.hypot(px(o) - s.x, py(o) - s.y) < bodyOf(o) + SHELL || Math.hypot(o.x - s.x, o.y - s.y) < bodyOf(o) + SHELL || (t > 0.5 && Math.hypot(o.x - s.x, o.y - s.y) < 3)))) return true;
     if (w.tanks.some((o) => o.alive && sideOf(o) !== side && Math.hypot(o.x - s.x, o.y - s.y) < bodyOf(o) + SHELL)) return false;
     for (const m of w.mines) {
       if (Math.hypot(m.x - s.x, m.y - s.y) >= 0.32 || (m.owner === me.id && m.age < 0.5)) continue;
-      const reach = reachOf(m), from = w.tanks.find((o) => o.id === m.owner), own = m.owner === me.id || (!!from && sideOf(from) === side);
-      if (w.tanks.some((o) => o.alive && sideOf(o) === side && Math.hypot(o.x - m.x, o.y - m.y) < reach + bodyOf(o) * 0.5)) return true;
-      if (own) return !w.tanks.some((o) => o.alive && sideOf(o) !== side && Math.hypot(o.x - m.x, o.y - m.y) < reach + bodyOf(o) * 0.5);
-      return false;
+      const chain = [m];
+      for (let k = 0; k < chain.length; k++) {
+        const b = chain[k]!, reach = reachOf(b);
+        for (const o of w.mines) if (!chain.includes(o) && Math.hypot(o.x - b.x, o.y - b.y) < reach) chain.push(o);
+      }
+      return chain.some((b) => w.tanks.some((o) => o.alive && sideOf(o) === side && (Math.hypot(px(o) - b.x, py(o) - b.y) < reachOf(b) + bodyOf(o) * 0.5 || Math.hypot(o.x - b.x, o.y - b.y) < reachOf(b) + bodyOf(o) * 0.5)));
     }
   }
   return false;
@@ -110,12 +113,18 @@ function stickPaths(w: World, me: Tank, st: StickState): number[][] {
   for (const key in st.shells) if (!live.has(Number(key))) delete st.shells[Number(key)];
   for (const shell of w.shells) {
     if (st.shells[shell.id]) continue;
-    st.shells[shell.id] = { at: (shell.born ?? w.time) + 0.45, ignored: next(st.dice) < 0.25 };
+    const from = w.tanks.find((o) => o.id === shell.owner), own = shell.owner === me.id || (!!from && sideOf(from) === sideOf(me));
+    st.shells[shell.id] = { at: own ? w.time : (shell.born ?? w.time) + 0.45, ignored: !own && next(st.dice) < 0.25 };
   }
-  const near = w.shells.filter((s) => {
+  const ready = w.shells.filter((s) => {
     const eye = st.shells[s.id]!;
     return !eye.ignored && w.time >= eye.at;
-  }).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, 2);
+  }).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+  const ownOf = (s: Shell): boolean => {
+    const from = w.tanks.find((o) => o.id === s.owner);
+    return s.owner === me.id || (!!from && sideOf(from) === sideOf(me));
+  };
+  const ownShells = ready.filter(ownOf), near = ownShells.concat(ownShells, ready.filter((s) => !ownOf(s)).slice(0, 2));
   return near.map((shell) => {
     const s = { x: shell.x, y: shell.y, vx: shell.vx, vy: shell.vy }, at: number[] = [];
     let left = shell.left;
@@ -269,8 +278,11 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
       const shut = foes.length > 0 && flow(w.grid, foes)[spot]! < 0;
       const mine = charge(w, me, shut, foes);
       if (mine) {
-        input.aim = Math.atan2(mine.y - me.y, mine.x - me.x) + st.error * 0.4;
-        if (Math.round(w.time / TICK) % 18 === 0) input.fire = true;
+        const a = Math.atan2(mine.y - me.y, mine.x - me.x) + st.error * 0.4;
+        if (!riskyShot(w, me, a)) {
+          input.aim = a;
+          if (Math.round(w.time / TICK) % 18 === 0) input.fire = true;
+        }
       }
     }
   }
@@ -366,7 +378,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     // Around whoever has a shield, and keep five tiles until beside it or a mine is in its way
     for (const f of foes) {
       const shield = f.kind && kindOf(f.kind).shield, d = Math.hypot(f.x - me.x, f.y - me.y);
-      if (!shield) continue;
+      if (!shield || f.post || f.arrives || between(w, me, f) !== 'nothing') continue;
       const nd = Math.hypot(f.x - x, f.y - y);
       const beside = Math.abs(angleDiff(Math.atan2(me.y - f.y, me.x - f.x), f.hull)) > shield + 0.15;
       const ownMine = w.mines.find((m) => (m.owner === me.id || w.tanks.some((o) => o.id === m.owner && sideOf(o) === side)) && Math.hypot(m.x - f.x, m.y - f.y) < 9);
