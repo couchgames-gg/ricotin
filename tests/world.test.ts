@@ -72,7 +72,7 @@ test('the same seed gives the same run, and it is plain JSON', () => {
   };
   expect(play(true)).toBe(play(false));
 });
-test('fallen enemies stay fallen after a death', () => {
+test('after a death everything is back, the fallen enemies too', () => {
   const r = createRun(5, 1, 20, 5);
   const count = r.level.foes.length;
   while (r.phase !== 'play') stepRun(r);
@@ -81,10 +81,9 @@ test('fallen enemies stay fallen after a death', () => {
   stepRun(r);
   me.alive = false;
   stepRun(r);
-  expect(r).toMatchObject({ phase: 'down', lives: RUN.alone - 1, mission: 5, fallen: [first!.id] });
+  expect(r).toMatchObject({ phase: 'down', lives: RUN.alone - 1, mission: 5, fallen: [] });
   while (r.phase !== 'play') stepRun(r);
-  expect(r.world.tanks[0]!.alive).toBe(false);
-  expect(r.world.tanks.filter((t) => t.alive)).toHaveLength(count);
+  expect(r.world.tanks.filter((t) => t.alive)).toHaveLength(count + 1);
 });
 test('runs of every kind of mission come to an end without an error', () => {
   const lost: Record<number, string> = {};
