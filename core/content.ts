@@ -21,9 +21,9 @@ export const ENDLESS_RUN = { foes: [9, 11, 13, 15], more: 4, most: 22, per: 0.08
 
 /** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
 export const DIFFICULTIES = {
-  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -14 },
-  medium: { endless: false, outForGood: false, react: 0, ahead: 0 },
-  hardcore: { endless: false, outForGood: true, react: 0, ahead: 10 },
+  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -14, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },
+  medium: { endless: false, outForGood: false, react: 0, ahead: 0, fewer: 0 },
+  hardcore: { endless: false, outForGood: true, react: 0, ahead: 6, fewer: 0 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
 /** What a frame says for lives without end */
@@ -387,7 +387,7 @@ export const WITS: readonly Wits[] = [
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call'] as const;
 /** Several players are better than one: for each on top the enemies are so many missions ahead, all of that from mission `whole` on */
-export const CROWD = { ahead: 4.5, whole: 10 };
+export const CROWD = { ahead: 5.5, whole: 10 };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
   const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead * (Math.max(1, players) - 1) * Math.min(1, (mission - 1) / (CROWD.whole - 1));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];

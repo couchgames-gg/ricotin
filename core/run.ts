@@ -1,5 +1,5 @@
 /** A whole evening at the desk: missions one after the other, lives, kills. Plain JSON as well, so it can be saved and sent. */
-import { BIG, BOX, DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, witsFor, type Build, type Difficulty, type UpgradeId } from './content';
+import { kindOf, BIG, BOX, DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, witsFor, type Build, type Difficulty, type UpgradeId } from './content';
 import { hasBoss, mission, type Level } from './levels';
 import type { Dice } from './rng';
 import type { TankId } from './roster';
@@ -74,6 +74,8 @@ function open(r: Run, n: number): void {
   r.mission = n;
   r.fallen = [];
   r.level = mission(n, Math.max(1, active(r).length), r);
+  const { fewer } = difficultyOf(r);
+  if (fewer) { let i = 0; r.level.foes = r.level.foes.filter((f) => kindOf(f.kind).boss || f.kind === 'supply' || ++i % fewer); }
   delete r.wait;
   place(r);
   enter(r, 'card');

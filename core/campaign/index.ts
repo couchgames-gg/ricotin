@@ -15,7 +15,8 @@
  *   p h m s    prism (stands, shots off two walls), hornet (quick and good), moth (is only seen when it shoots), stag (hunts)
  *   a k v      shield (holds everything from the front, not a mine), rocketeer (announces a rocket that blows cubes away),
  *              supply tank (no gun, flees, drops a box with a life)
- *   f e        flea (fast and light, comes in packs), kite (steers a missile around corners, it can be shot down)
+ *   f e d      flea (fast and light, comes in packs), kite (steers a missile around corners, it can be shot down), toad (no gun, lobs
+ *              grenades over walls at where one of its own has just seen somebody)
  *   T C B ...  the same letter in capitals keeps its post until it sees somebody or something goes off near it, see POST in
  *              core/content.ts. S is taken, a stag that waits is G.
  *   X          the boss of the chapter: the giant in one, the twins (two X) in two, the fortress in three, the general in four
