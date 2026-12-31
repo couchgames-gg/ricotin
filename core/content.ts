@@ -5,7 +5,7 @@ export const TICK = 1 / 60;
 export const BODY = 0.43, SHELL = 0.1, MUZZLE = 0.66;
 export const MINE = { fuse: 9, flash: 2, arm: 1, near: 1.25, hurry: 0.45, blast: 2.1, lasts: 0.45 };
 /** lives: at the start; most: more than that nobody can have; boss: lives for beating one. fixed: missions that are the same in every run, last: hardly anybody gets there. */
-export const RUN = { lives: 3, most: 5, boss: 1, card: 3, ready: 1.2, end: 2.6, fixed: 40, last: 100 };
+export const RUN = { lives: 3, alone: 5, most: 5, boss: 1, card: 3, ready: 1.2, end: 2.6, fixed: 40, last: 100 };
 /** The box that a supply tank drops. wait: seconds that a cleared mission waits for somebody to fetch it; near: how close one has to come */
 export const BOX = { wait: 7, near: 0.85 };
 /** Mines of a map: how close a tank sets one off, and how far off the blast a rocket has at most (whatever reaches further is a mine's) */

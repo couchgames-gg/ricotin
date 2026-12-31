@@ -89,11 +89,17 @@ function open(r: Run, n: number): void {
 }
 function enter(r: Run, phase: Phase): void { r.phase = phase; r.t = 0; }
 
+/** A person alone has more lives to carry on; easy and hardcore use their own rules. */
+const startLives = (players: number, difficulty: Difficulty): number => {
+  const d = DIFFICULTIES[difficulty];
+  if (d.outForGood) return 1;
+  return difficulty === 'medium' && players === 1 ? Math.min(RUN.most, RUN.alone) : RUN.lives;
+};
 export function createRun(seed: number, players: number, last: number = RUN.last, first = 1, tanks?: readonly TankId[], options: RunOptions = {}): Run {
   const r = {
     ...(tanks && { tanks: [...tanks] }),
     ...options,
-    rng: seed >>> 0, mission: first, last, lives: DIFFICULTIES[options.difficulty ?? 'medium'].outForGood ? 1 : RUN.lives, cleared: 0, lost: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
+    rng: seed >>> 0, mission: first, last, lives: startLives(players, options.difficulty ?? 'medium'), cleared: 0, lost: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
     fallen: [], world: { grid: [] as number[] }, events: [],
   } as unknown as Run;
   open(r, first);

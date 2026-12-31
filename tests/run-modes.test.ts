@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { BUILD, ENDLESS, PICK, RUN, TICK, pickAfter, type Difficulty } from '../core/content';
 import { takeFrame } from '../core/frame';
-import { createRun, isOver, stepRun, type Run, type RunOptions } from '../core/run';
+import { addSeat, createRun, isOver, resetSeat, stepRun, type Run, type RunOptions } from '../core/run';
 import { demo } from '../core/demo';
 import { pick } from '../core/upgrades';
 
@@ -18,8 +18,19 @@ const lose = (r: Run, ...seats: number[]): void => {
 };
 const win = (r: Run): void => { for (const t of r.world.tanks) if (t.seat < 0) t.alive = false; stepRun(r); };
 
-test.each([['easy', ENDLESS], ['medium', RUN.lives], ['hardcore', 1]] as [Difficulty, number][])('%s says %i lives', (difficulty, lives) => {
+test.each([['easy', ENDLESS], ['medium', RUN.alone], ['hardcore', 1]] as [Difficulty, number][])('%s says %i lives', (difficulty, lives) => {
   expect(takeFrame(run(1, { difficulty })).lives).toBe(lives);
+});
+test('alone has more lives, and somebody joining or leaving later does not change them', () => {
+  expect(RUN.alone).toBeLessThanOrEqual(RUN.most);
+  const alone = run(1);
+  expect(alone.lives).toBe(RUN.alone);
+  expect(addSeat(alone)).toBe(1);
+  expect(alone.lives).toBe(RUN.alone);
+  const two = run(2);
+  expect(two.lives).toBe(RUN.lives);
+  resetSeat(two, 1);
+  expect(two.lives).toBe(RUN.lives);
 });
 test('easy never ends', () => {
   const r = run(1, { difficulty: 'easy' });
@@ -43,7 +54,7 @@ test('a run saved before the difficulties is a medium one', () => {
   expect(r.difficulty).toBeUndefined();
   const saved = JSON.parse(JSON.stringify(r)) as Run;
   lose(saved, 0);
-  expect([saved.lives, takeFrame(saved).difficulty]).toEqual([RUN.lives - 1, 'medium']);
+  expect([saved.lives, takeFrame(saved).difficulty]).toEqual([RUN.alone - 1, 'medium']);
 });
 
 /** Written by the version before the drawn maps: in the middle of mission 11, and at a choice that came after mission 2 */

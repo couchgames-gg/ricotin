@@ -116,13 +116,13 @@ test('a supply tank flees, drops a box, and the mission waits for whoever fetche
   Object.assign(me(r.world), { x: t.x, y: t.y });
   stepRun(r);
   stepRun(r);
-  expect([r.phase, r.lives]).toEqual(['clear', RUN.lives + 1]);
+  expect([r.phase, r.lives]).toEqual(['clear', Math.min(RUN.most, RUN.alone + 1)]);
 });
 test('nobody has to fetch it, there are never more than so many lives, and none where lives do not count', () => {
   const late = runOf(level([foe('supply')]));
   hit(late.world, late.world.tanks[0]!, 0);
   for (let i = 0; i < (BOX.wait + 0.1) / TICK; i++) stepRun(late);
-  expect([late.phase, late.lives]).toEqual(['clear', RUN.lives]);
+  expect([late.phase, late.lives]).toEqual(['clear', RUN.alone]);
   const full = runOf(level([foe('tack')]));
   full.lives = RUN.most;
   full.world.found = 1;
@@ -155,7 +155,7 @@ test('the giant is open at the sides and back, keeps its wounds after a lost try
   for (let i = most - 1; i > 0; i--) { rest(again); hit(again, again.tanks[0]!, Math.PI); }
   stepRun(r);
   // It cost a life and brought one
-  expect([r.phase, r.lives]).toEqual(['clear', RUN.lives - 1 + RUN.boss]);
+  expect([r.phase, r.lives]).toEqual(['clear', Math.min(RUN.most, RUN.alone - 1 + RUN.boss)]);
 });
 test('a twin that is down is back after a while, unless the other one falls in time', () => {
   const w = calm(world(level([foe('twin'), foe('twin', 18.5, 3.5)]))), [a, b] = w.tanks as [Tank, Tank];

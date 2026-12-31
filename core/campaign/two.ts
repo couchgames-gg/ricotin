@@ -21,49 +21,49 @@ export const TWO: readonly Mission[] = [
       ##########.....#...###
       ##########.....#......
     `,
-    more: { three: 'C 17,4', four: 'T 16,14' }
+    more: { two: 'T 21,6; C 20,14', three: 'C 17,4', four: 'T 16,14' },
   },
   // 12. A shield waits in the upper street, and a side way leads behind him.
   {
     map: `
-      #####.................
-      #####.................
-      #####...#..##..####...
-      #####.T.#..##..####.##
-      ######.T#..##..####.##
-      #####T.A#..##..####.##
-      #####T..#..##.......##
-      #####.T.#..##.####..##
-      #####...#..##.####....
-      #####...#..##.####....
-      #####...#..###########
+      ......................
+      ......................
+      ..T.##..T.##....##..T.
+      ....##....###.####....
+      ...........#...#...T..
+      ...........#.A.#......
+      ...........#...#......
+      ..T........+++++......
+      ......................
+      ......................
+      #########.############
       #####.........########
       ########.SS...########
       ########.SS...########
       ########......########
     `,
-    more: { three: 'T 19,8', four: 'C 13,5' }
+    more: { two: 'T 21,0; C 18,9; C 6,2', three: 'T 19,8', four: 'C 17,8' },
   },
   // 13. A row of lying mines: the first shot opens door after door of cubes.
   {
     map: `
-      .....#...#...#...#....
+      .....#...#............
       .SS..#...#...#...#....
       .SS..#.#####.#...###..
       .....#.#####.###.###..
-      .....#...#...###.#....
+      .....#...#.T.###.#....
       ###..#.C.#...#.T.#....
-      ###..+...+...+...+....
+      ###..........+C..+....
       ....o+o.o+o.o+o.o+.T..
       .....#...#...#...#....
       .....#...#C..#...#....
       .###.#.###.###.###.##.
       .###.#.###.###.###.##.
-      .....#...#...#...#..C.
+      .....#...#...#...#....
       .....#...#T..#...#....
       .....#...#...#...#....
     `,
-    more: { three: 'C 11,5', four: 'T 14,13' }
+    more: { two: 'C 18,4; T 16,8; T 11,12', three: 'C 11,5', four: 'T 14,13' },
   },
   // 14. Four alleys lead to a square with a prism, stalls of cubes are cover until something goes off.
   {
@@ -84,7 +84,7 @@ export const TWO: readonly Mission[] = [
       .SS..+++....++..#####.
       ......................
     `,
-    more: { three: 'T 21,12', four: 'C 6,0' }
+    more: { two: 'T 21,14; C 9,14; T 0,0', three: 'T 21,12', four: 'C 6,0' },
   },
   // 15. Special: two supply tanks flee through a ring of streets, with guards at the corners.
   {
@@ -105,7 +105,7 @@ export const TWO: readonly Mission[] = [
       ######################
       ######################
     `,
-    more: { three: 'T 15,5', four: 'C 10,12' }
+    more: { two: 'T 10,11; C 14,5', three: 'T 15,5', four: 'C 10,12' },
   },
   // 16. A maze whose dead ends hold mines, a needle looks down the longest street and a hornet waits in a room.
   {
@@ -114,10 +114,10 @@ export const TWO: readonly Mission[] = [
       ################.SS.##
       ###.o#####.o####.SS.##
       ###..#####..####....##
-      ###T.#####..#####..###
+      ###C.#####..#####..###
       ###..#####H.#####..###
       ###..#####..#####..###
-      #T......T..........###
+      #T......C..........###
       ##.................###
       ######..#####..#######
       ######..#####..#######
@@ -126,28 +126,28 @@ export const TWO: readonly Mission[] = [
       ######.o##############
       ######################
     `,
-    more: { three: 'C 15,7', four: 'T 5,7' }
+    more: { two: 'B 14,7; C 4,8; B 11,8', three: 'C 15,7', four: 'T 5,7' },
   },
   // 17. Two shields hold the gate, and a wall of cubes at the back lets one in behind them.
   {
     map: `
-      ####......###..#..####
-      ####......###..+..####
-      ####..###.###..+..####
-      ####..###......#.T####
-      ####..###.##.TT#......
-      ######....##...#...###
-      ######....T..T.....###
-      ######.........A......
-      ####....##............
-      ####...........#....A.
-      #####..#########......
+      ####..................
+      ####....T.....T.......
+      ####.........#####....
+      ####.........+...#....
+      ####.......T.+.A......
+      ####.........#####....
+      ####......T..+...#....
+      ####.........+........
+      ####.........#####....
+      ####...............o..
+      ####...#########......
       ####.....#######...###
       ####.SS..#######...###
       ####.SS..#######.T.###
       ####.....#######...###
     `,
-    more: { three: 'C 18,8', four: 'T 16,5' }
+    more: { two: 'A 15,7; T 21,2; C 20,10', three: 'C 20,8', four: 'T 16,12' },
   },
   // 18. Ink runs through the middle with two narrow bridges, and shots come across the water.
   {
@@ -168,7 +168,7 @@ export const TWO: readonly Mission[] = [
       ...C..##.T..###......N
       ......................
     `,
-    more: { three: 'C 17,13', four: 'T 21,4' }
+    more: { two: 'C 21,0; B 15,0; C 10,0', three: 'C 17,13', four: 'T 21,4' },
   },
   // 19. Everybody in a room of their own at their post, so whoever makes noise wakes the neighbours.
   {
@@ -189,7 +189,7 @@ export const TWO: readonly Mission[] = [
       .....#..T..#.....#####
       .....#.....#.....#####
     `,
-    more: { three: 'C 14,14', four: 'T 8,10' }
+    more: { two: 'C 0,6; B 4,8', three: 'C 14,14', four: 'T 8,10' },
   },
   // 20. The twins: solid blocks break their line of fire, and there is room to separate them.
   {
@@ -210,6 +210,6 @@ export const TWO: readonly Mission[] = [
       ......................
       ....................C.
     `,
-    more: { three: 'C 14,7', four: 'T 8,12' }
+    more: { two: 'C 4,13; B 12,14', three: 'C 14,7', four: 'T 8,12' },
   },
 ];

@@ -20,8 +20,8 @@
  *
  * The outermost line of the drawing is part of the field: around it there is a border that shells bounce off, no wall is needed.
  *
- * `more` says who comes on top: `three` from three players on, `four` on top of that with four. "c 18,3; T 12,10" is a crank
- * in column 18 of line 3, both counted from 0, and a tack at its post.
+ * `more` says who comes on top: `two` from two players on, `three` from three players on, `four` on top of that with four.
+ * "c 18,3; T 12,10" is a crank in column 18 of line 3, both counted from 0, and a tack at its post.
  *
  * The title of a mission stands in app/texts.ts, `missions`, in both languages. tests/maps.test.ts checks every map and says
  * what is wrong with it, `npm run campaign -- --only 14` plays one. A mission that is not drawn yet gets a map of the old campaign.
@@ -39,7 +39,7 @@ import { TWO } from './two';
 import { THREE } from './three';
 import { FOUR } from './four';
 
-export interface Mission { map: string; more?: { three?: string; four?: string } }
+export interface Mission { map: string; more?: { two?: string; three?: string; four?: string } }
 
 export const CHAPTER = 10;
 export const CHAPTERS: readonly (readonly Mission[])[] = [ONE, TWO, THREE, FOUR];
@@ -81,6 +81,7 @@ export function parse(m: Mission, chapter: number, players: number): Level {
     });
   });
   if (starts.length !== 4) throw new Error(`${starts.length} starts instead of 4`);
+  if (players > 1) foes.push(...extra(m.more?.two, chapter));
   if (players > 2) foes.push(...extra(m.more?.three, chapter));
   if (players > 3) foes.push(...extra(m.more?.four, chapter));
   return { grid, start: starts[0]!, starts, foes, ...(mines.length && { mines }) };
