@@ -234,6 +234,7 @@ function loop(now: number): void {
   drawNames(S);
   drawWay();
   drawThumbs();
+  if (!(S.online ? S.online.running : S.screen === 'play')) sound.rest();
   if (!covered) sound.music(S.screen === 'play' ? S.frame : null);
   stage?.draw(now);
   drawFps(S.fps, now, S.online?.netStatus());

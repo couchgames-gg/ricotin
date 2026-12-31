@@ -30,7 +30,7 @@ const HUSH = 700, GIVE_UP = 6000;
 const LAST_WORD = 1000;
 const RELOADED = 'ricotin.reloaded';
 
-export interface Hooks { sound: { play(f: State['frame']): void; unlock(): void }; demoGame(): Game; covered(): boolean }
+export interface Hooks { sound: { play(f: State['frame'], running?: boolean): void; unlock(): void }; demoGame(): Game; covered(): boolean }
 interface Trouble { key: string; text: string }
 
 export class Online {
@@ -114,6 +114,8 @@ export class Online {
   get looksOn(): boolean { return this.inGame && !isOver(this.s.game) && !!this.client.room && !this.v.lobby.seats.some((x) => this.s.owners.includes(x.person)); }
   private get inGame(): boolean { return this.s.screen === 'play' || this.s.screen === 'pause'; }
   get paused(): boolean { return this.client.room?.stage === 'pause'; }
+  /** The room goes on, also behind the menu of somebody who does not lead */
+  get running(): boolean { return this.inGame && this.client.state === 'playing' && this.client.room?.stage === 'play'; }
   /** Everything that changes what a screen offers */
   key(): string {
     const r = this.client.room;
@@ -288,7 +290,7 @@ export class Online {
     }
     // While it is paused nothing is pushed, so that the picture holds still
     if (begins || !this.paused) pushFrame(frame);
-    this.hooks.sound.play(frame);
+    this.hooks.sound.play(frame, !this.paused);
     if (table.phase === 'clear' && !table.battle && table.mission > (store.get<number>('best') ?? 0)) store.set('best', table.mission);
     for (const [name, , , id] of frame.events) if (name === 'dead' && id >= 100) s.seats[id - 100]?.rumble(0.7, 160);
   }

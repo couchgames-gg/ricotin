@@ -163,8 +163,8 @@ export class Sound {
   }
 
   /** The hiss of every rocket in the air. It is higher the harder the rocket turns, and dies by itself when no frame comes. */
-  private rockets(f: Frame): void {
-    const c = this.ctx!, t = c.currentTime, list = f.rockets ?? [];
+  private rockets(list: NonNullable<Frame['rockets']>): void {
+    const c = this.ctx!, t = c.currentTime;
     for (const [id, h] of this.hisses) {
       if (list.some((r) => r[0] === id)) continue;
       h.gain.gain.cancelScheduledValues(t);
@@ -207,10 +207,15 @@ export class Sound {
     this.picks = taken;
   }
 
-  play(f: Frame): void {
+  /** No game is running: whatever goes on by itself ends. Call it in every picture of a menu, a pause or a lost line. */
+  rest(): void { if (this.hisses.size) this.rockets([]); }
+
+  /** running: false while a pause shows the same moment again and again */
+  play(f: Frame, running = true): void {
     if (this.silent) return;
     const now = this.ctx!.currentTime;
-    this.rockets(f);
+    // A mission or a round that is over stands still with its rockets still in the air, for as long as people choose
+    this.rockets(running && f.phase === 'play' ? f.rockets ?? [] : []);
     this.choices(f);
     for (const [name, , , , size] of f.events) {
       // A rocket that goes off sounds like neither a gun nor a mine
