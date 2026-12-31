@@ -39,6 +39,7 @@ export interface Fast {
   flights: Flight[];
   mines: Frame['mines'];
   rockets: NonNullable<Frame['rockets']>;
+  lobs: NonNullable<Frame['lobs']>;
 }
 export interface Snapshot extends Fast { ack: number; events: Event[] }
 
@@ -57,7 +58,7 @@ export function fastOf(f: Frame, tick: number, epoch: number, flights: Flight[])
   f.loaded?.forEach((part, seat) => { if (part !== null && f.tanks.some((t) => t[0] === 100 + seat)) loaded.push([100 + seat, part]); });
   return {
     tick, epoch, t: f.t, pickTime: f.pick?.time ?? 0, closeIn: f.battle?.left ?? 0, close: f.battle?.close ?? 0,
-    tanks: f.tanks, armoured: f.armoured ?? [], steering: f.steering ?? [], wanted, loaded, shells: f.shells, flights, mines: f.mines, rockets: f.rockets ?? [],
+    tanks: f.tanks, armoured: f.armoured ?? [], steering: f.steering ?? [], wanted, loaded, shells: f.shells, flights, mines: f.mines, rockets: f.rockets ?? [], lobs: f.lobs ?? [],
   };
 }
 
@@ -68,6 +69,7 @@ export function frameOfParts(s: Slow, f: Fast, events: Event[]): Frame {
   const loaded = f.loaded.length ? (s.crew ?? []).map((_, seat) => f.loaded.find(([id]) => id === 100 + seat)?.[1] ?? null) : null;
   return {
     ...rest, t: f.t, tanks: f.tanks, shells: f.shells, mines: f.mines, rockets: f.rockets, armoured: f.armoured, steering: f.steering, events,
+    ...(f.lobs.length && { lobs: f.lobs }),
     ...(wanted && { wanted }),
     ...(loaded && { loaded }),
     ...(pick && { pick: { ...pick, time: f.pickTime } }),
@@ -75,7 +77,7 @@ export function frameOfParts(s: Slow, f: Fast, events: Event[]): Frame {
   };
 }
 
-const EVENTS: readonly EventName[] = ['shot', 'dart', 'bounce', 'puff', 'boom', 'crumble', 'dead', 'mine', 'rocket', 'go', 'clear', 'down', 'life', 'warn', 'hurt', 'wake', 'box'];
+const EVENTS: readonly EventName[] = ['shot', 'dart', 'bounce', 'puff', 'boom', 'crumble', 'dead', 'mine', 'rocket', 'go', 'clear', 'down', 'life', 'warn', 'hurt', 'wake', 'box', 'lob'];
 const SNAPSHOT = 2;
 
 /** The part that is the same for every device */
@@ -116,6 +118,11 @@ export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
   for (const [id, x, y, flash] of f.mines.slice(0, 255)) { w.u16(id); w.cents(x); w.cents(y); w.u8(flash); }
   w.u8(f.rockets.length);
   for (const [id, x, y, angle, seat, left] of f.rockets.slice(0, 255)) { w.u16(id); w.cents(x); w.cents(y); w.angle(angle); w.i8(seat); w.cents(left); }
+  const lobs = f.lobs.slice(0, 255);
+  w.u8(lobs.length);
+  for (const [id, x, y, fx, fy, left, of, reach, owner, above] of lobs) {
+    w.u16(id); w.cents(x); w.cents(y); w.cents(fx); w.cents(fy); w.flight(left); w.flight(of); w.cents(reach); w.i16(owner); w.u8(above);
+  }
   return w.bytes();
 }
 
@@ -150,7 +157,7 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
     }
     const s: Snapshot = {
       ack, events, tick: r.u32(), epoch: r.u16(), t: r.u32() / 100, pickTime: r.cents(), closeIn: r.cents(), close: r.cents(),
-      tanks: [], armoured: [], steering: [], wanted: [], loaded: [], shells: [], flights: [], mines: [], rockets: [],
+      tanks: [], armoured: [], steering: [], wanted: [], loaded: [], shells: [], flights: [], mines: [], rockets: [], lobs: [],
     };
     for (let n = r.u8(); n > 0; n--) {
       const id = r.u16(), who = r.i8(), flags = r.u8();
@@ -169,6 +176,7 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
     }
     for (let n = r.u8(); n > 0; n--) s.mines.push([r.u16(), r.cents(), r.cents(), r.u8()]);
     for (let n = r.u8(); n > 0; n--) s.rockets.push([r.u16(), r.cents(), r.cents(), r.angle(), r.i8(), r.cents()]);
+    for (let n = r.u8(); n > 0; n--) s.lobs.push([r.u16(), r.cents(), r.cents(), r.cents(), r.cents(), r.flight(), r.flight(), r.cents(), r.i16(), r.u8()]);
     return r.left ? null : s;
   } catch { return null; }
 }

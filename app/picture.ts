@@ -14,7 +14,7 @@ let announced = false, failed = false, say = (): void => {};
 const EMPTY_GRID = '0'.repeat(COLS * ROWS);
 /** Clears blocks and battle units during map-table menus so the open table stays readable behind the tiles */
 const shownFrame = (frame: Frame, clear = false): Frame =>
-  (clear || frame.phase === 'pick' ? { ...frame, grid: EMPTY_GRID, tanks: [], shells: [], mines: [], rockets: [], events: [] } : frame);
+  (clear || frame.phase === 'pick' ? { ...frame, grid: EMPTY_GRID, tanks: [], shells: [], mines: [], rockets: [], lobs: [], events: [] } : frame);
 
 export const paint = (s: State): void => { if (stage) stage.colors = colorsOf(s); };
 /** due: when its step should have been made, which is a little before the picture in which it was. The next pictures count from there. */

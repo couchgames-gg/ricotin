@@ -9,7 +9,7 @@ import { BOOK, cellAt, COLS, EMPTY, INK, ROWS, SUGAR, type Grid } from '../core/
 import type { Event, EventName } from '../core/world';
 import { HEIGHT, type Around, type MakePart, type Moment, type Part } from '../scene/parts';
 import * as solid from './effects-geo';
-import { arcOf, DASH, DOT, FACING, FLASH, FLAT, PUFF, RING, SCORCH, SCRATCH, PENCIL, SOFT, Sprites, STREAK, TREAD, WALL, WAX } from './effects-sprites';
+import { arcOf, DASH, DOT, FACING, FLASH, FLAT, landOf, PUFF, RING, SCORCH, SCRATCH, PENCIL, SOFT, Sprites, STREAK, TREAD, WALL, WAX } from './effects-sprites';
 import type { TankId } from '../core/roster';
 import type { LookId } from './kit';
 import { blank } from './setting-util';
@@ -19,7 +19,11 @@ import { fromMuzzles, largeness, SIZE, tankMap } from './tanks';
 /** How high shells and the aim are: about the height of the guns */
 const FLY = 0.37;
 /** Room in the pools. On weak devices half of it is used. */
-const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES = 48, FIRES = 12, ROCKETS = 8;
+const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES = 48, FIRES = 12, ROCKETS = 8, LOBS = 32;
+/** How high a grenade flies: at least, and more for every tile of its way, up to the highest; and from where it falls out of the sky */
+const ARCH = { least: 0.9, far: 0.2, most: 3, sky: 5 };
+/** The ring of a grenade that no player has fired */
+const FOE = '#ff2a10';
 /** Way between two bends of the wire of a rocket, and how many it can have */
 const BEND = 0.4, BENDS = 64;
 /** Strokes of grease pencil on the map, two for a cross, and places where a shell has just bounced */
@@ -221,6 +225,13 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   darts.renderOrder = 4;
   darts.receiveShadow = false;
   darts.visible = false;
+  const grenades = many(solid.grenade(), baked, LOBS, 'grenades');
+  grenades.renderOrder = 5;
+  grenades.receiveShadow = false;
+  grenades.visible = false;
+  // On top of blocks and tanks: the ring has to be seen wherever it is, and under everything that flies
+  const rings = new Sprites(LOBS, 'landing', 2, true);
+  rings.mesh.visible = false;
   const shells = many(solid.shell(), baked, SHELLS, 'shells'), mines = many(solid.mine(), steel, MINES, 'mines');
   shells.renderOrder = 4;
   shells.receiveShadow = false;
@@ -233,7 +244,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   const heaps = [chips, clods, wheels, links, hatches, turrets];
   const casting = [turrets.mesh, wheels.mesh, links.mesh];
   if (table) casting.push(clods.mesh);
-  group.add(marks.mesh, mines, ...heaps.map((h) => h.mesh), bits.mesh, shells, darts, rockets);
+  group.add(marks.mesh, mines, ...heaps.map((h) => h.mesh), rings.mesh, bits.mesh, shells, darts, rockets, grenades);
   let crew: Frame['crew'];
   /** A guided rocket in the air: the way it has come, two numbers each, for its wire */
   const wires = new Map<number, number[]>();
@@ -593,6 +604,11 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       sparks(22, x, 0.5, z, 5, 0.4);
       puffs(8, x, z, { speed: 1.4, life: 1.1, size: 0.17, colors: style.dark, grow: 0.2, up: 1, rise: 0.35, y: 0.4, alpha: 0.7 });
     },
+    // A dull thump out of a short wide barrel: hardly a flash, a thick ball of smoke
+    lob: (x, z) => {
+      flash(x, FLY, z, 0.16, 0.08);
+      puffs(9, x, z, { speed: 1.1, life: 0.8, size: 0.13, colors: style.smoke, grow: 0.22, y: 0.4, up: 1.2, rise: 0.2, alpha: 0.8 });
+    },
     box: (x, z) => puffs(6, x, z, { speed: 0.8, life: 0.6, size: 0.1, colors: style.ground, y: 0.06, alpha: 0.6 }),
   };
   const happen = ([name, x, z, id, size]: Event): void => show[name](x, z, id, size);
@@ -741,6 +757,43 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     rockets.instanceColor!.needsUpdate = true;
   }
 
+  let whirled = 0;
+  /** The grenades: high over everything, with their shadow on the paper, and the ring where they come down */
+  function lobUp(m: Moment): void {
+    const list = m.frame.lobs ?? [], colors = around.colors(), n = Math.min(LOBS, list.length);
+    whirled += m.dt * (around.low() ? 14 : 28);
+    const smoke = whirled >= 1;
+    whirled %= 1;
+    for (let i = 0; i < n; i++) {
+      const [id, tx, tz, fx, fz, left, of, reach, owner, above] = list[i]!, before = m.prev.lobs?.find((p) => p[0] === id)?.[5] ?? left;
+      const rest = before + (left - before) * m.k, s = Math.min(1, Math.max(0, 1 - rest / of)), far = Math.hypot(tx - fx, tz - fz);
+      const x = fx + (tx - fx) * s, z = fz + (tz - fz) * s, top = Math.min(ARCH.most, ARCH.least + ARCH.far * far);
+      const y = above ? 0.1 + ARCH.sky * (1 - s * s) : FLY * (1 - s) + 0.1 * s + 4 * top * s * (1 - s);
+      const color = paint(owner >= 100 ? colors[(owner - 100) % colors.length] ?? FOE : FOE);
+      // Its nose follows the arc. One that falls from the sky looks down
+      const climb = above ? -1.5 : Math.atan2(4 * top * (1 - 2 * s), Math.max(1, far));
+      o.position.set(x, y, z); o.rotation.set(0, -Math.atan2(tz - fz, tx - fx), climb, 'YXZ'); o.scale.setScalar((1.2 + y * 0.12) * Math.min(1, above ? s * 8 : 1));
+      o.updateMatrix();
+      grenades.setMatrixAt(i, o.matrix);
+      grenades.setColorAt(i, color);
+      // The shadow is wide and pale while it is high, and small and dark when it is down
+      const low = 1 - Math.min(1, y / 4);
+      now(x, 0.014, z, 0.36 - low * 0.2, 0.36 - low * 0.2, 0, SOFT, shade, 0.25 + 0.45 * low, 0, FLAT);
+      // In the last moment the ring beats
+      const beat = rest < 0.35 ? 0.8 + 0.2 * Math.cos(rest * 55) : 0.9;
+      rings.set(i, tx, 0.02, tz, reach, reach, 0, landOf(s), color.r, color.g, color.b, beat, 0, FLAT);
+      if (!smoke || s <= 0) continue;
+      const p = bit(x, y, z, 0.04, 0.5, style.trail, PUFF);
+      p.grow = 0.1; p.a = 0.45; p.angle = Math.random() * 6.283;
+    }
+    grenades.count = rings.count = n;
+    grenades.visible = rings.mesh.visible = n > 0;
+    if (!n) return;
+    rings.upload();
+    grenades.instanceMatrix.needsUpdate = true;
+    grenades.instanceColor!.needsUpdate = true;
+  }
+
   function aimUp(m: Moment): void {
     const allowed = around.aims(), colors = around.colors();
     for (const t of m.poses) {
@@ -786,7 +839,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     oldest = used = stain = print = fire = cross = bounced = 0;
     for (const b of bounces) b.age = 1;
     flights.clear();
-    marks.count = 0; bits.count = 0; shells.count = 0; darts.count = 0; mines.count = 0; rockets.count = 0;
+    marks.count = 0; bits.count = 0; shells.count = 0; darts.count = 0; mines.count = 0; rockets.count = 0; grenades.count = 0; rings.count = 0;
     wires.clear();
     trails.clear(); who.clear(); places.clear();
     for (const h of heaps) h.clear();
@@ -819,6 +872,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       fireUp(m.dt);
       mineUp(m);
       // Tracers and aim come last: they lie on top of all smoke
+      lobUp(m);
       rocketUp(m);
       shellUp(m);
       aimUp(m);
@@ -828,9 +882,9 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       for (const mesh of casting) mesh.castShadow = !around.low();
     },
     dispose(): void {
-      for (const mesh of [rockets, darts, shells, mines, ...heaps.map((h) => h.mesh)]) { mesh.geometry.dispose(); mesh.dispose(); }
+      for (const mesh of [grenades, rockets, darts, shells, mines, ...heaps.map((h) => h.mesh)]) { mesh.geometry.dispose(); mesh.dispose(); }
       for (const material of [baked, plastic, rubble, steel]) material.dispose();
-      marks.dispose(); bits.dispose(); pixel.dispose();
+      marks.dispose(); bits.dispose(); rings.dispose(); pixel.dispose();
       group.clear();
     },
   };

@@ -81,6 +81,11 @@ export const PILOTS = {
  * next. hold: the gun is quiet this long after a launch, without that the rocket wins clearly more duels than the guided one.
  */
 export const STRAIGHT = { speed: 9, wait: 6, size: 0.12, blast: 0.8, hold: 0.8 };
+/**
+ * A grenade that is lobbed over the walls, by lob() in core/world.ts. reach: of its blast. time, far: seconds it is in the air, and
+ * more of them for every tile of the way. longest: no flight takes more seconds than that.
+ */
+export const GRENADE = { reach: 1.3, time: 0.65, far: 0.06, longest: 6 };
 /** Armour holds against one hit a round, and only from within this angle of the front of the hull */
 export const ARMOUR_FRONT = 0.8;
 export const BUILD: Build = {

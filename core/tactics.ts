@@ -7,7 +7,7 @@ import { BODY, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, type Profile } from 
 import { COLS, ROWS, collide, fly, stopsShell, stopsTank } from './map';
 import { mirrored, type Threat } from './mind';
 import { next, range } from './rng';
-import { angleDiff, buildOf, flying, laid, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
+import { angleDiff, buildOf, charges, flying, laid, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
 /** Memory of a bot. vx, vy: what it takes the speed of its target for. goal: tile it wants to be at. move: way it dodges. */
 export interface Tactics {
@@ -132,22 +132,22 @@ function drivePath(w: World, t: Tank, to: number | null): { x: number[]; y: numb
 }
 
 /** What is bad about being at this place: mines, and the closing edge */
-function ground(w: World, at: Point, close: number): number {
+function ground(w: World, at: Point, close: number, late: number): number {
   let bad = Math.min(at.x, COLS - at.x, at.y, ROWS - at.y) < close + EDGE ? 3 : 0;
-  for (const m of w.mines) {
+  for (const m of charges(w, late)) {
     const reach = reachOf(m) + BODY * 0.6, d = dist(at, m);
     if (d < reach) bad += (m.t < MINE.fuse / 3 ? 3 : 1.2) * (1.3 - d / reach);
   }
   return bad;
 }
 
-/** A mine that goes off while this way still has it inside the blast, one that it would set off itself included */
+/** A mine that goes off, or a grenade that comes down, while this way still has it inside the blast, one that it would set off itself included */
 function blown(w: World, t: Tank, me: { x: number[]; y: number[] }, p: Profile): boolean {
-  return w.mines.some((o) => {
+  return charges(w).some((o) => {
     if (o.age < p.react) return false;
     let boom = o.t;
     const theirs = sideOf(w.tanks.find((q) => q.id === o.owner) ?? t) !== sideOf(t);
-    if (theirs && !spares(w, t, o.owner))
+    if (theirs && !o.falls && !spares(w, t, o.owner))
       for (let i = 0; i <= STEPS; i++)
         if (o.age + i * DT > MINE.arm && Math.hypot(me.x[i]! - o.x, me.y[i]! - o.y) < MINE.near + 0.1) { boom = Math.min(boom, i * DT + MINE.hurry); break; }
     if (boom > STEPS * DT) return false;
@@ -168,7 +168,7 @@ function steerClear(w: World, t: Tank, p: Profile, want: number | null, dangers:
       cost += 20 - i * 0.4;
     }
     if (blown(w, t, me, p)) { hit = true; cost += 18; }
-    cost += ground(w, { x: me.x[12]!, y: me.y[12]! }, close) * 2;
+    cost += ground(w, { x: me.x[12]!, y: me.y[12]! }, close, p.react) * 2;
     return { cost, hit };
   };
   const first = rate(want);
@@ -201,13 +201,14 @@ function lines(w: World, foes: readonly Tank[]): number[] {
 }
 
 /** Mines on top: nobody drives past one without need, least of all past one that would go off for them */
-function mined(w: World, t: Tank, hot: number[]): number[] {
-  if (!w.mines.length) return hot;
+function mined(w: World, t: Tank, hot: number[], late: number): number[] {
+  const all = charges(w, late);
+  if (!all.length) return hot;
   for (let i = 0; i < hot.length; i++) {
     const at = centre(i);
-    for (const m of w.mines) {
+    for (const m of all) {
       const theirs = sideOf(w.tanks.find((o) => o.id === m.owner) ?? t) !== sideOf(t), d = dist(at, m);
-      if (theirs && d < MINE.near + 0.6) hot[i]! += 4;
+      if (theirs && !m.falls && d < MINE.near + 0.6) hot[i]! += 4;
       else if (d < reachOf(m) + BODY) hot[i]! += m.t < MINE.fuse / 3 ? 3 : 1;
     }
   }
@@ -261,7 +262,7 @@ function choosePlace(w: World, t: Tank, p: Profile, s: Scene, close: number): vo
   const careful = p.cover * (1 - bold * 0.8);
   // With a shell ready a turret that points this way is half as bad
   const shy = careful * (s.ready ? 0.3 : 1);
-  const trapped = mined(w, t, hot.map((h) => h * shy));
+  const trapped = mined(w, t, hot.map((h) => h * shy), p.react);
   // Not the way that somebody of the own side is taking already
   const taken = trapped.slice();
   for (const o of s.friends) for (const i of o.tac?.way ?? []) taken[i]! += p.team * 0.35;
@@ -279,7 +280,7 @@ function choosePlace(w: World, t: Tank, p: Profile, s: Scene, close: number): vo
     const cost = own.cost[i]!;
     if (cost > 16) continue;
     const at = centre(i);
-    let score = next(w) * p.whim - cost * 0.12 - trapped[i]! * 1.2 - ground(w, at, close + 0.5) * 2;
+    let score = next(w) * p.whim - cost * 0.12 - trapped[i]! * 1.2 - ground(w, at, close + 0.5, p.react) * 2;
     if (i === m.goal) score += 0.6;
     if (i === from && idle) score -= 1.5;
     // Far off, every step closer counts: nobody waits at the other end of the field
@@ -573,10 +574,10 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
   if (p.halt && visible && m.sure >= p.sure && left > 0 && m.quiet < 1.5 && away < 9) want = null;
   if (Math.min(t.x, COLS - t.x, t.y, ROWS - t.y) < close + EDGE) want = inwards(t, middle);
   // Something new in the air: decides at once, else now and then
-  const news = dangers.length > m.seen;
-  m.seen = dangers.length;
+  const air = dangers.length + (w.lobs?.filter((o) => o.of - o.t >= p.react).length ?? 0), news = air > m.seen;
+  m.seen = air;
   let go = want;
-  if (dangers.length || w.mines.length) {
+  if (dangers.length || w.mines.length || w.lobs?.length) {
     if (news || (m.goIn -= TICK) <= 0) {
       m.goIn = p.steer;
       const way = steerClear(w, t, p, want, dangers, close);

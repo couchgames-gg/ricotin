@@ -4,7 +4,7 @@ import { between } from './foes';
 import { COLS, EMPTY, ROWS, SUGAR, collide, flow, fly, stopsShell, stopsTank } from './map';
 import { next, range, type Dice } from './rng';
 import type { Run } from './run';
-import { NOBODY, angleDiff, bodyOf, buildOf, holds, laid, muzzle, reachOf, sideOf, type Mine, type Shell, type Tank, type World } from './world';
+import { NOBODY, angleDiff, bodyOf, buildOf, charges, holds, laid, muzzle, reachOf, sideOf, type Mine, type Shell, type Tank, type World } from './world';
 
 const AHEAD = 12, SPAN = 0.08;
 /** Math.hypot() is slow, and nobody here needs its last digit */
@@ -275,7 +275,7 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
         if (d < BODY + SHELL + 0.3) { score -= (d < BODY + SHELL + 0.08 ? 20 : 6) * (1 - (j / 2) / (AHEAD + 2)); break; }
       }
     for (const b of w.blasts) if (hypot(b.x - x, b.y - y) < reachOf(b) + 0.6) score -= 12;
-    for (const m of w.mines) {
+    for (const m of charges(w)) {
       const d = hypot(m.x - x, m.y - y), wide = Math.max(0, 1 - d / (reachOf(m) + 0.8));
       // One of the map only goes off if somebody touches or shoots it: past it, but not for long
       score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : 8 * wide;
@@ -464,7 +464,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
         if (near < (BODY + SHELL + 0.3) ** 2) { score -= (near < (BODY + SHELL + 0.08) ** 2 ? 20 : 6) * (1 - k / (AHEAD + 2)); break; }
       }
     for (const b of w.blasts) if (hypot(b.x - x, b.y - y) < reachOf(b) + 0.6) score -= 12;
-    for (const m of w.mines) {
+    for (const m of charges(w, skill.react)) {
       const d = hypot(m.x - x, m.y - y), reach = reachOf(m), wide = Math.max(0, 1 - d / (reach + 0.8));
       const now = hypot(m.x - me.x, m.y - me.y), ownMine = own(m), hot = ownMine && hotMines.has(m);
       if (ownMine && now < reach + 0.8) score += (d - now) * 8;

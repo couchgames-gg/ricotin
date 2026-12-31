@@ -5,9 +5,11 @@
  */
 import { CustomBlending, DoubleSide, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
 
-export const SOFT = 0, DOT = 1, RING = 2, FLASH = 3, PUFF = 4, TREAD = 5, SCORCH = 6, STREAK = 7, DASH = 8, SCRATCH = 9, PENCIL = 10, WAX = 11, ARC = 12;
+export const SOFT = 0, DOT = 1, RING = 2, FLASH = 3, PUFF = 4, TREAD = 5, SCORCH = 6, STREAK = 7, DASH = 8, SCRATCH = 9, PENCIL = 10, WAX = 11, ARC = 12, LAND = 13;
 /** An ARC shows so much of its circle, 0 to 1: added to its shape number */
 export const arcOf = (part: number): number => ARC + Math.min(1, Math.max(0, part)) * 0.48;
+/** Where a grenade comes down: LAND fills from its middle to its edge, 0 to 1, and is down when it is full */
+export const landOf = (part: number): number => LAND + Math.min(1, Math.max(0, part)) * 0.48;
 /** How a sprite is turned: towards the camera, flat in the x/z plane, upright along a wall that runs in the direction of its angle */
 export const FACING = 0, FLAT = 1, WALL = 2;
 /** x y z, half width, half height, angle, shape, r g b a, additive, turned, born, life (0: stays) */
@@ -131,6 +133,18 @@ void main() {
     a = band * mix(0.22, 1.0, left);
     color *= mix(0.15, 1.0, face * left);
   }
+  if (shape == 13) {
+    // A sight on the map: a sharp edge exactly as far as it kills, four marks that point inwards, and a disc that grows up to the edge
+    float full = (vShape - 13.0) / 0.48 * 0.95;
+    float edge = smoothstep(0.9, 0.915, d) * (1.0 - smoothstep(0.95, 0.96, d));
+    float rim = smoothstep(0.86, 0.88, d) * (1.0 - smoothstep(0.985, 1.0, d));
+    float mark = (1.0 - smoothstep(0.03, 0.045, min(abs(vUv.x), abs(vUv.y)))) * smoothstep(0.64, 0.66, d) * (1.0 - step(0.9, d));
+    float disc = (1.0 - smoothstep(full - 0.01, full, d)) * 0.34;
+    float front = smoothstep(full - 0.07, full - 0.05, d) * (1.0 - smoothstep(full - 0.015, full, d));
+    float bright = max(max(edge, mark), front);
+    a = max(max(bright, rim * 0.6), disc);
+    color *= mix(1.0, 0.12, rim * (1.0 - edge) * step(0.86, d));
+  }
   a = clamp(a * vTone.a, 0.0, 1.0);
   if (a < 0.004) discard;
   gl_FragColor = vec4(color, 1.0);
@@ -143,7 +157,8 @@ export class Sprites {
   private readonly buffer: InstancedInterleavedBuffer;
   private readonly data: Float32Array;
 
-  constructor(readonly room: number, name: string, order: number) {
+  /** above: seen through whatever stands on the table */
+  constructor(readonly room: number, name: string, order: number, above = false) {
     const quad = new PlaneGeometry(2, 2), geometry = new InstancedBufferGeometry();
     geometry.setIndex(quad.getIndex());
     geometry.setAttribute('position', quad.getAttribute('position'));
@@ -154,7 +169,7 @@ export class Sprites {
     geometry.instanceCount = 0;
     // Colour comes multiplied with its alpha: with no alpha left over it is added like light
     const material = new ShaderMaterial({
-      uniforms: { clock: { value: 0 } }, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: DoubleSide,
+      uniforms: { clock: { value: 0 } }, vertexShader, fragmentShader, transparent: true, depthWrite: false, depthTest: !above, side: DoubleSide,
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     this.mesh = new Mesh(geometry, material);

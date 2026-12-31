@@ -37,6 +37,9 @@ const ROLL = [0.5, 0.14, 0.22, 0.16, 1, 0.18, 0.3, 0.24];
 /** A rocket that can be heard: its source, and what follows it */
 interface Hiss { source: AudioBufferSourceNode; whine: OscillatorNode; band: BiquadFilterNode; gain: GainNode; angle: number; pitch: number }
 
+/** The whistle of a grenade in the air */
+interface Whistle { tone: OscillatorNode; gain: GainNode }
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private mixer!: Mixer;
@@ -46,6 +49,7 @@ export class Sound {
   private last: Partial<Record<string, number>> = {};
   private quiet = false;
   private readonly hisses = new Map<number, Hiss>();
+  private readonly whistles = new Map<number, Whistle>();
   /** Choices made so far in the pause that is on the screen, -1 outside of one */
   private picks = -1;
   /** The most enemies this mission has had, to know when only a few are left */
@@ -70,7 +74,7 @@ export class Sound {
   }
   get muted(): boolean { return this.quiet; }
   mute(on: boolean): void { this.quiet = on; if (this.ctx) this.mixer.mute(on); }
-  close(): void { void this.ctx?.close(); this.ctx = null; this.hisses.clear(); }
+  close(): void { void this.ctx?.close(); this.ctx = null; this.hisses.clear(); this.whistles.clear(); }
   private get silent(): boolean { return !this.ctx || this.quiet || (!this.offline && this.ctx.state !== 'running'); }
 
   // ---- the few means all of it is made of
@@ -142,6 +146,8 @@ export class Sound {
     warn: () => { this.tone('square', 620, 620, 0.07, 0.07); this.tone('square', 780, 780, 0.09, 0.08, 0.12); },
     hurt: () => { this.knock(0.35, 0.45); this.burst(0.4, 0.45, 'lowpass', 2400, 200, 0, this.mixer.sfx, 0.002); this.tone('sawtooth', 120, 55, 0.45, 0.2); },
     wake: () => { this.knock(0.22, 1.1); this.tone('triangle', 520, 700, 0.09, 0.1, 0.03); },
+    // A cork out of a wide tube
+    lob: () => { this.tone('sine', 210, 62, 0.17, 0.5, 0, this.mixer.sfx, 0.002); this.burst(0.13, 0.4, 'lowpass', 900, 140, 0, this.mixer.sfx, 0.002); this.knock(0.1, 0.5, 0.02); },
     box: () => { this.knock(0.3, 0.6); this.phrase([69, 74], 0.1, 0.3, 0.14); },
   };
   /** Kinds that have a sound of their own for what they announce, and for when they have noticed somebody */
@@ -156,10 +162,11 @@ export class Sound {
     this.burst(0.35, 0.85, 'bandpass', 500, 3600, 0, this.mixer.sfx, 0.04, 1.4);
     this.tone('sine', 110, 60, 0.12, 0.18);
   }
-  /** Its charge is a small one */
-  private pop(): void {
-    this.burst(0.28, 0.55, 'lowpass', 3200, 180, 0, this.mixer.sfx, 0.002);
-    this.tone('sine', 150, 55, 0.2, 0.4);
+  /** A small charge, of a rocket or a grenade: the further it reaches, the deeper and longer */
+  private pop(reach: number): void {
+    const big = Math.max(0, Math.min(1, (reach - 0.8) / 0.8));
+    this.burst(0.28 + 0.2 * big, 0.55, 'lowpass', 3200 - 900 * big, 180 - 80 * big, 0, this.mixer.sfx, 0.002);
+    this.tone('sine', 150 - 30 * big, 55 - 15 * big, 0.2 + 0.14 * big, 0.4 + 0.08 * big);
     this.mixer.duck(0.25, 0.1);
   }
   /** Somebody ticks an improvement with a soft pencil: a few strokes of grain */
@@ -208,6 +215,36 @@ export class Sound {
     }
   }
 
+  /** The whistle of every grenade in the air: it falls, and gets louder until the bang. Like the hiss it dies when no frame comes. */
+  private falling(f: Frame): void {
+    const c = this.ctx!, t = c.currentTime, list = f.lobs ?? [];
+    for (const [id, h] of this.whistles) {
+      if (list.some((o) => o[0] === id)) continue;
+      h.gain.gain.cancelScheduledValues(t);
+      h.gain.gain.setTargetAtTime(0, t, 0.015);
+      h.tone.stop(t + 0.1);
+      this.whistles.delete(id);
+    }
+    // Several at once are not that many times as loud
+    const share = 1 / Math.sqrt(Math.max(1, list.length));
+    for (const [id, , , , , left, of] of list) {
+      const down = 1 - Math.min(1, left / of);
+      let h = this.whistles.get(id);
+      if (!h) {
+        const tone = c.createOscillator(), gain = c.createGain();
+        tone.type = 'sine'; gain.gain.value = 0;
+        tone.frequency.value = 1700 + (id % 5) * 60;
+        tone.connect(gain).connect(this.mixer.sfx);
+        tone.start(t);
+        this.whistles.set(id, (h = { tone, gain }));
+      }
+      h.tone.frequency.setTargetAtTime(1700 + (id % 5) * 60 - 1050 * down, t, 0.03);
+      h.gain.gain.cancelScheduledValues(t);
+      h.gain.gain.setTargetAtTime(0.09 * down * down * share, t, 0.03);
+      h.gain.gain.setTargetAtTime(0, t + 0.12, 0.05);
+    }
+  }
+
   private choices(f: Frame): void {
     const taken = f.pick ? f.pick.taken.reduce((n, list) => n + list.length, 0) : -1;
     // Not for what bots have taken before the pause is seen
@@ -219,11 +256,12 @@ export class Sound {
     if (this.silent) return;
     const now = this.ctx!.currentTime;
     this.rockets(f);
+    this.falling(f);
     this.choices(f);
     for (const [name, , , id, size] of f.events) {
       // A rocket that goes off sounds like neither a gun nor a mine
       let key: string = name, sound = this.effects[name];
-      if (name === 'boom' && size !== undefined) { key = 'pop'; sound = () => this.pop(); }
+      if (name === 'boom' && size !== undefined) { key = 'pop'; sound = () => this.pop(size); }
       const who = f.tanks.find((t) => t[0] === id)?.[1] ?? -1, own = who < 0 ? undefined : `${name} ${KIND_IDS[who] as KindId}`;
       if (own && this.own[own]) { key = own; sound = this.own[own]; }
       if (now - (this.last[key] ?? -1) < 0.035) continue;
