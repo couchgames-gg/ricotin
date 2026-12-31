@@ -1,11 +1,12 @@
 /**
  * What the enemies of the campaign have around them, on the paper like the marks of the players: the plate of a shield as wide as
  * it holds and on a boss the open place in red, dashes around whoever stands at its post, a red ring and line before an attack that is
- * announced. And the box with a life.
+ * announced. What a kind carries on top so that it is known from above: the missile of a kite on its rail, the arrow of a flea.
+ * And the box with a life.
  */
-import { BoxGeometry, BufferAttribute, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, RingGeometry, Vector3, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, RingGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { KIND_IDS, KINDS, type Kind } from '../core/content';
+import { KIND_IDS, KINDS, type Kind, type KindId } from '../core/content';
 import { WAITING, WARNING, type Frame } from '../core/frame';
 import type { Moment, Part } from '../scene/parts';
 
@@ -44,6 +45,27 @@ function buildBox(): BufferGeometry {
   return join([box(0.52, 0.34, 0.52, 0.17, '#b98a4c'), box(0.56, 0.06, 0.56, 0.05, '#7d5a2c'), box(0.56, 0.06, 0.56, 0.32, '#8f6934'), box(0.42, 0.02, 0.42, 0.355, '#fbf6ea'), box(0.32, 0.02, 0.11, 0.37, '#d8261c'), box(0.11, 0.021, 0.32, 0.371, '#d8261c')]);
 }
 
+const block = (w: number, h: number, d: number, x: number, y: number, z: number, color: string): BufferGeometry => plain(new BoxGeometry(w, h, d).translate(x, y, z), color);
+/** A white missile with a red nose and four fins, on a dark rail, as long as the whole tank: only a kite has something that long on its roof */
+function buildLoad(): BufferGeometry {
+  const along = (g: BufferGeometry, x: number): BufferGeometry => g.rotateZ(-Math.PI / 2).translate(x, 0.09, 0);
+  return join([
+    block(0.62, 0.05, 0.1, 0, 0, 0, '#2c2f33'), block(0.06, 0.06, 0.26, -0.18, 0.02, 0, '#2c2f33'), block(0.06, 0.06, 0.26, 0.16, 0.02, 0, '#2c2f33'),
+    plain(along(new CylinderGeometry(0.075, 0.075, 0.56, 10), -0.03), '#f7f4ea'), plain(along(new CylinderGeometry(0.079, 0.079, 0.07, 10), 0.08), '#e01f10'), plain(along(new ConeGeometry(0.075, 0.18, 10), 0.34), '#e01f10'),
+    block(0.14, 0.02, 0.36, -0.25, 0.09, 0, '#e01f10'), block(0.14, 0.2, 0.02, -0.25, 0.1, 0, '#b3170b'),
+  ]);
+}
+/** Two bright arrows one behind the other on the deck, the way it drives */
+function buildArrow(): BufferGeometry {
+  const half = (x: number, side: 1 | -1, long: number, wide: number, color: string, y: number): BufferGeometry => plain(new BoxGeometry(long, 0.02, wide).rotateY(side * 0.75).translate(x - 0.09, y, side * 0.1), color);
+  return join([-0.2, 0.12].flatMap((x) => ([1, -1] as const).flatMap((side) => [half(x, side, 0.36, 0.13, '#5c1238', 0), half(x, side, 0.32, 0.08, '#fff27a', 0.012)])));
+}
+/** name of the pool, what it is, how high it lies, and whether it turns with the turret. flown: gone while what it is flies. */
+export const TOPS: Partial<Record<KindId, { name: string; build: () => BufferGeometry; y: number; horn: boolean; flown?: true }>> = {
+  kite: { name: 'top-kite', build: buildLoad, y: 0.4, horn: true, flown: true },
+  flea: { name: 'top-flea', build: buildArrow, y: 0.42, horn: false },
+};
+
 export function createFoes(): Part {
   const group = new Group(), made = new Map<string, InstancedMesh>(), spot = new Matrix4(), size = new Vector3();
   group.name = 'foes';
@@ -78,6 +100,8 @@ export function createFoes(): Part {
         if (!k || p.hidden) continue;
         const large = k.size ?? 1;
         if (k.shield && f.armoured?.includes(p.id)) put(many(`shield-${k.name}`, () => buildPlate(k)), p.x, 0.02, p.z, p.hull, large);
+        const top = TOPS[KIND_IDS[p.who]!];
+        if (top && !(top.flown && f.steering?.includes(p.id))) put(many(top.name, top.build, solid), p.x, top.y * large, p.z, top.horn ? p.horn : p.hull, large);
         if (state & WAITING) put(many('waiting', () => dashes(9, 0.022, '#3a3f48')), p.x, 0.018, p.z, 0, large * 1.12);
         if (!(state & WARNING)) continue;
         const beat = 1 + 0.09 * Math.sin(m.time * 22);

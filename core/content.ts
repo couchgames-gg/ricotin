@@ -236,7 +236,7 @@ export const KINDS = {
   },
   needle: {
     name: 'Needle', color: '#9fc131', speed: 1.5, turn: 3.5, mines: 0,
-    gun: { speed: 9.5, bounces: 0, most: 1, cooldown: 2.6, burst: 1, gap: 0, dart: true },
+    gun: { speed: 8.4, bounces: 0, most: 1, cooldown: 2.6, burst: 1, gap: 0, dart: true },
     aim: { turn: 1.8, every: 0.3, off: 0.05, lead: 0.5, walls: 0, bank: 0 }, mind: { range: 8, push: 0.5, dodge: 0.4, mineEvery: 0 },
   },
   trio: {
@@ -363,15 +363,15 @@ export const WITS: readonly Wits[] = [
   { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0 },
   { from: 5, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2 },
   { from: 10, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5 },
-  { from: 20, sight: true, react: 0.36, dodge: 0.65, speed: 1.02, turret: 1.04, fire: 1.4, more: 1.2, search: 5, weave: 0.8, around: 0.4, call: 5.5 },
-  { from: 30, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.65, more: 2, search: 3.5, weave: 1, around: 0.5, call: 7 },
-  { from: 40, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 1.9, more: 2.6, search: 2.5, weave: 1.15, around: 0.55, call: 8.5 },
-  { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.6, more: 4, search: 1, weave: 1.4, around: 0.6, call: 14 },
+  { from: 20, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6 },
+  { from: 30, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7 },
+  { from: 40, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5 },
+  { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call'] as const;
 /** Several players are better than one: for each on top the enemies are so many missions ahead, all of that from mission `whole` on */
-export const CROWD = { ahead: 2.5, whole: 10 };
+export const CROWD = { ahead: 4.5, whole: 10 };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
   const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead * (Math.max(1, players) - 1) * Math.min(1, (mission - 1) / (CROWD.whole - 1));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];

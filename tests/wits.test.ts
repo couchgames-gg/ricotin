@@ -257,22 +257,21 @@ test('scales non-boss speed and turret, while bosses keep their own numbers and 
   expect(foe(bossSees).saw?.['801']).toBeDefined();
 });
 
-test('hardcore is ten missions ahead in WITS, while easy and medium use the table as is', () => {
-  expect(witsFor(1, 'medium')).toEqual(WITS[0]);
-  expect(witsFor(2, 'medium')).toEqual(WITS[0]);
-  expect(witsFor(3, 'medium')).toEqual(WITS[0]);
-  expect(witsFor(5, 'medium').speed).toBeGreaterThan(witsFor(4, 'medium').speed);
-  expect(witsFor(10, 'medium').speed).toBeLessThan(witsFor(11, 'medium').speed);
-  expect(witsFor(15, 'medium').dodge).toBeGreaterThan(witsFor(11, 'medium').dodge);
-  expect(witsFor(15, 'medium').dodge).toBeLessThan(witsFor(21, 'medium').dodge);
-  expect(witsFor(1, 'easy')).toEqual(WITS[0]);
-  expect(witsFor(1, 'hardcore')).toEqual(witsFor(11, 'medium'));
-  expect(witsFor(11, 'hardcore')).toEqual(witsFor(21, 'medium'));
-  expect(witsFor(31, 'hardcore')).toEqual(witsFor(41, 'medium'));
-  const med = createRun(1, 1, 40, 1, undefined, { difficulty: 'medium' });
-  const hard = createRun(1, 1, 40, 1, undefined, { difficulty: 'hardcore' });
-  expect(med.world.wits).toEqual(WITS[0]);
-  expect(hard.world.wits).toEqual(witsFor(11, 'medium'));
+test('every mission is harder than the one before, on hard far ahead and on easy far behind', () => {
+  for (const difficulty of ['easy', 'medium', 'hardcore'] as const)
+    for (let n = 2; n <= 60; n++) {
+      const was = witsFor(n - 1, difficulty), now = witsFor(n, difficulty), at = `mission ${n}, ${difficulty}`;
+      expect(now.react!, at).toBeLessThan(was.react!);
+      expect(now.search!, at).toBeLessThan(was.search!);
+      for (const key of ['speed', 'turret', 'fire'] as const) expect(now[key]!, `${at}: ${key}`).toBeGreaterThan(was[key]!);
+    }
+  expect(witsFor(1)).toEqual(WITS.find((row) => row.from === 1));
+  expect(witsFor(11, 'hardcore')).toEqual(witsFor(11 + DIFFICULTIES.hardcore.ahead));
+  expect(witsFor(20, 'easy')).toEqual(witsFor(20 + DIFFICULTIES.easy.ahead));
+  // Four together are better than one, though not in the first mission
+  expect(witsFor(1, 'medium', 4)).toEqual(witsFor(1));
+  expect(witsFor(20, 'medium', 4).react!).toBeLessThan(witsFor(20).react!);
+  expect(createRun(1, 1, 40, 1, undefined, { difficulty: 'hardcore' }).world.wits).toEqual(witsFor(1, 'hardcore'));
 });
 
 test('a world without a row plays identically to before and survives JSON reload and online room save/load', () => {

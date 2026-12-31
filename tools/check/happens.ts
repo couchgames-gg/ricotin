@@ -77,6 +77,7 @@ export class Happens {
     const flag = (of: Frame, bit: number): number[] => of.tanks.filter((t) => t[6] & bit).map((t) => t[0]), differ = (a: number[], b: number[]): number[] => [...a.filter((id) => !b.includes(id)), ...b.filter((id) => !a.includes(id))];
     say('announces', differ(flag(f, WARNING), flag(was, WARNING)).flatMap((id) => [foePart('sign', id), foePart('line', id)]));
     say('waits or wakes up', differ(flag(f, WAITING), flag(was, WAITING)).map((id) => foePart('post', id)));
+    say('has something in the air', differ(f.steering ?? [], was.steering ?? []).map((id) => foePart('top', id)));
     say('opens or closes', differ(f.armoured ?? [], was.armoured ?? []).map((id) => foePart('shield', id)));
     const boxes = (of: Frame): number[] => (of.boxes ?? []).map((b) => b[0]);
     say('drops or is fetched', differ(boxes(f), boxes(was)).map((id) => `box ${id}`));

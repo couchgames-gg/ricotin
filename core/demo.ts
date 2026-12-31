@@ -170,14 +170,16 @@ function bell(d: Dice): number {
 }
 /** Shells the stick has noticed: some are missed for good, only the closest are minded */
 function stickPaths(w: World, me: Tank, st: StickState, skill: Skill): number[][] {
-  const live = new Set(w.shells.map((s) => s.id));
+  // A guided missile is watched like a shell that flies straight on, look by look
+  const missiles = (w.rockets ?? []).map((r): Shell => ({ id: r.id, owner: r.owner, x: r.x, y: r.y, vx: Math.cos(r.angle) * ROCKET.speed, vy: Math.sin(r.angle) * ROCKET.speed, left: 0, dart: true }));
+  const air = [...w.shells, ...missiles], live = new Set(air.map((s) => s.id));
   for (const key in st.shells) if (!live.has(Number(key))) delete st.shells[Number(key)];
-  for (const shell of w.shells) {
+  for (const shell of air) {
     if (st.shells[shell.id]) continue;
     const from = w.tanks.find((o) => o.id === shell.owner), own = shell.owner === me.id || (!!from && sideOf(from) === sideOf(me));
     st.shells[shell.id] = { at: own ? w.time : (shell.born ?? w.time) + skill.react, ignored: !own && next(st.dice) < skill.miss };
   }
-  const ready = w.shells.filter((s) => {
+  const ready = air.filter((s) => {
     const eye = st.shells[s.id]!;
     return !eye.ignored && w.time >= eye.at;
   }).sort((a, b) => hypot(a.x - me.x, a.y - me.y) - hypot(b.x - me.x, b.y - me.y));
@@ -334,6 +336,15 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     }
     const id = target ? target.id : null;
     if (id !== st.target) { st.target = id; st.since = w.time; }
+    // A missile that comes closer is shot at, by whoever has noticed it
+    const missile = (w.rockets ?? []).find((r) => sideOf(w.tanks.find((t) => t.id === r.owner) ?? me) !== side && (st.shells[r.id]?.ignored === false) && w.time >= st.shells[r.id]!.at && hypot(r.x - me.x, r.y - me.y) < 7 && between(w, me, r) === 'nothing');
+    if (missile) {
+      const t = hypot(missile.x - me.x, missile.y - me.y) / (build.shellSpeed + ROCKET.speed);
+      aim = Math.atan2(missile.y + Math.sin(missile.angle) * ROCKET.speed * t - me.y, missile.x + Math.cos(missile.angle) * ROCKET.speed * t - me.x);
+      clear = true;
+      st.burst = Math.max(st.burst, 2);
+      st.since = -10;
+    }
     st.aim = aim;
     st.clear = clear;
     if (target && w.time - st.since >= skill.settle) input.aim = aim + st.error;
