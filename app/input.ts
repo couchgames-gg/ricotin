@@ -22,6 +22,8 @@ export interface Intent {
   firing: boolean;
   /** Controllers only, for the menus: Start, A, B and one step with the pad or the stick */
   start: boolean; ok: boolean; back: boolean; step: -1 | 0 | 1;
+  /** Start and A are still down, for what has to be held */
+  starting: boolean; oking: boolean;
   /** The same step with its direction, a held one comes again after a while */
   dir: Direction | null;
 }
@@ -126,7 +128,7 @@ export class Desk implements Device {
     if (mx && my) { this.diagX = mx; this.diagY = my; this.diagT = now; }
     const fire = keys.fire!.some((k) => tapped.has(k)), firing = keys.fire!.some((k) => held.has(k)), mine = keys.mine!.some((k) => tapped.has(k));
     tapped.clear();
-    return { mx, my, aim: this.aim(from, now, walks, mx, my), fire, mine, firing, start: false, ok: false, back: false, step: 0, dir: null };
+    return { mx, my, aim: this.aim(from, now, walks, mx, my), fire, mine, firing, start: false, ok: false, back: false, starting: false, oking: false, step: 0, dir: null };
   }
   private aim(from: Aimed | null, now: number, walks: (a: Action) => number, mx: number, my: number): number | null {
     if (mouse.aims) {
@@ -212,6 +214,7 @@ export class Pad implements Device {
     return {
       mx, my, aim, fire: DEFAULTS.pad.fire!.some(hit), mine: DEFAULTS.pad.mine!.some(hit),
       firing: (DEFAULTS.pad.fire as readonly PadButton[]).some((k) => s.down.has(k)),
+      starting: !!on('Start'), oking: !!on(inMenus(family, 'A') as PadButton),
       start: hit('Start'), ok: hit(inMenus(family, 'A')), back: hit(inMenus(family, 'B')),
       step: dir === 'up' || dir === 'left' ? -1 : dir ? 1 : 0, dir,
     };
@@ -309,4 +312,6 @@ export function listen(onKey: (code: string) => void, onPoint: () => void): void
   addEventListener('mouseup', (e) => { const button = MOUSE_BUTTONS[e.button]; if (button) held.delete(button); });
   addEventListener('contextmenu', (e) => e.preventDefault());
 }
+/** Whether a key is still down. Keys of the menus come one by one, see menus.ts */
+export const isDown = (code: string): boolean => held.has(code);
 export const forgetPresses = (): void => { tapped.clear(); };

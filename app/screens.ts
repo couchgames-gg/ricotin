@@ -6,6 +6,7 @@ import { ENDLESS, sealFor } from '../core/content';
 import { button, flag, h, lock } from './dom';
 import type { Mode } from './game';
 import type { Device } from './input';
+import { held } from './hold';
 import { PLAY_WITH_OTHERS, offersOthers } from './online-model';
 import { brass, feltTray, initLook, noticeBanner, onSeat, pegs, pin } from './parts';
 import { colorOf, isFull, type Actions, type State } from './state';
@@ -56,7 +57,8 @@ function hints(v: State['visit'], labels: Device['labels']): HTMLElement[] {
 
 const closed = (b: HTMLButtonElement): HTMLButtonElement => { b.className = 'mt-tile mt-mode mode off closed'; return lock(b); };
 
-export function titleScreen(s: State, act: Actions, labels: Device['labels']): HTMLElement[] {
+/** sign: what is printed on the button that goes on */
+export function titleScreen(s: State, act: Actions, labels: Device['labels'], sign: string): HTMLElement[] {
   initLook();
   const best = store.get<number>('best') ?? 0, seal = sealFor(best), v = s.visit;
   const who = v
@@ -64,7 +66,7 @@ export function titleScreen(s: State, act: Actions, labels: Device['labels']): H
     : p(s.seats.length ? 'mt-felt-sub' : 'join mt-felt-sub', s.seats.length ? t.seats(s.seats.length) : t.join(labels.ok));
   const kept = (['campaign', 'battle'] as const).filter((mode) => s.old[mode] && (!v || v.fits(mode)));
   const crowded = !!v && !v.fits('campaign'), waits = crowded && s.old.campaign ? ` ${t.keptAt(s.old.campaign.run!.mission)}` : '';
-  const go = kept.map((mode) => button(`resume-${mode}`, () => act.resume(mode), 'mt-tile mt-btn mt-main big', resumeText(mode, s)));
+  const go = kept.map((mode) => held(button(`resume-${mode}`, () => act.resume(mode), 'mt-tile mt-btn mt-main big', resumeText(mode, s)), sign));
   const mode = (id: Mode, name: string, line: string): HTMLButtonElement =>
     button(id, () => act.openSetup(id), kept.length ? 'mt-tile mt-mode mode' : 'mt-tile mt-mode mt-main mode', h('strong', '', name), h('small', '', line));
   const no3dBar = s.no3d ? (() => { const n = noticeBanner(t.no3d); n.classList.add('wrong'); return n; })() : null;
@@ -90,7 +92,7 @@ export function titleScreen(s: State, act: Actions, labels: Device['labels']): H
 }
 
 /** A kept game would be thrown away by a new one */
-export function askScreen(s: State, act: Actions): HTMLElement[] {
+export function askScreen(s: State, act: Actions, sign: string): HTMLElement[] {
   initLook();
   const old = s.old[s.mode]!;
   const keepBtn = button('keep', () => { s.asking = false; }, 'mt-tile mt-btn mt-main', t.keep, pin(colorOf(s, 0)));
@@ -99,7 +101,7 @@ export function askScreen(s: State, act: Actions): HTMLElement[] {
     feltTray(
       h('h2', '', t.sure),
       p('mt-felt-sub', s.mode === 'campaign' ? t.gone(old.run!.mission) : t.goneBattle(old.battle!.round)),
-      h('div', 'row mt-btn-row mt-ask-row', keepBtn, button('restart', () => act.start(true), 'mt-tile mt-btn', t.restart)),
+      h('div', 'row mt-btn-row mt-ask-row', keepBtn, held(button('restart', () => act.start(true), 'mt-tile mt-btn', t.restart), sign)),
       ...(s.visit ? [h('div', 'row mt-btn-row mt-btn-sub', ...wayOut(s, act))] : []),
     ),
   ];
@@ -199,12 +201,12 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
   ];
 }
 
-export function endScreen(s: State, act: Actions): HTMLElement[] {
+export function endScreen(s: State, act: Actions, sign: string): HTMLElement[] {
   initLook();
   const game = s.game, quit = button('quit', act.toTitle, 'mt-tile mt-btn', t.quit);
   if (game.mode === 'campaign') {
     const fits = !s.visit || s.visit.fits('campaign'), run = game.run, seats = run.seats.map((seat, i) => ({ seat, i })).filter(({ i }) => !s.visit || s.owners[i]);
-    const mainBtn = first(fits ? button('again', () => act.start(true), 'mt-tile mt-btn mt-main', t.again) : button('battle', () => act.openSetup('battle'), 'mt-tile mt-btn mt-main', t.playBattle));
+    const mainBtn = first(fits ? held(button('again', () => act.start(true), 'mt-tile mt-btn mt-main', t.again), sign) : button('battle', () => act.openSetup('battle'), 'mt-tile mt-btn mt-main', t.playBattle));
     return [
       feltTray(
         brass('mt-rim', t.overAt(run.mission)),
@@ -225,7 +227,7 @@ export function endScreen(s: State, act: Actions): HTMLElement[] {
       h('div', 'scores mt-end-scores', ...b.seats.map((seat, i) =>
         h('p', 'seat mt-score-row', seatDot(colorOf(s, i), i), h('em', '', seat.crew.bot && !s.owners[i] ? t.bot : label(s, i)), flag(seat.crew.team!), h('b', '', String(seat.kills)), h('span', '', t.kills)))),
       ...(decides(s)
-        ? [h('div', 'row mt-btn-row', first(button('again', () => act.start(true), 'mt-tile mt-btn mt-main', t.rematch)), button('change', () => act.openSetup('battle'), 'mt-tile mt-btn', t.change), quit, ...wayOut(s, act))]
+        ? [h('div', 'row mt-btn-row', first(held(button('again', () => act.start(true), 'mt-tile mt-btn mt-main', t.rematch), sign)), button('change', () => act.openSetup('battle'), 'mt-tile mt-btn', t.change), quit, ...wayOut(s, act))]
         : [p('mt-felt-sub', t.online.decides(s.online!.leaderName)), ...(s.visit ? [h('div', 'row mt-btn-row mt-btn-sub', ...wayOut(s, act))] : [])]),
     ),
   ];

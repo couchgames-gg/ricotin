@@ -7,6 +7,7 @@ import { BOT_LEVELS, DIFFICULTIES, RATINGS, TANKS, ratingsOf, type Difficulty } 
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
 import { button, flag, h, hooks, lock, steps, type Child } from './dom';
+import { held } from './hold';
 import { icon } from './icons';
 import { brass, feltTray, initLook, keyCap, noticeBanner, pennant, pin, ratingBoard } from './parts';
 import { card } from './preview';
@@ -160,7 +161,8 @@ function tooMany(s: State, act: Actions): HTMLElement[] {
   ];
 }
 
-export function setupScreen(s: State, act: Actions, okLabel: string, lead: number): HTMLElement[] {
+/** sign: what is printed on the button that begins */
+export function setupScreen(s: State, act: Actions, okLabel: string, lead: number, sign: string): HTMLElement[] {
   if (s.visit && !s.visit.fits(s.mode)) return tooMany(s, act);
   initLook();
   const people = s.seats.length, list = s.mode === 'battle' ? botsOf(s.setup, people) : [];
@@ -174,6 +176,7 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
   const cards = [...tankCards, ...(hasFree ? [freeSlot(s, people, okLabel, act)] : [])];
   const many = tankCards.length > 4;
   const start = button('start', () => act.start(), wrong || !people ? 'mt-tile mt-btn mt-main off' : 'mt-tile mt-btn mt-main', t.start);
+  if (wouldBegin(s)) held(start, sign);
   // The tank of one's own comes first: left and right change it right away
   const own = cards[lead]?.querySelector<HTMLElement>(`[data-own="${lead}"]`);
   if (own) own.dataset.first = '';
@@ -201,5 +204,8 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
   return [top, h('div', cardsCss, ...cards), ...(problemBar ? [problemBar] : []), bottom];
 }
 
+/** The button would really begin: nothing is missing, and no kept game has to be asked about first */
+export const wouldBegin = (s: State): boolean => !!s.seats.length && !s.old[s.mode] && !(s.mode === 'battle' && problem(s.setup, s.seats.length));
+
 /** Everything that changes what the setup shows */
-export const setupKey = (s: State): string => JSON.stringify([s.online?.key(), s.mode, s.setup, s.seats.map((d) => d?.id), s.visit?.revision]);
+export const setupKey = (s: State): string => JSON.stringify([s.online?.key(), s.mode, s.setup, s.seats.map((d) => d?.id), s.visit?.revision, !!s.old[s.mode]]);

@@ -217,11 +217,11 @@ test('keyboard drives and shoots', async ({ page }) => {
 test('a phone works the menu alone, drives, aims and shoots, also with a very short press', async ({ page }) => {
   const v = await enter(page, [{ who: 0, input: 'phone' }]), hand = phone(page, 0);
   await page.waitForTimeout(700);
-  // A opens the page for setting up, Start begins
+  // A opens the page for setting up, Start begins if it is held
   await hand.flick(A);
   await expect(v.game().getByRole('heading', { name: 'Campaign' })).toBeVisible();
   await page.waitForTimeout(700);
-  await hand.flick(START);
+  await hand.press(START, 1500);
   await playing(v);
   const before = await mine(v);
   await hand.stick(0, 0, 1);

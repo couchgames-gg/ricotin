@@ -40,7 +40,10 @@ test('five people play a battle at one screen: everybody chooses, finds and driv
     await lobby.press('Emil', 'right');
     await expect(cards.nth(4)).toContainText('T-34');
     await expect(cards.nth(3)).toContainText('Sherman');
-    await lobby.press('Ada', 'start');
+    // Held, everybody goes on with it
+    lobby.hold('Ada', { buttons: ['start'] });
+    await expect(lobby.game().locator('#names span:visible')).toHaveCount(5);
+    lobby.hold('Ada');
 
     // Before anything happens every name is beside its tank
     await expect(lobby.game().locator('#names span:visible')).toHaveCount(5);

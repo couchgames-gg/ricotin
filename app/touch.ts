@@ -120,7 +120,7 @@ export class Touch implements Device {
     const firing = !!this.of('fire');
     const out: Intent = {
       mx, my, aim, fire: this.fired || this.tapped, mine: this.mine, firing,
-      start: this.start, ok: false, back: false, step: 0, dir: null,
+      start: this.start, ok: false, back: false, starting: false, oking: false, step: 0, dir: null,
     };
     this.fired = this.mine = this.start = this.tapped = this.fresh = false;
     return out;

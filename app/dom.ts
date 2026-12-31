@@ -34,8 +34,8 @@ export function badge(color: string, seat: number, crowd: boolean): HTMLElement 
   return dot;
 }
 
-/** Set by the page: what every press on a button does first */
-export const hooks = { press: (): void => {} };
+/** Set by the page. press: what every press on a button does first; settled: the screen has been there long enough for a click to be meant for it */
+export const hooks = { press: (): void => {}, settled: (): boolean => true };
 
 /** id: keeps the selection on the button when the screen is built again */
 export function button(id: string, onPress: () => void, css: string, ...content: Child[]): HTMLButtonElement {
