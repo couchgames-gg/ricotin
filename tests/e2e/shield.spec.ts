@@ -1,6 +1,7 @@
 /** The trial of core/shield.ts on the page: chosen with every device, seen before it begins, changed in the pause, and it does what it says */
 import { expect, test, type Page } from '@playwright/test';
 import type { Run } from '../../core/run';
+import { seen } from './pictures';
 
 const id = (page: Page, name: string) => page.locator(`#layer button[data-id="${name}"]`);
 const saved = (page: Page) => page.evaluate(() => (JSON.parse(localStorage.getItem('ricotin.run') ?? 'null') as { run: Run } | null)?.run ?? null);
@@ -14,9 +15,9 @@ test.beforeEach(({ page }) => { errors = []; page.on('pageerror', (e) => errors.
 test.afterEach(() => expect(errors).toEqual([]));
 
 type Held = Window & { pad: { axes: number[]; buttons: { pressed: boolean; value: number }[] } };
-const A = 0, START = 9, DOWN = 13, RIGHT = 15;
+const A = 0, START = 9, DOWN = 13;
 const press = (page: Page, b: number, down: boolean) => page.evaluate(([b, down]) => { (window as unknown as Held).pad.buttons[b as number] = { pressed: !!down, value: Number(down) }; }, [b, down] as const);
-const tap = async (page: Page, b: number): Promise<void> => { for (const down of [true, false]) { await press(page, b, down); await page.waitForTimeout(120); } };
+const tap = async (page: Page, b: number): Promise<void> => { for (const down of [true, false]) { await press(page, b, down); await page.waitForTimeout(100); await seen(page); } };
 const stick = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => { (window as unknown as Held).pad.axes.splice(0, 2, x!, y!); }, [x, y]);
 
 test('with a controller alone: chosen, shown, driven like a tank, changed in the pause and remembered', async ({ page }) => {
@@ -34,7 +35,7 @@ test('with a controller alone: chosen, shown, driven like a tank, changed in the
   await settle(page);
   for (let i = 0; i < 8 && !(await id(page, 'shield').evaluate((b) => b.classList.contains('cur'))); i++) await tap(page, DOWN);
   await expect(id(page, 'shield')).toHaveClass(/\bcur\b/);
-  await tap(page, RIGHT);
+  await tap(page, A);
   await expect(id(page, 'shield')).toContainText('Like a tank');
   await press(page, START, true);
   await expect(page.locator('.box.card')).toContainText('Like a tank');
@@ -54,7 +55,7 @@ test('with a controller alone: chosen, shown, driven like a tank, changed in the
   await expect(id(page, 'go')).toBeVisible();
   await settle(page);
   for (let i = 0; i < 8 && !(await id(page, 'shield').evaluate((b) => b.classList.contains('cur'))); i++) await tap(page, DOWN);
-  await tap(page, RIGHT);
+  await tap(page, A);
   await expect(id(page, 'shield')).toContainText('Front and back');
   await expect.poll(async () => (await saved(page))!.world.shield).toBe('both');
   await page.reload();

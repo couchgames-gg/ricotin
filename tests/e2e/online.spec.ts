@@ -223,9 +223,11 @@ test('two devices reach the menu, only the leader starts, and each drives their 
   await expect(bruno.button('start')).toHaveCount(0);
   expect((await bruno.room())!.stage).toBe('setup');
   // Which way to have the shield is up to her, and he is told before it begins
-  await expect(bruno.button('shield')).toHaveCount(0);
-  await ada.button('shield').click();
-  await ada.button('shield').click();
+  await expect(bruno.button('shield')).toBeDisabled();
+  for (const name of ['Like a tank', 'Front and back']) {
+    await ada.button('shield').click();
+    for (const d of all) await expect(d.button('shield')).toContainText(name);
+  }
   await ada.button('start').click();
   await expect(bruno.game().locator('.box.card')).toContainText('Front and back');
   for (const d of all) await playing(d);

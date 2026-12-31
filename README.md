@@ -13,6 +13,8 @@ Before either one there is a page on which everybody picks a tank on their own c
 
 The tanks differ in speed, turning, shells, reload and their second weapon: mines, or after an improvement a rocket or a guided missile, one in the place of the other. A rocket flies straight and fast while the tank drives on, and after a short moment shoots on; a guided missile is steered by its player, whose tank stands still meanwhile. One hit is enough for all of them; armour, an improvement, stops one hit on the front each round. All numbers are in `core/content.ts`: `TANKS`, `UPGRADES`, `PICK`, `DIFFICULTIES`, `RUN`, `BATTLE`, `BOTS`. `ratingsOf()` there turns a build into the five bars of the cards. `core/upgrades.ts` deals out the offers, `core/bot.ts`, `core/tactics.ts` and `core/rocket-bot.ts` steer the bots, `core/arenas.ts` has the maps of the battles.
 
+**On trial: three other ways to have the shield** (`SHIELD_WAYS`), chosen before a game or in its pause, for the whole table: steered like a tank, front and back, on the turret. Everybody then has a shield from the start, new in every mission and round, and armour is not offered. All of the rule is in `core/shield.ts`, its numbers are `SHIELD` in `core/content.ts`; a world without `shield` in it is as it always was. To take one out again, begin at `SHIELD_WAYS` and follow what no longer compiles: `roll()` in `core/world.ts` steers, `core/tactics.ts` is what bots make of it, `armour()` in `look/marks.ts` draws it.
+
 ## The campaign
 
 - **Maps** are drawings in `core/campaign/`, a file for each chapter. The head of `core/campaign/index.ts` has all the signs and what a map must keep to, `tests/maps.test.ts` checks it. `more` adds enemies with more players: `two` from the second player on, then `three` and `four`. A mission without a drawing takes a map from the old plans in `core/levels.ts`. Titles are `missions` in `app/texts.ts`.
@@ -33,6 +35,8 @@ The tanks differ in speed, turning, shells, reload and their second weapon: mine
 | Menus | click; arrow keys or WASD, then Enter, Space or J | d-pad or stick, by place on every controller: the lower button confirms, the left one goes back. The right one does what people are used to, on Nintendo it confirms and elsewhere it goes back | tap |
 | Fullscreen | F, or the button in the title and the pause menu | the same button, but see below | the button in the title and the pause menu |
 | Sound on or off | M | in the pause menu | in the pause menu |
+
+With the shield "Like a tank" driving is different: up goes ahead, down back, left and right turn the tank, on the spot as well, and as far as the stick is pushed. While nothing aims, the gun looks ahead.
 
 Mouse and arrow keys both aim, whatever was used last counts. Every new run starts with the keys until the mouse is moved or clicked, and a small bump does not count. While nothing aims, the tank aims where it drives. The cursor shows while the mouse aims. A controller rumbles when its tank is hit.
 

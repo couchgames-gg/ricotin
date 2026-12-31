@@ -117,31 +117,32 @@ const shield = (s: State): HTMLElement[] => (s.frame.shield ? [shieldLine(s.fram
 
 export function cardScreen(s: State): HTMLElement[] {
   initLook();
+  const tray = cardTray(s);
+  if (s.frame.shield) tray.classList.add('with-shield');
+  return [tray];
+}
+function cardTray(s: State): HTMLElement {
   const f = s.frame, b = f.battle;
   if (b) {
-    return [
-      feltTray(
-        brass('mt-rim', t.round(b.round)),
-        h('h2', 'mt-card-title', t.maps[t.mapIds.indexOf(b.map)] ?? b.map),
-        p('mt-felt-sub', t.firstTo(b.need)),
-        ...shield(s),
-        ...yours(s),
-        turn(),
-      ),
-    ];
-  }
-  const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
-  const title = t.missions[f.mission - 1];
-  return [
-    feltTray(
-      h('h2', 'mt-brass mt-rim', `${t.mission} ${f.mission}`),
-      ...(title ? [p('mt-card-title title', title)] : []),
-      p('mt-felt-sub', lives ? `${t.foes(f.foes)} — ${lives}` : t.foes(f.foes)),
+    return feltTray(
+      brass('mt-rim', t.round(b.round)),
+      h('h2', 'mt-card-title', t.maps[t.mapIds.indexOf(b.map)] ?? b.map),
+      p('mt-felt-sub', t.firstTo(b.need)),
       ...shield(s),
       ...yours(s),
       turn(),
-    ),
-  ];
+    );
+  }
+  const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
+  const title = t.missions[f.mission - 1];
+  return feltTray(
+    h('h2', 'mt-brass mt-rim', `${t.mission} ${f.mission}`),
+    ...(title ? [p('mt-card-title title', title)] : []),
+    p('mt-felt-sub', lives ? `${t.foes(f.foes)} — ${lives}` : t.foes(f.foes)),
+    ...shield(s),
+    ...yours(s),
+    turn(),
+  );
 }
 
 export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, s.visit?.revision, isFull(), ok, s.fps, s.frame.shield]);
