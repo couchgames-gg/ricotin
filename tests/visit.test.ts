@@ -130,6 +130,8 @@ describe('the result', () => {
   it('counts every try at a desk as a round', () => {
     const r = playing(2);
     Object.assign(r, { phase: 'over', cleared: 7, lives: 0 });
+    // As a run was before the tries were counted
+    delete r.lost;
     const result = resultOf(r, newMatch(), ids);
     // Three lives, and one more for five cleared desks
     expect(result).toMatchObject({ together: true, rounds: 11, points: { p1: 700, p2: 700 }, winners: [] });

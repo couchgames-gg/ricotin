@@ -3,7 +3,7 @@
  * same stepWorld() of core. The world of the prediction has the walls, the own tank (and its guided missile) and the other
  * tanks as things to bump into. It has no shells, and nobody fires in it: shells, hits and deaths are the server's alone.
  */
-import { TICK, type Build } from '../core/content';
+import { KINDS, KIND_IDS, TICK, type Build, type Kind } from '../core/content';
 import { stepWorld, tank, type Input, type World } from '../core/world';
 import type { Fast } from './snapshot';
 
@@ -16,7 +16,11 @@ export interface Predicted {
 export function predictionOf(f: Fast, grid: string, seat: number, build: Build): World | null {
   const own = f.tanks.find((t) => t[0] === 100 + seat);
   if (!own) return null;
-  const others = f.tanks.filter((t) => t !== own).map((t) => tank(t[0], -1, null, t[2], t[3], t[4]));
+  const others = f.tanks.filter((t) => t !== own).map((t) => {
+    // A boss is larger, and the own tank stops there
+    const { size }: Kind = KINDS[KIND_IDS[t[1]] ?? 'tack'];
+    return { ...tank(t[0], -1, null, t[2], t[3], t[4]), ...(t[1] >= 0 && size && { size }) };
+  });
   const me = { ...tank(100 + seat, seat, null, own[2], own[3], own[4]), horn: own[5], build };
   const rocket = f.rockets.find((r) => r[4] === seat);
   return {

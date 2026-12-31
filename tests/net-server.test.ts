@@ -139,12 +139,12 @@ describe('the server', () => {
       p.client.pick(i, i);
       choices[i] = 1;
     };
-    expect(await play(players, () => run().phase === 'pick', 90, choose)).toBe(true);
-    expect(run().mission).toBe(2);
-    expect(await play(players, () => players.every((p) => p.frame?.mission === 3 && p.frame.phase === 'play'), 30, choose)).toBe(true);
+    expect(await play(players, () => run().phase === 'pick', 120, choose)).toBe(true);
+    expect(run().mission).toBe(3);
+    expect(await play(players, () => players.every((p) => p.frame?.mission === 4 && p.frame.phase === 'play'), 30, choose)).toBe(true);
     expect(choices).toEqual([1, 1]);
     expect(run().builds!.filter(Boolean)).toHaveLength(2);
-    expect(run().cleared).toBe(2);
+    expect(run().cleared).toBe(3);
   });
 
   it('is not moved by strangers and nonsense, and other rooms go on', { timeout: 30_000 }, async () => {

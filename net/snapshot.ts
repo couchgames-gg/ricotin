@@ -3,12 +3,12 @@
  * sent as JSON only when it differs from the last one. Fast: what moves, as bytes, 20 times a second. Every snapshot has
  * the events since the one before, so each of them arrives once; a connection that breaks loses those of the gap.
  */
-import type { BattleFrame, Frame, PickFrame, TankFrame } from '../core/frame';
+import { HIDDEN, WAITING, WARNING, type BattleFrame, type Frame, type PickFrame, type TankFrame } from '../core/frame';
 import type { Build } from '../core/content';
 import type { Event, EventName } from '../core/world';
 import { Reader, Writer } from './wire';
 
-export type Slow = Pick<Frame, 'phase' | 'mission' | 'last' | 'lives' | 'foes' | 'grid' | 'crew' | 'kit' | 'difficulty' | 'out'> & {
+export type Slow = Pick<Frame, 'phase' | 'mission' | 'last' | 'lives' | 'foes' | 'grid' | 'crew' | 'kit' | 'difficulty' | 'out' | 'boxes' | 'bosses'> & {
   battle?: Omit<BattleFrame, 'left' | 'close'>;
   pick?: Omit<PickFrame, 'time'>;
   /** By seat: what its tank is built to, for the prediction */
@@ -43,8 +43,8 @@ export interface Fast {
 export interface Snapshot extends Fast { ack: number; events: Event[] }
 
 export function slowOf(f: Frame, builds: Build[], kills: number[] = []): Slow {
-  const { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, battle, pick } = f;
-  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds, kills };
+  const { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, boxes, bosses, battle, pick } = f;
+  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds, kills, ...(boxes && { boxes }), ...(bosses && { bosses }) };
   if (battle) { const { left: _left, close: _close, ...rest } = battle; out_.battle = rest; }
   if (pick) { const { time: _time, ...rest } = pick; out_.pick = rest; }
   return out_;
@@ -75,7 +75,7 @@ export function frameOfParts(s: Slow, f: Fast, events: Event[]): Frame {
   };
 }
 
-const EVENTS: readonly EventName[] = ['shot', 'dart', 'bounce', 'puff', 'boom', 'crumble', 'dead', 'mine', 'rocket', 'go', 'clear', 'down', 'life'];
+const EVENTS: readonly EventName[] = ['shot', 'dart', 'bounce', 'puff', 'boom', 'crumble', 'dead', 'mine', 'rocket', 'go', 'clear', 'down', 'life', 'warn', 'hurt', 'wake', 'box'];
 const SNAPSHOT = 2;
 
 /** The part that is the same for every device */
@@ -89,10 +89,10 @@ export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
   w.cents(f.close);
   w.u8(f.tanks.length);
   for (const t of f.tanks) {
-    const [id, who, x, y, hull, horn, hidden, shots, mines] = t, wanted = f.wanted.find((v) => v[0] === id), loaded = f.loaded.find((v) => v[0] === id);
+    const [id, who, x, y, hull, horn, state, shots, mines] = t, wanted = f.wanted.find((v) => v[0] === id), loaded = f.loaded.find((v) => v[0] === id);
     w.u16(id);
     w.i8(who);
-    w.u8((hidden ? 1 : 0) | (f.armoured.includes(id) ? 2 : 0) | (f.steering.includes(id) ? 4 : 0) | (shots === undefined ? 0 : 8) | (wanted ? 16 : 0) | (loaded ? 32 : 0));
+    w.u8((state & HIDDEN ? 1 : 0) | (state & WAITING ? 64 : 0) | (state & WARNING ? 128 : 0) | (f.armoured.includes(id) ? 2 : 0) | (f.steering.includes(id) ? 4 : 0) | (shots === undefined ? 0 : 8) | (wanted ? 16 : 0) | (loaded ? 32 : 0));
     w.cents(x);
     w.cents(y);
     w.angle(hull);
@@ -154,7 +154,7 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
     };
     for (let n = r.u8(); n > 0; n--) {
       const id = r.u16(), who = r.i8(), flags = r.u8();
-      const tank: TankFrame = [id, who, r.cents(), r.cents(), r.angle(), r.angle(), flags & 1];
+      const tank: TankFrame = [id, who, r.cents(), r.cents(), r.angle(), r.angle(), (flags & 1 ? HIDDEN : 0) | (flags & 64 ? WAITING : 0) | (flags & 128 ? WARNING : 0)];
       if (flags & 2) s.armoured.push(id);
       if (flags & 4) s.steering.push(id);
       if (flags & 8) tank.push(r.u8(), r.u8());

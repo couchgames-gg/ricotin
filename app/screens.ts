@@ -83,7 +83,8 @@ export function cardScreen(s: State): HTMLElement[] {
   const f = s.frame, b = f.battle;
   if (b) return [h('h2', '', t.round(b.round)), p('', t.maps[t.mapIds.indexOf(b.map)] ?? b.map), p('', t.firstTo(b.need)), ...yours(s), turn()];
   const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
-  return [h('h2', '', `${t.mission} ${f.mission}`), p('', t.foes(f.foes)), ...(lives ? [p('', lives)] : []), ...yours(s), turn()];
+  const title = t.missions[f.mission - 1];
+  return [h('h2', '', `${t.mission} ${f.mission}`), ...(title ? [p('title', title)] : []), p('', t.foes(f.foes)), ...(lives ? [p('', lives)] : []), ...yours(s), turn()];
 }
 
 export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, s.visit?.revision, isFull(), ok, s.fps]);

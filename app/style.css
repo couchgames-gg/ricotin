@@ -260,3 +260,5 @@ body.touch .by-touch { display: block; }
   .box.pause { max-width: 540px; }
   .box.pause button { display: inline-block; min-width: 210px; margin-left: 5px; margin-right: 5px; }
 }
+/* The bar of a boss, app/boss.ts */
+/* #boss lives in app/look.css */

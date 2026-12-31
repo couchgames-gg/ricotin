@@ -1,6 +1,7 @@
 /**
  * Choosing an improvement between missions and rounds: everybody at the same time on the open map table, with wooden tiles,
  * brass plates, pennants, dark-wood plinths and a player-coloured thread from the red tank part to the selected tile.
+ * After a campaign boss (`pick.big`), shows two large A-or-B cards side by side with the tank and red part on each.
  */
 import { TANKS, type UpgradeId } from '../core/content';
 import { buildAt } from '../core/upgrades';
@@ -17,6 +18,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const valueLabels = (): ValueLabels => ({
   second: { mine: t.mines, rocket: t.guided, straight: t.rocket },
   front: t.front,
+  yes: t.yes,
   no: t.no,
 });
 const nameOf = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
@@ -60,6 +62,59 @@ function takenTile(seat: number, taken: readonly UpgradeId[], color: string, man
   return [0, 1, 2].map((i) => (i === keepAt ? tile : emptySlot(316, hPx, seat * 3 + i + 2)));
 }
 
+/** Big boss choice: two large cards side by side, each with the tank and that card's changed part painted red */
+function bigColumn(s: State, seat: number, cursor: number, act: Actions, solo: boolean): HTMLElement {
+  const pick = s.frame.pick!, offers = pick.offers[seat] ?? [], build = buildAt(coreOf(s.game), seat), color = colorOf(s, seat);
+  const crew = s.frame.crew?.[seat], tank = crew?.tank ?? 'sherman', team = crew?.team ?? null;
+  const left = pick.left[seat] ?? 0, taken = pick.taken[seat] ?? [];
+  const locked = !!(s.online && !s.online.local(s.owners[seat] ?? ''));
+  const at = offers.length ? Math.min(cursor, offers.length - 1) : 0;
+  if (left && offers.length) chosenSlot.set(seat, at);
+  const labels = valueLabels();
+
+  const makeBigCard = (id: UpgradeId, i: number, isTaken: boolean): HTMLElement => {
+    const [rawBefore, rawAfter] = valuesOf(id, build ?? TANKS[tank]);
+    const [before, after] = formatPair(rawBefore, rawAfter, labels, language, id);
+    const [title, line] = t.upgrades[id];
+    const preview = card(tank, team, color, { upgrade: id, seat: seat * 10 + i, pick: true, large: solo });
+    const change = h('div', 'mt-change', h('span', '', before), icon('arrow'), h('b', '', after));
+    const head = h('div', 'mt-big-head', icon(id), h('div', 'mt-big-copy', h('strong', '', title), h('span', '', line)));
+    if (isTaken) {
+      return h('div', 'mt-tile mt-big-card taken',
+        h('div', 'mt-big-model', preview),
+        head,
+        pin(color),
+        brass('mt-ready', icon('tick'), t.ready));
+    }
+    const b = button(`offer${seat}-${i}`, () => { chosenSlot.set(seat, i); act.choose(seat, i); },
+      i === at ? 'mt-tile mt-big-card offer at' : 'mt-tile mt-big-card offer',
+      h('div', 'mt-big-model', preview),
+      head,
+      change,
+      i === at ? pin(color) : null);
+    b.dataset.foreign = '';
+    b.dataset.slot = String(i);
+    return b;
+  };
+
+  let body: HTMLElement[];
+  if (left) {
+    body = offers.map((id, i) => makeBigCard(id, i, false));
+  } else if (taken.length) {
+    const keepAt = Math.min(1, chosenSlot.get(seat) ?? 0), id = taken[taken.length - 1]!;
+    body = [0, 1].map((i) => (i === keepAt ? makeBigCard(id, i, true) : emptySlot(460, 340, seat * 3 + i + 5)));
+  } else {
+    body = [h('div', 'mt-nothing', t.nothing)];
+  }
+
+  const header = h('div', 'mt-big-who', pennant(seat, nameOf(s, seat), color), plinth(TANK_NAMES[tank], team));
+  const box = h('section', 'card pick mt-big-col', header, h('div', 'mt-big-offers', ...body));
+  box.dataset.seat = String(seat);
+  box.dataset.color = color;
+  box.style.setProperty('--seat', color);
+  return locked ? lock(box) : box;
+}
+
 function column(s: State, seat: number, cursor: number, act: Actions, solo: boolean, many: boolean): HTMLElement {
   const pick = s.frame.pick!, offers = pick.offers[seat] ?? [], build = buildAt(coreOf(s.game), seat), color = colorOf(s, seat);
   const crew = s.frame.crew?.[seat], tank = crew?.tank ?? 'sherman', team = crew?.team ?? null;
@@ -80,7 +135,7 @@ function column(s: State, seat: number, cursor: number, act: Actions, solo: bool
   };
   const offer = (id: UpgradeId, i: number): HTMLElement => {
     const [rawBefore, rawAfter] = valuesOf(id, build ?? TANKS[tank]);
-    const [before, after] = formatPair(rawBefore, rawAfter, labels, language);
+    const [before, after] = formatPair(rawBefore, rawAfter, labels, language, id);
     const b = button(`offer${seat}-${i}`, () => { chosenSlot.set(seat, i); act.choose(seat, i); },
       i === at ? 'mt-tile mt-offer offer at' : 'mt-tile mt-offer offer',
       ...tileContent(id, before, after, many),
@@ -131,7 +186,7 @@ export function updateThreads(root: HTMLElement): void {
   svg.setAttribute('viewBox', `0 0 ${box.offsetWidth} ${box.offsetHeight}`);
   svg.replaceChildren();
   const solo = !!box.querySelector('.cards.solo');
-  for (const col of Array.from(box.querySelectorAll<HTMLElement>('.card.pick'))) {
+  for (const col of Array.from(box.querySelectorAll<HTMLElement>('.card.pick:not(.mt-big-col)'))) {
     const canvas = col.querySelector<HTMLCanvasElement>('canvas.tank');
     if (!canvas || !canvas.dataset.spotX || !canvas.dataset.spotY) continue;
     const hover = canvas.dataset.hoverSlot;
@@ -173,12 +228,20 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
   initLook();
   // Online only the own cards, a phone would have to scroll past those of the others
   const all = choosers(s), own = all.filter((i) => s.online?.local(s.owners[i] ?? '')), seats = own.length ? own : all, b = s.frame.battle;
-  const solo = seats.length === 1, many = seats.length > 4;
-  const rimText = b ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round)) : `${t.mission} ${s.frame.mission}`;
+  const solo = seats.length === 1, many = seats.length > 4, big = !!s.frame.pick!.big;
+  const missionTitle = t.missions[s.frame.mission - 1];
+  const rimText = b
+    ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round))
+    : (missionTitle ? `${t.mission} ${s.frame.mission}: ${missionTitle}` : `${t.mission} ${s.frame.mission}`);
   const headline = h('header', 'mt-headline',
-    h('h1', '', t.choose),
+    h('h1', '', big ? t.chooseBig : t.choose),
     h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s))));
   const top = h('div', 'mt-top', brass('mt-rim', rimText), headline);
+  if (big) {
+    const cardsClass = solo ? 'cards big solo' : `cards big n${seats.length}`;
+    const cards = h('div', cardsClass, ...seats.map((i) => bigColumn(s, i, cursorOf(i), act, solo)));
+    return [top, cards];
+  }
   const cardsClass = solo ? 'cards solo' : many ? `cards many${seats.length > 6 ? '' : ' six'}` : 'cards';
   const cards = h('div', cardsClass, ...seats.map((i) => column(s, i, cursorOf(i), act, solo, many)));
   const threads = !many ? (() => {
@@ -190,4 +253,4 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
 }
 
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
-  JSON.stringify([s.online?.key(), s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map(cursorOf), s.visit?.revision]);
+  JSON.stringify([s.online?.key(), s.frame.pick!.big, s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map(cursorOf), s.visit?.revision]);

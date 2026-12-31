@@ -1,10 +1,10 @@
 /** A whole evening at the desk: missions one after the other, lives, kills. Plain JSON as well, so it can be saved and sent. */
-import { DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, type Build, type Difficulty } from './content';
-import { mission, type Level } from './levels';
+import { BIG, BOX, DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, type Build, type Difficulty, type UpgradeId } from './content';
+import { hasBoss, mission, type Level } from './levels';
 import type { Dice } from './rng';
 import type { TankId } from './roster';
-import { picked, startPicking, type Picking } from './upgrades';
-import { createWorld, still, stepWorld, type Event, type Input, type World } from './world';
+import { picked, startSmall, startBig, type Picking } from './upgrades';
+import { NOBODY, createWorld, still, stepWorld, type Event, type Input, type World } from './world';
 
 export type Phase = 'card' | 'ready' | 'play' | 'clear' | 'down' | 'pick' | 'won' | 'over';
 /** How long a press of fire waits for the cannon */
@@ -38,8 +38,12 @@ export interface Run {
   pick?: Picking;
   /** Chance for the offers, apart from that of the desks */
   luck?: Dice;
+  /** Small improvements by seat, for how often each of them has been taken */
+  had?: UpgradeId[][];
   /** Tries that have gone wrong */
   lost?: number;
+  /** Seconds that the cleared mission has waited for somebody to fetch a box */
+  wait?: number;
 }
 
 export const difficultyOf = (r: Run) => DIFFICULTIES[r.difficulty ?? 'medium'];
@@ -47,12 +51,30 @@ const seat = (): Seat => ({ active: true, kills: 0, now: 0, points: 0, input: st
 /** Who gets a tank */
 const active = (r: Run): number[] => r.seats.flatMap((s, i) => (s.active && !s.out ? [i] : []));
 
-function place(r: Run): void {
-  const grid = r.world.grid;
+/** Whether lives are counted: then there are some to be found */
+const counts = (r: Run): boolean => !difficultyOf(r).endless && !difficultyOf(r).outForGood;
+/** More than RUN.most only somebody has who saved them under the rules of before */
+function gain(r: Run, lives: number): boolean {
+  const has = r.lives;
+  if (counts(r)) r.lives = Math.max(has, Math.min(RUN.most, has + lives));
+  return r.lives > has;
+}
+
+/** again: the same mission once more. What is destroyed stays so, and a boss keeps the hits it has taken. */
+function place(r: Run, again = false): void {
+  const grid = r.world.grid, was = r.world;
   r.rng = (Math.imul(r.rng, 1664525) + 1013904223) >>> 0;
   r.world = createWorld(r.fallen.length || grid.length === 0 ? { ...r.level, grid: grid.length ? grid : r.level.grid } : r.level, active(r), r.fallen, r.rng, r.seats.map((_, i) => r.builds?.[i] ?? TANKS[r.tanks?.[i] ?? 'sherman']));
   const { react } = difficultyOf(r);
   if (react) r.world.slow = react;
+  if (counts(r)) r.world.boxes = again ? was.boxes ?? [] : [];
+  if (again) {
+    if (r.fallen.length) r.world.mines = was.mines.filter((m) => m.owner === NOBODY).map((m, i) => ({ ...m, id: 1000 + i }));
+    for (const t of r.world.tanks) {
+      const hits = t.hits && was.tanks.find((o) => o.id === t.id)?.hits;
+      if (hits !== undefined && t.hits) t.hits = Math.max(1, hits);
+    }
+  }
   for (const s of r.seats) { s.input = still(); s.press = 0; }
 }
 function open(r: Run, n: number): void {
@@ -60,6 +82,7 @@ function open(r: Run, n: number): void {
   r.fallen = [];
   r.level = mission(n, Math.max(1, active(r).length), r);
   for (const s of r.seats) s.now = 0;
+  delete r.wait;
   place(r);
   enter(r, 'card');
 }
@@ -69,7 +92,7 @@ export function createRun(seed: number, players: number, last: number = RUN.last
   const r = {
     ...(tanks && { tanks: [...tanks] }),
     ...options,
-    rng: seed >>> 0, mission: first, last, lives: DIFFICULTIES[options.difficulty ?? 'medium'].outForGood ? 1 : RUN.lives, cleared: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
+    rng: seed >>> 0, mission: first, last, lives: DIFFICULTIES[options.difficulty ?? 'medium'].outForGood ? 1 : RUN.lives, cleared: 0, lost: 0, phase: 'card', t: 0, seats: Array.from({ length: players }, seat),
     fallen: [], world: { grid: [] as number[] }, events: [],
   } as unknown as Run;
   open(r, first);
@@ -81,6 +104,7 @@ export function addSeat(r: Run): number { r.seats.push(seat()); return r.seats.l
 export function resetSeat(r: Run, i: number): void {
   delete r.seats[i]!.out;
   if (r.builds) r.builds[i] = undefined;
+  if (r.had) r.had[i] = [];
 }
 
 export const foesLeft = (r: Run): number => r.world.tanks.filter((t) => t.seat < 0 && t.alive).length;
@@ -113,15 +137,19 @@ const NEXT: Partial<Record<Phase, (r: Run) => void>> = {
   clear: (r) => {
     if (r.t < RUN.end) return;
     if (r.mission >= r.last) { enter(r, 'won'); return; }
-    if (r.upgrades === false || !pickAfter(r.mission) || !active(r).length) { onward(r); return; }
-    r.pick = startPicking(r, r.seats.map((s) => (s.active && !s.out ? 1 : 0)));
+    const size = pickAfter(r.mission);
+    if (r.upgrades === false || !size || !active(r).length) { onward(r); return; }
+    const who = r.seats.map((s) => s.active && !s.out);
+    r.pick = size === 'big' ? startBig(r, who, BIG[r.mission / 10 - 1]!) : startSmall(r, who);
+    // Everybody has everything
+    if (r.pick.left.every((n) => !n)) { onward(r); return; }
     enter(r, 'pick');
   },
   pick: (r) => { if (picked(r, r.t, r.pickTime ?? PICK.time)) onward(r); },
   down: (r) => {
     if (r.t < RUN.end) return;
     if (difficultyOf(r).outForGood ? !active(r).length : !difficultyOf(r).endless && r.lives <= 0) { end(r); return; }
-    place(r);
+    place(r, true);
     enter(r, 'card');
   },
 };
@@ -156,20 +184,22 @@ function play(r: Run): void {
     if (s) { s.kills++; s.now++; }
   }
   world.kills = [];
+  // The run counts the lives out of boxes
+  if (world.found) { gain(r, world.found); delete world.found; }
   const alive = world.tanks.some((t) => t.seat >= 0 && t.alive);
   // The last enemy counts even if it takes the last player with it
   if (!foesLeft(r)) {
+    if (alive && world.boxes?.length && (r.wait ?? 0) < BOX.wait) { r.wait = (r.wait ?? 0) + TICK; return; }
     r.cleared++;
     count(r, true);
     r.events.push(['clear', 0, 0, -1]);
-    const { endless, outForGood } = difficultyOf(r);
-    if (r.cleared % RUN.lifeEvery === 0 && !endless && !outForGood) { r.lives++; r.events.push(['life', 0, 0, -1]); }
+    if (hasBoss(r.level) && gain(r, RUN.boss)) r.events.push(['life', 0, 0, -1]);
     enter(r, 'clear');
     return;
   }
   if (alive) return;
   r.lost = (r.lost ?? 0) + 1;
-  if (!difficultyOf(r).endless && !difficultyOf(r).outForGood) r.lives--;
+  if (counts(r)) r.lives--;
   r.events.push(['down', 0, 0, -1]);
   enter(r, 'down');
 }

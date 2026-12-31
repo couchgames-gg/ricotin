@@ -177,16 +177,21 @@ export function poseOf(shape: TankShape, upgrade: UpgradeId | null): PoseAngle {
   switch (upgrade) {
     case 'shell': return { hull: 0.3, horn: 0 };
     case 'bounce': return { hull: 0.3, horn: 0 };
+    case 'breaker': return { hull: 0.3, horn: 0 };
     case 'magazine': return { hull: -1.05, horn: 0 };
     case 'reload': return { hull: 0.42, horn: 0 };
     case 'drive': return { hull: -0.58, horn: 0 };
+    case 'quiet': return { hull: -0.58, horn: 0 };
     case 'turn': return { hull: m.sprocketX > 0 ? 0.22 : -0.22, horn: 0 };
     case 'mine': return { hull: -0.98, horn: 0 };
     case 'blast': return { hull: -0.98, horn: 0 };
+    case 'charge': return { hull: -0.98, horn: 0 };
     case 'rocket': return { hull: 0.42, horn: 0 };
     case 'homing': return { hull: 0.42, horn: 0 };
     case 'straight': return { hull: 0.3, horn: 0 };
+    case 'loader': return { hull: 0.42, horn: 0 };
     case 'armour': return { hull: 0.78, horn: 0 };
+    case 'light': return { hull: 0.45, horn: 0 };
   }
 }
 
@@ -247,11 +252,13 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
   switch (upgrade) {
     case 'shell':
     case 'bounce':
+    case 'breaker':
       return { gun: { comp: ALL } };
 
     case 'rocket':
     case 'homing':
     case 'straight':
+    case 'loader':
       return { turret: { comp: ALL } };
 
     case 'turn':
@@ -285,6 +292,7 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
       };
 
     case 'drive':
+    case 'quiet':
       return {
         hull: {
           comp: (c, slot) => {
@@ -303,6 +311,7 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
 
     case 'mine':
     case 'blast':
+    case 'charge':
       return {
         hull: {
           comp: (c, slot) => {
@@ -323,6 +332,9 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
             nx > 0.3 && cx > m.turretFront + 0.45 && cy > m.hull.min.y + 0.02 && Math.abs(cz) <= m.trackAt + 0.28,
         },
       };
+
+    case 'light':
+      return { hull: { comp: ALL } };
   }
 }
 

@@ -76,6 +76,30 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
     path('M20 30C12 36 18 42 8 43', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
     path('M10 18a11 11 0 0 1 11-11M14 21a7 7 0 0 1 7-7', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round' }),
   ],
+  charge: [
+    ['polygon', { points: pointsOf(BURST), fill: 'currentColor' }],
+    ['circle', { cx: 24, cy: 24, r: 9, fill: 'none', stroke: 'var(--under, #efd8ab)', 'stroke-width': 3 }],
+    ['circle', { cx: 24, cy: 24, r: 4, fill: 'var(--under, #efd8ab)' }],
+  ],
+  loader: [
+    line('M38 14A16 16 0 0 0 10 14M10 34a16 16 0 0 0 28 0'),
+    full('M4 8l2 12 10-5zM44 40l-2-12-10 5z'),
+    polySpec(UPRIGHT, 62, 24, 24),
+  ],
+  quiet: [
+    full('M6 19h9l9-7v24l-9-7H6z'),
+    line('M30 17c4 4 4 10 0 14M36 13c6 6 6 16 0 22'),
+    path('M27 11l14 26', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
+  ],
+  breaker: [
+    full('M6 18h11c5 0 9 3 11 6-2 3-6 6-11 6H6z'),
+    full('M31 7h11v11H31zM31 30h11v11H31z'),
+    line('M28 24h14'),
+  ],
+  light: [
+    line('M8 31l14-14 14 14M8 21l14-14 14 14'),
+    line('M6 39h36'),
+  ],
   arrow: [line('M5 24h36M29 11l13 13-13 13')],
   tick: [line('M8 26l11 11 21-27')],
   cross: [line('M11 11l26 26M37 11L11 37')],

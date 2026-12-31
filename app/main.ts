@@ -14,6 +14,7 @@ import { blind } from '../scene/blind';
 import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
 import { drawFps } from './fps';
+import { drawBoss } from './boss';
 import { drawHud } from './hud';
 import { drawNames } from './names';
 import { compact, layer, say, show } from './layer';
@@ -212,6 +213,7 @@ function loop(now: number): void {
     } else clearShowcase();
   }
   drawHud(S);
+  drawBoss(S);
   drawNames(S);
   drawWay();
   drawThumbs();
