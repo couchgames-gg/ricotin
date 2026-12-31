@@ -1,14 +1,17 @@
 /** The boss bar on the map table: dark-wood nameplate with brass pips for each hit remaining. The twins have one each. */
 import type { BossFrame } from '../core/frame';
 import { h } from './dom';
+import { isOver } from './game';
+import { compact } from './layer';
 import { brass, initLook } from './parts';
 import type { State } from './state';
 import { t } from './texts';
 
+const hud = document.getElementById('hud')!;
 const box = h('div', 'table-ui');
 box.id = 'boss';
 box.hidden = true;
-document.getElementById('hud')!.after(box);
+hud.after(box);
 
 function bar(b: BossFrame): HTMLElement {
   const note = b.open ? t.bossOpen : b.back ? t.bossBack(b.back) : '';
@@ -22,11 +25,14 @@ function bar(b: BossFrame): HTMLElement {
 let shown = '';
 export function drawBoss(s: State): void {
   const picking = s.screen === 'play' && s.frame.phase === 'pick' && !!s.frame.pick;
-  const all = s.screen === 'play' && !picking ? s.frame.bosses ?? [] : [];
-  const key = JSON.stringify([all, t.mission]);
+  const all = s.screen === 'play' && !picking && !isOver(s.game) ? s.frame.bosses ?? [] : [];
+  const key = JSON.stringify([all, t.mission, compact.matches ? hud.offsetHeight : 0]);
   if (key === shown) return;
   shown = key;
   box.hidden = !all.length;
-  if (all.length) initLook();
+  if (all.length) {
+    initLook();
+    box.style.top = compact.matches ? `${hud.offsetHeight + 4}px` : '';
+  }
   box.replaceChildren(...all.map(bar));
 }

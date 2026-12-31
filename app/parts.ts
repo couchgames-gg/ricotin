@@ -81,7 +81,7 @@ export function watchPlate(text: string): HTMLElement {
 export function pegs(teams: readonly { team: TeamId; wins: number }[], need: number, taker?: TeamId | null): HTMLElement {
   const holes = Math.max(1, need), dense = teams.length * holes > 12;
   return h('div', dense ? 'mt-pegs dense' : 'mt-pegs', ...teams.map(({ team, wins }) =>
-    h('span', taker === team ? 'mt-team took' : 'mt-team',
+    h('span', taker === team ? 'mt-team team took' : 'mt-team team',
       flag(team),
       h('b', '', String(wins)),
       ...Array.from({ length: holes }, (_, i) => h('i', i < wins ? 'mt-hole in' : 'mt-hole')),
