@@ -74,8 +74,13 @@ test('shots off walls belong to the kind: tack never, trio off one wall, prism o
     });
     const w = world(l, witsFor(mission));
     me(w).guard = 1e9;
+    foe(w).seen = { x: 6.5, y: 5.5, at: 5 };
     return w;
   };
+  // Never at somebody it has not seen
+  const unseen = setup('trio', 11);
+  delete foe(unseen).seen;
+  expect(shotsOf(step(unseen, 6))).toBe(0);
   expect(shotsOf(step(setup('prism', 1), 6))).toBeGreaterThan(0);
   expect(shotsOf(step(setup('trio', 1), 6))).toBeGreaterThan(0);
   expect(shotsOf(step(setup('trio', 11), 6))).toBeGreaterThan(0);

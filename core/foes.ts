@@ -1,9 +1,10 @@
 /** The enemies that came with the drawn maps: those at their posts, the shield, the rocketeer and the supply tank. Numbers are in content.ts. */
-import { BOSSES, LYING, MUZZLE, POST, TICK, type Kind, type KindId } from './content';
+import { BOSSES, KITE, LYING, MUZZLE, POST, ROCKET, TICK, type Kind, type KindId } from './content';
 import { SUGAR, cellAt, lineBetween } from './map';
 import { thinkFort, thinkGeneral, thinkGiant, thinkTwin } from './bosses';
 import { think } from './mind';
-import { angleDiff, buildOf, muzzle, sideOf, still, turnTo, type Input, type Tank, type World } from './world';
+import { course, flying } from './rocket-bot';
+import { angleDiff, buildOf, explode, launch, muzzle, rocketOf, sideOf, steer, still, turnTo, type Input, type Tank, type World } from './world';
 
 type Place = { x: number; y: number };
 const far = (a: Place, b: Place): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -31,8 +32,24 @@ export function watching(w: World, t: Tank): boolean {
   t.cool = Math.max(t.cool, POST.wake);
   t.look = 0;
   w.events.push(['wake', t.x, t.y, t.id]);
+  calls(w, t);
   return false;
 }
+/** Whoever has noticed somebody calls the others around, further and further with the missions. A pack always goes together. */
+function calls(w: World, t: Tank): void {
+  const spot = playersOf(w).filter((p) => between(w, t, p) === 'nothing').sort((a, b) => far(a, t) - far(b, t))[0], reach = w.wits?.call ?? 0;
+  for (const o of w.tanks) {
+    if (!o.alive || !o.post || o.seat >= 0 || far(o, t) > (t.kind === 'flea' && o.kind === 'flea' ? Math.max(reach, PACK) : reach)) continue;
+    delete o.post;
+    o.woke = w.time;
+    if (spot) o.seen = { x: spot.x, y: spot.y, at: w.time };
+    o.cool = Math.max(o.cool, POST.wake);
+    o.look = 0;
+    w.events.push(['wake', o.x, o.y, o.id]);
+  }
+}
+/** Tiles between two of one pack */
+const PACK = 5;
 
 /** Where one with a shield turns its hull, and how fast it is */
 export function faceFoe(w: World, t: Tank, i: Input, k: Kind): { speed: number; turn: number; to: number } {
@@ -97,6 +114,39 @@ function thinkRocketeer(w: World, t: Tank, k: Kind): Input {
   return out;
 }
 
+/** Its missile takes the ways of the bots. While it flies the kite stands still like a player does, and with the kite it is gone. */
+function thinkKite(w: World, t: Tank, k: Kind): Input {
+  const flies = rocketOf(w, t.id);
+  if (flies) {
+    const { aim, mine } = flying(w, t, 'normal', []);
+    t.shown = 0.5;
+    if (mine) explode(w, flies);
+    else steer(flies, { ...still(), aim }, ROCKET.turn);
+    return still();
+  }
+  if (t.rocketIn) t.rocketIn = Math.max(0, t.rocketIn - TICK);
+  if (t.wind) {
+    t.wind = Math.max(0, t.wind - TICK);
+    if (!t.wind) { launch(w, t); t.cool = Math.max(t.cool, 1); }
+    return still();
+  }
+  const out = think(w, t, k), knows = t.seen && w.time - t.seen.at < KITE.recall;
+  if (t.rocketIn || !knows || w.time < 2 || (Math.round(w.time / TICK) + t.id * 5) % KITE.look) return out;
+  // Along the gun, or a little aside of it: it has time to turn while it is announced
+  const horn = t.horn;
+  for (const aside of [0, 0.6, -0.6, 1.2, -1.2]) {
+    t.horn = horn + aside;
+    const flight = course(w, t, 'normal');
+    if (!flight || flight.legs.reduce((sum, [, n]) => sum + n, 0) * TICK < KITE.least) continue;
+    (t as Tank & { flight?: typeof flight }).flight = flight;
+    t.wind = k.wind!;
+    w.events.push(['warn', t.x, t.y, t.id]);
+    return still();
+  }
+  t.horn = horn;
+  return out;
+}
+
 /** It has no gun and only wants to be where nobody is */
 function thinkSupply(w: World, t: Tank, k: Kind): Input {
   const out = think(w, t, k);
@@ -106,5 +156,5 @@ function thinkSupply(w: World, t: Tank, k: Kind): Input {
 
 /** Those that do not think like all the others */
 export const FOES: Partial<Record<KindId, (w: World, t: Tank, k: Kind) => Input>> = {
-  rocketeer: thinkRocketeer, supply: thinkSupply, giant: thinkGiant, twin: thinkTwin, fort: thinkFort, general: thinkGeneral,
+  rocketeer: thinkRocketeer, supply: thinkSupply, kite: thinkKite, giant: thinkGiant, twin: thinkTwin, fort: thinkFort, general: thinkGeneral,
 };

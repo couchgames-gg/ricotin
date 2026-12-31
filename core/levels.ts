@@ -1,13 +1,13 @@
 /** The missions: drawn ones out of campaign/, the twenty old plans where nothing is drawn yet, and what comes after the last one. */
 import { CHAPTER, drawn, drawnMissions } from './campaign/index';
-import { ENDLESS_RUN, KINDS, MIXED, RUN, type KindId } from './content';
-import { BOOK, COLS, EMPTY, INK, ROWS, SUGAR, flow, type Grid } from './map';
+import { ENDLESS_RUN, KINDS, LATE, MIXED, RUN, type KindId } from './content';
+import { BOOK, COLS, EMPTY, INK, ROWS, SUGAR, flow, lineBetween, type Grid } from './map';
 import { pick, range, type Dice } from './rng';
 
 export interface Spot { x: number; y: number }
 /** post: it waits until it sees somebody */
 export interface Foe extends Spot { kind: KindId; post?: boolean }
-/** starts: a place for each of four, missing in the old plans, where places() finds them. mines: those that lie there from the start. */
+/** starts: a place for each of four, two camps of two on the drawn maps, missing in the old plans, where places() finds them. mines: those that lie there from the start. */
 export interface Level { grid: Grid; start: Spot; foes: Foe[]; starts?: Spot[]; mines?: Spot[] }
 
 /** Rectangles as "column,row,width,height", enemies as "kind column,row" */
@@ -63,7 +63,9 @@ const far = (level: Level, dice: Dice, taken: readonly Spot[]): Spot | null => {
   // Reachable without blowing anything up, or a desk could end in a stalemate
   const dist = flow(level.grid, [level.start]);
   const free = dist.map((d, i) => ({ d, i, x: (i % COLS) + 0.5, y: Math.floor(i / COLS) + 0.5 }))
-    .filter((c) => c.d > 0 && !level.grid[c.i] && Math.hypot(level.start.x - c.x, level.start.y - c.y) >= 10 && taken.every((t) => Math.hypot(t.x - c.x, t.y - c.y) >= 2));
+    .filter((c) => c.d > 0 && !level.grid[c.i] && Math.hypot(level.start.x - c.x, level.start.y - c.y) >= 10 && taken.every((t) => Math.hypot(t.x - c.x, t.y - c.y) >= 2)
+      // Nobody is shot at before they have moved
+      && (level.starts ?? []).every((t) => Math.hypot(t.x - c.x, t.y - c.y) >= 8 && lineBetween(level.grid, t, c) !== 'nothing') && !level.mines?.some((m) => Math.hypot(m.x - c.x, m.y - c.y) < 1));
   if (!free.length) return null;
   const { x, y } = pick(dice, free);
   return { x, y };
@@ -81,17 +83,17 @@ function mixed(n: number, dice: Dice): Level {
   return level;
 }
 
-/** After the last mission that is drawn: one of the maps without a boss, mirrored, with others at the places of its enemies */
+/** After the last mission that is drawn: a map of the later chapters without a boss, mirrored, with others at the places of its enemies and more of them */
 function again(n: number, players: number, dice: Dice): Level | null {
-  const maps = drawnMissions().filter((m) => m % CHAPTER);
-  if (maps.length < CHAPTER / 2) return null;
+  const maps = drawnMissions().filter((m) => m > CHAPTER && m % CHAPTER);
+  if (!maps.length) return null;
   const level = drawn(pick(dice, maps), players)!, on = n - RUN.fixed;
   if (range(dice, 0, 1) < 0.5) flip(level, true);
   if (range(dice, 0, 1) < 0.5) flip(level, false);
-  const mildest = Math.min(MIXED.length - 3, ENDLESS_RUN.from + on * ENDLESS_RUN.per);
-  const kind = (): KindId => MIXED[Math.floor(range(dice, mildest, MIXED.length))]!;
-  for (const f of level.foes) if (MIXED.includes(f.kind)) f.kind = kind();
-  for (let i = 0; i < Math.min(ENDLESS_RUN.most, Math.floor(on / ENDLESS_RUN.more)); i++) {
+  const mildest = Math.min(LATE.length - 3, on * ENDLESS_RUN.per), kind = (): KindId => LATE[Math.floor(range(dice, mildest, LATE.length))]!;
+  for (const f of level.foes) if (f.kind !== 'supply') f.kind = kind();
+  const least = ENDLESS_RUN.foes[Math.min(players, ENDLESS_RUN.foes.length) - 1]! + Math.floor(on / ENDLESS_RUN.more);
+  for (let left = Math.min(ENDLESS_RUN.most, least) - level.foes.length; left > 0; left--) {
     const at = far(level, dice, level.foes);
     if (at) level.foes.push({ kind: kind(), post: true, ...at });
   }

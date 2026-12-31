@@ -2,6 +2,7 @@
  * Everything that is heard, made with Web Audio while it plays: the noises of miniatures on a planning table and a quiet march of
  * our own under them. The mixer comes from Rotbox.
  */
+import { KIND_IDS, type KindId } from './content';
 import type { Frame } from './frame';
 import { DEFAULT_VOLUMES, Mixer } from './mixer';
 import type { EventName } from './world';
@@ -143,6 +144,13 @@ export class Sound {
     wake: () => { this.knock(0.22, 1.1); this.tone('triangle', 520, 700, 0.09, 0.1, 0.03); },
     box: () => { this.knock(0.3, 0.6); this.phrase([69, 74], 0.1, 0.3, 0.14); },
   };
+  /** Kinds that have a sound of their own for what they announce, and for when they have noticed somebody */
+  private readonly own: Partial<Record<string, () => void>> = {
+    // The missile looks for its way: three quick pips that rise, over a whistle
+    'warn kite': () => { [0, 0.13, 0.26].forEach((at, i) => this.tone('square', 980 + i * 260, 980 + i * 260, 0.06, 0.09, at)); this.tone('sine', 700, 1900, 0.75, 0.09, 0.3, this.mixer.sfx, 0.2); },
+    // A pack comes: a rattle like small engines that start
+    'wake flea': () => [0, 0.06, 0.12, 0.18, 0.24].forEach((at, i) => { this.tone('sawtooth', 210 + i * 45, 260 + i * 50, 0.05, 0.09, at); this.knock(0.08, 1.7, at); }),
+  };
   /** A rocket leaves its rail */
   private launch(): void {
     this.burst(0.35, 0.85, 'bandpass', 500, 3600, 0, this.mixer.sfx, 0.04, 1.4);
@@ -212,10 +220,12 @@ export class Sound {
     const now = this.ctx!.currentTime;
     this.rockets(f);
     this.choices(f);
-    for (const [name, , , , size] of f.events) {
+    for (const [name, , , id, size] of f.events) {
       // A rocket that goes off sounds like neither a gun nor a mine
       let key: string = name, sound = this.effects[name];
       if (name === 'boom' && size !== undefined) { key = 'pop'; sound = () => this.pop(); }
+      const who = f.tanks.find((t) => t[0] === id)?.[1] ?? -1, own = who < 0 ? undefined : `${name} ${KIND_IDS[who] as KindId}`;
+      if (own && this.own[own]) { key = own; sound = this.own[own]; }
       if (now - (this.last[key] ?? -1) < 0.035) continue;
       this.last[key] = now;
       sound();

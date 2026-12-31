@@ -2,7 +2,7 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId, type Wits } from './content';
+import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
 import { EMPTY, SUGAR, COLS, ROWS, cellAt, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
@@ -40,6 +40,8 @@ export interface Tank {
   eyes?: Record<string, [from: number, skew: number, wrong?: boolean]>; tac?: Tactics;
   /** Campaign sight: where it last saw a player, when it woke from a post, and shells rolled on first sight (-1: ignore) */
   seen?: { x: number; y: number; at: number }; woke?: number; saw?: Record<string, number>;
+  /** The other way that it takes to a place: tiles that it keeps out of */
+  round?: { x: number; y: number; shut: number[] };
 }
 /** t: seconds of flight left */
 export interface Rocket { id: number; owner: number; x: number; y: number; angle: number; t: number }
@@ -47,8 +49,8 @@ export interface Shell extends Flying { id: number; owner: number; left: number;
 /** One of NOBODY's lies there until it is shot or driven over: its time only runs from then on */
 export interface Mine { id: number; owner: number; x: number; y: number; t: number; age: number; /** Whose shell has set it off: the kill is theirs */ by?: number; /** Radius of its blast, MINE.blast if missing */ reach?: number }
 export const NOBODY = -1;
-/** What a supply tank has dropped: a life */
-export interface Box { id: number; x: number; y: number }
+/** What a supply tank has dropped: a life. from: which one */
+export interface Box { id: number; x: number; y: number; from?: number }
 export interface Blast { x: number; y: number; t: number; owner: number; reach?: number }
 export type EventName = 'shot' | 'dart' | 'bounce' | 'puff' | 'boom' | 'crumble' | 'dead' | 'mine' | 'rocket' | 'go' | 'clear' | 'down' | 'life'
   /** An attack is announced, a boss is hit, one at its post has noticed somebody, a box has been dropped */
@@ -79,6 +81,8 @@ export interface World {
   wits?: Wits;
   /** Campaign with lives only: boxes on the desk, and lives out of them that the run has not counted yet */
   boxes?: Box[]; found?: number;
+  /** Supply tanks whose box has been fetched: there is no second life in them */
+  given?: number[];
   /** Campaign: seconds since any player did anything */
   idle?: number;
 }
@@ -101,10 +105,11 @@ export const tank = (id: number, seat: number, kind: KindId | null, x: number, y
 /** seats: who takes part. fallen: enemies of this mission that are gone already, by their place in the list. */
 export function createWorld(level: Level, seats: readonly number[], fallen: readonly number[], seed: number, builds?: readonly (Build | undefined)[]): World {
   const own = level.starts, starts = own && own.length >= seats.length ? own : places(level.grid, level.start, seats.length), face = level.start.x < COLS / 2 ? 0 : Math.PI;
-  const way = own ? flow(level.grid.map((c) => (c === SUGAR ? EMPTY : c)), own) : [];
+  const way = own ? flow(level.grid.map((c) => (c === SUGAR ? EMPTY : c)), own.slice(0, seats.length)) : [];
   const tanks = [
     ...level.foes.map((f, i) => ({ ...tank(i, -1, f.kind, f.x, f.y, own ? guards(way, f) : Math.PI - face), alive: !fallen.includes(i), ...special(f, seats.length) })),
-    ...seats.map((s, i) => { const at = starts[(own ? s : i) % starts.length]!; return fit(tank(100 + s, s, null, at.x, at.y, own ? middle(level.start) : face), builds?.[s]); }),
+    // Two camps of two, see campaign/index.ts: up to two are together, three and four are in both
+    ...seats.map((s, i) => { const at = starts[i % starts.length]!; return fit(tank(100 + s, s, null, at.x, at.y, own ? middle(at) : face), builds?.[s]); }),
   ];
   return {
     rng: seed >>> 0, time: 0, nextId: 1000 + (level.mines?.length ?? 0), grid: level.grid.slice(), tanks, shells: [],
@@ -184,13 +189,16 @@ export const laid = (w: World, owner: number): number => w.mines.filter((m) => m
 function act(w: World, t: Tank, i: Input): void {
   const b = buildOf(t);
   const gun = t.kind ? kindOf(t.kind).gun : { speed: b.shellSpeed, bounces: b.bounces, most: b.magazine, cooldown: b.cooldown, dart: false };
+  // Enemies of the campaign are quicker with their guns the further it goes, bosses have their own rules
+  const wits = t.kind && !kindOf(t.kind).boss ? w.wits : undefined, most = gun.most && gun.most + Math.floor(wits?.more ?? 0);
   const mines = t.kind ? kindOf(t.kind).mines : b.second === 'mine' ? b.mines : 0;
   t.cool -= TICK;
-  if (i.fire && t.cool <= 0 && flying(w, t.id) < gun.most) {
+  if (i.fire && t.cool <= 0 && flying(w, t.id) < most) {
     const at = muzzle(w.grid, t, t.horn);
     if (at) {
       w.shells.push({ id: w.nextId++, owner: t.id, ...at, vx: Math.cos(t.horn) * gun.speed, vy: Math.sin(t.horn) * gun.speed, left: gun.bounces, dart: gun.dart, born: w.time, ...(b.breaker && { breaks: true }) });
-      t.cool = gun.cooldown;
+      t.cool = gun.cooldown / (wits?.fire ?? 1);
+      if (wits?.fire && t.burst > 0 && --t.burst) t.cool = kindOf(t.kind!).gun.gap;
       t.shown = 0.5;
       w.events.push([gun.dart ? 'dart' : 'shot', at.x, at.y, t.id]);
     }
@@ -207,7 +215,7 @@ export function destroy(w: World, t: Tank, by: number): void {
   w.kills.push([w.tanks.find((o) => o.id === by)?.seat ?? -1, t.id]);
   w.events.push(['dead', t.x, t.y, t.id]);
   if (t.kind !== 'supply' || !w.boxes) return;
-  w.boxes.push({ id: w.nextId++, x: t.x, y: t.y });
+  w.boxes.push({ id: w.nextId++, x: t.x, y: t.y, from: t.id });
   w.events.push(['box', t.x, t.y, -1]);
 }
 
@@ -242,7 +250,7 @@ function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, h
   w.events.push(['bounce', t.x, t.y, t.id]);
 }
 
-function launch(w: World, t: Tank): void {
+export function launch(w: World, t: Tank): void {
   if ((t.rocketIn ?? 0) > 0) return;
   const at = muzzle(w.grid, t, t.horn);
   if (!at) return;
@@ -267,11 +275,11 @@ function loose(w: World, t: Tank): void {
 function drop(w: World, r: Rocket): void {
   w.rockets = w.rockets!.filter((o) => o !== r);
   const t = w.tanks.find((o) => o.id === r.owner);
-  if (t) t.rocketIn = buildOf(t).rocketWait * (buildOf(t).loader ?? 1);
+  if (t) t.rocketIn = t.kind ? KITE.wait / (w.wits?.fire ?? 1) : buildOf(t).rocketWait * (buildOf(t).loader ?? 1);
 }
 /** How far a rocket of this tank reaches when it goes off */
 const charge = (w: World, owner: number, blast: number): number => blast + (w.tanks.find((t) => t.id === owner)?.build?.charge ?? 0);
-function explode(w: World, r: Rocket): void {
+export function explode(w: World, r: Rocket): void {
   drop(w, r);
   const reach = charge(w, r.owner, ROCKET.blast);
   w.blasts.push({ x: r.x, y: r.y, t: MINE.lasts, owner: r.owner, reach });
@@ -282,7 +290,7 @@ function shotDown(w: World, r: Rocket): void {
   w.events.push(['puff', r.x, r.y, r.owner]);
 }
 
-function steer(r: Rocket, i: Input, turn: number): void {
+export function steer(r: Rocket, i: Input, turn: number): void {
   const to = i.aim ?? (Math.hypot(i.mx, i.my) > 0.1 ? Math.atan2(i.my, i.mx) : r.angle);
   r.angle = turnTo(r.angle, to, turn * TICK);
 }
@@ -470,6 +478,7 @@ function fetch(w: World): void {
     const by = w.tanks.find((t) => t.alive && t.seat >= 0 && Math.hypot(t.x - b.x, t.y - b.y) < BOX.near);
     if (!by) return true;
     w.found = (w.found ?? 0) + 1;
+    if (b.from !== undefined) (w.given ??= []).push(b.from);
     w.events.push(['life', b.x, b.y, by.id]);
     return false;
   });

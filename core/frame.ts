@@ -11,7 +11,7 @@ import { buildOf, flying, laid, rocketOf, sideOf, NOBODY, type Event, type Input
 export const HIDDEN = 1, WAITING = 2, WARNING = 4;
 export type TankFrame = [id: number, /** Index into KIND_IDS, or -1 - seat for a player */ who: number, x: number, y: number, hull: number, horn: number, /** HIDDEN, WAITING and WARNING, added up */ flags: number, /** Players only: shells left in the magazine */ shots?: number, /** Players only: mines left to lay; with a rocket 1 if it is ready, else 0 */ mines?: number];
 /** left: seconds of flight. The mouse aims from here while the seat steers. */
-export type RocketFrame = [id: number, x: number, y: number, angle: number, seat: number, left: number];
+export type RocketFrame = [id: number, x: number, y: number, angle: number, /** -1: of an enemy */ seat: number, left: number];
 /** dart 1: a rocket that flies straight, of an enemy or of a player */
 export type ShellFrame = [id: number, x: number, y: number, angle: number, dart: number];
 export type MineFrame = [id: number, x: number, y: number, /** 1: about to go off, 2: one of the map, it lies there until something sets it off */ flash: number];

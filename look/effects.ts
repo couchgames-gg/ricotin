@@ -31,6 +31,8 @@ const PRINT = 0.11, FADE = 18;
 const FIRE = ['#fff0a8', '#ffab32', '#f0601c'], SPARK = ['#fffbe0', '#ffdc6a', '#ff9a30'];
 /** Sparks that are still seen on light paper */
 const HOT = ['#ff6a00', '#ffa012', '#d84800'];
+/** Everything of a guided missile that comes from the other side */
+const HOSTILE = '#e01f10';
 /** Grease pencil for the cross, lead for the enemies' way, and fresh wood */
 const RED = '#c4170c', LEAD = '#4a4844', FRESH = '#ffe2ac';
 /** Plastic of the parts that fly, about the paint of each tank */
@@ -704,7 +706,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     for (let i = 0; i < n; i++) {
       const r = list[i]!, [id, , , angle, seat, left] = r, old = m.prev.rockets?.find((p) => p[0] === id) ?? r;
       const x = old[1] + (r[1] - old[1]) * m.k, z = old[2] + (r[2] - old[2]) * m.k, c = Math.cos(angle), q = Math.sin(angle);
-      const color = paint(colors[seat % colors.length] ?? '#ffffff');
+      const color = paint(seat < 0 ? HOSTILE : colors[seat % colors.length] ?? '#ffffff');
       o.position.set(x, FLY, z); o.rotation.set(Math.sin(m.time * 17 + id) * 0.25, -angle, 0, 'YXZ'); o.scale.setScalar(1.15);
       o.updateMatrix();
       rockets.setMatrixAt(i, o.matrix);
