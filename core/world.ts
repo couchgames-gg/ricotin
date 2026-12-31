@@ -48,7 +48,7 @@ export interface Tank {
 }
 /** t: seconds of flight left */
 export interface Rocket { id: number; owner: number; x: number; y: number; angle: number; t: number }
-export interface Shell extends Flying { id: number; owner: number; left: number; dart: boolean; /** World time it was fired */ born?: number; /** A straight rocket: does not bounce and goes off on what it touches */ rocket?: boolean; /** Blows the cubes away that it hits */ breaks?: boolean }
+export interface Shell extends Flying { id: number; owner: number; left: number; dart: boolean; /** World time it was fired */ born?: number; /** A straight rocket: does not bounce, goes off on what it touches, and no shell and no blast stops it */ rocket?: boolean; /** Blows the cubes away that it hits */ breaks?: boolean }
 /** One of NOBODY's lies there until it is shot or driven over: its time only runs from then on */
 export interface Mine { id: number; owner: number; x: number; y: number; t: number; age: number; /** Whose shell has set it off: the kill is theirs */ by?: number; /** Radius of its blast, MINE.blast if missing */ reach?: number }
 /**
@@ -308,7 +308,7 @@ function stepRockets(w: World): void {
     if (r.t <= 0 || stopsShell(w.grid, r.x + dx * (go + ROCKET.size), r.y + dy * (go + ROCKET.size))) { explode(w, r); continue; }
     r.x += dx * go; r.y += dy * go;
     const shell = w.shells.find((s) => Math.hypot(s.x - r.x, s.y - r.y) < ROCKET.size + SHELL * 2);
-    if (shell) { w.shells = w.shells.filter((s) => s !== shell); shotDown(w, r); continue; }
+    if (shell) { w.shells = w.shells.filter((s) => s !== shell || s.rocket); shotDown(w, r); continue; }
     const hit = w.tanks.find((t) => t.alive && Math.hypot(t.x - r.x, t.y - r.y) < bodyOf(t) + ROCKET.size && !spares(w, t, r.owner));
     if (hit) { strike(w, hit, r.owner, r); explode(w, r); continue; }
     const mine = w.mines.find((m) => Math.hypot(m.x - r.x, m.y - r.y) < 0.32);
@@ -398,12 +398,13 @@ function stepShells(w: World): void {
     const mine = w.mines.find((m) => Math.hypot(m.x - s.x, m.y - s.y) < 0.32 && !(m.owner === s.owner && m.age < 0.5));
     if (mine) { gone.add(s); mine.t = 0; mine.by = s.owner; }
   }
-  // Two that meet cancel each other out
+  // Two that meet cancel each other out. A rocket flies on, whatever meets it.
   w.shells.forEach((a, i) => w.shells.slice(i + 1).forEach((b) => {
     if (gone.has(a) || gone.has(b) || Math.hypot(a.x - b.x, a.y - b.y) > SHELL * 2.6) return;
     // Its own shells and its own rocket pass each other: the rocket overtakes what was fired just before it
-    if (a.owner === b.owner && (a.rocket || b.rocket)) return;
-    gone.add(a).add(b);
+    if ((a.rocket && b.rocket) || (a.owner === b.owner && (a.rocket || b.rocket))) return;
+    if (!a.rocket) gone.add(a);
+    if (!b.rocket) gone.add(b);
     w.events.push(['puff', (a.x + b.x) / 2, (a.y + b.y) / 2, -1]);
   }));
   if (gone.size) w.shells = w.shells.filter((s) => !gone.has(s));
@@ -430,7 +431,7 @@ function stepMines(w: World): void {
     const hit = reachOf(b) < LYING.rocket && !b.over ? 'blast' : 'mine';
     for (const t of w.tanks) if (t.alive && within(t, bodyOf(t) * 0.5) && !spares(w, t, b.owner)) strike(w, t, b.owner, b, hit);
     for (const m of w.mines) if (within(m)) m.t = Math.min(m.t, 0.05);
-    w.shells = w.shells.filter((s) => !within(s));
+    w.shells = w.shells.filter((s) => s.rocket || !within(s));
     for (const r of w.rockets ?? []) if (within(r)) shotDown(w, r);
     for (let i = 0; i < COLS * ROWS; i++) {
       const x = (i % COLS) + 0.5, y = Math.floor(i / COLS) + 0.5;

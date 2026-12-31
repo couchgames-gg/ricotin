@@ -1,7 +1,7 @@
 /** How the recorded games begin */
 import { ARENAS } from '../../core/arenas';
 import { createBattle } from '../../core/battle';
-import { TANKS, type BotLevel, type Build } from '../../core/content';
+import { TANKS, startOf, type BotLevel, type Build } from '../../core/content';
 import type { TankId, TeamId } from '../../core/roster';
 import { parse } from '../../core/campaign/index';
 import { createRun, type Run } from '../../core/run';
@@ -68,7 +68,7 @@ const DRAWINGS = {
 function drawn(r: Run, people: number, { map, chapter }: (typeof DRAWINGS)[keyof typeof DRAWINGS]): Run {
   const seats = Array.from({ length: people }, (_, i) => i), { boxes } = r.world;
   r.level = parse({ map }, chapter, people);
-  r.world = { ...createWorld(r.level, seats, [], r.rng, seats.map((i) => TANKS[r.tanks![i]!])), ...(boxes && { boxes }) };
+  r.world = { ...createWorld(r.level, seats, [], r.rng, seats.map((i) => startOf(r.tanks![i]!))), ...(boxes && { boxes }) };
   return r;
 }
 

@@ -55,8 +55,8 @@ export interface Build {
   /** quiet: share of its sight in which a post notices this tank. breaker: shells blow the cubes away that they hit. */
   quiet?: number; breaker?: boolean;
 }
-/** A rocket that whoever fired it steers, standing still meanwhile. size: what has to touch; blast: who and which cubes it takes along */
-export const ROCKET = { speed: 7, turn: 4.5, wait: 6, life: 3, size: 0.12, blast: 0.8 };
+/** A rocket that whoever fired it steers, standing still meanwhile. wait: from one to the next, least: no improvement makes it shorter. size: what has to touch; blast: who and which cubes it takes along */
+export const ROCKET = { speed: 7, turn: 4.5, wait: 12, least: 7, life: 3, size: 0.12, blast: 0.8 };
 /**
  * How bots fly the guided missile, so that it can be seen where it goes. leg: seconds of one arc of the course. turning, changing: what
  * a tight arc and a change of arc cost when a course is chosen. look: steps between two thoughts about a launch. least: seconds of
@@ -76,16 +76,16 @@ export const PILOTS = {
   person: { lead: 0.5, every: 0.55, gentle: 1.2, turn: 0.65, room: 0.38, will: 0.13 },
 } as const;
 /**
- * The rocket that flies straight on while its tank drives and shoots, faster than any shell of a player. wait: from one to the
- * next. hold: the gun is quiet this long after a launch, without that the rocket wins clearly more duels than the guided one.
+ * The rocket that flies straight on while its tank drives and shoots, faster than any shell of a player. Shells do not stop it.
+ * wait: from one to the next, least: no improvement makes it shorter. hold: the gun is quiet this long after a launch, without that the rocket wins clearly more duels than the guided one.
  */
-export const STRAIGHT = { speed: 9, wait: 6, size: 0.12, blast: 0.8, hold: 0.8 };
+export const STRAIGHT = { speed: 9, wait: 8, least: 5, size: 0.12, blast: 0.8, hold: 0.8 };
 /**
  * A grenade that is lobbed over the walls, by lob() in core/world.ts. reach: of its blast. time, far: seconds it is in the air, and
  * more of them for every tile of the way. longest: no flight takes more seconds than that.
- * The launcher of a player, wait: from one to the next. least, most: tiles it throws; from, grow, rate: how far after which time, see throwOf().
+ * The launcher of a player, wait: from one to the next, soonest: no improvement makes it shorter. least, most: tiles it throws; from, grow, rate: how far after which time, see throwOf().
  */
-export const GRENADE = { reach: 1.3, time: 0.65, far: 0.06, longest: 6, wait: 9, least: 1.6, most: 22, from: 0.592, grow: 0.536, rate: 2.634 };
+export const GRENADE = { reach: 1.3, time: 0.65, far: 0.06, longest: 6, wait: 9, soonest: 5, least: 1.6, most: 22, from: 0.592, grow: 0.536, rate: 2.634 };
 /** How far a grenade goes after the button was held for so many seconds: slowly first, then faster and faster. 0.2 s: 1.6 tiles, 0.8 s: 5, 1.4 s: all of the table */
 export const throwOf = (held: number): number => Math.max(GRENADE.least, Math.min(GRENADE.most, GRENADE.from + GRENADE.grow * Math.exp(GRENADE.rate * held)));
 /** The other way round: how long to hold it for that distance */
@@ -121,6 +121,17 @@ export const TANKS: Record<TankId, Build> = {
   cromwell: tankOf({ speed: 3.2, turn: 9, shellSpeed: 5.7, magazine: 2 }),
   kv1: tankOf({ speed: 2, magazine: 8, shellSpeed: 5.35, turret: 6 }),
 };
+
+/**
+ * What a tank begins a campaign with instead: two shells at once and a longer wait between two shots. The rest is earned. In a battle
+ * everybody has all of it from the start.
+ */
+const START: Record<TankId, Pick<Build, 'magazine' | 'cooldown'>> = {
+  sherman: { magazine: 2, cooldown: 0.4 }, t34: { magazine: 2, cooldown: 0.35 }, tiger: { magazine: 2, cooldown: 0.45 },
+  panzer3: { magazine: 2, cooldown: 0.3 }, panzer4: { magazine: 2, cooldown: 0.38 }, panther: { magazine: 2, cooldown: 0.5 },
+  churchill: { magazine: 2, cooldown: 0.45 }, cromwell: { magazine: 2, cooldown: 0.28 }, kv1: { magazine: 3, cooldown: 0.5 },
+};
+export const startOf = (tank: TankId): Build => ({ ...TANKS[tank], ...START[tank] });
 
 /** What a menu shows of a build: 1 to 5, the sherman is 3 wherever it is average */
 export const RATINGS = ['drive', 'agility', 'shell', 'fire', 'tricks'] as const;
@@ -158,16 +169,20 @@ const BOTH = {
   turn: { taste: 0.6, up: (b: Build) => step(b, 'turn', 2, 11) },
   mine: { taste: 0.6, up: (b: Build) => mined(b, step(b, 'mines', 1, 4)) },
   blast: { taste: 0.6, up: (b: Build) => mined(b, step(b, 'mineRadius', 0.35, 2.8)) },
-  rocket: { taste: 1.3, up: (b: Build): Build | null => (b.second === 'rocket' ? null : { ...b, second: 'rocket' }) },
-  homing: { taste: 1, up: (b: Build): Build | null => (b.second !== 'rocket' || b.rocketWait <= 3 ? null : { ...b, rocketTurn: b.rocketTurn + 1, rocketWait: b.rocketWait - 2 }) },
-  straight: { taste: 1.2, up: (b: Build): Build | null => (b.second === 'straight' ? null : { ...b, second: 'straight' }) },
+  // The second weapon goes up one way or the other: mines, rocket, guided missile, or mines, launcher
+  rocket: { taste: 1.3, up: (b: Build): Build | null => (b.second !== 'straight' ? null : { ...b, second: 'rocket' }) },
+  homing: { taste: 1, up: (b: Build): Build | null => (b.second !== 'rocket' || b.rocketWait <= ROCKET.least ? null : { ...b, rocketTurn: b.rocketTurn + 1, rocketWait: Math.max(ROCKET.least, b.rocketWait - 2.5) }) },
+  straight: { taste: 1.2, up: (b: Build): Build | null => (b.second !== 'mine' ? null : { ...b, second: 'straight' }) },
   launcher: { taste: 1, up: (b: Build): Build | null => (b.second !== 'mine' ? null : { ...b, second: 'launcher' }) },
   armour: { taste: 1.5, up: (b: Build): Build | null => (b.armour ? null : { ...b, armour: true }) },
 } satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
 /** Those of the campaign alone, the first three small, the last two big ones */
 const ONLY_CAMPAIGN = {
   charge: { taste: 0.8, up: (b: Build): Build | null => ((b.charge ?? 0) >= 0.5 ? null : { ...b, charge: (b.charge ?? 0) + 0.3, mineRadius: b.mineRadius + 0.3 }) },
-  loader: { taste: 0.9, up: (b: Build): Build | null => (b.second === 'mine' || (b.loader ?? 1) <= 0.5 ? null : { ...b, loader: Math.round((b.loader ?? 1) * 72) / 100 }) },
+  loader: { taste: 0.9, up: (b: Build): Build | null => {
+    const next = { ...b, loader: Math.round((b.loader ?? 1) * 72) / 100 };
+    return waitOf(next) < waitOf(b) ? next : null;
+  } },
   quiet: { taste: 0.6, up: (b: Build): Build | null => ((b.quiet ?? 1) <= 0.5 ? null : { ...b, quiet: Math.round((b.quiet ?? 1) * 70) / 100 }) },
   breaker: { taste: 1, up: (b: Build): Build | null => (b.breaker ? null : { ...b, breaker: true }) },
   light: { taste: 1, up: (b: Build): Build | null => ({ ...b, speed: b.speed + 0.7, turn: b.turn + 3 }) },
@@ -177,15 +192,21 @@ export type UpgradeId = keyof typeof UPGRADES;
 /** What battles offer */
 export const UPGRADE_IDS = Object.keys(BOTH) as (keyof typeof BOTH)[];
 /** The small ones of the campaign, each at most so many times in a run */
-export const SMALL: readonly UpgradeId[] = ['shell', 'magazine', 'reload', 'drive', 'turn', 'charge', 'loader', 'quiet'];
+export const SMALL: readonly UpgradeId[] = ['shell', 'magazine', 'reload', 'drive', 'turn', 'charge', 'rocket', 'loader', 'quiet'];
 export const SMALL_MOST = 2;
 /** The big ones after the bosses of chapters one to three: second weapon, gun, hull. One of the two, the other one is gone. */
-export const BIG: readonly (readonly [UpgradeId, UpgradeId])[] = [['straight', 'rocket'], ['bounce', 'breaker'], ['armour', 'light']];
+export const BIG: readonly (readonly [UpgradeId, UpgradeId])[] = [['straight', 'launcher'], ['bounce', 'breaker'], ['armour', 'light']];
 /** Those that put another weapon in the place of what the second button did before */
 export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight', 'launcher'];
-const WAITS: Record<Exclude<Build['second'], 'mine'>, (b: Build) => number> = { rocket: (b) => b.rocketWait, straight: () => STRAIGHT.wait, launcher: () => GRENADE.wait };
+const WAITS: Record<Exclude<Build['second'], 'mine'>, (b: Build) => readonly [wait: number, least: number]> = {
+  rocket: (b) => [b.rocketWait, ROCKET.least], straight: () => [STRAIGHT.wait, STRAIGHT.least], launcher: () => [GRENADE.wait, GRENADE.soonest],
+};
 /** Seconds from one use of the second weapon to the next, 0 for mines */
-export const waitOf = (b: Build): number => (b.second === 'mine' ? 0 : WAITS[b.second](b) * (b.loader ?? 1));
+export function waitOf(b: Build): number {
+  if (b.second === 'mine') return 0;
+  const [wait, least] = WAITS[b.second](b);
+  return Math.max(Math.min(wait, least), wait * (b.loader ?? 1));
+}
 
 /**
  * Who chooses how much after a round of a battle. win, lose: choices for each seat of the team that has or has not won it;

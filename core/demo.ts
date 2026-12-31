@@ -220,6 +220,8 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
   const spot = Math.floor(me.y) * COLS + Math.floor(me.x), boxes = w.boxes ?? [];
   const beat = Math.round(w.time / TICK) + seat * 3;
+  // A press waits for the gun, and by then it points somewhere else: at a friend, too
+  const ready = me.cool <= 0 && w.shells.filter((x) => x.owner === me.id).length < Math.min(3, build.magazine);
 
   // Aim, a few times a second
   if (beat % 6 === 0) {
@@ -238,13 +240,13 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
     }
     if (shot !== null) {
       input.aim = shot + wobble;
-      if (beat % (6 * hands.rest) === 0 && w.shells.filter((s) => s.owner === me.id).length < 3) input.fire = true;
+      if (beat % (6 * hands.rest) === 0 && ready) input.fire = true;
     }
     if (shot === null) {
       const mine = charge(w, me, shut, foes);
       if (mine) {
         input.aim = Math.atan2(mine.y - me.y, mine.x - me.x) + wobble * 0.4;
-        if (beat % 18 === 0) input.fire = true;
+        if (beat % 18 === 0 && ready) input.fire = true;
         return;
       }
     }

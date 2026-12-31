@@ -37,7 +37,7 @@ const CLOSE = BODY + SHELL + 0.08;
 interface Point { x: number; y: number }
 /** Where something will be, one point every DT seconds. blast: it goes off at the last point */
 interface Path { x: number[]; y: number[]; blast: number }
-interface Danger { path: Path; owner: number; id: string; eta: number; /** As it takes it to fly */ seen: Threat }
+interface Danger { path: Path; owner: number; id: string; eta: number; /** As it takes it to fly */ seen: Threat; /** No shell stops it */ hard?: boolean }
 
 /** Near enough to a normal spread, from two even ones */
 const wobble = (w: World): number => next(w) + next(w) - 1;
@@ -83,7 +83,7 @@ function meets(path: Path, x: readonly number[], y: readonly number[], near = CL
 /** Shells and rockets it has noticed by now. A new one takes a moment, one from behind or off a wall longer. */
 function notice(w: World, t: Tank, p: Profile): Danger[] {
   const eyes = (t.eyes ??= {}), there = new Set<string>(), out: Danger[] = [];
-  const look = (id: string, o: { x: number; y: number; owner: number }, angle: number, speed: number, bounced: boolean, bounces: number, blast: number): void => {
+  const look = (id: string, o: { x: number; y: number; owner: number }, angle: number, speed: number, bounced: boolean, bounces: number, blast: number, hard = false): void => {
     there.add(id);
     let known = eyes[id];
     if (!known) {
@@ -100,12 +100,12 @@ function notice(w: World, t: Tank, p: Profile): Danger[] {
     // The longer it is watched, the better it is judged
     const a = angle + known[1] * (known[2] ? 1 : Math.max(0, 1 - (w.time - known[0]) / 0.4));
     const seen = { x: o.x, y: o.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, owner: o.owner };
-    out.push({ path: pathOf(w, seen.x, seen.y, seen.vx, seen.vy, bounces, blast), owner: o.owner, id, eta: 0, seen });
+    out.push({ path: pathOf(w, seen.x, seen.y, seen.vx, seen.vy, bounces, blast), owner: o.owner, id, eta: 0, seen, hard });
   };
   for (const s of w.shells) {
     const of = w.tanks.find((o) => o.id === s.owner);
     const bounced = !s.rocket && s.left < (of ? buildOf(of).bounces : 1);
-    look(`${s.id}/${s.left}`, s, Math.atan2(s.vy, s.vx), Math.hypot(s.vx, s.vy), bounced, s.left, s.rocket ? STRAIGHT.blast : 0);
+    look(`${s.id}/${s.left}`, s, Math.atan2(s.vy, s.vx), Math.hypot(s.vx, s.vy), bounced, s.left, s.rocket ? STRAIGHT.blast : 0, s.rocket);
   }
   for (const r of w.rockets ?? []) if (r.owner !== t.id) look(`r${r.id}`, r, r.angle, ROCKET.speed, false, 0, ROCKET.blast);
   for (const id in eyes) if (!there.has(id)) delete eyes[id];
@@ -534,7 +534,7 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
     d.eta = i;
     if (i > 0 && (!urgent || i < urgent.eta)) urgent = d;
   }
-  let block = urgent && left > 0 && p.parry > 0 && (t.eyes![urgent.id]![1] / (p.skew || 1) + 1) / 2 < p.parry ? parry(w, t, p, urgent) : null;
+  let block = urgent && !urgent.hard && left > 0 && p.parry > 0 && (t.eyes![urgent.id]![1] / (p.skew || 1) + 1) / 2 < p.parry ? parry(w, t, p, urgent) : null;
   // Only if the turret is nearly there, or if there is nowhere to go
   if (block !== null && Math.abs(angleDiff(block, t.horn)) > 0.35 && !(dangers.length && m.cornered)) block = null;
   if (block !== null) aim = block;

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BUILD, ROCKET, STRAIGHT, TANKS, TICK, UPGRADES, type Build } from '../core/content';
+import { BUILD, ROCKET, STRAIGHT, TANKS, TICK, UPGRADES, waitOf, type Build } from '../core/content';
 import { takeFrame } from '../core/frame';
 import type { Level } from '../core/levels';
 import { BOOK, COLS, ROWS, SUGAR } from '../core/map';
@@ -113,10 +113,44 @@ test('a saved game with a rocket has the guided one as before', () => {
   expect(w.shells).toHaveLength(0);
   expect(w.tanks[1]!.vx).toBe(0);
 });
+test('no shell and no blast stops it, and a shell that meets it is gone', () => {
+  const w = field(), me = w.tanks[1]!;
+  Object.assign(w.tanks[2]!, { x: 15.5, y: 7.5 });
+  fire(w);
+  const shell = { id: 900, owner: 1, x: me.x + 4, y: 7.5, vx: -4, vy: 0, left: 1, dart: false };
+  w.shells.push(shell);
+  w.blasts.push({ x: me.x + 6, y: 7.5, t: 1, owner: -1, reach: 1.2 });
+  Object.assign(w.tanks[2]!, { guard: 0 });
+  step(w, {}, 0.45);
+  expect(w.shells.some((s) => s.id === 900)).toBe(false);
+  expect(rockets(w)).toHaveLength(1);
+  step(w, {}, 1);
+  expect(w.tanks[2]!.alive).toBe(false);
+});
+test('it shoots a guided missile down and flies on', () => {
+  const w = field();
+  fire(w);
+  w.rockets = [{ id: 901, owner: w.tanks[2]!.id, x: rockets(w)[0]!.x + 2, y: 7.5, angle: Math.PI, t: 2 }];
+  step(w, {}, 0.3);
+  expect(w.rockets).toHaveLength(0);
+  expect(rockets(w)).toHaveLength(1);
+});
+test('no improvement makes the wait shorter than its least', () => {
+  let b: Build = armed;
+  for (let i = 0; i < 9; i++) b = UPGRADES.loader.up(b) ?? b;
+  expect(waitOf(b)).toBe(STRAIGHT.least);
+  expect(UPGRADES.loader.up(b)).toBeNull();
+  b = UPGRADES.rocket.up(armed)!;
+  expect(waitOf(b)).toBe(12);
+  for (let i = 0; i < 9; i++) for (const id of ['homing', 'loader'] as const) b = UPGRADES[id].up(b) ?? b;
+  expect(waitOf(b)).toBe(ROCKET.least);
+});
 test('who is offered what', () => {
-  const of = (second: Build['second']) => open({ ...BUILD, second }).filter((id) => ['mine', 'blast', 'rocket', 'straight', 'homing'].includes(id));
-  expect(of('mine')).toEqual(['mine', 'blast', 'rocket', 'straight']);
-  expect(of('rocket')).toEqual(['homing', 'straight']);
+  const of = (second: Build['second']) => open({ ...BUILD, second }).filter((id) => ['mine', 'blast', 'rocket', 'straight', 'homing', 'launcher'].includes(id));
+  expect(of('mine')).toEqual(['mine', 'blast', 'straight', 'launcher']);
+  // Nobody has the guided one who has not had this one
   expect(of('straight')).toEqual(['rocket']);
+  expect(of('rocket')).toEqual(['homing']);
+  expect(of('launcher')).toEqual([]);
   expect(UPGRADES.rocket.up(armed)!.second).toBe('rocket');
 });

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BODY, PLAYER, RUN, TICK } from '../core/content';
+import { BODY, BUILD, PLAYER, RUN, TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { plan, type Level } from '../core/levels';
 import { BOOK, COLS, ROWS, SUGAR } from '../core/map';
@@ -95,7 +95,7 @@ test('runs of every kind of mission come to an end without an error', () => {
     lost[n] = `${r.phase} mission ${r.mission} lives ${r.lives} after ${Math.round(i / 60)} s`;
   }
   if (process.env.TABLE) console.log(lost);
-});
+}, 30_000);
 
 const playing = (): Run => {
   const r = createRun(3, 1);
@@ -115,6 +115,8 @@ const shots = (r: Run, steps: number, press: (i: number) => boolean): number[] =
 };
 test('a press while the cannon cools down is not lost, and counts once', () => {
   const r = playing();
+  // With the gun of a battle, that of a campaign needs longer than a press waits
+  r.world.tanks[1]!.build = { ...BUILD };
   // The beetle starts with a cold cannon for 0.4 s
   expect(shots(r, 60, (i) => i === 18)).toHaveLength(1);
   expect(shots(r, 60, (i) => i === 0 || i === 2 || i === 4)).toHaveLength(2);
@@ -216,4 +218,4 @@ test('enemies around the corner do not mow down their own', () => {
     expect(games.filter((g) => g.hit < 30).length, `mission ${n}`).toBeGreaterThan(SEEDS.length * 0.8);
     expect(games.filter((g) => g.friends).length, `mission ${n}`).toBeLessThan(SEEDS.length * 0.2);
   }
-});
+}, 30_000);

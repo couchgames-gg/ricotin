@@ -31,9 +31,9 @@ const en = {
   upgrades: {
     shell: ['Faster shells', 'Your shells fly faster.'], magazine: ['Larger magazine', 'One shell more at once.'], reload: ['Quick loader', 'Less time between two shots.'],
     bounce: ['Extra bounce', 'Your shells bounce once more.'], drive: ['Stronger engine', 'You drive faster.'], turn: ['Better steering', 'You turn faster.'],
-    mine: ['More mines', 'One mine more.'], blast: ['Bigger blast', 'Your mines reach further.'], rocket: ['Guided missile', 'You steer it and stand still. Replaces your second weapon.'],
-    straight: ['Rocket', 'Flies straight and fast while you drive on. Replaces your second weapon.'], launcher: ['Grenade launcher', 'Hold the button and the ring runs out. Let go: it flies over walls. Replaces your mines.'], homing: ['Better guided missile', 'It turns faster and is ready sooner.'], armour: ['Armour', 'Stops one hit on the front each round. Sides and back stay open.'],
-    charge: ['Stronger charges', 'Your mines and rockets reach further.'], loader: ['Rocket crew', 'Your rocket is ready sooner.'], quiet: ['Quiet engine', 'Enemies at their posts notice you later.'],
+    mine: ['More mines', 'One mine more.'], blast: ['Bigger blast', 'Your mines reach further.'], rocket: ['Guided missile', 'You steer it and stand still. Replaces your rocket.'],
+    straight: ['Rocket', 'Flies straight and fast, no shell stops it. Replaces your mines.'], launcher: ['Grenade launcher', 'Hold the button and the ring runs out. Let go: it flies over walls. Replaces your mines.'], homing: ['Better guided missile', 'It turns faster and is ready sooner.'], armour: ['Armour', 'Stops one hit on the front each round. Sides and back stay open.'],
+    charge: ['Stronger charges', 'Your mines, rockets and grenades reach further.'], loader: ['Loading crew', 'Your second weapon is ready sooner.'], quiet: ['Quiet engine', 'Enemies at their posts notice you later.'],
     breaker: ['Heavy shells', 'They blow away the cubes they hit.'], light: ['Light hull', 'You drive and turn much faster.'],
   } as Record<UpgradeId, Named>,
   upgradeWhat: {
@@ -41,7 +41,7 @@ const en = {
     mine: 'Mines', blast: 'Range', rocket: '', straight: '', launcher: '', homing: 'Reload', armour: '',
     charge: 'Range', loader: 'Reload', quiet: 'Sight', breaker: '', light: 'Speed',
   } as Record<UpgradeId, string>,
-  mines: 'Mines', rocket: 'Rocket', guided: 'Guided missile', launcher: 'Grenade launcher', front: 'Front', no: 'No', tiles: '',
+  mines: 'Mines', rocket: 'Rocket', guided: 'Guided missile', launcher: 'Grenades', front: 'Front', no: 'No', tiles: '',
   firstTo: (n: number) => `First to ${n} wins`, hardcore: 'One hit and you are out', out: 'Out', rocketReady: 'Rocket ready', rocketWaits: (s?: number) => (s ? `Rocket in ${s} s` : 'Rocket loading'), guidedReady: 'Missile ready', guidedWaits: (s?: number) => (s ? `Missile in ${s} s` : 'Missile loading'), guidedFlies: 'Missile flying', grenadeReady: 'Grenade ready', grenadeWaits: (s?: number) => (s ? `Grenade in ${s} s` : 'Grenade loading'), minesLeft: (n: number) => `Mines ${n}`, endless: 'endless',
   winner: (team: string) => `${team} wins`, wonEnough: 'You have won',
   goneBattle: (n: number) => `The battle in round ${n} will be gone.`,
@@ -150,9 +150,9 @@ const de: typeof en = {
   upgrades: {
     shell: ['Schnellere Geschosse', 'Deine Geschosse fliegen schneller.'], magazine: ['Größeres Magazin', 'Ein Geschoss mehr auf einmal.'], reload: ['Schnelllader', 'Weniger Zeit zwischen zwei Schüssen.'],
     bounce: ['Noch ein Abpraller', 'Deine Geschosse prallen einmal mehr ab.'], drive: ['Stärkerer Motor', 'Du fährst schneller.'], turn: ['Bessere Lenkung', 'Du drehst schneller.'],
-    mine: ['Mehr Minen', 'Eine Mine mehr.'], blast: ['Größere Sprengung', 'Deine Minen reichen weiter.'], rocket: ['Lenkrakete', 'Du lenkst sie und stehst dabei. Statt der zweiten Waffe.'],
-    straight: ['Rakete', 'Fliegt schnell geradeaus, du fährst weiter. Statt der zweiten Waffe.'], launcher: ['Granatwerfer', 'Halten schickt den Ring hinaus, Loslassen wirft, auch über Wände. Statt der Minen.'], homing: ['Bessere Lenkrakete', 'Sie dreht schneller und ist eher bereit.'], armour: ['Panzerung', 'Hält je Runde einen Treffer von vorn auf. Seiten und Heck nicht.'],
-    charge: ['Stärkere Ladung', 'Deine Minen und Raketen reichen weiter.'], loader: ['Raketentrupp', 'Deine Rakete ist eher bereit.'], quiet: ['Leiser Motor', 'Gegner auf Posten bemerken dich später.'],
+    mine: ['Mehr Minen', 'Eine Mine mehr.'], blast: ['Größere Sprengung', 'Deine Minen reichen weiter.'], rocket: ['Lenkrakete', 'Du lenkst sie und stehst dabei. Statt der Rakete.'],
+    straight: ['Rakete', 'Fliegt schnell geradeaus, kein Geschoss hält sie auf. Statt der Minen.'], launcher: ['Granatwerfer', 'Halten schickt den Ring hinaus, Loslassen wirft, auch über Wände. Statt der Minen.'], homing: ['Bessere Lenkrakete', 'Sie dreht schneller und ist eher bereit.'], armour: ['Panzerung', 'Hält je Runde einen Treffer von vorn auf. Seiten und Heck nicht.'],
+    charge: ['Stärkere Ladung', 'Deine Minen, Raketen und Granaten reichen weiter.'], loader: ['Ladetrupp', 'Deine zweite Waffe ist eher bereit.'], quiet: ['Leiser Motor', 'Gegner auf Posten bemerken dich später.'],
     breaker: ['Schwere Geschosse', 'Sie sprengen Würfel weg, die sie treffen.'], light: ['Leichte Wanne', 'Du fährst und drehst viel schneller.'],
   },
   upgradeWhat: {
@@ -160,7 +160,7 @@ const de: typeof en = {
     mine: 'Minen', blast: 'Reichweite', rocket: '', straight: '', launcher: '', homing: 'Ladezeit', armour: '',
     charge: 'Reichweite', loader: 'Ladezeit', quiet: 'Sicht', breaker: '', light: 'Tempo',
   },
-  mines: 'Minen', rocket: 'Rakete', guided: 'Lenkrakete', launcher: 'Granatwerfer', front: 'Vorn', no: 'Nein', tiles: '',
+  mines: 'Minen', rocket: 'Rakete', guided: 'Lenkrakete', launcher: 'Granaten', front: 'Vorn', no: 'Nein', tiles: '',
   firstTo: (n) => `${n} Siege gewinnen`, hardcore: 'Ein Treffer, und du bist raus', out: 'Raus', rocketReady: 'Rakete bereit', rocketWaits: (s) => (s ? `Rakete in ${s} s` : 'Rakete lädt'), guidedReady: 'Lenkrakete bereit', guidedWaits: (s) => (s ? `Lenkrakete in ${s} s` : 'Lenkrakete lädt'), guidedFlies: 'Lenkrakete fliegt', grenadeReady: 'Granate bereit', grenadeWaits: (s) => (s ? `Granate in ${s} s` : 'Granate lädt'), minesLeft: (n) => `Minen ${n}`, endless: 'endlos',
   winner: (team) => `${team} gewinnt`, wonEnough: 'Du hast gewonnen',
   goneBattle: (n) => `Das Gefecht in Runde ${n} geht verloren.`,

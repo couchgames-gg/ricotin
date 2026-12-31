@@ -1,5 +1,5 @@
 /** A whole evening at the desk: missions one after the other, lives, kills. Plain JSON as well, so it can be saved and sent. */
-import { BIG, BOX, DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, witsFor, type Build, type Difficulty, type UpgradeId } from './content';
+import { BIG, BOX, DIFFICULTIES, PICK, RUN, TICK, pickAfter, startOf, witsFor, type Build, type Difficulty, type UpgradeId } from './content';
 import { hasBoss, mission, type Level } from './levels';
 import type { Dice } from './rng';
 import type { TankId } from './roster';
@@ -64,7 +64,7 @@ function gain(r: Run, lives: number): boolean {
 function place(r: Run, again = false): void {
   const grid = r.world.grid, was = r.world;
   r.rng = (Math.imul(r.rng, 1664525) + 1013904223) >>> 0;
-  r.world = createWorld(r.fallen.length || grid.length === 0 ? { ...r.level, grid: grid.length ? grid : r.level.grid } : r.level, active(r), r.fallen, r.rng, r.seats.map((_, i) => r.builds?.[i] ?? TANKS[r.tanks?.[i] ?? 'sherman']));
+  r.world = createWorld(r.fallen.length || grid.length === 0 ? { ...r.level, grid: grid.length ? grid : r.level.grid } : r.level, active(r), r.fallen, r.rng, r.seats.map((_, i) => r.builds?.[i] ?? startOf(r.tanks?.[i] ?? 'sherman')));
   const { react } = difficultyOf(r);
   if (react) r.world.slow = react;
   r.world.wits = { ...witsFor(r.mission, r.difficulty ?? 'medium') };

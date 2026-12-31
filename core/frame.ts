@@ -204,7 +204,8 @@ export function takeFrame(r: Run): Frame {
     difficulty: r.difficulty ?? 'medium', out: r.seats.flatMap((s, i) => (s.out ? [i] : [])),
     ...(r.phase === 'pick' && r.pick && { pick: picking(r.pick, (r.pickTime ?? PICK.time) - r.t) }),
     crew: r.seats.map((_, i): Crew => ({ tank: r.tanks?.[i] ?? 'sherman', team: null, bot: false })),
-    kit: r.seats.map((_, i) => kit(buildAt(r, i))),
+    // The tank on the table counts: a run saved before may have another one than it would begin with today. While choosing, what has just been chosen.
+    kit: r.seats.map((_, i) => kit((r.phase === 'pick' ? undefined : r.world.tanks.find((t) => t.seat === i)?.build) ?? buildAt(r, i))),
   };
 }
 
