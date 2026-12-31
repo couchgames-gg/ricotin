@@ -168,6 +168,12 @@ for (const language of LANGUAGES) test.describe(`alone, ${language}`, () => {
     test.use({ hasTouch: true, isMobile: true });
     test('without a lobby, on a phone', async ({ page, surfaces }) => through(page, surfaces, 'phone', PHONES, 'tap'));
   });
+  test('map table parts page', async ({ page, surfaces }) => {
+    await page.setViewportSize({ width: LAPTOPS[0]![0], height: LAPTOPS[0]![1] });
+    await page.goto(`http://localhost:${PORT}/parts.html?lang=${language}`);
+    await expect(page.locator('#parts h1').first()).toBeVisible();
+    await lookAt(page, page, surfaces, `map table parts, ${language}`, 'laptop', LAPTOPS);
+  });
 });
 
 // ---- a device each

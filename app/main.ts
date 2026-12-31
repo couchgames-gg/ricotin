@@ -4,6 +4,7 @@
  * people have their seats already, see lobby.ts and visit.ts.
  */
 import './style.css';
+import './look.css';
 import { TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { connect, type Lobby } from '../sdk/connect';
@@ -18,7 +19,7 @@ import { drawNames } from './names';
 import { compact, layer, say, show } from './layer';
 import { busy } from './lobby';
 import { cursorOf, drawCursors, handle, listenToKeys } from './menus';
-import { pickKey, pickScreen } from './pick';
+import { forgetPickSlots, pickKey, pickScreen, updateThreads } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
 import { clearShowcase, showcase, turntable } from './preview';
 import { askScreen, cardScreen, endScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
@@ -189,7 +190,9 @@ function loop(now: number): void {
   report();
   S.online?.send();
   S.online?.update();
+  const picking = S.screen === 'play' && S.frame.phase === 'pick' && !!S.frame.pick;
   document.body.classList.toggle('play', S.screen === 'play' && !S.frame.pick && !isOver(S.game));
+  document.body.classList.toggle('pick', picking);
   document.body.classList.toggle('mouse', desk.mouseAims);
   document.body.classList.toggle('steer', S.steering);
   // Several at one device look at it from further away, unless it is in a hand
@@ -200,10 +203,12 @@ function loop(now: number): void {
   if (wall) show(wall.key, wall.content);
   else SCREENS[S.screen]();
   drawCursors();
+  if (!picking) forgetPickSlots();
   if (!blind) {
     if (S.screen === 'setup') turntable(layer, now);
-    if (S.screen === 'play' && S.frame.phase === 'pick' && S.frame.pick) showcase(layer, now);
-    else clearShowcase();
+    if (picking) {
+      if (showcase(layer, now)) updateThreads(layer);
+    } else clearShowcase();
   }
   drawHud(S);
   drawNames(S);

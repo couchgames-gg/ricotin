@@ -1,5 +1,6 @@
 /** The picture of the game: making it, and what has to be told to it. */
 import type { Frame } from '../core/frame';
+import { COLS, ROWS } from '../core/map';
 import { blind } from '../scene/blind';
 import { makeStage, type AnyStage } from '../scene/make';
 import type { Room } from '../scene/parts';
@@ -10,9 +11,14 @@ import { colorsOf, type State } from './state';
 export let stage: AnyStage | null = null;
 let announced = false, failed = false, say = (): void => {};
 
+const EMPTY_GRID = '0'.repeat(COLS * ROWS);
+/** Clears blocks and battle units during improvement selection so the open map table stays readable behind the tiles */
+const shownFrame = (frame: Frame): Frame =>
+  (frame.phase === 'pick' ? { ...frame, grid: EMPTY_GRID, tanks: [], shells: [], mines: [], rockets: [], events: [] } : frame);
+
 export const paint = (s: State): void => { if (stage) stage.colors = colorsOf(s); };
 /** due: when its step should have been made, which is a little before the picture in which it was. The next pictures count from there. */
-export const pushFrame = (frame: Frame, due = performance.now()): void => stage?.push(frame, due);
+export const pushFrame = (frame: Frame, due = performance.now()): void => stage?.push(shownFrame(frame), due);
 /** The lobby takes its curtain away as soon as there is something to see, if only the words that it cannot be shown */
 export function announce(ready: () => void): void {
   say = () => {
@@ -75,7 +81,7 @@ export async function picture(s: State, on: HTMLCanvasElement): Promise<void> {
     return say();
   }
   // What has happened in the frame has been seen and heard already
-  made.push({ ...s.frame, events: [] }, performance.now());
+  made.push(shownFrame({ ...s.frame, events: [] }), performance.now());
   stage = made;
   paint(s);
   say();

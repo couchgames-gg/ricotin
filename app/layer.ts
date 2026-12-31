@@ -4,6 +4,7 @@
  */
 import { Focus } from './focus';
 import { fit, h } from './dom';
+import { updateThreads } from './pick';
 
 export const layer = document.getElementById('layer')!;
 const toast = document.getElementById('toast')!;
@@ -41,8 +42,11 @@ export function show(key: string, content: () => HTMLElement[]): void {
   if (!parts.length) return layer.replaceChildren();
   const box = old ?? h('div', `box ${screen}`);
   box.replaceChildren(...parts);
+  box.classList.toggle('table-ui', screen === 'pick');
+  box.classList.toggle('is-many', screen === 'pick' && !!box.querySelector('.cards.many'));
   if (!old) layer.replaceChildren(box);
   size(box);
+  if (screen === 'pick') updateThreads(box);
   // Where a screen says nothing, it starts at its first button
   if (fresh) focus.set(buttons().find((b) => b.dataset.first !== undefined) ?? buttons()[0] ?? null);
   else focus.update();
@@ -53,7 +57,20 @@ export function say(key: string, text: string): void {
 }
 /** The next screen is built again, whatever its key */
 export function forgetScreen(): void { shown = ''; }
-addEventListener('resize', () => { const box = layer.querySelector<HTMLElement>('.box'); if (box) size(box); });
+addEventListener('resize', () => {
+  const box = layer.querySelector<HTMLElement>('.box');
+  if (!box) return;
+  size(box);
+  if (box.classList.contains('pick')) updateThreads(box);
+});
+if (document.fonts) {
+  void document.fonts.ready.then(() => {
+    const box = layer.querySelector<HTMLElement>('.box');
+    if (!box) return;
+    size(box);
+    if (box.classList.contains('pick')) updateThreads(box);
+  });
+}
 
 /** A controller or the keys can move to a button that is scrolled away */
 let seen: Element | null = null;

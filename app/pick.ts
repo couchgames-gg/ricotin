@@ -1,19 +1,31 @@
-/** Choosing an improvement between missions and rounds: everybody at the same time, each on their own card. */
+/**
+ * Choosing an improvement between missions and rounds: everybody at the same time on the open map table, with wooden tiles,
+ * brass plates, pennants, dark-wood plinths and a player-coloured thread from the red tank part to the selected tile.
+ */
 import { TANKS, type UpgradeId } from '../core/content';
 import { buildAt } from '../core/upgrades';
-import { valuesOf, type Value } from './values';
-import { badge, button, flag, h, lock } from './dom';
+import { button, h, lock, type Child } from './dom';
 import { coreOf } from './game';
+import { icon } from './icons';
+import { appendThread, brass, emptySlot, initLook, pegs, pennant, pin, plinth, watchPlate } from './parts';
 import { card } from './preview';
-import { colorOf, isCrowd, type Actions, type State } from './state';
-import { TANK_NAMES, t } from './texts';
+import { colorOf, type Actions, type State } from './state';
+import { language, TANK_NAMES, t } from './texts';
+import { formatPair, valuesOf, type ValueLabels } from './values';
 
-const shown = (v: Value): string => {
-  if ('second' in v) return { mine: t.mines, rocket: t.guided, straight: t.rocket }[v.second];
-  if ('armour' in v) return v.armour ? t.front : t.no;
-  return v.unit ? `${v.number} ${v.unit}` : String(v.number);
-};
-const name = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
+const NS = 'http://www.w3.org/2000/svg';
+const valueLabels = (): ValueLabels => ({
+  second: { mine: t.mines, rocket: t.guided, straight: t.rocket },
+  front: t.front,
+  no: t.no,
+});
+const nameOf = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
+
+/** Remember which slot (0..2) a seat picked in this round so the taken tile stays right in place */
+const chosenSlot = new Map<number, number>();
+export function forgetPickSlots(): void {
+  if (chosenSlot.size) chosenSlot.clear();
+}
 
 /** The seats of people who have a tank that can be improved */
 export function choosers(s: State): number[] {
@@ -22,35 +34,75 @@ export function choosers(s: State): number[] {
   return pick.offers.flatMap((_, i) => (game.mode === 'battle' ? (s.owners[i] && !game.battle.seats[i]?.crew.bot ? [i] : []) : game.run.seats[i]?.active && !game.run.seats[i]?.out ? [i] : []));
 }
 
-function column(s: State, seat: number, cursor: number, act: Actions): HTMLElement {
+function tileContent(id: UpgradeId, before: string, after: string, compactHead: boolean): Child[] {
+  const [title, line] = t.upgrades[id];
+  const change = h('div', 'mt-change', h('span', '', before), icon('arrow'), h('b', '', after));
+  if (compactHead) {
+    return [icon(id), h('div', 'mt-offer-head', h('strong', '', title), change), h('span', '', line)];
+  }
+  return [icon(id), h('strong', '', title), h('span', '', line), change];
+}
+
+function takenTile(seat: number, taken: readonly UpgradeId[], color: string, many: boolean): HTMLElement[] {
+  if (!taken.length) return [h('div', 'mt-nothing', t.nothing)];
+  const id = taken[taken.length - 1]!;
+  const [title, line] = t.upgrades[id];
+  const note = taken.length > 1 ? taken.map((x) => t.upgrades[x][0]).join(', ') : line;
+  const keepAt = chosenSlot.get(seat) ?? 1;
+  const tile = h('div', 'mt-tile mt-offer taken',
+    icon(id),
+    h('strong', '', title),
+    h('span', '', note),
+    pin(color),
+    brass('mt-ready', icon('tick'), t.ready));
+  tile.dataset.slot = String(keepAt);
+  const hPx = many ? 92 : 146;
+  return [0, 1, 2].map((i) => (i === keepAt ? tile : emptySlot(316, hPx, seat * 3 + i + 2)));
+}
+
+function column(s: State, seat: number, cursor: number, act: Actions, solo: boolean, many: boolean): HTMLElement {
   const pick = s.frame.pick!, offers = pick.offers[seat] ?? [], build = buildAt(coreOf(s.game), seat), color = colorOf(s, seat);
   const crew = s.frame.crew?.[seat], tank = crew?.tank ?? 'sherman', team = crew?.team ?? null;
   const left = pick.left[seat] ?? 0, taken = pick.taken[seat] ?? [];
   const locked = !!(s.online && !s.online.local(s.owners[seat] ?? ''));
   const at = offers.length ? Math.min(cursor, offers.length - 1) : 0;
+  if (left && offers.length) chosenSlot.set(seat, at);
   const initial: UpgradeId | null = left ? (offers[at] ?? null) : (taken.length ? taken[taken.length - 1]! : null);
-  const preview = card(tank, team, color, { upgrade: initial, seat, pick: true });
-  const lookAt = (id: UpgradeId | null): void => {
+  const preview = card(tank, team, color, { upgrade: initial, seat, pick: true, large: solo });
+  const labels = valueLabels();
+  const lookAt = (id: UpgradeId | null, slot: number | null): void => {
     if (id) preview.dataset.upgrade = id;
     else delete preview.dataset.upgrade;
+    if (slot !== null) preview.dataset.hoverSlot = String(slot);
+    else delete preview.dataset.hoverSlot;
+    const box = preview.closest<HTMLElement>('.box.pick');
+    if (box) updateThreads(box);
   };
   const offer = (id: UpgradeId, i: number): HTMLElement => {
-    const [before, after] = valuesOf(id, build ?? TANKS[tank]), [title, line] = t.upgrades[id];
-    const b = button(`offer${seat}-${i}`, () => act.choose(seat, i), i === at ? 'offer at' : 'offer',
-      h('strong', '', title), h('span', '', line), h('b', '', `${shown(before)} → ${shown(after)}`));
+    const [rawBefore, rawAfter] = valuesOf(id, build ?? TANKS[tank]);
+    const [before, after] = formatPair(rawBefore, rawAfter, labels, language);
+    const b = button(`offer${seat}-${i}`, () => { chosenSlot.set(seat, i); act.choose(seat, i); },
+      i === at ? 'mt-tile mt-offer offer at' : 'mt-tile mt-offer offer',
+      ...tileContent(id, before, after, many),
+      i === at ? pin(color) : null);
     b.dataset.foreign = '';
+    b.dataset.slot = String(i);
     if (!locked) {
-      b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') lookAt(id); });
-      b.addEventListener('focus', () => lookAt(id));
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') lookAt(id, i); });
+      b.addEventListener('focus', () => lookAt(id, i));
     }
     return b;
   };
-  const box = h('section', 'card pick',
-    h('header', '', badge(color, seat, isCrowd(s)), h('em', '', name(s, seat)), h('small', '', TANK_NAMES[tank])),
-    h('div', 'model', preview),
-    ...(left ? [...(left > 1 ? [h('p', 'line', t.more(left - 1))] : []), ...offers.map(offer)]
-      : [h('p', 'ready', taken.length ? `${t.ready}: ${taken.map((id) => t.upgrades[id][0]).join(', ')}` : t.nothing)]));
-  if (!locked && left) box.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') lookAt(initial); });
+  const stage = h('div', 'mt-stage',
+    h('div', 'mt-stage-id', pennant(seat, nameOf(s, seat), color), plinth(TANK_NAMES[tank], team)),
+    h('div', 'model', preview));
+  const list = h('div', 'mt-offers',
+    ...(left ? [...(left > 1 ? [h('p', 'mt-more', t.more(left - 1))] : []), ...offers.map(offer)]
+      : takenTile(seat, taken, color, many)));
+  const box = h('section', 'card pick', stage, list);
+  box.dataset.seat = String(seat);
+  box.dataset.color = color;
+  if (!locked && left) box.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') lookAt(initial, null); });
   box.style.setProperty('--seat', color);
   return locked ? lock(box) : box;
 }
@@ -67,15 +119,75 @@ export function tickClock(s: State): void {
   if (clock.textContent !== now) clock.textContent = now;
 }
 
+/** Draws player-coloured threads from each tank's highlighted red part to the pin of its selected or taken tile */
+export function updateThreads(root: HTMLElement): void {
+  const box = root.classList.contains('pick') ? root : root.querySelector<HTMLElement>('.box.pick');
+  const svg = box?.querySelector<SVGSVGElement>('.mt-threads svg');
+  if (!box || !svg) return;
+  if (getComputedStyle(svg.parentElement!).display === 'none') return;
+  const boxRect = box.getBoundingClientRect();
+  if (boxRect.width < 1 || boxRect.height < 1) return;
+  const sx = box.offsetWidth / boxRect.width, sy = box.offsetHeight / boxRect.height;
+  svg.setAttribute('viewBox', `0 0 ${box.offsetWidth} ${box.offsetHeight}`);
+  svg.replaceChildren();
+  const solo = !!box.querySelector('.cards.solo');
+  for (const col of Array.from(box.querySelectorAll<HTMLElement>('.card.pick'))) {
+    const canvas = col.querySelector<HTMLCanvasElement>('canvas.tank');
+    if (!canvas || !canvas.dataset.spotX || !canvas.dataset.spotY) continue;
+    const hover = canvas.dataset.hoverSlot;
+    const target = (hover !== undefined ? col.querySelector<HTMLElement>(`.mt-tile[data-slot="${hover}"]`) : null)
+      ?? col.querySelector<HTMLElement>('.mt-tile.at, .mt-tile.taken');
+    if (!target) continue;
+    const cr = canvas.getBoundingClientRect(), tr = target.getBoundingClientRect();
+    if (cr.width < 1 || tr.width < 1) continue;
+    const x0 = (cr.left - boxRect.left + Number(canvas.dataset.spotX) * cr.width) * sx;
+    const y0 = (cr.top - boxRect.top + Number(canvas.dataset.spotY) * cr.height) * sy;
+    const color = col.dataset.color || canvas.dataset.color || '#2b7de9';
+    const tileLeft = (tr.left - boxRect.left) * sx;
+    const tileRight = (tr.right - boxRect.left) * sx;
+    const tileTop = (tr.top - boxRect.top) * sy;
+    const taken = target.classList.contains('taken');
+    const slot = Number(target.dataset.slot ?? 0);
+    if (solo) {
+      // Tank on left, tiles on right: arc cleanly from the red part directly to the pin at the tile's top-left corner
+      const ex = tileLeft + 8, ey = tileTop - 10;
+      const midX = (x0 + ex) / 2;
+      const d = `M${x0.toFixed(1)} ${y0.toFixed(1)}C${(x0 + 80).toFixed(1)} ${(y0 - 30).toFixed(1)} ${(midX - 10).toFixed(1)} ${(ey - 25).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+      appendThread(svg, color, d);
+    } else {
+      const ex = tileRight - 18, ey = tileTop - 3;
+      if (taken || slot === 0) {
+        const d = `M${x0.toFixed(1)} ${y0.toFixed(1)}C${(x0 + 24).toFixed(1)} ${(y0 + 75).toFixed(1)} ${(ex - 40).toFixed(1)} ${(ey - 75).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+        appendThread(svg, color, d);
+      } else {
+        // Route cleanly down the right column margin so the thread never crosses the text of tiles above
+        const edge = tileRight + 11;
+        const d = `M${x0.toFixed(1)} ${y0.toFixed(1)}C${(edge + 8).toFixed(1)} ${(y0 + 24).toFixed(1)} ${(edge + 4).toFixed(1)} ${(ey - 80).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+        appendThread(svg, color, d);
+      }
+    }
+  }
+}
+
 export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => number): HTMLElement[] {
+  initLook();
   // Online only the own cards, a phone would have to scroll past those of the others
   const all = choosers(s), own = all.filter((i) => s.online?.local(s.owners[i] ?? '')), seats = own.length ? own : all, b = s.frame.battle;
-  const many = seats.length > 4, choose = h('h2', '', t.choose), clock = h('div', 'clock', clockText(s)), taken = b && h('p', 'line', b.taker ? t.roundTo(t.teams[b.taker]) : t.draw);
-  const cards = h('div', many ? `cards many${seats.length > 6 ? '' : ' six'}` : 'cards', ...seats.map((i) => column(s, i, cursorOf(i), act)));
-  // With many cards all that is above them is one line, how it stands is at the top of the screen as well
-  if (many) return [h('div', 'above', choose, clock, taken || null), cards];
-  const standing = b && h('div', 'standing', ...b.teams.map((x) => h('span', b.taker === x.team ? 'took' : '', flag(x.team), ` ${t.teams[x.team]} `, h('b', '', String(x.wins)))));
-  return [...(taken ? [taken, standing!] : []), choose, clock, cards];
+  const solo = seats.length === 1, many = seats.length > 4;
+  const rimText = b ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round)) : `${t.mission} ${s.frame.mission}`;
+  const headline = h('header', 'mt-headline',
+    h('h1', '', t.choose),
+    h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s))));
+  const top = h('div', 'mt-top', brass('mt-rim', rimText), headline);
+  const cardsClass = solo ? 'cards solo' : many ? `cards many${seats.length > 6 ? '' : ' six'}` : 'cards';
+  const cards = h('div', cardsClass, ...seats.map((i) => column(s, i, cursorOf(i), act, solo, many)));
+  const threads = !many ? (() => {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    return h('div', 'mt-threads', svg);
+  })() : null;
+  return [top, cards, ...(threads ? [threads] : [])];
 }
+
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
   JSON.stringify([s.online?.key(), s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map(cursorOf), s.visit?.revision]);

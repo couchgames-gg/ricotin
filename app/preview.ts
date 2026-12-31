@@ -16,7 +16,7 @@ export interface Shown {
   seat: string;
 }
 
-const W = 320, H = 190, TURN_MS = 350;
+const W = 320, H = 190, LARGE_W = 640, LARGE_H = 380, TURN_MS = 350;
 const turn = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -35,12 +35,13 @@ function cards(layer: HTMLElement, selector: string): Shown[] {
   return Array.from(layer.querySelectorAll<HTMLCanvasElement>(selector), read);
 }
 
-export interface CardOptions { upgrade?: UpgradeId | null; seat?: number; pick?: boolean }
+export interface CardOptions { upgrade?: UpgradeId | null; seat?: number; pick?: boolean; large?: boolean }
 
 export function card(tank: TankId, team: TeamId | null, color: string, options: CardOptions = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.className = 'tank';
-  c.width = W; c.height = H;
+  c.width = options.large ? LARGE_W : W;
+  c.height = options.large ? LARGE_H : H;
   Object.assign(c.dataset, {
     tank, color,
     ...(team && { team }),
@@ -62,7 +63,8 @@ async function models(): Promise<Renderer> {
   ]);
   const { BufferAttribute, CanvasTexture, DirectionalLight, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } = three;
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-  renderer.setSize(W, H, false);
+  let curW = W, curH = H;
+  renderer.setSize(curW, curH, false);
   const scene = new Scene(), camera = new PerspectiveCamera(22, W / H, 0.1, 50), sun = new DirectionalLight('#fff2da', 2.9);
   sun.position.set(-3, 6, 4);
   scene.add(sun, new HemisphereLight('#e4ecff', '#6a5848', 1.8));
@@ -98,13 +100,18 @@ async function models(): Promise<Renderer> {
   interface Rig {
     shape: ReturnType<typeof makeShape>;
     ahead: number;
+    trackMinX: number;
+    trackMaxX: number;
+    trackHalfZ: number;
     root: InstanceType<typeof Group>;
     turret: InstanceType<typeof Group>;
+    gun: InstanceType<typeof Group>;
     hullMeshes: [slot: (typeof SLOTS)[number], mesh: InstanceType<typeof Mesh>][];
     turretMeshes: [slot: (typeof SLOTS)[number], mesh: InstanceType<typeof Mesh>][];
     gunMeshes: [slot: (typeof SLOTS)[number], mesh: InstanceType<typeof Mesh>][];
     wheels: WheelGroup[];
     masks: Map<UpgradeId | null, ReturnType<typeof parts.masksFor>>;
+    spots: Map<UpgradeId | null, ReturnType<typeof parts.spotOf>>;
     activeUpgrade: UpgradeId | null | undefined;
   }
 
@@ -170,7 +177,19 @@ async function models(): Promise<Renderer> {
     under.renderOrder = -1;
     root.add(under);
 
-    const rig: Rig = { shape, ahead: m.ahead, root, turret, hullMeshes, turretMeshes, gunMeshes, wheels, masks: new Map(), activeUpgrade: undefined };
+    let trackMinX = Infinity, trackMaxX = -Infinity;
+    for (let i = 0; i < shape.links; i++) {
+      const p = shape.path(i * (shape.around / shape.links));
+      if (p.x < trackMinX) trackMinX = p.x;
+      if (p.x > trackMaxX) trackMaxX = p.x;
+    }
+    if (!Number.isFinite(trackMinX)) { trackMinX = -0.5; trackMaxX = 0.5; }
+    const trackHalfZ = shape.trackAt + 0.08;
+
+    const rig: Rig = {
+      shape, ahead: m.ahead, trackMinX, trackMaxX, trackHalfZ, root, turret, gun, hullMeshes, turretMeshes, gunMeshes, wheels,
+      masks: new Map(), spots: new Map(), activeUpgrade: undefined,
+    };
     rigs.set(tank, rig);
     return rig;
   };
@@ -178,6 +197,13 @@ async function models(): Promise<Renderer> {
   return {
     pose(tank, upgrade) { return parts.poseOf(rigOf(tank).shape, upgrade); },
     draw(s, hull, horn, lit, dull) {
+      const w = s.canvas.width || W, h = s.canvas.height || H;
+      if (w !== curW || h !== curH) {
+        curW = w; curH = h;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
       const rig = rigOf(s.tank);
       const painted = dressOf(s.tank, s.team, true), plain = dressOf(s.tank, null, false);
       const paintUniforms = painted.materials.paint.userData.uniforms as { uSeat: { value: { set(c: string): void } }; uSeated: { value: number } };
@@ -186,15 +212,15 @@ async function models(): Promise<Renderer> {
       for (const list of [rig.hullMeshes, rig.turretMeshes, rig.gunMeshes])
         for (const [slot, mesh] of list) if (mesh.material !== painted.materials[slot]) mesh.material = painted.materials[slot];
 
+      let mask = rig.masks.get(s.upgrade);
+      if (!mask) rig.masks.set(s.upgrade, (mask = parts.masksFor(rig.shape, s.upgrade)));
       if (rig.activeUpgrade !== s.upgrade) {
-        let mask = rig.masks.get(s.upgrade);
-        if (!mask) rig.masks.set(s.upgrade, (mask = parts.masksFor(rig.shape, s.upgrade)));
         for (const [slot, mesh] of rig.hullMeshes) if (mask.hull[slot]) mesh.geometry.setAttribute('part', mask.hull[slot]!);
         for (const [slot, mesh] of rig.turretMeshes) if (mask.turret[slot]) mesh.geometry.setAttribute('part', mask.turret[slot]!);
         for (const [slot, mesh] of rig.gunMeshes) if (mask.gun[slot]) mesh.geometry.setAttribute('part', mask.gun[slot]!);
         rig.wheels.forEach((wg, i) => {
           const on = !!mask!.wheels[i];
-          for (const w of wg.meshes) w.mesh.geometry.setAttribute('part', on ? w.on : w.off);
+          for (const wm of wg.meshes) wm.mesh.geometry.setAttribute('part', on ? wm.on : wm.off);
         });
         rig.activeUpgrade = s.upgrade;
       }
@@ -203,13 +229,35 @@ async function models(): Promise<Renderer> {
       parts.setHighlight(plain.materials, lit, dull);
       rig.root.rotation.y = -hull;
       rig.turret.rotation.y = -horn;
-      rig.root.position.set(-Math.cos(hull) * rig.ahead, 0, -Math.sin(hull) * rig.ahead);
+      // On improvement cards, align every tank's front-most track edge to the same Z plane so all tanks stand evenly above their plinth
+      let zShift = 0;
+      if (s.canvas.dataset.pick) {
+        const sh = Math.sin(hull), ch = Math.cos(hull);
+        const zFront = Math.max((rig.trackMinX - rig.ahead) * sh, (rig.trackMaxX - rig.ahead) * sh) + rig.trackHalfZ * Math.abs(ch);
+        zShift = Math.max(-0.22, Math.min(0.22, 0.5 - zFront));
+      }
+      rig.root.position.set(-Math.cos(hull) * rig.ahead, 0, -Math.sin(hull) * rig.ahead + zShift);
       scene.add(rig.root);
+      rig.root.updateMatrixWorld(true);
       renderer.render(scene, camera);
+
+      // Project the highlighted part into 0..1 canvas space for the thread
+      let spot = rig.spots.get(s.upgrade);
+      if (spot === undefined) rig.spots.set(s.upgrade, (spot = parts.spotOf(rig.shape, s.upgrade, mask)));
+      if (spot) {
+        const host = { hull: rig.root, turret: rig.turret, gun: rig.gun }[spot.on];
+        const proj = host.localToWorld(spot.point.clone()).project(camera);
+        s.canvas.dataset.spotX = ((proj.x + 1) / 2).toFixed(4);
+        s.canvas.dataset.spotY = ((1 - proj.y) / 2).toFixed(4);
+      } else {
+        delete s.canvas.dataset.spotX;
+        delete s.canvas.dataset.spotY;
+      }
+
       scene.remove(rig.root);
       const g = s.canvas.getContext('2d')!;
-      g.clearRect(0, 0, W, H);
-      g.drawImage(renderer.domElement, 0, 0, W, H);
+      g.clearRect(0, 0, w, h);
+      g.drawImage(renderer.domElement, 0, 0, w, h);
     },
   };
 }
@@ -274,15 +322,16 @@ function angleAt(st: CardState, now: number): { hull: number; horn: number; done
 
 /**
  * Draws the tank on each improvement card: eases over 0.35 s to face the highlighted part whenever the selection changes,
- * snaps at once with prefers-reduced-motion, and draws nothing while standing still.
+ * snaps at once with prefers-reduced-motion, and draws nothing while standing still. Returns true if any card drew.
  */
-export function showcase(layer: HTMLElement, now: number): void {
-  if (failed) return;
+export function showcase(layer: HTMLElement, now: number): boolean {
+  if (failed) return false;
   const all = cards(layer, 'canvas[data-tank][data-pick]');
-  if (!all.length) { clearShowcase(); return; }
+  if (!all.length) { clearShowcase(); return false; }
   ensureModel();
-  if (!model) return;
+  if (!model) return false;
   const reduced = reducedMotion(), seen = new Set<string>();
+  let drew = false;
   for (const s of all) {
     seen.add(s.seat);
     const target = model.pose(s.tank, s.upgrade);
@@ -317,6 +366,8 @@ export function showcase(layer: HTMLElement, now: number): void {
     model.draw(s, hull, horn, lit, dull);
     st.drawnCanvas = s.canvas;
     st.drawnKey = key;
+    drew = true;
   }
   for (const key of Array.from(shown.keys())) if (!seen.has(key)) shown.delete(key);
+  return drew;
 }

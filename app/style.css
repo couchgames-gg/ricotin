@@ -43,15 +43,6 @@ body.couch #toast { font-size: 2.6vh; bottom: 3.3vh; padding: 1.7vh 3vh; border-
   .cards.many button.spin i { padding: 0 2px; }
   .cards.many button.spin small, .beside .rules button.spin small { font-size: 15px; }
   .cards.many button.small { margin-top: 5px; padding: 3px 10px; }
-  .box.pick .cards.many { grid-template-columns: repeat(4, 352px); grid-gap: 8px 10px; margin-top: 6px; }
-  .box.pick .cards.many .card { padding: 4px 9px 7px; }
-  .box.pick .cards.many .model canvas.tank { width: 138px; height: 82px; }
-  .box.pick .cards.many .offer { flex-flow: row wrap; justify-content: center; align-items: baseline; margin-top: 5px; padding: 4px 8px; font-size: 17px; line-height: 1.2; }
-  .box.pick .cards.many.six { grid-template-columns: repeat(3, 440px); }
-  .box.pick .cards.many .card header { font-size: 19px; margin-bottom: 2px; }
-  .box.pick .cards.many .card header small { font-size: 16px; }
-  .box.pick .cards.many .offer strong { margin-right: 10px; }
-  .box.pick .cards.many .offer span { flex: 1 1 100%; order: 1; }
 } }
 .above { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; }
 .above h2 { font-size: 34px; }
@@ -165,24 +156,8 @@ button.add { margin: 0; display: flex; flex-direction: column; align-items: cent
 .mapbox { display: flex; flex-direction: column; align-items: center; }
 .mapbox button.spin { width: 260px; }
 .map { width: 132px; height: 90px; border-radius: 6px; background: #2b2140; }
-.clock { font-size: 34px; font-weight: 800; color: #fbf3df; margin-top: 4px; }
-.box.pick { padding: 14px 28px; }
-.box.pick h2 { font-size: 40px; }
-.box.pick .clock { font-size: 30px; margin-top: 2px; }
-.box.pick .standing { margin-top: 6px; font-size: 20px; }
-.box.pick .cards { margin-top: 10px; }
-.card.pick header { margin-bottom: 2px; }
-.card.pick header small { font-size: 15px; }
-.card.pick .model { display: flex; justify-content: center; flex: none; }
-.card.pick .model canvas.tank { width: 176px; height: 104px; }
-body.no-preview .card.pick .model { display: none; }
-button.offer { display: flex; flex-direction: column; margin: 6px 0 0; padding: 7px 10px; background: #4a3b57; color: #fbf3df; font-size: 15.5px; line-height: 1.2; }
-button.offer strong { font-size: 19px; color: #ffd76b; }
-button.offer span { flex: 1; }
-button.offer b { font-size: 18px; margin-top: 3px; }
 /* With a light edge: half of the colours of a lobby are as dark as the card */
-button.offer.at, button.theirs { outline: 4px solid var(--seat); box-shadow: 0 0 0 6px #fbf3df; }
-.card .ready { margin: auto 0; padding: 30px 0; color: #9be38a; }
+button.theirs { outline: 4px solid var(--seat); box-shadow: 0 0 0 6px #fbf3df; }
 .standing { display: flex; justify-content: center; margin-top: 10px; font-size: 22px; }
 .standing span { margin: 0 14px; padding: 4px 8px; border-radius: 10px; }
 .standing span.took { background: #4a3b57; box-shadow: 0 0 0 2px #e6c15a; }
@@ -238,9 +213,6 @@ body.touch .by-touch { display: block; }
   .rules > button.spin { width: auto; min-width: 180px; }
   .mapbox button.spin { width: 240px; max-width: 100%; }
   .standing { flex-wrap: wrap; }
-  /* There are only seconds to choose: how it stands comes after what can be chosen */
-  .box.pick { display: flex; flex-direction: column; align-items: center; }
-  .box.pick .standing { order: 1; }
   /* The way on stays in sight while the cards are scrolled */
   .box.setup { padding-bottom: 14px; scroll-padding-bottom: 72px; }
   .box.setup .row.go { position: -webkit-sticky; position: sticky; bottom: -14px; z-index: 1; margin: 6px -8px 0; padding: 0 0 6px; background: #140e20; }
@@ -278,12 +250,9 @@ body.touch .by-touch { display: block; }
   .mode small { font-size: 13px; }
   button.spin { font-size: 16px; margin-top: 5px; padding: 3px 8px; }
   button.small { font-size: 15px; }
-  button.offer { margin-top: 6px; padding: 8px 10px; }
   .ratings { font-size: 12px; margin-top: 6px; grid-gap: 1px 8px; }
   button.add { min-height: 88px; margin: 5px; }
   .rules { margin-top: 8px; }
-  .clock { font-size: 24px; margin-top: 0; }
-  .card .ready { padding: 16px 0; }
   .standing { font-size: 18px; margin-top: 6px; }
   .standing b { font-size: 22px; }
   .trophy .flag { width: 75px; height: 50px; margin-bottom: 0; }
@@ -304,9 +273,6 @@ body.touch .by-touch { display: block; }
   .card button.spin i { padding: 0; }
   .card button.spin small { width: 100%; margin: 0; text-align: center; line-height: 1; }
   .scores { grid-template-columns: max-content; }
-  .box.pick .cards > * { flex-basis: 100%; width: auto; max-width: 320px; }
-  .card.pick .model canvas.tank { width: 122px; height: 72px; }
-  .box.pick button.offer { margin-top: 5px; padding: 6px 9px; }
 }
 /* Lying: little height, much width */
 @media (max-height: 600px) and (min-width: 601px) {
@@ -314,17 +280,7 @@ body.touch .by-touch { display: block; }
   .box.title > p.dim { font-size: 13px; }
   .box.pause { max-width: 540px; }
   .box.pause button { display: inline-block; min-width: 210px; margin-left: 5px; margin-right: 5px; }
-  /* The offers of one card side by side */
-  .box.pick .cards > * { flex: 1 1 100%; width: auto; }
-  .card.pick { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-  .card.pick header, .card.pick p, .card.pick .model { width: 100%; }
-  .card.pick .model canvas.tank { width: 148px; height: 88px; }
-  .card.pick button.offer { flex: 1 1 0; min-width: 150px; margin: 4px; }
   .box.setup h2 { font-size: 24px; }
-  /* What can be chosen is what has to be seen first */
-  .box.pick h2 { font-size: 22px; }
-  .box.pick .standing { margin-top: 2px; font-size: 16px; }
-  .box.pick .clock { font-size: 18px; }
   .box.setup canvas.tank, .box.setup .tank.unknown { max-width: 130px; }
   .box.setup .tank.unknown { min-height: 70px; font-size: 40px; }
   .box.setup button.spin { margin-top: 3px; }

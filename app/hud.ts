@@ -111,7 +111,9 @@ function watchText(s: State): string {
 
 export function drawHud(s: State): void {
   tickClock(s);
-  const on = s.screen === 'play' || s.screen === 'pause', f = s.frame, b = f.battle;
+  // During improvement selection the pick screen shows round, score and clock on the map table itself
+  const picking = s.screen === 'play' && s.frame.phase === 'pick' && !!s.frame.pick;
+  const on = !picking && (s.screen === 'play' || s.screen === 'pause'), f = s.frame, b = f.battle;
   const lives = f.difficulty === 'hardcore' ? null : f.lives === ENDLESS ? '∞' : String(f.lives);
   const numbers: [string, string][] = !on || b ? [] : [[t.mission, String(f.mission)], ...(lives === null ? [] : [[t.lives, lives] as [string, string]]), [t.left, String(f.foes)]];
   const closing = on && b ? warning(f) : 0;

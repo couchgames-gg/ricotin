@@ -358,6 +358,49 @@ export function masksFor(shape: TankShape, upgrade: UpgradeId | null): ShapeMask
   };
 }
 
+export interface Spot { on: 'hull' | 'turret' | 'gun'; point: Vector3 }
+
+function litCenter(piece: Piece, masks: Partial<Record<Slot, BufferAttribute>>): Vector3 | null {
+  const sum = new Vector3(), at = new Vector3();
+  let count = 0;
+  for (const slot of SLOTS) {
+    if (slot === 'decal') continue;
+    const g = piece[slot], mask = masks[slot];
+    if (!g || !mask) continue;
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      if (mask.getX(i) < 0.5) continue;
+      at.fromBufferAttribute(p, i);
+      sum.add(at);
+      count++;
+    }
+  }
+  return count ? sum.divideScalar(count) : null;
+}
+
+/**
+ * Center of the highlighted part in the local space of hull, turret or gun (in tiles),
+ * so a thread can start directly on the red part of the tank.
+ */
+export function spotOf(shape: TankShape, upgrade: UpgradeId | null, masks?: ShapeMasks): Spot | null {
+  if (!upgrade) return null;
+  const m = masks ?? masksFor(shape, upgrade);
+  const gunPt = litCenter(shape.gun, m.gun);
+  if (gunPt) return { on: 'gun', point: gunPt };
+  const turretPt = litCenter(shape.turret, m.turret);
+  if (turretPt) return { on: 'turret', point: turretPt };
+  const hullPt = litCenter(shape.hull, m.hull);
+  if (hullPt) return { on: 'hull', point: hullPt };
+  // Wheel highlight (drive sprocket): pick the camera-facing (+z) side
+  for (let i = 0; i < shape.wheels.length; i++) {
+    if (!m.wheels[i]) continue;
+    const w = shape.wheels[i]!;
+    const right = w.at.find((a) => a[2] > 0) ?? w.at[0];
+    if (right) return { on: 'hull', point: new Vector3(right[0], right[1], right[2]) };
+  }
+  return null;
+}
+
 /** Flattens every geometry of a TankShape in place so it is ready for per-part highlighting. */
 export function flattenShape(shape: TankShape): TankShape {
   const flatPiece = (p: Piece): void => {
