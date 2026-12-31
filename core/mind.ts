@@ -21,29 +21,24 @@ function threats(w: World): readonly Threat[] {
 
 /**
  * Updates which shells and rockets this tank has seen. Each shell is rolled once on first sight (-1: ignored for good,
- * otherwise the world time at which the tank notices it). true: a shell became noticed on this step.
+ * otherwise the world time at which the tank notices it).
  */
-function noticeThreats(w: World, t: Tank, k: Kind, wits: Wits): boolean {
-  if (!k.mind.dodge || !wits.dodge || wits.react === null) { delete t.saw; return false; }
+function noticeThreats(w: World, t: Tank, k: Kind, wits: Wits): void {
+  if (!k.mind.dodge || !wits.dodge || wits.react === null) { delete t.saw; return; }
   const rockets = w.rockets ?? [];
-  if (!w.shells.length && !rockets.length) { delete t.saw; return false; }
+  if (!w.shells.length && !rockets.length) { delete t.saw; return; }
   const saw = (t.saw ??= {}), live = new Set<string>(), chance = wits.dodge * k.mind.dodge, delay = wits.react + (w.slow ?? 0);
-  let woke = false;
   const check = (key: string, o: { x: number; y: number; owner: number }): void => {
     live.add(key);
-    const seen = !wits.sight || lineBetween(w.grid, t, o) === 'nothing';
-    if (!(key in saw)) {
-      if (spares(w, t, o.owner) || !seen) return;
-      saw[key] = chance >= 1 || next(w) < chance ? w.time + delay : -1;
-    }
-    const at = saw[key]!;
-    if (seen && at >= 0 && at <= w.time + 1e-9 && at > w.time - TICK + 1e-9) woke = true;
+    if (key in saw) return;
+    if (spares(w, t, o.owner)) return;
+    if (wits.sight && lineBetween(w.grid, t, o) !== 'nothing') return;
+    saw[key] = chance >= 1 || next(w) < chance ? w.time + delay : -1;
   };
   for (const s of w.shells) check(`${s.id}`, s);
   for (const o of rockets) check(`r${o.id}`, o);
   for (const key in saw) if (!live.has(key)) delete saw[key];
   if (!Object.keys(saw).length) delete t.saw;
-  return woke;
 }
 
 /** Shells and rockets this tank has noticed and decided to dodge */
@@ -276,7 +271,7 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   }
 
   if (k.speed) {
-    if (wits && !coming && noticeThreats(w, t, k, wits)) t.steer = 0;
+    if (wits && !coming) noticeThreats(w, t, k, wits);
     if ((t.steer -= TICK) <= 0) {
       t.steer = k.mind.steer ?? (k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5));
       const goal = wayFor(w, t, k, steps, ground ?? w.grid, sight, visible.length > 0);
