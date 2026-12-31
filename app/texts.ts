@@ -61,7 +61,7 @@ const en = {
     'First steps', 'Around the corner', 'The paper wall', 'The sleeping guard', 'The minefield', 'Two bridges', 'The gatehouse', 'The long hall', 'The pillars', 'The Colossus',
     'The alleys', 'The shield bearer', 'The fuse', 'The market', 'The chase', 'Dead ends', 'The back door', 'The canal', 'Curfew', 'The Brothers',
     'Off the wall', 'No cover', 'The sluice', 'Two towers', 'Dominoes', 'The hourglass', 'The hornets\' nest', 'Behind glass', 'The pincers', 'The Fortress',
-    'The outer wall', 'Moths', 'The ring road', 'The mined bridge', 'The arsenal', 'The hunt', 'The courtyard', 'The last gate', 'The bodyguard', 'The General',
+    'The outer wall', 'The moth', 'The ring road', 'The mined bridge', 'The arsenal', 'The hunt', 'The courtyard', 'The last gate', 'The bodyguard', 'The General',
   ],
   bosses: { giant: 'The Colossus', twin: 'The Brothers', fort: 'The Fortress', general: 'The General' } as Partial<Record<KindId, string>>, bossBack: (s: number) => `back in ${s} s`, bossOpen: 'open',
   mission: 'Mission', foes: (n: number) => (n === 1 ? '1 enemy' : `${n} enemies`), lives: 'Lives', left: 'Enemies', kills: 'Hits',
