@@ -15,6 +15,7 @@ import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
 import { drawFps } from './fps';
 import { drawBoss } from './boss';
+import type { Sign } from './hold';
 import { drawHud } from './hud';
 import { drawNames } from './names';
 import { compact, layer, say, show } from './layer';
@@ -25,7 +26,7 @@ import { announce, paint, picture, pushFrame, stage } from './picture';
 import { clearShowcase, showcase, turntable } from './preview';
 import { askScreen, cardScreen, endScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
 import {
-  S, act, admit, atScreen, awake, bot, covered, demoGame, desk, enterAlone, enterVisit, freeSeats, handOver, inGame, keep, leader,
+  S, act, admit, atScreen, awake, bot, covered, demoGame, desk, enterAlone, enterVisit, freeSeats, handOver, inGame, inMenu, keep, leader,
   padAt, pads, report, retake, sound, thumbs, togglePause, touch, unplugged,
 } from './session';
 import { setupKey, setupScreen } from './setup';
@@ -39,14 +40,15 @@ const canvas = document.getElementById('desk') as HTMLCanvasElement, way = docum
 hooks.press = () => sound.unlock();
 
 /** As long as no controller is there to say what is printed on it */
-const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', start: 'Start' };
+const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', start: 'Start', placed: true };
 /** Whose buttons the texts name: one that has joined, otherwise one that is plugged in */
 const labels = (): Device['labels'] => (S.seats.find((x): x is Pad => x instanceof Pad) ?? pads.values().next().value)?.labels ?? XBOX;
 
 /** On what is held: the button of whoever leads, the key as long as there is no controller. In the setup the selection is on the own card first, where the button that confirms changes the tank: Start begins from everywhere. */
-const sign = (): string => {
+const sign = (): Sign => {
   const lead = leader(), has = lead && lead !== thumbs ? lead.labels : pads.size ? labels() : desk.labels;
-  return S.screen === 'setup' && !S.asking && has.ok !== desk.labels.ok ? has.start : has.ok;
+  if (S.screen === 'setup' && !S.asking && has.ok !== desk.labels.ok) return { text: has.start, lower: false };
+  return { text: has.ok, lower: !!has.placed };
 };
 
 // ---- the screens
@@ -63,17 +65,17 @@ function playing(): void {
     case 'clear': return say('clear', f.battle?.taker ? t.roundTo(t.teams[f.battle.taker]) : t.clear);
     case 'down': return say('down', f.battle ? t.draw : t.down);
     case 'won':
-    case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()} ${sign()}`, () => endScreen(S, act, sign()));
+    case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()} ${sign().text}`, () => endScreen(S, act, sign()));
     default: return show('', () => []);
   }
 }
 
 const SCREENS = {
-  title: () => show(`title ${titleKey(S, labels())} ${sign()}`, () => titleScreen(S, act, labels(), sign())),
+  title: () => show(`title ${titleKey(S, labels())} ${sign().text}`, () => titleScreen(S, act, labels(), sign())),
   setup: () => {
-    if (S.asking) return show(`ask ${S.mode} ${sign()}`, () => askScreen(S, act, sign()));
+    if (S.asking) return show(`ask ${S.mode} ${sign().text}`, () => askScreen(S, act, sign()));
     const lead = leader(), at = lead ? Math.max(0, S.seats.indexOf(lead)) : S.online?.ownCard() ?? 0;
-    show(`setup ${setupKey(S)} ${at} ${labels().ok} ${sign()}`, () => setupScreen(S, act, labels().ok, at, sign()));
+    show(`setup ${setupKey(S)} ${at} ${labels().ok} ${sign().text}`, () => setupScreen(S, act, labels().ok, at, sign()));
   },
   pause: () => {
     const free = freeSeats(), ok = labels().ok;
@@ -125,12 +127,13 @@ function readDevices(): void {
     // Read and thrown away, so that nothing waits until the lobby is gone
     if (covered || (S.visit && !S.visit.held(d))) continue;
     if (d instanceof Pad && busy(i)) thumbs.use(false);
-    const was = S.screen, phase = coreOf(S.game).phase;
+    // The buttons that confirm and go back in menus are fire and the second weapon as well: a press that a menu has taken is no shot
+    const menu = inMenu(), phase = coreOf(S.game).phase;
     handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire, oking: i.oking, starting: i.starting });
     const to = seat >= 0 && inGame() ? (S.online ? S.online.inputFor(seat) : inputOf(S.game, seat)) : undefined;
-    const shoots = S.screen === 'play' && was === 'play' && !!to && (phase === 'ready' || phase === 'play');
+    const shoots = S.screen === 'play' && !menu && !!to && (phase === 'ready' || phase === 'play');
     if (!shoots || !i.firing) firing.delete(d);
-    if (S.screen !== 'play' || was !== 'play' || !to || bot) continue;
+    if (S.screen !== 'play' || menu || !to || bot) continue;
     if (shoots && i.fire && i.firing) firing.set(d, performance.now());
     to.mx = i.mx; to.my = i.my;
     if (i.aim !== null) to.aim = i.aim;

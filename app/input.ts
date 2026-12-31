@@ -8,7 +8,7 @@
  */
 import { ARROWS, DEFAULTS, isMouse, type Action } from './controls';
 import { t } from './texts';
-import { PAD_BUTTONS, inMenus, profileOf, readPad, type PadButton, type PadState, type Profile, type RawPad } from './pads';
+import { PAD_BUTTONS, menuButtons, profileOf, readPad, type PadButton, type PadState, type Profile, type RawPad } from './pads';
 
 export interface Aimed { x: number; y: number }
 export type Direction = 'up' | 'down' | 'left' | 'right';
@@ -20,15 +20,15 @@ export interface Intent {
   fire: boolean; mine: boolean;
   /** Fire is held down, also right after the press */
   firing: boolean;
-  /** Controllers only, for the menus: Start, A, B and one step with the pad or the stick */
+  /** Controllers only, for the menus: Start, confirm, back and one step with the pad or the stick */
   start: boolean; ok: boolean; back: boolean; step: -1 | 0 | 1;
-  /** Start and A are still down, for what has to be held */
+  /** Start and the button that confirms are still down, for what has to be held */
   starting: boolean; oking: boolean;
   /** The same step with its direction, a held one comes again after a while */
   dir: Direction | null;
 }
 /** What is printed on the buttons for these */
-export interface ButtonLabels { fire: string; mine: string; ok: string; back: string; start: string }
+export interface ButtonLabels { fire: string; mine: string; ok: string; back: string; start: string; /** ok is the lower button and back the left one, so that hints can say where they are */ placed?: true }
 export interface Device {
   readonly id: string;
   read(from: Aimed | null): Intent;
@@ -195,12 +195,12 @@ export class Pad implements Device {
     const printed = (k: PadButton) => SIGNS[labels[k]] ?? labels[k];
     // The first button of the action that is there: a single Joy-Con has only one trigger
     const first = (a: 'fire' | 'mine') => { const all = DEFAULTS.pad[a] as readonly PadButton[]; return printed(all.find((k) => !missing.includes(k)) ?? all[0]!); };
-    return { fire: first('fire'), mine: first('mine'), ok: printed(inMenus(family, 'A') as PadButton), back: printed(inMenus(family, 'B') as PadButton), start: printed('Start') };
+    return { fire: first('fire'), mine: first('mine'), ok: printed(menuButtons(family).confirm[0]!), back: printed(menuButtons(family).back[0]!), start: printed('Start'), placed: true };
   }
 
   read(_from?: Aimed | null): Intent {
     const p = this.pad, { family, mapping } = this.recognise(p), s = readPad(p ?? NO_PAD, mapping);
-    const on = (k: PadButton) => (s.down.has(k) ? 1 : 0), before = this.before;
+    const on = (k: PadButton) => (s.down.has(k) ? 1 : 0), before = this.before, menu = menuButtons(family);
     const hit = (k: string) => s.down.has(k as PadButton) && !before.has(k as PadButton);
     this.before = s.down;
     let mx = 0, my = 0;
@@ -214,8 +214,8 @@ export class Pad implements Device {
     return {
       mx, my, aim, fire: DEFAULTS.pad.fire!.some(hit), mine: DEFAULTS.pad.mine!.some(hit),
       firing: (DEFAULTS.pad.fire as readonly PadButton[]).some((k) => s.down.has(k)),
-      starting: !!on('Start'), oking: !!on(inMenus(family, 'A') as PadButton),
-      start: hit('Start'), ok: hit(inMenus(family, 'A')), back: hit(inMenus(family, 'B')),
+      starting: !!on('Start'), oking: menu.confirm.some((k) => s.down.has(k)),
+      start: hit('Start'), ok: menu.confirm.some(hit), back: menu.back.some(hit),
       step: dir === 'up' || dir === 'left' ? -1 : dir ? 1 : 0, dir,
     };
   }
@@ -258,6 +258,8 @@ export class PhonePad extends Pad {
     return { ...state, buttons: state.buttons.map((b, i) => (taps.has(i) ? { value: 1, pressed: true } : b)) };
   }
   override get there(): boolean { return true; }
+  /** As the lobby writes them on the phone, and the game in public/couchgame.json */
+  override get labels(): ButtonLabels { return { fire: t.phone.fire, mine: t.phone.extra, ok: 'OK', back: t.back, start: t.menu }; }
   override rumble(): void {}
   override read(): Intent {
     // Let go and pressed again between two frames is a new press as well

@@ -6,7 +6,7 @@ import { ENDLESS, sealFor } from '../core/content';
 import { button, flag, h, lock } from './dom';
 import type { Mode } from './game';
 import type { Device } from './input';
-import { held } from './hold';
+import { held, type Sign } from './hold';
 import { PLAY_WITH_OTHERS, offersOthers } from './online-model';
 import { brass, feltTray, initLook, noticeBanner, onSeat, pegs, pin } from './parts';
 import { colorOf, isFull, type Actions, type State } from './state';
@@ -58,7 +58,7 @@ function hints(v: State['visit'], labels: Device['labels']): HTMLElement[] {
 const closed = (b: HTMLButtonElement): HTMLButtonElement => { b.className = 'mt-tile mt-mode mode off closed'; return lock(b); };
 
 /** sign: what is printed on the button that goes on */
-export function titleScreen(s: State, act: Actions, labels: Device['labels'], sign: string): HTMLElement[] {
+export function titleScreen(s: State, act: Actions, labels: Device['labels'], sign: Sign): HTMLElement[] {
   initLook();
   const best = store.get<number>('best') ?? 0, seal = sealFor(best), v = s.visit;
   const who = v
@@ -92,7 +92,7 @@ export function titleScreen(s: State, act: Actions, labels: Device['labels'], si
 }
 
 /** A kept game would be thrown away by a new one */
-export function askScreen(s: State, act: Actions, sign: string): HTMLElement[] {
+export function askScreen(s: State, act: Actions, sign: Sign): HTMLElement[] {
   initLook();
   const old = s.old[s.mode]!;
   const keepBtn = button('keep', () => { s.asking = false; }, 'mt-tile mt-btn mt-main', t.keep, pin(colorOf(s, 0)));
@@ -201,7 +201,7 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
   ];
 }
 
-export function endScreen(s: State, act: Actions, sign: string): HTMLElement[] {
+export function endScreen(s: State, act: Actions, sign: Sign): HTMLElement[] {
   initLook();
   const game = s.game, quit = button('quit', act.toTitle, 'mt-tile mt-btn', t.quit);
   if (game.mode === 'campaign') {

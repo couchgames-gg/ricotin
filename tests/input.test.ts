@@ -221,7 +221,7 @@ describe('Controller', () => {
     expect(press(7)).toMatchObject({ fire: true, ok: false, mine: false });
     expect(press(0)).toMatchObject({ fire: true, ok: true });
     expect(press(6)).toMatchObject({ mine: true, fire: false });
-    expect(press(2)).toMatchObject({ mine: true });
+    expect(press(2)).toMatchObject({ mine: true, back: true, ok: false });
     expect(press(1)).toMatchObject({ back: true, fire: false, mine: false });
     expect(press(9)).toMatchObject({ start: true, fire: false });
     for (const other of [3, 4, 5]) expect(press(other)).toMatchObject({ fire: false, mine: false });
@@ -229,11 +229,13 @@ describe('Controller', () => {
 
   it('has the right labels and places on a PlayStation and a Nintendo controller', () => {
     const ps = pad('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)');
-    expect(ps.d.labels).toEqual({ fire: 'R2', mine: 'L2', ok: '✕', back: '○', start: 'Options' });
+    expect(ps.d.labels).toEqual({ fire: 'R2', mine: 'L2', ok: '✕', back: '□', start: 'Options', placed: true });
     const pro = pad('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)');
-    expect(pro.d.labels).toEqual({ fire: 'ZR', mine: 'ZL', ok: 'A', back: 'B', start: '+' });
-    pro.raw.buttons[1]!.pressed = true; // the right one
-    expect(pro.d.read()).toMatchObject({ ok: true, back: false });
+    expect(pro.d.labels).toEqual({ fire: 'ZR', mine: 'ZL', ok: 'B', back: 'Y', start: '+', placed: true });
+    const press = (n: number) => { pro.raw.buttons[n]!.pressed = true; const { ok, back, oking } = pro.d.read(); pro.raw.buttons[n]!.pressed = false; pro.d.read(); return { ok, back, oking }; };
+    // The lower and the right one confirm, the left one goes back
+    for (const n of [0, 1]) expect(press(n)).toEqual({ ok: true, back: false, oking: true });
+    expect(press(2)).toEqual({ ok: false, back: true, oking: false });
     const left = pad('Joy-Con (L) (STANDARD GAMEPAD Vendor: 057e Product: 2006)');
     expect(left.d.labels).toMatchObject({ fire: '←', mine: 'ZL' });
   });
