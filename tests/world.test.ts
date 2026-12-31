@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BODY, PLAYER, TICK } from '../core/content';
+import { BODY, PLAYER, RUN, TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { plan, type Level } from '../core/levels';
 import { BOOK, COLS, ROWS, SUGAR } from '../core/map';
@@ -81,7 +81,7 @@ test('fallen enemies stay fallen after a death', () => {
   stepRun(r);
   me.alive = false;
   stepRun(r);
-  expect(r).toMatchObject({ phase: 'down', lives: 2, mission: 5, fallen: [first!.id] });
+  expect(r).toMatchObject({ phase: 'down', lives: RUN.alone - 1, mission: 5, fallen: [first!.id] });
   while (r.phase !== 'play') stepRun(r);
   expect(r.world.tanks[0]!.alive).toBe(false);
   expect(r.world.tanks.filter((t) => t.alive)).toHaveLength(count);

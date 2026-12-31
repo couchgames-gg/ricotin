@@ -147,7 +147,7 @@ export const FOUR: readonly Mission[] = [
       ...##..##SS....##.....
       ...............##.....
     `,
-    more: { two: 'T 5,10; C 0,14', three: 'C 7,0', four: 'T 18,14' }
+    more: { two: 'T 14,10; C 0,14', three: 'C 7,0', four: 'T 18,14' }
   },
   // 38. Two gates one behind the other, guns in front and rocketeers behind, with a supply tank inside.
   {
