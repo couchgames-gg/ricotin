@@ -2,7 +2,7 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId } from './content';
+import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
 import { EMPTY, SUGAR, COLS, ROWS, cellAt, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
@@ -38,6 +38,8 @@ export interface Tank {
   hits?: number; down?: number; open?: number; layIn?: number; called?: number;
   /** Bots only, see tactics.ts: shells noticed (when, and how far off their way is judged), and what it has in mind */
   eyes?: Record<string, [from: number, skew: number, wrong?: boolean]>; tac?: Tactics;
+  /** Campaign sight: where it last saw a player, when it woke from a post, and shells rolled on first sight (-1: ignore) */
+  seen?: { x: number; y: number; at: number }; woke?: number; saw?: Record<string, number>;
 }
 /** t: seconds of flight left */
 export interface Rocket { id: number; owner: number; x: number; y: number; angle: number; t: number }
@@ -73,6 +75,8 @@ export interface World {
   rockets?: Rocket[];
   /** Seconds before an enemy of the campaign sees a new shell, see DIFFICULTIES */
   slow?: number;
+  /** Campaign only: what enemies know and can do in this mission, see WITS */
+  wits?: Wits;
   /** Campaign with lives only: boxes on the desk, and lives out of them that the run has not counted yet */
   boxes?: Box[]; found?: number;
   /** Campaign: seconds since any player did anything */
@@ -437,7 +441,7 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
     if ((t.post || t.arrives) && watching(w, t)) continue;
     const k = kindOf(t.kind), i = (FOES[t.kind] ?? think)(w, t, k);
     if (k.shield) march(w, t, i, k);
-    else drive(w, t, i, k.speed, k.turn);
+    else drive(w, t, i, w.wits && !k.boss ? k.speed * w.wits.speed : k.speed, k.turn);
     act(w, t, i);
   }
   stepShells(w);

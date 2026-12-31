@@ -20,9 +20,9 @@ export const ENDLESS_RUN = { more: 4, most: 5, from: 1, per: 0.35 };
 
 /** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
 export const DIFFICULTIES = {
-  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35 },
-  medium: { endless: false, outForGood: false, react: 0 },
-  hardcore: { endless: false, outForGood: true, react: 0 },
+  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS */ ahead: 0 },
+  medium: { endless: false, outForGood: false, react: 0, ahead: 0 },
+  hardcore: { endless: false, outForGood: true, react: 0, ahead: 10 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
 /** What a frame says for lives without end */
@@ -316,6 +316,36 @@ export const BOSSES = {
   general: { escorts: ['needle', 'hornet'] as readonly KindId[], calls: 1, after: [2, 4] as readonly number[], arrive: 1.5, mineEvery: 8, mines: 2, open: 0.45, wait: 5 },
 };
 export const kindOf = (id: KindId): Kind => KINDS[id];
+
+/**
+ * What campaign enemies know and can do, by mission. sight: only sees shells and players along a free line;
+ * shots: direct sight only, also off one wall, or as in battles; react: seconds from a shell entering sight until
+ * it is noticed (null: never); dodge: share of shells it tries to dodge, multiplied with the kind's own;
+ * speed and turret: shares of the kind's numbers.
+ */
+export interface Wits {
+  from: number;
+  sight: boolean;
+  shots: 'seen' | 'one' | 'all';
+  react: number | null;
+  dodge: number;
+  speed: number;
+  turret: number;
+}
+/** Seconds without seeing any player until an enemy goes looking as usual */
+export const SEARCH = 12;
+export const WITS: readonly Wits[] = [
+  { from: 1, sight: true, shots: 'seen', react: null, dodge: 0, speed: 0.6, turret: 0.7 },
+  { from: 4, sight: true, shots: 'seen', react: 0.6, dodge: 0.25, speed: 0.75, turret: 0.8 },
+  { from: 11, sight: true, shots: 'seen', react: 0.5, dodge: 0.4, speed: 0.85, turret: 0.9 },
+  { from: 21, sight: true, shots: 'one', react: 0.4, dodge: 0.6, speed: 0.95, turret: 1 },
+  { from: 31, sight: true, shots: 'one', react: 0.3, dodge: 0.8, speed: 1, turret: 1 },
+  { from: 41, sight: false, shots: 'all', react: 0, dodge: 1, speed: 1, turret: 1 },
+];
+export const witsFor = (mission: number, difficulty: Difficulty = 'medium'): Wits => {
+  const at = mission + DIFFICULTIES[difficulty].ahead;
+  return WITS.filter((row) => at >= row.from).pop() ?? WITS[0]!;
+};
 
 /** A battle of teams. After limit seconds the field closes in from every side by shrink tiles a second, so that every round ends. */
 export const BATTLE = { wins: 3, card: 2, ready: 1.2, end: 2.6, limit: 60, shrink: 0.25 };

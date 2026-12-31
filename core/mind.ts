@@ -1,6 +1,6 @@
 /** How the enemies think. One mind for all of them, what makes them different is in content.ts. */
-import { BODY, ROCKET, SHELL, TICK, type Kind } from './content';
-import { COLS, ROWS, cellAt, fly, stopsShell, stopsTank, type Flying, type Grid } from './map';
+import { BODY, ROCKET, SEARCH, SHELL, TICK, type Kind, type Wits } from './content';
+import { COLS, ROWS, cellAt, flow, fly, lineBetween, stopsShell, stopsTank, type Flying, type Grid } from './map';
 import { next, range } from './rng';
 import { angleDiff, buildOf, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
@@ -17,6 +17,44 @@ function threats(w: World): readonly Threat[] {
   const shells = w.slow ? w.shells.filter((s) => w.time - (s.born ?? 0) >= w.slow!) : w.shells;
   if (!w.rockets?.length) return shells;
   return [...shells, ...w.rockets.map((o) => ({ ...o, vx: Math.cos(o.angle) * ROCKET.speed, vy: Math.sin(o.angle) * ROCKET.speed }))];
+}
+
+/**
+ * Updates which shells and rockets this tank has seen. Each shell is rolled once on first sight (-1: ignored for good,
+ * otherwise the world time at which the tank notices it).
+ */
+function noticeThreats(w: World, t: Tank, k: Kind, wits: Wits): void {
+  if (!k.mind.dodge || !wits.dodge || wits.react === null) { delete t.saw; return; }
+  const rockets = w.rockets ?? [];
+  if (!w.shells.length && !rockets.length) { delete t.saw; return; }
+  const saw = (t.saw ??= {}), live = new Set<string>(), chance = wits.dodge * k.mind.dodge, delay = wits.react + (w.slow ?? 0);
+  const check = (key: string, o: { x: number; y: number; owner: number }): void => {
+    live.add(key);
+    if (key in saw) return;
+    if (spares(w, t, o.owner)) return;
+    if (wits.sight && lineBetween(w.grid, t, o) !== 'nothing') return;
+    saw[key] = chance >= 1 || next(w) < chance ? w.time + delay : -1;
+  };
+  for (const s of w.shells) check(`${s.id}`, s);
+  for (const o of rockets) check(`r${o.id}`, o);
+  for (const key in saw) if (!live.has(key)) delete saw[key];
+  if (!Object.keys(saw).length) delete t.saw;
+}
+
+/** Shells and rockets this tank has noticed and decided to dodge */
+function noticedThreats(w: World, t: Tank, wits: Wits): Threat[] {
+  const saw = t.saw;
+  if (!saw) return [];
+  const out: Threat[] = [];
+  const take = (key: string, s: Threat): void => {
+    const at = saw[key];
+    if (at === undefined || at < 0 || w.time + 1e-9 < at) return;
+    if (wits.sight && lineBetween(w.grid, t, s) !== 'nothing') return;
+    out.push(s);
+  };
+  for (const s of w.shells) take(`${s.id}`, s);
+  for (const o of w.rockets ?? []) take(`r${o.id}`, { ...o, vx: Math.cos(o.angle) * ROCKET.speed, vy: Math.sin(o.angle) * ROCKET.speed });
+  return out;
 }
 
 const near = (a: { x: number; y: number }, b: { x: number; y: number }, d: number): boolean => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < d * d;
@@ -67,9 +105,10 @@ export function mirrored(w: World, t: Tank, foe: Tank): number[] {
 }
 
 /** A shot around the corner, null if none turns up. One wall is worked out at once, the one closest to the horn first. More walls take a sweep that goes on where it stopped. */
-function bankShot(w: World, t: Tank & { seek?: number }, k: Kind, foe: Tank): number | null {
+function bankShot(w: World, t: Tank & { seek?: number }, k: Kind, foe: Tank, sweep = true): number | null {
   const near = mirrored(w, t, foe).sort((a, b) => Math.abs(angleDiff(a, t.horn)) - Math.abs(angleDiff(b, t.horn)));
   for (const a of near) if (wouldHit(w, t, a, k)) return a;
+  if (!sweep) return null;
   for (let i = 0; i < k.aim.bank; i++) {
     t.seek = ((t.seek ?? 0) + 1) % SWEEP;
     const a = (t.seek / SWEEP) * Math.PI * 2 - Math.PI;
@@ -78,42 +117,80 @@ function bankShot(w: World, t: Tank & { seek?: number }, k: Kind, foe: Tank): nu
   return null;
 }
 
+/** Points the turret at where it saw somebody last, without firing */
+function aimAtLast(t: Tank): void {
+  t.lock = false;
+  if (t.seen && Math.hypot(t.seen.x - t.x, t.seen.y - t.y) > 0.2) t.aim = Math.atan2(t.seen.y - t.y, t.seen.x - t.x);
+}
+
 /** others: more foes to shoot at straight away if the closest one is covered */
-function takeAim(w: World, t: Tank, k: Kind, closest: Tank, others: readonly Tank[]): void {
-  const open = (o: Tank): boolean => wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), k);
-  const seen = open(closest) ? closest : others.find((o) => o !== closest && open(o));
-  const foe = seen ?? closest;
+function takeAim(w: World, t: Tank, k: Kind, closest: Tank | null, others: readonly Tank[], shots: Wits['shots'] = 'all', sight = false): void {
+  if (shots === 'seen') {
+    if (!closest) { aimAtLast(t); return; }
+    const direct = k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
+    const open = (o: Tank): boolean => lineBetween(w.grid, t, o) === 'nothing' && wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), direct);
+    const seen = open(closest) ? closest : others.find((o) => o !== closest && open(o));
+    if (!seen) { aimAtLast(t); return; }
+    const d = Math.hypot(seen.x - t.x, seen.y - t.y), ahead = (d / k.gun.speed) * k.aim.lead;
+    const straight = Math.atan2(seen.y + seen.vy * ahead - t.y, seen.x + seen.vx * ahead - t.x);
+    t.lock = true;
+    t.aim = straight + range(w, -k.aim.off, k.aim.off);
+    return;
+  }
+  const direct = shots === 'one' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
+  const open = (o: Tank): boolean => (shots === 'all' || lineBetween(w.grid, t, o) === 'nothing') && wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), direct);
+  const seen = open(closest!) ? closest! : others.find((o) => o !== closest && open(o));
+  const foe = seen ?? closest!;
   const d = Math.hypot(foe.x - t.x, foe.y - t.y), ahead = (d / k.gun.speed) * k.aim.lead;
   const straight = Math.atan2(foe.y + foe.vy * ahead - t.y, foe.x + foe.vx * ahead - t.x);
   const plain = Math.atan2(foe.y - t.y, foe.x - t.x), off = () => range(w, -k.aim.off, k.aim.off);
   if (seen) { t.lock = true; t.aim = straight + off(); return; }
   if (k.gun.bounces) {
+    const bankKind = shots === 'one' && k.gun.bounces > 1 ? { ...k, gun: { ...k.gun, bounces: 1 } } : k;
     // An aim around the corner that still works is kept
-    if (t.lock && wouldHit(w, t, t.aim, k)) return;
-    const a = bankShot(w, t, k, foe);
+    if (t.lock && wouldHit(w, t, t.aim, bankKind)) return;
+    const a = bankShot(w, t, bankKind, foe, shots === 'all');
     if (a !== null) {
       // Over a long way a small error is a clean miss, and the cannon never fires at those
       const rough = a + off() * 0.3;
       t.lock = true;
-      t.aim = wouldHit(w, t, rough, k) ? rough : a;
+      t.aim = wouldHit(w, t, rough, bankKind) ? rough : a;
       return;
     }
   }
+  if (sight) { aimAtLast(t); return; }
   t.lock = false;
   t.aim = plain + range(w, -0.7, 0.7);
 }
 
+interface Goal { steps: readonly number[]; range: number; wait: boolean }
+/** Where to drive when acting on sight only: to the last seen place, waiting there, then looking after SEARCH seconds */
+function wayFor(w: World, t: Tank, k: Kind, steps: readonly number[], ground: Grid, sight: boolean, seesFoe: boolean): Goal {
+  const usual: Goal = { steps, range: k.mind.range, wait: false };
+  if (!sight || seesFoe) return usual;
+  const since = t.seen ? t.seen.at : (t.woke ?? 0);
+  if (w.time - since >= SEARCH) return usual;
+  if (!t.seen) return { steps, range: k.mind.range, wait: true };
+  // A supply tank flees from where it last saw somebody instead of driving there
+  if (t.kind === 'supply') return { steps: flow(ground, [t.seen]), range: k.mind.range, wait: false };
+  if (Math.hypot(t.seen.x - t.x, t.seen.y - t.y) < 1) return { steps, range: 0, wait: true };
+  const toSeen = flow(ground, [t.seen]);
+  const here = toSeen[Math.floor(t.y) * COLS + Math.floor(t.x)] ?? -1;
+  if (here <= 0) return { steps, range: 0, wait: true };
+  return { steps: toSeen, range: 0, wait: false };
+}
+
 /** How good it is to walk this way */
-function worth(w: World, t: Tank, k: Kind, a: number | null, steps: readonly number[], coming: readonly Threat[], ground: Grid = w.grid): number {
+function worth(w: World, t: Tank, k: Kind, a: number | null, goal: Goal, coming: readonly Threat[], speed: number, ground: Grid = w.grid): number {
   const dx = a === null ? 0 : Math.cos(a), dy = a === null ? 0 : Math.sin(a), m = k.mind;
   let score = next(w) * 0.8;
-  if (a === null) score -= 1;
+  if (a === null) score += goal.wait ? 0.9 : -1;
   else {
     const px = -dy * 0.4, py = dx * 0.4;
     const shut = (d: number) => stopsTank(ground, t.x + dx * d, t.y + dy * d) || stopsTank(ground, t.x + dx * d + px, t.y + dy * d + py) || stopsTank(ground, t.x + dx * d - px, t.y + dy * d - py);
     if (shut(0.6)) return -100;
     score -= (shut(1.2) ? 3 : 0) + (shut(2) ? 1 : 0);
-    if (t.go !== null) score += Math.cos(angleDiff(a, t.go)) * 0.7;
+    if (!goal.wait && t.go !== null) score += Math.cos(angleDiff(a, t.go)) * 0.7;
   }
   const x = t.x + dx * 1.3, y = t.y + dy * 1.3;
   const side = sideOf(t), wary = m.wary ?? 1;
@@ -130,14 +207,16 @@ function worth(w: World, t: Tank, k: Kind, a: number | null, steps: readonly num
     for (const s of coming) {
       if (spares(w, t, s.owner)) continue;
       // The closest they get to each other within the next second, if both go on like this
-      const vx = s.vx - dx * k.speed, vy = s.vy - dy * k.speed, rx = s.x - t.x, ry = s.y - t.y;
+      const vx = s.vx - dx * speed, vy = s.vy - dy * speed, rx = s.x - t.x, ry = s.y - t.y;
       const when = Math.max(0, Math.min(1, -(rx * vx + ry * vy) / (vx * vx + vy * vy)));
       if (when > 0 && Math.hypot(rx + vx * when, ry + vy * when) < 0.75) score -= 10 * m.dodge * (1.2 - when);
     }
-  const here = steps[Math.floor(t.y) * COLS + Math.floor(t.x)] ?? -1, there = cellAt(ground, x, y) ? -1 : steps[Math.floor(y) * COLS + Math.floor(x)] ?? -1;
-  if (here >= 0 && there >= 0) {
-    if (here > m.range) score += (here - there) * m.push;
-    if (here < m.range - 2) score -= (here - there) * m.push;
+  if (!goal.wait) {
+    const here = goal.steps[Math.floor(t.y) * COLS + Math.floor(t.x)] ?? -1, there = cellAt(ground, x, y) ? -1 : goal.steps[Math.floor(y) * COLS + Math.floor(x)] ?? -1;
+    if (here >= 0 && there >= 0) {
+      if (here > goal.range) score += (here - there) * m.push;
+      if (here < goal.range - 2) score -= (here - there) * m.push;
+    }
   }
   return score;
 }
@@ -154,11 +233,11 @@ function roomy(w: World, t: Tank): boolean {
   return ways >= 4;
 }
 
-function chooseWay(w: World, t: Tank, k: Kind, steps: readonly number[], coming: readonly Threat[], ground?: Grid): void {
-  let best = worth(w, t, k, null, steps, coming, ground);
+function chooseWay(w: World, t: Tank, k: Kind, goal: Goal, coming: readonly Threat[], speed: number, ground?: Grid): void {
+  let best = worth(w, t, k, null, goal, coming, speed, ground);
   let go: number | null = null;
   for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2, v = worth(w, t, k, a, steps, coming, ground);
+    const a = (i / 16) * Math.PI * 2, v = worth(w, t, k, a, goal, coming, speed, ground);
     if (v > best) { best = v; go = a; }
   }
   t.go = go;
@@ -168,18 +247,36 @@ function chooseWay(w: World, t: Tank, k: Kind, steps: readonly number[], coming:
 export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.flow, any = false, coming?: readonly Threat[], ground?: Grid): Input {
   const side = sideOf(t), out = still(), foes = w.tanks.filter((o) => o.alive && sideOf(o) !== side);
   if (!foes.length) return out;
-  const foe = foes.reduce((a, b) => (Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a));
+  const closestOf = (list: readonly Tank[]): Tank => list.reduce((a, b) => (Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a));
+  const wits = w.wits, limited = !!wits && !k.boss, sight = limited && wits.sight;
+  const shots: Wits['shots'] = !limited || t.kind === 'prism' ? 'all' : wits.shots;
+  const speed = limited ? k.speed * wits.speed : k.speed;
+  const turret = limited ? k.aim.turn * wits.turret : k.aim.turn;
+  const visible = sight ? foes.filter((o) => lineBetween(w.grid, t, o) === 'nothing') : foes;
+  if (sight && visible.length) {
+    const spot = closestOf(visible);
+    t.seen = { x: spot.x, y: spot.y, at: w.time };
+  }
 
-  if ((t.look -= TICK) <= 0) { t.look = k.aim.every * range(w, 0.8, 1.2); takeAim(w, t, k, foe, any ? foes : []); }
-  t.horn = turnTo(t.horn, t.aim, k.aim.turn * TICK);
+  const aimTarget = shots === 'seen' ? (visible.length ? closestOf(visible) : null) : (visible.length ? closestOf(visible) : closestOf(foes));
+  const aimOthers = shots === 'seen' ? visible : (any ? foes : []);
+  if ((t.look -= TICK) <= 0) { t.look = k.aim.every * range(w, 0.8, 1.2); takeAim(w, t, k, aimTarget, aimOthers, shots, sight); }
+  t.horn = turnTo(t.horn, t.aim, turret * TICK);
+  const direct = shots === 'seen' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
+  const aimsSeen = shots !== 'seen' || visible.some((o) => Math.abs(angleDiff(Math.atan2(o.y - t.y, o.x - t.x), t.horn)) < 0.65);
   // The first second belongs to the players
-  if (t.lock && t.cool <= 0 && w.time > 1 && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || wouldHit(w, t, t.horn, k))) {
+  if (aimsSeen && t.lock && t.cool <= 0 && w.time > 1 && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || wouldHit(w, t, t.horn, direct))) {
     out.fire = true;
     if (t.burst <= 0) t.burst = k.gun.burst;
   }
 
   if (k.speed) {
-    if ((t.steer -= TICK) <= 0) { t.steer = k.mind.steer ?? (k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5)); chooseWay(w, t, k, steps, coming ?? threats(w), ground); }
+    if (wits && !coming) noticeThreats(w, t, k, wits);
+    if ((t.steer -= TICK) <= 0) {
+      t.steer = k.mind.steer ?? (k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5));
+      const goal = wayFor(w, t, k, steps, ground ?? w.grid, sight, visible.length > 0);
+      chooseWay(w, t, k, goal, coming ?? (wits ? noticedThreats(w, t, wits) : threats(w)), speed, ground);
+    }
     if (t.go !== null) { out.mx = Math.cos(t.go); out.my = Math.sin(t.go); }
   }
   if (k.mines && (t.mineIn -= TICK) <= 0) {
