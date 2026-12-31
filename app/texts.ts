@@ -1,6 +1,7 @@
 /** Every visible text. t follows the language, which a lobby can set after the page has started. */
 import type { BotLevel, Difficulty, KindId, Rating, SealId, UpgradeId } from '../core/content';
 import type { TankId, TeamId } from '../core/roster';
+import type { ShieldWay } from '../core/shield';
 import type { Device } from './input';
 
 type Labels = Device['labels'];
@@ -17,6 +18,12 @@ const en = {
   campaign: 'Campaign', campaignLine: 'Together against the computer', battle: 'Battle', battleLine: 'Teams against each other, with bots',
   start: 'Start', hold: 'hold', again: 'New run', rematch: 'Again', change: 'Change', resume: (n: number) => `Go on: mission ${n}`, resumeBattle: (n: number) => `Go on: battle, round ${n}`,
   difficulty: 'Difficulty',
+  shield: 'Shield',
+  /** core/shield.ts */
+  shields: {
+    front: ['Classic', 'Drive any way. The shield is an improvement.'], tank: ['Like a tank', 'Up drives ahead, left and right turn. Shield in front.'],
+    both: ['Front and back', 'Two narrow shields, drive as ever.'], turret: ['On the turret', 'The shield is always where you aim.'],
+  } as Record<ShieldWay, Named>,
   difficulties: { easy: ['Easy', 'Endless lives. A hit tank is back when the map is set up again.'], medium: ['Medium', '3 lives with others, 5 alone. More only from supply tanks and bosses.'], hardcore: ['Hard', 'One hit and you are out for the rest of the run.'] } as Record<Difficulty, Named>,
   ratings: { drive: 'Speed', agility: 'Turning', shell: 'Shell speed', fire: 'Firepower', tricks: 'Tricks' } as Words<Rating>,
   player: (n: number) => `Player ${n}`, bot: 'Bot', addBot: 'Add a bot', remove: 'Remove', chance: 'By chance', tank: 'Tank', team: 'Team', level: 'Level',
@@ -136,6 +143,11 @@ const de: typeof en = {
   campaign: 'Kampagne', campaignLine: 'Gemeinsam gegen den Computer', battle: 'Gefecht', battleLine: 'Team gegen Team, mit Bots',
   start: 'Los', hold: 'halten', again: 'Neuer Lauf', rematch: 'Nochmal', change: 'Ändern', resume: (n) => `Weiter: Mission ${n}`, resumeBattle: (n) => `Weiter: Gefecht, Runde ${n}`,
   difficulty: 'Stufe',
+  shield: 'Schild',
+  shields: {
+    front: ['Klassisch', 'Fahr in jede Richtung. Den Schild gibt es als Verbesserung.'], tank: ['Wie ein Panzer', 'Hoch fährt vorwärts, links und rechts drehen. Schild vorn.'],
+    both: ['Vorn und hinten', 'Zwei schmale Schilde, fahren wie immer.'], turret: ['Am Turm', 'Der Schild ist immer da, wohin du zielst.'],
+  },
   difficulties: { easy: ['Leicht', 'Endlos Leben. Wer getroffen wird, ist beim nächsten Aufbau zurück.'], medium: ['Mittel', '3 Leben mit anderen, 5 allein. Mehr nur von Versorgern und Bossen.'], hardcore: ['Schwer', 'Ein Treffer, und du bist für den Rest des Laufs raus.'] },
   ratings: { drive: 'Tempo', agility: 'Wendigkeit', shell: 'Geschoss', fire: 'Feuerkraft', tricks: 'Kniffe' },
   player: (n) => `Person ${n}`, bot: 'Bot', addBot: 'Bot dazu', remove: 'Entfernen', chance: 'Zufall', tank: 'Panzer', team: 'Team', level: 'Stärke',

@@ -3,6 +3,7 @@ import { BIG, BOX, DIFFICULTIES, PICK, RUN, TANKS, TICK, pickAfter, witsFor, typ
 import { hasBoss, mission, type Level } from './levels';
 import type { Dice } from './rng';
 import type { TankId } from './roster';
+import { bear, type NewWay } from './shield';
 import { picked, startSmall, startBig, type Picking } from './upgrades';
 import { NOBODY, createWorld, still, stepWorld, type Event, type Input, type World } from './world';
 
@@ -11,7 +12,7 @@ export type Phase = 'card' | 'ready' | 'play' | 'clear' | 'down' | 'pick' | 'won
 const HOLD = 0.2;
 export interface Seat { active: boolean; kills: number; /** Kills in this mission, counted when it is cleared or lost */ now: number; points: number; input: Input; /** Seconds a press of fire is still good for */ press: number; /** Hardcore: destroyed, and out for the rest of the run */ out?: boolean }
 /** difficulty: medium if missing. upgrades: false for a run without choices. pickTime: seconds to choose. */
-export interface RunOptions { difficulty?: Difficulty; upgrades?: boolean; pickTime?: number }
+export interface RunOptions { difficulty?: Difficulty; upgrades?: boolean; pickTime?: number; /** See shield.ts */ shield?: NewWay }
 export interface Run {
   rng: number;
   mission: number;
@@ -44,6 +45,8 @@ export interface Run {
   lost?: number;
   /** Seconds that the cleared mission has waited for somebody to fetch a box */
   wait?: number;
+  /** Another way to have the shield, see shield.ts */
+  shield?: NewWay;
 }
 
 export const difficultyOf = (r: Run) => DIFFICULTIES[r.difficulty ?? 'medium'];
@@ -65,6 +68,7 @@ function place(r: Run, again = false): void {
   const grid = r.world.grid, was = r.world;
   r.rng = (Math.imul(r.rng, 1664525) + 1013904223) >>> 0;
   r.world = createWorld(r.fallen.length || grid.length === 0 ? { ...r.level, grid: grid.length ? grid : r.level.grid } : r.level, active(r), r.fallen, r.rng, r.seats.map((_, i) => r.builds?.[i] ?? TANKS[r.tanks?.[i] ?? 'sherman']));
+  if (r.shield) bear(r.world, r.shield);
   const { react } = difficultyOf(r);
   if (react) r.world.slow = react;
   r.world.wits = { ...witsFor(r.mission, r.difficulty ?? 'medium') };

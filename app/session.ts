@@ -5,6 +5,7 @@
 import { BATTLE } from '../core/content';
 import { createRun } from '../core/run';
 import { Sound } from '../core/sound';
+import { changeShield } from '../core/shield';
 import { pick } from '../core/upgrades';
 import type { Lobby } from '../sdk/connect';
 import { fullscreen } from './fullscreen';
@@ -366,6 +367,15 @@ function toTitle(): void {
 export const act: Actions = {
   openSetup, start, resume, toTitle, goOn, standUp,
   changed: () => (S.online ? S.online.changed() : store.set('setup', S.setup)),
+  shield: (way) => {
+    if (S.online) return S.online.shield(way);
+    S.setup.shield = way;
+    store.set('setup', S.setup);
+    changeShield(coreOf(S.game), way);
+    dirty = true;
+    retake();
+    keep();
+  },
   toggleSound: () => { sound.mute(!sound.muted); S.muted = sound.muted; store.set('muted', sound.muted); },
   toggleFps: () => { S.fps = !S.fps; store.set('fps', S.fps); },
   toggleDirect: () => { S.online?.toggleDirect(); },
