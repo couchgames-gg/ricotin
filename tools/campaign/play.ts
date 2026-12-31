@@ -1,13 +1,13 @@
 /** Plays the campaign with the stand-in players of core/demo.ts, for tools/campaign.mjs */
 import { BODY, MINE, TANKS, TICK, witsFor, type Difficulty, type KindId } from '../../core/content';
-import { AVERAGE, STICK, demo, type Hands } from '../../core/demo';
+import { AVERAGE, CREW, STICK, demo, type Hands } from '../../core/demo';
 import type { Level } from '../../core/levels';
 import { BOOK, COLS, EMPTY, ROWS } from '../../core/map';
 import { createRun, isOver, stepRun, type Run } from '../../core/run';
 import { botPick } from '../../core/upgrades';
 import { NOBODY, createWorld } from '../../core/world';
 
-const HANDS: Record<string, Hands> = { stick: STICK, average: AVERAGE };
+const HANDS: Record<string, Hands> = { crew: CREW, stick: STICK, average: AVERAGE };
 
 export interface Try { mission: number; won: boolean; late: boolean; seconds: number; /** What the players were destroyed by */ by: Record<string, number>; boss: number }
 export interface Played { tries: Try[]; /** The mission at which the run ended */ end: number; lives: number }
