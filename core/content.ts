@@ -433,14 +433,15 @@ export const MOLE = { ahead: 3, sooner: 0.7, lasts: 14, rush: 6.5, drop: 2, fuse
  * A cracker. near: tiles to somebody at which it stops and lights its fuse, fuse: seconds from then on, enough to drive out of reach, the
  * radius of its blast. Whoever shoots it sets it off at once. hear: tiles at which its ticking begins to get faster.
  */
-export const CRACKER = { near: 1.3, fuse: 0.5, reach: 1.6, hear: 9 } as const;
+export const CRACKER = { near: 1.3, fuse: 0.75, reach: 1.5, hear: 9 } as const;
 /**
  * How enemies work together, all of it times `team` of WITS. share: tiles that somebody counts as further away for each one who is after
  * them already; busy: seconds after which one that has lost sight does not keep anybody busy any more; round: share of those that go
  * around while somebody is kept busy; hold: seconds that one waits at a corner for the others, again: until it may do that again;
- * close: tiles within which others are worth waiting for; empty: seconds of loading that are worth going back for.
+ * close: tiles within which others are worth waiting for; empty: seconds of loading that are worth going back for, cover: so many tiles at most,
+ * back: how much it wants to.
  */
-export const TEAM = { share: 3, busy: 0.6, round: [0.3, 0.75], hold: 2.2, again: 7, close: 9, empty: 0.6 } as const;
+export const TEAM = { share: 3, busy: 0.6, round: [0.3, 0.75], hold: 2.2, again: 7, close: 9, empty: 0.6, cover: 3, back: 1.5 } as const;
 /** What the bosses do, see bosses.ts. Times in seconds. */
 export const BOSSES = {
   /** With every hit so much faster, quicker around and quicker with the gun. fan: from so many hits on shells side by side as well, spread over so many radians. broad: shells from each of its flanks, over so many radians. */
@@ -499,10 +500,10 @@ export const WITS: readonly Wits[] = [
   { from: -14, sight: true, react: 1.4, dodge: 0, speed: 0.45, turret: 0.5, fire: 0.6, more: 0, search: 20, weave: 0, around: 0, call: 0, out: 60, first: 1.7, team: 0 },
   { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0, out: 40, first: 1.2, team: 0 },
   { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2, out: 12, first: 0.95, team: 0.15 },
-  { from: 11, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85, team: 0.5 },
-  { from: 20, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55, team: 0.85 },
-  { from: 29, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4, team: 1 },
-  { from: 40, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3, team: 1 },
+  { from: 10, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85, team: 0.5 },
+  { from: 16, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55, team: 0.85 },
+  { from: 24, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4, team: 1 },
+  { from: 33, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3, team: 1 },
   { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14, out: 0.3, first: 0.2, team: 1 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

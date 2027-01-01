@@ -168,7 +168,7 @@ export const TWO: readonly Mission[] = [
       Z.Z...##.h..###......R
       ......................
     `,
-    more: { two: 'D 20,9; l 15,10; h 17,14; D 21,1', three: 'H 13,0; R 13,14', four: 'K 15,6; N 15,2; h 15,12' },
+    more: { two: 'D 20,9; l 15,10; h 17,14', three: 'H 13,0; R 13,14', four: 'K 15,6; N 15,2; h 15,12' },
   },
   // 19. Everybody in a room of their own at their post, so whoever makes noise wakes the neighbours.
   {

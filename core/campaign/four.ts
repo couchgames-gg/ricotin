@@ -21,7 +21,7 @@ export const FOUR: readonly Mission[] = [
       ##.........##.....S.##
       ##.......M.##...S.....
     `,
-    more: { two: 'H 12,7; s 2,14; H 0,4; D 0,1; P 6,0', three: 'M 8,5; D 6,4; r 4,8', four: 'E 2,5; h 12,1; K 4,2; e 0,10' },
+    more: { two: 'H 12,7; s 2,14; H 0,4; P 6,0', three: 'M 8,5; D 6,4; r 4,8', four: 'E 2,5; h 12,1; K 4,2; e 0,10' },
   },
   // 32. Many small pillars, and a moth between them that is only seen when it shoots.
   {
