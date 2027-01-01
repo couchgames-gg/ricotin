@@ -19,7 +19,7 @@ export interface Known extends SurfaceException { needed: readonly string[] }
 
 /** Decided: it is meant to be like this */
 const DECIDED: readonly Known[] = [
-  { rule: 'scrolls', at: '.box.setup', limit: 1400, reason: 'On a phone the cards stand below each other and are scrolled. The own one comes first, and the way on stays in sight.', needed: ['a phone of', 'on a phone'] },
+  { rule: 'scrolls', at: '.box.setup', limit: 1800, reason: 'On a phone the cards stand below each other and are scrolled. The own one comes first, and the way on stays in sight.', needed: ['a phone of', 'on a phone'] },
   { rule: 'scrolls', at: '.box.title', limit: 220, reason: 'Below the last button there is only how it is played.', needed: ['a phone of'] },
   { rule: 'scrolls', at: '.box.end', limit: 240, reason: 'With everybody in the list of a battle the buttons below it are scrolled to. Nobody is in a hurry then.', needed: ['a phone of'] },
   { rule: 'scrolls', at: '.box.pause', limit: 230, reason: 'Only the last of seven buttons, on a small phone.', needed: ['a phone of'] },

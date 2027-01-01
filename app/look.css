@@ -412,10 +412,10 @@ body.pick, body.setup { background: var(--map); }
 .mt-hold .mt-key .mt-icon, .mt-free-join .mt-key .mt-icon { width: 1.05em; height: 1.05em; }
 /* In the setup the key stands below the word: next to it the button is so wide that the whole page gets smaller */
 @media (min-width: 701px) and (min-height: 601px) {
-  .box.setup.table-ui .mt-main[data-hold], .box.setup.table-ui .mt-main.waits { flex-direction: column; gap: 3px; height: 70px; padding: 2px 24px 0; }
+  .box.setup.table-ui .mt-main[data-hold], .box.setup.table-ui .mt-main.waits { flex-direction: column; gap: 3px; height: 78px; padding: 2px 14px 0; }
   .box.setup.table-ui .mt-main .mt-hold { margin: 0; gap: 6px; }
   .box.setup.table-ui .mt-main .mt-hold b { font-size: 19px; padding-top: 0; }
-  .box.setup.table-ui .mt-main .mt-hold .mt-key { min-width: 92px; height: 24px; padding-top: 0; font-size: 18px; }
+  .box.setup.table-ui .mt-main .mt-hold .mt-key { min-width: 84px; height: 26px; padding-top: 0; font-size: 20.5px; }
 }
 
 /* ---- Player status tag & notice banner */
@@ -858,6 +858,7 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .mt-top { margin-bottom: 8px; }
   .box.pick.table-ui .mt-top .mt-rim { display: none; }
   @media not all and (pointer: coarse) { body:not(.touch) .box.pick.table-ui .mt-top.last h1 { visibility: hidden; } }
+  .box.pick.table-ui .mt-top.waits h1 { visibility: hidden; }
   .box.pick.table-ui .mt-last { left: 4px; right: auto; }
   .box.pick.table-ui .mt-headline { flex-wrap: wrap; gap: 6px 10px; }
   .box.pick.table-ui .mt-headline h1 {
@@ -1158,7 +1159,7 @@ body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { displa
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
+  height: 45px;
   padding: 2px 12px 0;
   font: 700 19px/1 var(--title);
   white-space: nowrap;
@@ -1336,7 +1337,7 @@ body .box.setup.table-ui .mt-tile.cur, body .box.setup.table-ui .mt-tile.theirs 
 .mt-ready-mark { display: inline-grid; align-items: center; justify-items: end; }
 .mt-ready-mark > * { grid-area: 1 / 1; }
 .mt-ready-mark > .mt-icon { width: 24px; height: 24px; visibility: hidden; }
-.mt-ready-mark .mt-key { min-width: 28px; height: 26px; padding: 1px 7px 0; font-size: 17px; gap: 5px; }
+.mt-ready-mark .mt-key { min-width: 30px; height: 28px; padding: 1px 7px 0; font-size: 20px; gap: 5px; }
 .mt-ready-mark .mt-key .mt-icon { width: 1.05em; height: 1.05em; }
 .table-ui .is-ready .mt-tile.mt-be-ready {
   background-color: var(--brass);
@@ -1354,11 +1355,11 @@ body.steer .table-ui .is-ready .mt-tile.mt-be-ready.cur { box-shadow: 0 0 0 1.5p
 .mt-start { display: inline-grid; align-items: center; justify-items: center; }
 .mt-start > * { grid-area: 1 / 1; }
 .mt-start [aria-hidden] { visibility: hidden; }
-.mt-start-waits { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 270px; height: 34px; font-size: 18px; line-height: 1.05; }
+.mt-start-waits { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 290px; height: 42px; font-size: 20.5px; line-height: 1.02; }
 .mt-start-who { white-space: normal; text-align: center; max-height: 2.1em; overflow: hidden; }
 .mt-start-waits small { display: none; font: 600 14px/1.1 var(--plain); }
 body.touch .mt-start-waits small { display: block; }
-.mt-anyway { display: none; font: 600 17px/1 var(--plain); padding-top: 2px; }
+.mt-anyway { display: none; font: 600 20.5px/1 var(--plain); padding-top: 2px; }
 .is-waiting .mt-anyway { display: inline; }
 .mt-btn.mt-main.is-waiting { background-image: none; background-color: #e5c987; }
 .mt-btn.mt-main.is-waiting.off { background-color: transparent; }
@@ -1471,7 +1472,7 @@ body.touch .mt-free-join.by-keys { display: none; }
 .table-ui .mt-shield { width: 50px; height: 50px; margin: -3px 0; flex: none; }
 .mt-shield-words { display: block; min-width: 0; text-align: left; white-space: normal; }
 .mt-shield-words strong { display: block; font: 700 21px/1.1 var(--title); }
-.mt-shield-words em { display: block; margin-top: 1px; font: 500 18px/1.15 var(--plain); }
+.mt-shield-words em { display: block; margin-top: 1px; font: 500 20px/1.1 var(--plain); }
 .mt-spin-val .mt-shield-words em { color: var(--soft); }
 .mt-shield-spin .mt-spin-val { justify-content: flex-start; }
 .mt-shield-line { --under: #2c4a38; --shield: #8fc4ff; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; color: var(--light); }
@@ -1483,7 +1484,7 @@ body.touch .mt-free-join.by-keys { display: none; }
 /* Whoever is playing knows what it is */
 .mt-pause-btns .mt-shield-words em { display: none; }
 /* Another device that leads has another word on its key: Enter, Start, Menu, Options */
-.mt-setup-go .mt-main .mt-hold .mt-key { min-width: 92px; }
+.mt-setup-go .mt-main .mt-hold .mt-key { min-width: 84px; }
 .mt-setup-go {
   display: flex;
   align-items: center;
@@ -1548,7 +1549,7 @@ body.touch .mt-free-join.by-keys { display: none; }
   .is-many .mt-shield-words strong, .is-many .mt-shield-words em { display: inline; margin-right: 10px; }
   .is-many .mt-shield-words em { font-size: 20px; }
   .box.setup.table-ui.is-many .mt-btn { height: 50px; font-size: 23px; padding: 3px 22px 0; }
-  .box.setup.table-ui.is-many .mt-setup-go .mt-main { height: 66px; padding: 2px 14px 0; }
+  .box.setup.table-ui.is-many .mt-setup-go .mt-main { height: 78px; padding: 2px 14px 0; }
 } }
 
 /* Phones & compact viewports for setup */

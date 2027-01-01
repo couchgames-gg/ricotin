@@ -273,7 +273,7 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
     h('h1', '', big ? t.chooseBig : t.choose),
     h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s), t.waits(88))));
   // It comes with the last choice and has a place of its own, so that the page does not get wider in that moment
-  const waits = waitsText(s), top = h('div', sign || waits ? 'mt-top last' : 'mt-top', brass('mt-rim', rimText), headline,
+  const waits = waitsText(s), top = h('div', `mt-top${sign || waits ? ' last' : ''}${waits ? ' waits' : ''}`, brass('mt-rim', rimText), headline,
     sign || waits ? h('div', 'mt-last', waits ? h('span', 'mt-waits', waits) : null, sign ? holdKey(sign) : null) : null);
   if (big) {
     const cardsClass = solo ? 'cards big solo' : `cards big n${seats.length}`;

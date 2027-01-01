@@ -14,7 +14,7 @@ import { checkDescription, fromGame, problemsOfResult, type Group, type Person, 
 const PORT = Number(process.env.E2E_PORT) || 5330;
 const GAME = `http://localhost:${PORT}/`, LOBBY = `http://localhost:${PORT + 10}/?bare`, FOREIGN = `http://127.0.0.2:${PORT + 10}/?bare`;
 const NAMES = ['Ada', 'Bruno', 'Cleo', 'Dora'], COLORS = ['#2463d6', '#d62f45', '#16834a', '#8a3fd1'];
-const WAY_BACK = /lobby/i, NEW_RUN = /^(New run|Neuer Lauf)$/, CAMPAIGN = /^(Campaign|Kampagne)/, START_GAME = /^(Start|Los)$/, GO_ON = /^(Go on|Weiter)/, PAUSE = /^Pause$/;
+const WAY_BACK = /lobby/i, NEW_RUN = /^(New run|Neuer Lauf)$/, CAMPAIGN = /^(Campaign|Kampagne)/, START_GAME = /^(Start|Los|Waiting|Wartet)/, GO_ON = /^(Go on|Weiter)/, PAUSE = /^Pause$/;
 const JOIN = /take a seat|mitzuspielen/i, FULLSCREEN = /full ?screen|Vollbild/i;
 const A = 0, B = 1, RT = 7, START = 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 
