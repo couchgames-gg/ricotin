@@ -5,8 +5,8 @@ import { campaign, coreOf, fight, frameOf, step, worldOf, type Game } from '../a
 import { fresh, toBattle, toRun } from '../app/setup-model';
 import { buildAt } from '../core/upgrades';
 import { WAITING, WARNING, type Frame } from '../core/frame';
-import { KINDS, MINE } from '../core/content';
-import { NOBODY, buildOf } from '../core/world';
+import { KINDS, MINE, built } from '../core/content';
+import { NOBODY, armoured, buildOf, lob } from '../core/world';
 import { claim, groupOfAll, VISIT } from './net-harness';
 
 const hello = { t: 'hi', v: 'rules-1', visit: VISIT, seats: claim('p1'), group: groupOfAll(['p1', 'p2']) };
@@ -52,6 +52,17 @@ describe('snapshots', () => {
     expect(back.armoured).toContain(0);
     expect(back.mines[back.mines.length - 1]![3]).toBe(2);
   });
+  it('bring how far everybody has built their tank, every plate of a shield and three grenades at once', () => {
+    const r = toRun(3, 2, fresh(), 24), g = campaign(r);
+    r.builds = [built('sherman', { tracks: 3, gun: 2, loader: 1, second: 3, way: 'grenades', hull: 3 }), built('sherman', { tracks: 0, gun: 3, loader: 2, second: 2, way: 'rockets', hull: 1 })];
+    while (r.phase !== 'play') step(g);
+    for (const t of r.world.tanks) if (t.seat >= 0) { t.build = r.builds[t.seat]!; Object.assign(t, armoured(t.build)); }
+    for (let i = 0; i < 3; i++) lob(r.world, 100, { x: 9 + i, y: 7 }, { time: 1 });
+    const { sent, back } = trip(g);
+    near(sent, back, 'frame');
+    expect(back.kit!.map((k) => k!.parts)).toEqual(r.builds.map((b) => b!.parts));
+    expect([back.spare, back.lobs!.length]).toEqual([[100], 3]);
+  });
   it('give back the frame of a battle and of a campaign, moment by moment', () => {
     const games: Game[] = [fight(toBattle(3, 1, { ...fresh(), bots: [{ tank: 'tiger', team: 'usa', level: 'hard' }, { tank: 'kv1', team: 'germany', level: 'hard' }, { tank: 't34', team: 'usa', level: 'hard' }] })), campaign(toRun(9, 2, { ...fresh(), tanks: ['tiger', 'sherman'] }, 14))];
     // One with missiles, that load and fly
@@ -68,6 +79,8 @@ describe('snapshots', () => {
         const { sent, back } = trip(g);
         shells += sent.shells.length;
         // JSON drops keys that are undefined
+        // Nobody wants the turret anywhere: that is not sent, and means the same
+        if (sent.wanted?.every((v) => v === null)) delete sent.wanted;
         near(JSON.parse(JSON.stringify(sent)), JSON.parse(JSON.stringify(back)), 'frame');
       }
       expect(shells).toBeGreaterThan(0);

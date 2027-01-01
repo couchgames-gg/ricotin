@@ -30,6 +30,8 @@ export interface Fast {
   tanks: TankFrame[];
   /** Ids */
   armoured: number[];
+  /** Once for every further hit that a shield holds, at most SPARE */
+  spare: number[];
   steering: number[];
   /** By tank id: where a slow turret is meant to point */
   wanted: [id: number, angle: number][];
@@ -59,7 +61,7 @@ export function fastOf(f: Frame, tick: number, epoch: number, flights: Flight[])
   f.loaded?.forEach((part, seat) => { if (part !== null && f.tanks.some((t) => t[0] === 100 + seat)) loaded.push([100 + seat, part]); });
   return {
     tick, epoch, t: f.t, pickTime: f.pick?.time ?? 0, closeIn: f.battle?.left ?? 0, close: f.battle?.close ?? 0,
-    tanks: f.tanks, armoured: f.armoured ?? [], steering: f.steering ?? [], wanted, loaded, shells: f.shells, flights, mines: f.mines, rockets: f.rockets ?? [], lobs: f.lobs ?? [], aiming: f.aiming ?? [],
+    tanks: f.tanks, armoured: f.armoured ?? [], spare: f.spare ?? [], steering: f.steering ?? [], wanted, loaded, shells: f.shells, flights, mines: f.mines, rockets: f.rockets ?? [], lobs: f.lobs ?? [], aiming: f.aiming ?? [],
   };
 }
 
@@ -70,6 +72,7 @@ export function frameOfParts(s: Slow, f: Fast, events: Event[]): Frame {
   const loaded = f.loaded.length ? (s.crew ?? []).map((_, seat) => f.loaded.find(([id]) => id === 100 + seat)?.[1] ?? null) : null;
   return {
     ...rest, t: f.t, tanks: f.tanks, shells: f.shells, mines: f.mines, rockets: f.rockets, armoured: f.armoured, steering: f.steering, events,
+    ...(f.spare.length && { spare: f.spare }),
     ...(f.lobs.length && { lobs: f.lobs }),
     ...(f.aiming.length && { aiming: f.aiming }),
     ...(wanted && { wanted }),
@@ -81,6 +84,8 @@ export function frameOfParts(s: Slow, f: Fast, events: Event[]): Frame {
 
 const EVENTS: readonly EventName[] = ['shot', 'dart', 'bounce', 'puff', 'boom', 'crumble', 'dead', 'mine', 'rocket', 'go', 'clear', 'down', 'life', 'warn', 'hurt', 'wake', 'box', 'lob'];
 const SNAPSHOT = 2;
+/** Of the byte with the shells left, which never are as many as 63: the two upper bits are the further hits of the shield */
+const SPARE = 3;
 
 /** The part that is the same for every device */
 export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
@@ -101,7 +106,7 @@ export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
     w.cents(y);
     w.angle(hull);
     w.angle(horn);
-    if (shots !== undefined) { w.u8(shots); w.u8(mines ?? 0); }
+    if (shots !== undefined) { w.u8(Math.min(63, shots) | (Math.min(SPARE, f.spare.filter((v) => v === id).length) << 6)); w.u8(mines ?? 0); }
     if (wanted) w.angle(wanted[1]);
     if (loaded) w.u8(Math.round(loaded[1] * 100));
   }
@@ -161,14 +166,18 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
     }
     const s: Snapshot = {
       ack, events, tick: r.u32(), epoch: r.u16(), t: r.u32() / 100, pickTime: r.cents(), closeIn: r.cents(), close: r.cents(),
-      tanks: [], armoured: [], steering: [], wanted: [], loaded: [], shells: [], flights: [], mines: [], rockets: [], lobs: [], aiming: [],
+      tanks: [], armoured: [], spare: [], steering: [], wanted: [], loaded: [], shells: [], flights: [], mines: [], rockets: [], lobs: [], aiming: [],
     };
     for (let n = r.u8(); n > 0; n--) {
       const id = r.u16(), who = r.i8(), flags = r.u8();
       const tank: TankFrame = [id, who, r.cents(), r.cents(), r.angle(), r.angle(), (flags & 1 ? HIDDEN : 0) | (flags & 64 ? WAITING : 0) | (flags & 128 ? WARNING : 0)];
       if (flags & 2) s.armoured.push(id);
       if (flags & 4) s.steering.push(id);
-      if (flags & 8) tank.push(r.u8(), r.u8());
+      if (flags & 8) {
+        const shots = r.u8();
+        tank.push(shots & 63, r.u8());
+        for (let more = shots >> 6; more > 0; more--) s.spare.push(id);
+      }
       if (flags & 16) s.wanted.push([id, r.angle()]);
       if (flags & 32) s.loaded.push([id, Math.min(100, r.u8()) / 100]);
       s.tanks.push(tank);

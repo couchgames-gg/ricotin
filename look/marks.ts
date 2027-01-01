@@ -21,7 +21,7 @@ const SEATS = 8, MOST_MINES = 4;
 /** From so many people on the numbers are larger: eight colours are too many to go by, and a number has to be read from the couch */
 const CROWD = 5, LARGE = 1.75, FURTHER = 1.12;
 /** How far the plate is from the middle of the tank, half its width and that of its dark edge */
-const PLATE = 0.56, PLATE_HALF = 0.036, PLATE_RIM = 0.02;
+const PLATE = 0.56, PLATE_HALF = 0.036, PLATE_RIM = 0.02, /** From one plate to the one before it, for every further hit that a shield holds */ LAYER = 0.1;
 /** Seconds the two halves of a plate fly off */
 const BREAK = 0.6;
 /** The dashed circle around a tank that stands still because its crew steers */
@@ -101,13 +101,13 @@ const buildStep = (): BufferGeometry =>
   tint(new RingGeometry(LOAD.r - LOAD.band, LOAD.r, 3, 1, Math.PI / 2 - (Math.PI * 2) / STEPS, (Math.PI * 2) / STEPS).rotateX(-Math.PI / 2).translate(0, 0.003, 0), 1);
 
 /** A plate that covers the front of the hull as far as the armour holds, or one half of it. Looks along +x. */
-function buildPlate(from: number, to: number): BufferGeometry {
+function buildPlate(from: number, to: number, r = PLATE): BufferGeometry {
   const arc = (half: number, spare: number, shade: number, y: number): BufferGeometry =>
-    tint(new RingGeometry(PLATE - half, PLATE + half, 16, 1, from + spare, to - from - spare * 2).rotateX(-Math.PI / 2).translate(0, y, 0), shade);
+    tint(new RingGeometry(r - half, r + half, 16, 1, from + spare, to - from - spare * 2).rotateX(-Math.PI / 2).translate(0, y, 0), shade);
   // Three pieces of plate, riveted side by side
   const step = (to - from) / Math.max(1, Math.round((to - from) / (ARMOUR_FRONT * 2 / 3)));
   const faces: BufferGeometry[] = [];
-  for (let a = from; a < to - 0.01; a += step) faces.push(tint(new RingGeometry(PLATE - PLATE_HALF, PLATE + PLATE_HALF, 6, 1, a + 0.02, step - 0.04).rotateX(-Math.PI / 2).translate(0, 0.0005, 0), 1));
+  for (let a = from; a < to - 0.01; a += step) faces.push(tint(new RingGeometry(r - PLATE_HALF, r + PLATE_HALF, 6, 1, a + 0.02, step - 0.04).rotateX(-Math.PI / 2).translate(0, 0.0005, 0), 1));
   return join([arc(PLATE_HALF + PLATE_RIM, -PLATE_RIM, 0, 0), ...faces]);
 }
 
@@ -134,9 +134,9 @@ const buildBadge = (n: number): BufferGeometry => join([disc(BADGE, 0, 0), disc(
 const buildDisc = (): BufferGeometry => join([disc(BADGE * 1.08, 0, 0), disc(BADGE * 0.96, 1, 0.0005)]);
 
 /** What is remembered about the marks of one tank, to flash what changes */
-export interface Marked { shots: number; mines: number; flash: Float32Array; armoured: boolean; /** Seconds the plate still flies, which way it was turned, and what kind it is */ broke: number; turned: number; way: ShieldWay; idle: number; /** Seconds the rocket that has just become ready still flashes */ ready: number }
+export interface Marked { shots: number; mines: number; flash: Float32Array; /** Hits that the shield held */ layers: number; /** How much further it reached than usual */ wide: number; /** Seconds the plate still flies, how far from the tank it was, which way it was turned, and what kind it is */ broke: number; off: number; turned: number; way: ShieldWay; idle: number; /** Seconds the rocket that has just become ready still flashes */ ready: number }
 const FLASHES = 16;
-export const marked = (): Marked => ({ shots: -1, mines: -1, flash: new Float32Array(FLASHES + MOST_MINES), armoured: false, broke: 0, turned: 0, way: 'front', idle: 0, ready: 0 });
+export const marked = (): Marked => ({ shots: -1, mines: -1, flash: new Float32Array(FLASHES + MOST_MINES), layers: 0, wide: 1, broke: 0, off: PLATE, turned: 0, way: 'front', idle: 0, ready: 0 });
 
 export function createMarks(group: Group) {
   const full = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
@@ -172,17 +172,16 @@ export function createMarks(group: Group) {
   const flashing = (v: Marked, i: number, dt: number): number => Math.min(1, (v.flash[i] = Math.max(0, v.flash[i]! - dt)) / MAGAZINE_FADE);
 
   /** The plate turns with the hull, or with the turret, see core/shield.ts. Once it has taken its hit it breaks in two and is gone, and with two of them both do. */
-  function armour(v: Marked, p: Pose, held: boolean, way: ShieldWay, bot: boolean, dt: number): void {
-    if (v.armoured && !held && v.way === way) v.broke = BREAK;
-    if (v.way !== way) { v.way = way; if (!held) v.broke = 0; }
-    if (held) v.broke = 0;
-    v.armoured = held;
-    const material = bot ? faint : full, q = bot ? '-quiet' : '', half = halfOf(way), plates = platesOf(way), kind = way === 'both' ? '-both' : '';
-    if (held) {
+  function armour(v: Marked, p: Pose, layers: number, wide: number, way: ShieldWay, bot: boolean, dt: number): void {
+    if (layers < v.layers && v.way === way) { v.broke = BREAK; v.off = PLATE + LAYER * layers; }
+    if (v.way !== way) { v.way = way; if (!layers) v.broke = 0; }
+    if (layers > v.layers) v.broke = 0;
+    v.layers = layers;
+    const material = bot ? faint : full, q = bot ? '-quiet' : '', half = halfOf(way, wide), plates = platesOf(way), kind = (way === 'both' ? '-both' : '') + (wide > 1 ? '-wide' : '');
+    if (layers) {
       v.turned = turnedTo(way, p.hull, p.horn);
       spot.makeRotationY(-v.turned).setPosition(p.x, 0.02, p.z);
-      put(many('armour' + kind + q, () => join(plates.map((a) => buildPlate(a - half, a + half))), SEATS, material), STEEL);
-      return;
+      for (let i = 0; i < layers; i++) put(many('armour' + kind + (i ? `-${i + 1}` : '') + q, () => join(plates.map((a) => buildPlate(a - half, a + half, PLATE + LAYER * i))), SEATS, material), STEEL);
     }
     if (v.broke <= 0) return;
     const gone = 1 - v.broke / BREAK;
@@ -190,7 +189,7 @@ export function createMarks(group: Group) {
     for (const plate of plates) for (const side of [-1, 1]) {
       // RingGeometry turns the other way from the rules: a positive angle of its own lies on the left of the hull
       const turned = v.turned + plate, middle = turned - side * half / 2, out = gone * 0.4, left = 1 - gone * gone;
-      const x = p.x + Math.cos(middle) * (PLATE + out), z = p.z + Math.sin(middle) * (PLATE + out);
+      const x = p.x + Math.cos(middle) * (v.off + out), z = p.z + Math.sin(middle) * (v.off + out);
       spot.makeRotationY(-turned - side * gone * 1.4).scale(size.set(left, 1, left));
       // Turned about the middle of the half, not about that of the tank
       const own = side * half / 2, back = new Vector3(Math.cos(own) * PLATE, 0, -Math.sin(own) * PLATE).applyMatrix4(spot);
@@ -257,7 +256,7 @@ export function createMarks(group: Group) {
         const name = 'mines' + (rocket ? '-' + second : '') + (ready ? '' : '-used') + q;
         put(many(name, () => small(!ready), SEATS * MOST_MINES, material), shade.lerp(WHITE, now));
       }
-      armour(v, p, !!frame.armoured?.includes(p.id), frame.shield ?? 'front', bot, dt);
+      armour(v, p, frame.armoured?.includes(p.id) ? 1 + (frame.spare?.filter((id) => id === p.id).length ?? 0) : 0, load.wide ?? 1, frame.shield ?? 'front', bot, dt);
       if (frame.steering?.includes(p.id)) {
         v.idle += dt;
         // It breathes slowly and does not turn: nothing is going on here

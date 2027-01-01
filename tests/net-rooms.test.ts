@@ -4,6 +4,8 @@ import { fresh } from '../app/setup-model';
 import { MOST_STATE, Room } from '../net/room';
 import type { Battle } from '../core/battle';
 import type { Run } from '../core/run';
+import { built } from '../core/content';
+import { pick, startBuilding } from '../core/upgrades';
 import { Net, OTHER, VISIT, claim, groupOfAll, keyFor, type Line } from './net-harness';
 
 const BOTS = { ...fresh(), teams: ['germany' as const, 'usa' as const], bots: [{ tank: 'sherman' as const, team: 'usa' as const, level: 'normal' as const }, { tank: 'sherman' as const, team: 'germany' as const, level: 'normal' as const }] };
@@ -285,6 +287,21 @@ describe('a room', () => {
     net.run(100);
     expect(room(net).game).toBe(game);
     expect(a.client.seats).toEqual([{ person: 'p1', seat: 0 }]);
+  });
+
+  it('keeps in a room that moves how far everybody has built their tank, also in the middle of a choice', () => {
+    const { net } = two(), r = run(net);
+    r.builds = [built('sherman', { tracks: 2, gun: 1, loader: 0, second: 2, way: 'grenades', hull: 1 }), built('sherman', { tracks: 0, gun: 3, loader: 3, second: 0, hull: 2 })];
+    r.mission = 23;
+    r.pick = startBuilding(r, [true, true]);
+    r.phase = 'pick';
+    r.t = 0;
+    expect(pick(r, 0, r.pick.offers[0]!.indexOf('tracks'))).toBe(true);
+    const moved = new Room({ send: () => undefined, backlog: () => 0 } as never, { seed: () => 1 });
+    moved.load(room(net).save());
+    const now = (moved.game as { run: Run }).run;
+    expect([now.builds, now.pick, now.phase]).toEqual([r.builds, r.pick, 'pick']);
+    expect(now.builds!.map((b) => b!.parts)).toMatchObject([{ second: 2, way: 'grenades' }, { gun: 3, hull: 2 }]);
   });
 
   it('takes what people pick for themselves in the setup', () => {

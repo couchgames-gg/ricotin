@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { fullscreen, keepEscape } from '../app/fullscreen';
 import { Desk, Pad, connectedPads, forgetPresses, listen, type Intent } from '../app/input';
-import { TICK } from '../core/content';
+import { PARTS, TICK, type PartId, type Parts } from '../core/content';
 import { demo } from '../core/demo';
 import { takeFrame, type Frame } from '../core/frame';
 import { COLS, ROWS } from '../core/map';
@@ -39,6 +39,10 @@ const q = new URLSearchParams(location.search);
 const num = (key: string, or: number): number => { const v = Number(q.get(key) ?? NaN); return Number.isFinite(v) ? v : or; };
 const oneOf = <T extends string>(list: readonly T[], v: string | null, or: T): T => list.find((x) => x === v) ?? or;
 const HOME = { close: { yaw: 0.55, pitch: 0.58, far: 3 }, show: { yaw: 0.6, pitch: 0.32, far: 2.7 } };
+function builtOf(said: string | null): Parts | undefined {
+  if (!said || !/^[0-3]{5}g?$/.test(said)) return undefined;
+  return { ...(Object.fromEntries(PARTS.map((id, i) => [id, Number(said[i])])) as Record<PartId, number>), ...(said[3] !== '0' && { way: said.endsWith('g') ? 'grenades' as const : 'rockets' as const }) };
+}
 const view = oneOf(VIEWS, q.get('view'), 'game');
 const state = {
   // By name, or by the number of the key. Anything else, such as a look that is gone, shows the first one.
@@ -50,6 +54,8 @@ const state = {
   slow: q.get('slow') === '1',
   hidden: q.get('hide') === '1',
   drive: false,
+  /** How far the own tank is built up, in the order of PARTS: look.html?view=show&built=12310. With a g at the end grenades instead of rockets. */
+  built: builtOf(q.get('built')),
   orbit: { close: { ...HOME.close }, show: { ...HOME.show } },
 };
 if (view !== 'game') {
@@ -61,6 +67,7 @@ function address(): string {
   const p = new URLSearchParams({ look: state.look, view: state.view, tank: state.tank, mission: String(state.mission) });
   if (state.paused) p.set('at', String(Math.round(time * 10) / 10));
   if (state.slow) p.set('slow', '1');
+  if (q.get('built')) p.set('built', q.get('built')!);
   if (state.hidden) p.set('hide', '1');
   if (state.view !== 'game') {
     const o = state.orbit[state.view], home = HOME[state.view];
@@ -140,7 +147,7 @@ function focus(shown: Shown, at: { x: number; z: number } | null, span = 3.5): v
 function makeLook(id: PageLook): LookStage {
   const scene = new Scene(), made = settings[id](), tankOf = tankMap(() => state.tank);
   // In the view of the game a tank is a few dozen pixels long
-  const tanks = createTanks(id, { shape: makeShape, coarse: (tank) => makeShape(tank, 0.5), far: () => state.view === 'game', dress, tankOf })(around);
+  const tanks = createTanks(id, { shape: (tank, built) => makeShape(tank, 1, built), coarse: (tank, built) => makeShape(tank, 0.5, built), partsOf: () => state.built, far: () => state.view === 'game', dress, tankOf })(around);
   const parts = [made.field(around), tanks, createGameEffects(id, tankOf)(around)];
   for (const p of parts) scene.add(p.group);
   return { id, scene, ...lit(scene, made), exposure: made.exposure, parts, tanks, show: null, dead: false };
@@ -174,7 +181,7 @@ function showroom(stage: LookStage): NonNullable<LookStage['show']> {
   }
   stage.show?.spin.removeFromParent();
   spin.position.set(COLS / 2, 0, ROWS / 2);
-  const tank = state.tank, part = createTanks(stage.id, { shape: makeShape, dress, tankOf: () => tank, marks: false, size: 1 })(around);
+  const tank = state.tank, part = createTanks(stage.id, { shape: (id, built) => makeShape(id, 1, built), partsOf: () => state.built, dress, tankOf: () => tank, marks: false, size: 1 })(around);
   spin.add(part.group);
   scene.add(spin);
   const info = makeShape(tank).facts;

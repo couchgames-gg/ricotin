@@ -69,7 +69,7 @@ export class Touch implements Device {
 
   get labels(): ButtonLabels {
     const k = t.touch;
-    return { fire: k.fire, mine: t.mines, ok: k.fire, back: t.back, start: t.pause };
+    return { fire: k.fire, mine: t.mines, ok: k.fire, back: t.back, start: t.pause, more: '' };
   }
 
   rumble(_strength: number, ms: number): void { if (this.active) navigator.vibrate?.(ms); }
@@ -121,7 +121,7 @@ export class Touch implements Device {
     const firing = !!this.of('fire');
     const out: Intent = {
       mx, my, aim, faces, fire: this.fired || this.tapped, mine: this.mine, mining: !!this.of('second'), firing,
-      start: this.start, ok: false, back: false, starting: false, oking: false, step: 0, dir: null,
+      start: this.start, ok: false, back: false, more: false, starting: false, oking: false, step: 0, dir: null,
     };
     this.fired = this.mine = this.start = this.tapped = this.fresh = false;
     return out;

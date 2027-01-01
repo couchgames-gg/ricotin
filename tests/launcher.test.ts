@@ -1,6 +1,6 @@
 /** The grenade launcher: how far it goes after how long, what the button does, and how bots use it */
 import { expect, test } from 'vitest';
-import { BATTLE_LAUNCHER, BUILD, GRENADE, LAUNCHER, TANKS, TICK, UPGRADES, holdFor, launcherOf, profileOf, startOf, throwOf, waitOf, type Build } from '../core/content';
+import { BATTLE_LAUNCHER, BUILD, GRENADE, LAUNCHER, TANKS, TICK, UPGRADES, holdFor, launcherOf, profileOf, built, firstParts, further, throwOf, waitOf, type Build } from '../core/content';
 import type { Level } from '../core/levels';
 import { BOOK, COLS, ROWS } from '../core/map';
 import { tossing } from '../core/launcher-bot';
@@ -37,21 +37,22 @@ test('the ring runs slowly first, then faster and faster, and stops at the edge 
   }
 });
 
-test('it gets better in stages: the first at the beginning of a campaign, a battle has one of its own, and nothing else makes it stronger', () => {
+test('it gets better in stages: a battle has one of its own, and nothing else makes it stronger', () => {
   for (let i = 1; i < LAUNCHER.length; i++) {
     const a = LAUNCHER[i - 1]!, b = LAUNCHER[i]!;
-    expect(b.most > a.most && b.reach > a.reach && b.wait < a.wait).toBe(true);
+    expect(b.most >= a.most && b.wait <= a.wait).toBe(true);
+    // The third stage has smaller ones, but three of them
+    expect(b.reach > a.reach || b.apart! > 0).toBe(true);
   }
-  let b = UPGRADES.launcher.up(startOf('tiger'))!;
-  expect(launcherOf(b)).toBe(LAUNCHER[0]);
+  // Less than half of the map is as far as the first one goes
+  expect(LAUNCHER[0]!.most).toBeLessThan(COLS / 2);
   expect(launcherOf(UPGRADES.launcher.up(TANKS.tiger)!)).toBe(BATTLE_LAUNCHER);
+  let parts = firstParts('tiger');
   for (const stage of LAUNCHER) {
-    expect([waitOf(b), launcherOf(b)]).toEqual([stage.wait, stage]);
-    expect([UPGRADES.loader.up(b), UPGRADES.charge.up(b)]).toEqual([null, null]);
-    b = UPGRADES.thrower.up(b) ?? b;
+    parts = further(parts, 'grenades');
+    const b = built('tiger', parts);
+    expect([b.second, waitOf(b), launcherOf(b)]).toEqual(['launcher', stage.wait, stage]);
   }
-  expect(UPGRADES.thrower.up(b)).toBeNull();
-  for (const second of ['mine', 'straight', 'rocket'] as const) expect(UPGRADES.thrower.up({ ...BUILD, second })).toBeNull();
   // Somebody throws at the edge of the range, and the grenade is as large as the stage says
   const { w, me } = field({ thrower: 0 });
   hold(w, 200);

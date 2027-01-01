@@ -204,14 +204,14 @@ function stickPaths(w: World, me: Tank, st: StickState, skill: Skill): number[][
 const tosses = new WeakMap<Tank, { x: number; y: number; late: number; until: number }>();
 /** The grenades of a stand-in: at somebody it cannot shoot at, or who stands, with the button held for as long as it needs */
 function throws(w: World, me: Tank, input: Run['seats'][number]['input'], hands: Hands): void {
-  const beat = Math.round(w.time / TICK) + me.seat * 5, { most, reach } = launcherOf(buildOf(me));
+  const beat = Math.round(w.time / TICK) + me.seat * 5, { most, reach, apart = 0 } = launcherOf(buildOf(me));
   input.held = false;
   let o = tosses.get(me);
   if (!o && !me.rocketIn && beat % 30 === 0) {
     const foe = w.tanks.find((f) => {
       const d = Math.hypot(f.x - me.x, f.y - me.y);
       if (!f.alive || f.down || sideOf(f) === sideOf(me) || d < THROWER.least || d > most) return false;
-      return w.tanks.every((q) => !q.alive || sideOf(q) !== sideOf(me) || Math.hypot(q.x - f.x, q.y - f.y) > reach + 1);
+      return w.tanks.every((q) => !q.alive || sideOf(q) !== sideOf(me) || Math.hypot(q.x - f.x, q.y - f.y) > reach + apart + 1);
     });
     // Not a new number every time: chance never touches the state of the run
     if (foe) tosses.set(me, (o = { x: foe.x + foe.vx * 0.6, y: foe.y + foe.vy * 0.6, late: Math.sin(beat * 7.13) * hands.shaky * 0.8, until: w.time + 1 }));

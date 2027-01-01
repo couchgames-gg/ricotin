@@ -3,11 +3,11 @@ import { InstancedMesh, Group, Color } from 'three';
 import { describe, expect, it, test } from 'vitest';
 import { fresh, restore, toBattle, toRun } from '../app/setup-model';
 import { createBattle, stepBattle, type Battle } from '../core/battle';
-import { BIG, BUILD, BATTLE_LAUNCHER, TICK, UPGRADES, holdFor } from '../core/content';
+import { PLATES, built, firstParts, BUILD, BATTLE_LAUNCHER, TICK, UPGRADES, holdFor } from '../core/content';
 import { takeBattleFrame, takeFrame, type Frame } from '../core/frame';
 import { stepRun, type Run } from '../core/run';
-import { SHIELD_WAYS, changeShield, levers, leversTo, turning, type NewWay, type ShieldWay } from '../core/shield';
-import { buildAt, pick, startBig, startPicking } from '../core/upgrades';
+import { SHIELD_WAYS, changeShield, levers, leversTo, platesFor, turning, type NewWay, type ShieldWay } from '../core/shield';
+import { buildAt, pick, startBuilding, startPicking } from '../core/upgrades';
 import { angleDiff, landing, lob, still, stepWorld, tank, type Input, type Tank, type World } from '../core/world';
 import { createMarks, marked } from '../look/marks';
 import { Net, VISIT, groupOfAll } from './net-harness';
@@ -125,8 +125,7 @@ describe('a game with it', () => {
     expect(copy).toEqual(JSON.parse(JSON.stringify(b)));
   }, 30_000);
   it('offers nobody armour who has a shield already', () => {
-    const r = toRun(1, 1, { ...fresh(), shield: 'both' }), b = toBattle(1, 1, { ...fresh(), shield: 'turret' });
-    expect(startBig(r, [true], BIG[2]!).offers).toEqual([['light']]);
+    const b = toBattle(1, 1, { ...fresh(), shield: 'turret' });
     for (let i = 0; i < 40; i++) expect(startPicking(b, [1, 1]).offers.flat()).not.toContain('armour');
   });
   it('can be changed while it runs, and one that is used up stays so', () => {
@@ -184,12 +183,14 @@ describe('with grenades', () => {
   it('the way up of the second weapon is offered as ever, and choosing it gives nobody the improvement of the front', () => {
     for (const shield of NEW) {
       const r = toRun(1, 1, { ...fresh(), shield });
-      r.pick = startBig(r, [true], BIG[0]!);
-      expect(r.pick.offers[0]!.slice().sort()).toEqual(['launcher', 'straight']);
+      r.pick = startBuilding(r, [true]);
       r.phase = 'pick';
-      expect(pick(r, 0, r.pick.offers[0]!.indexOf('launcher'))).toBe(true);
+      expect(pick(r, 0, r.pick.offers[0]!.indexOf('grenades'))).toBe(true);
       expect([buildAt(r, 0).second, buildAt(r, 0).armour]).toEqual(['launcher', false]);
-      expect(UPGRADES.rocket.up(buildAt(r, 0))).toBeNull();
+      // The plates are one further from the start with it
+      expect(platesFor(buildAt(r, 0), shield)).toEqual(PLATES[1]);
+      expect(platesFor(built('sherman', { ...firstParts('sherman'), hull: 3 }), shield)).toEqual(PLATES[4]);
+      expect(platesFor(built('sherman', { ...firstParts('sherman'), hull: 3 }))).toEqual(PLATES[3]);
     }
   });
 });

@@ -1,13 +1,12 @@
 /** What came with the drawn maps: mines that lie there, posts, shield, rocketeer, supply tank, bosses, lives and improvements */
 import { expect, test } from 'vitest';
 import { parse } from '../core/campaign/index';
-import { BIG, BODY, BOSSES, BOX, KINDS, MINE, POST, RUN, SMALL_MOST, TANKS, TICK, UPGRADES, type Difficulty, type KindId } from '../core/content';
+import { BODY, BOSSES, BOX, KINDS, MINE, POST, RUN, TANKS, TICK, type Difficulty, type KindId } from '../core/content';
 import { AVERAGE, demo } from '../core/demo';
 import { HIDDEN, WAITING, WARNING, takeFrame } from '../core/frame';
 import type { Foe, Level } from '../core/levels';
 import { COLS, EMPTY, ROWS, SUGAR } from '../core/map';
-import { createRun, isOver, stepRun, type Run } from '../core/run';
-import { pick, startSmall } from '../core/upgrades';
+import { createRun, stepRun, type Run } from '../core/run';
 import { NOBODY, createWorld, still, stepWorld, type Tank, type World } from '../core/world';
 
 const level = (foes: Foe[], mines: Level['mines'] = []): Level => ({ grid: new Array<number>(COLS * ROWS).fill(EMPTY), start: { x: 2.5, y: 7.5 }, starts: [6, 7, 8, 9].map((r) => ({ x: 2.5, y: r + 0.5 })), foes, mines });
@@ -53,10 +52,6 @@ test('one at its post waits until it sees somebody, or something goes off near i
   const heard = world(level([foe('crank', 15.5, 7.5, true)]));
   heard.mines.push({ id: 1, owner: 100, x: 15.5, y: 7.5 - POST.hear + 0.3, t: TICK, age: 1 });
   expect(run(heard, 0.2)).toContain('wake');
-  const quiet = world(level([foe('crank', 15.5, 7.5, true)]));
-  me(quiet).build!.quiet = 0.7;
-  me(quiet).x = 15.5 - POST.sight + 0.5;
-  expect(run(quiet, 0.5)).toEqual([]);
 });
 const takeFrameOf = (w: World) => takeFrame({ ...createRun(1, 1), world: w } as Run).tanks.find((t) => t[0] === 0)!;
 
@@ -233,32 +228,11 @@ test.each([[0, 'giant'], [1, 'twin'], [2, 'fort'], [3, 'general']] as const)('th
   expect(late, `${kind} goes on for ever`).toBeLessThan(6);
 }, 60_000);
 
-test('small improvements: three offers, each at most so many times in a run', () => {
-  const r = createRun(1, 1);
-  for (let i = 0; i < 14; i++) {
-    r.pick = startSmall(r, [true]);
-    r.phase = 'pick';
-    if (r.pick.offers[0]!.length) expect(pick(r, 0, 0)).toBe(true);
-  }
-  for (const id of new Set(r.had![0])) expect(r.had![0]!.filter((h) => h === id).length).toBeLessThanOrEqual(SMALL_MOST);
-});
-test('after a boss there is one of two, the other one never comes again', () => {
-  const r = createRun(1, 2, 100, 10);
-  until(r, 'play');
-  for (const t of r.world.tanks) if (t.seat < 0) t.alive = false;
-  until(r, 'pick');
-  expect(takeFrame(r).pick).toMatchObject({ offers: [BIG[0], BIG[0]], big: true });
-  pick(r, 0, 1);
-  pick(r, 1, 0);
-  expect(r.builds!.map((b) => b!.second)).toEqual(['launcher', 'straight']);
-  until(r, 'card');
-  expect([r.mission, isOver(r), r.had]).toEqual([11, false, undefined]);
-});
 test('heavy shells blow the cubes away that they hit', () => {
   const l = level([foe('tack', 20.5, 13.5)]);
   l.grid[7 * COLS + 6] = SUGAR;
   const w = calm(world(l)), t = me(w);
-  Object.assign(t, { x: 4.5, y: 7.5, horn: 0, cool: 0, build: UPGRADES.breaker.up(TANKS.sherman)! });
+  Object.assign(t, { x: 4.5, y: 7.5, horn: 0, cool: 0, build: { ...TANKS.sherman, breaker: true } });
   stepWorld(w, [{ ...still(), fire: true }]);
   expect(run(w, 0.5)).toContain('crumble');
   expect([w.grid[7 * COLS + 6], w.shells.length]).toEqual([EMPTY, 0]);

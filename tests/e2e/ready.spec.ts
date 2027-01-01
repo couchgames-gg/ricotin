@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { openLobby, type TestLobby } from 'couchgames-sdk/playwright';
-import { campaignAt, kept, setupFor } from './fullest';
+import { battleAt, kept, setupFor } from './fullest';
 
 const PORT = Number(process.env.E2E_PORT) || 5330, GAME = `http://localhost:${PORT}/?blind&seed=1`;
 const NAMES = ['Ada', 'Ben', 'Cat', 'Dan'];
@@ -144,17 +144,18 @@ test('three people, the first one leaves: the other two keep tank, team and bein
 });
 
 test('improvements: a choice is taken back with the left button, and it says whom it waits for', async ({ browser }) => {
-  const lobby = await open(browser), g = campaignAt('pick', 4);
+  const lobby = await open(browser), g = battleAt('pick', 4);
   try {
-    if (g.mode === 'campaign') {
-      g.run.pickTime = 99;
-      g.run.pick = { offers: NAMES.map(() => ['homing', 'armour']), left: [1, 1, 1, 1], taken: [[], [], [], []], size: [3, 3, 3, 3] };
+    if (g.mode === 'battle') {
+      const n = g.battle.seats.length, each = <T>(of: () => T): T[] => Array.from({ length: n }, of);
+      g.battle.pickTime = 99;
+      g.battle.pick = { offers: each(() => ['homing', 'armour']), left: g.battle.seats.map((x) => (x.crew.bot ? 0 : 1)), taken: each(() => []), size: each(() => 3) };
     }
     const ids = NAMES.map((n) => lobby.idOf(n));
     await (await lobby.frame()).evaluate((g) => {
       const visit = (JSON.parse(localStorage.getItem('ricotin.visits')!) as string[])[0]!;
       for (const type of ['pagehide', 'visibilitychange']) addEventListener(type, (e) => e.stopImmediatePropagation(), true);
-      localStorage.setItem(`ricotin.visit.${visit}`, JSON.stringify(g));
+      localStorage.setItem(`ricotin.visit.${visit}.battle`, JSON.stringify(g));
       Storage.prototype.setItem = () => {};
     }, kept(g, ids));
     await lobby.reload();

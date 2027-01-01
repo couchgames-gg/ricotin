@@ -5,6 +5,7 @@
  */
 import './style.css';
 import './look.css';
+import './build.css';
 import { TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { award } from './coats';
@@ -22,6 +23,7 @@ import { drawNames } from './names';
 import { compact, layer, say, show } from './layer';
 import { busy } from './lobby';
 import { cursorOf, drawCursors, followHolds, handle, listenToKeys } from './menus';
+import { buildKey, buildScreen, forgetBuilding, isBuilding } from './build';
 import { forgetShelves, pickKey, pickScreen, updateThreads } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
 import { clearShowcase, showcase, turntable } from './preview';
@@ -42,7 +44,7 @@ const canvas = document.getElementById('desk') as HTMLCanvasElement, way = docum
 hooks.press = () => sound.unlock();
 
 /** As long as no controller is there to say what is printed on it */
-const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', start: 'Start', placed: true };
+const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', start: 'Start', more: 'R3', placed: true };
 /** Whose buttons the texts name: one that has joined, otherwise one that is plugged in */
 const labels = (): Device['labels'] => (S.seats.find((x): x is Pad => x instanceof Pad) ?? pads.values().next().value)?.labels ?? XBOX;
 
@@ -61,6 +63,7 @@ function playing(): void {
     case 'pick': {
       if (!f.pick) return show('', () => []);
       const at = (seat: number) => cursorOf(`pick${seat}`);
+      if (isBuilding(S)) return show(`pick ${buildKey(S, at)}`, () => buildScreen(S, act, at, (seat, index) => S.cursors.set(`pick${seat}`, index)));
       return show(`pick ${pickKey(S, at)}`, () => pickScreen(S, act, at));
     }
     case 'clear': return say('clear', f.battle?.taker ? t.roundTo(t.teams[f.battle.taker]) : t.clear);
@@ -137,7 +140,7 @@ function readDevices(): void {
     if (d instanceof Pad && busy(i)) thumbs.use(false);
     // The buttons that confirm and go back in menus are fire and the second weapon as well: a press that a menu has taken is no shot
     const menu = inMenu(), phase = coreOf(S.game).phase;
-    handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, fire: i.fire, oking: i.oking, starting: i.starting });
+    handle(d, { dir: i.dir, ok: i.ok, back: i.back, start: i.start, more: i.more, fire: i.fire, oking: i.oking, starting: i.starting });
     const to = seat >= 0 && inGame() ? (S.online ? S.online.inputFor(seat) : inputOf(S.game, seat)) : undefined;
     const shoots = S.screen === 'play' && !menu && !!to && (phase === 'ready' || phase === 'play');
     if (!shoots || !i.firing) firing.delete(d);
@@ -236,7 +239,7 @@ function loop(now: number): void {
   drawCursors();
   followHolds(passed);
   soundReady();
-  if (S.frame.phase !== 'pick') forgetShelves();
+  if (S.frame.phase !== 'pick') { forgetShelves(); forgetBuilding(); }
   if (!blind) {
     if (S.screen === 'setup') turntable(layer, now);
     if (picking) {

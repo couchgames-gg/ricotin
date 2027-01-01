@@ -5,7 +5,7 @@ Read `README.md` first.
 - `core/` has no dependencies and no DOM, except `draw.ts` (no longer used) and `sound.ts`.
 - `scene/` is the picture, 3D with three.js, or none at all in most browser tests (`?blind`), both with the surface `AnyStage` (see `scene/make.ts`). `look/` has the models; `look.html` shows single parts. A canvas only has one kind of context: go on with `stage.element`.
 - The state of a run is plain JSON. No clock and no `Math.random()` in the simulation: chance comes from the state.
-- Balancing lives only in `core/content.ts`: tanks, improvements, difficulties, bots. How they work is in `core/upgrades.ts`, `core/bot.ts` and `core/battle.ts`. Maps of the campaign are in `core/campaign/`; after a change there or in the numbers of the enemies: `npm run campaign`.
+- Balancing lives only in `core/content.ts`: tanks, improvements, the parts of a tank in the campaign, difficulties, bots. How they work is in `core/upgrades.ts`, `core/bot.ts` and `core/battle.ts`. Maps of the campaign are in `core/campaign/`; after a change there or in the numbers of the enemies: `npm run campaign`.
 - Keep `Frame` and the public methods of `AnyStage` and `Sound` compatible.
 - `sdk/` is a copy from Couchgames: never edit it, run `scripts/sdk.mjs`.
 - In a lobby: names are textContent only, seats go by person id, a change of the group never ends a run, and a visit never writes the run of somebody playing alone.

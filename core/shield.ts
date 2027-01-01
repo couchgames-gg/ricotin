@@ -3,11 +3,11 @@
  * others go. What each of them is stands here; it is chosen for a whole table, `World.shield` says which one, missing is as ever.
  * With each of the three everybody at a seat has a shield from the start, new whenever the tanks are set up.
  */
-import { ARMOUR_FRONT, SHIELD } from './content';
+import { ARMOUR_FRONT, PLATES, SHIELD } from './content';
 import type { Battle } from './battle';
 import type { Build } from './content';
 import type { Run } from './run';
-import { angleDiff, buildOf, type Tank, type World } from './world';
+import { angleDiff, armoured, buildOf, type Tank, type World } from './world';
 
 /**
  * front: the improvement of the front of the hull, as ever. tank: the same place, but the hull is steered like that of a tank.
@@ -20,18 +20,20 @@ export type NewWay = Exclude<ShieldWay, 'front'>;
 
 /** The middle of every plate, for one that looks along 0 with its hull. With the turret way it is the turret that counts. */
 export const platesOf = (way: ShieldWay): readonly number[] => (way === 'both' ? [0, Math.PI] : [0]);
-/** How far a plate reaches to either side of its middle */
-export const halfOf = (way: ShieldWay): number => (way === 'both' ? SHIELD.both : ARMOUR_FRONT);
+/** How far a plate reaches to either side of its middle. wide: of PLATES, as far as the hull is built */
+export const halfOf = (way: ShieldWay, wide = 1): number => (way === 'both' ? SHIELD.both : ARMOUR_FRONT) * wide;
+/** What the shield of a tank is like. In a battle there is only the one. */
+export const platesFor = (b: Build, way?: NewWay): (typeof PLATES)[number] => PLATES[b.parts ? b.parts.hull + Number(!!way) : Number(b.armour || !!way)]!;
 /** Which way the shield as a whole is turned */
 export const turnedTo = (way: ShieldWay, hull: number, horn: number): number => (way === 'turret' ? horn : hull);
 
 interface At { x: number; y: number }
 /** Whether a shield that is turned like this holds what comes from there */
-export function holdsAt(way: ShieldWay, turned: number, at: At, from: At): boolean {
+export function holdsAt(way: ShieldWay, turned: number, at: At, from: At, wide = 1): boolean {
   const to = Math.atan2(from.y - at.y, from.x - at.x);
-  return platesOf(way).some((a) => Math.abs(angleDiff(to, turned + a)) <= halfOf(way));
+  return platesOf(way).some((a) => Math.abs(angleDiff(to, turned + a)) <= halfOf(way, wide));
 }
-export const shieldHolds = (w: World, t: Tank, from: At): boolean => { const way = w.shield ?? 'front'; return holdsAt(way, turnedTo(way, t.hull, t.horn), t, from); };
+export const shieldHolds = (w: World, t: Tank, from: At): boolean => { const way = w.shield ?? 'front'; return holdsAt(way, turnedTo(way, t.hull, t.horn), t, from, platesFor(buildOf(t), w.shield).wide); };
 
 // ---- who has one
 
@@ -42,8 +44,11 @@ export function bear(w: World, way: ShieldWay): void {
   if (way === 'front') delete w.shield; else w.shield = way;
   for (const t of w.tanks) {
     if (t.kind) continue;
-    if (way === 'front') t.armoured = !!t.armoured && buildOf(t).armour;
-    else if (!had) t.armoured = true;
+    const fresh = armoured(buildOf(t), w.shield);
+    if (!had) Object.assign(t, fresh);
+    else if (!fresh.armoured) t.armoured = false;
+    // What is left is at most what there is with the new way
+    if (t.spare && t.spare > (fresh.spare ?? 0)) t.spare = fresh.spare ?? 0;
   }
 }
 /** For a game that is running, at once and for all that comes */

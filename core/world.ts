@@ -5,7 +5,7 @@ import { bossHit } from './bosses';
 import { AT_ONCE, BODY, BOX, BUILD, GRENADE, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, guidedOf, kindOf, launcherOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
-import { levers, shieldHolds, turning, type NewWay } from './shield';
+import { levers, platesFor, shieldHolds, turning, type NewWay } from './shield';
 import { EMPTY, SUGAR, COLS, ROWS, cellAt, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
 
 /**
@@ -32,6 +32,8 @@ export interface Tank {
   build?: Build;
   /** Armour not used up, and the moment after it was, in which nothing else gets through */
   armoured?: boolean; guard?: number;
+  /** Campaign only: hits that its armour holds after the next one */
+  spare?: number;
   /** Rockets and the launcher only: seconds until the next can go, and whether the button was down in the step before */
   rocketIn?: number; second?: boolean;
   /** Launcher only: seconds the button has been held for the next grenade. Missing: it does not aim one. */
@@ -161,7 +163,12 @@ function middle(at: { x: number; y: number }): number {
   return Math.abs(dx) > Math.abs(dy) ? Math.atan2(0, dx) : Math.atan2(dy, 0);
 }
 
-export const fit = (t: Tank, build: Build | undefined): Tank => (build ? { ...t, build: { ...build }, armoured: build.armour } : t);
+export const fit = (t: Tank, build: Build | undefined): Tank => (build ? { ...t, build: { ...build }, ...armoured(build) } : t);
+/** The armour of a build, new. way: if the table has its shields another way. */
+export function armoured(b: Build, way?: NewWay): Pick<Tank, 'armoured' | 'spare'> {
+  const { hits } = platesFor(b, way);
+  return { armoured: hits > 0, ...(hits > 1 && { spare: hits - 1 }) };
+}
 
 export const angleDiff = (a: number, b: number): number => { const d = (a - b) % (Math.PI * 2); return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d; };
 export const turnTo = (from: number, to: number, most: number): number => from + Math.max(-most, Math.min(most, angleDiff(to, from)));
@@ -280,7 +287,7 @@ function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, h
   }
   // What comes from above goes past every plate, whichever way the table has its shields
   if (!t.armoured || hit === 'above' || !shieldHolds(w, t, from)) { destroy(w, t, by); return; }
-  t.armoured = false;
+  if (t.spare) t.spare--; else t.armoured = false;
   t.guard = MINE.lasts + TICK;
   w.events.push(['bounce', t.x, t.y, t.id]);
 }
@@ -507,6 +514,11 @@ export function landing(t: Tank): { x: number; y: number } {
   const far = Math.max(0, Math.min(throwOf(t.hold ?? 0, launcherOf(buildOf(t)).most), room(t.x, dx, COLS), room(t.y, dy, ROWS)));
   return { x: t.x + dx * far, y: t.y + dy * far };
 }
+/** The places of the two others of three grenades, to the left and to the right of the one in the middle */
+export const beside = (from: { x: number; y: number }, at: { x: number; y: number }, apart: number): { x: number; y: number }[] => {
+  const a = Math.atan2(at.y - from.y, at.x - from.x), keep = (v: number, size: number): number => Math.max(EDGE, Math.min(size - EDGE, v));
+  return [-apart, apart].map((d) => ({ x: keep(at.x - Math.sin(a) * d, COLS), y: keep(at.y + Math.cos(a) * d, ROWS) }));
+};
 /** So far from the border a grenade comes down at least */
 const EDGE = 0.3;
 export const reachOfLauncher = (t: Tank): number => launcherOf(buildOf(t)).reach;
@@ -519,7 +531,9 @@ function grenadier(w: World, t: Tank, i: Input): void {
   if (pressed && !t.rocketIn && t.hold === undefined) t.hold = 0;
   if (t.hold === undefined) return;
   if (i.held) { t.hold += TICK; return; }
-  lob(w, t.id, landing(t), { reach: reachOfLauncher(t) });
+  const { reach, apart = 0 } = launcherOf(buildOf(t)), at = landing(t);
+  lob(w, t.id, at, { reach });
+  if (apart) for (const side of beside(t, at, apart)) lob(w, t.id, side, { reach });
   delete t.hold;
   t.rocketIn = waitOf(buildOf(t));
   t.shown = 0.5;

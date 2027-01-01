@@ -8,11 +8,12 @@ import { buttons, focus, justShown, layer } from './layer';
 import { steps } from './dom';
 import { keepEscape } from './fullscreen';
 import { begin, drawHeld, drawLate, Hold, isHeld, nudge } from './hold';
+import { isBuilding, toggleDetails } from './build';
 import { choosers } from './pick';
 import { allReady, isReady, wouldBegin } from './ready';
 import { S, act, claim, covered, desk, inGame, inMenu, leader, present, sit, sound, thumbs, togglePause } from './session';
 
-export interface Press { dir: Direction | null; ok: boolean; back: boolean; start: boolean; fire: boolean; /** Still down */ oking: boolean; starting: boolean }
+export interface Press { dir: Direction | null; ok: boolean; back: boolean; start: boolean; /** More about what is selected */ more: boolean; fire: boolean; /** Still down */ oking: boolean; starting: boolean }
 
 const picking = (): boolean => S.screen === 'play' && coreOf(S.game).phase === 'pick';
 
@@ -144,9 +145,11 @@ const chosen = new Map<number, number>();
 function choosing(d: Device, i: Press): void {
   const seat = seatOf(d);
   if (seat < 0 || justShown() || !choosers(S).includes(seat) || !S.frame.pick) return;
+  if (i.more && isBuilding(S)) return toggleDetails(seat);
   // What was taken last can be taken back, until it goes on
   if (i.back && S.frame.pick.taken[seat]?.length) { chosen.delete(seat); return act.unchoose(seat); }
   if (!S.frame.pick.left[seat]) return;
+  // Each offer has a row of its own there, and the two ways of the second weapon share one
   const key = `pick${seat}`, count = S.frame.pick.offers[seat]!.length, at = Math.min(cursorOf(key), count - 1);
   if (i.dir) S.cursors.set(key, (at + (i.dir === 'up' || i.dir === 'left' ? count - 1 : 1)) % count);
   // One press, one choice: with two to make the second one is not taken by a double press
@@ -222,7 +225,7 @@ export function handle(by: Device, i: Press, key?: Still): void {
 // ---- keyboard and mouse
 
 const WAYS: Partial<Record<string, Direction>> = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
-const NONE: Press = { dir: null, ok: false, back: false, start: false, fire: false, oking: false, starting: false };
+const NONE: Press = { dir: null, ok: false, back: false, start: false, more: false, fire: false, oking: false, starting: false };
 
 /** Space and J are fire as well: somebody without a seat takes one with them, where others sit already or a seat is free */
 function sitsWithFire(): boolean {
@@ -235,6 +238,9 @@ function key(code: string, repeat: boolean): boolean {
   const way = WAYS[code];
   const still = (): boolean => isDown(code);
   if (way) handle(desk, { ...NONE, dir: way }, still);
+  // Escape is the pause there
+  if (code === 'Backspace' && !repeat && picking()) { handle(desk, { ...NONE, back: true }, still); return true; }
+  if (code === 'KeyR' && !repeat) handle(desk, { ...NONE, more: true }, still);
   const enter = code === 'Enter' || code === 'NumpadEnter', fire = code === 'Space' || code === 'KeyJ';
   if (!enter && !fire) return false;
   if (repeat || (fire && sitsWithFire())) return true;

@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { BODY, MINE, RUN, TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { createRun, stepRun } from '../core/run';
-import { play as tries } from '../tools/campaign/play';
+import { grow, play as tries } from '../tools/campaign/play';
 
 const TABLE = !!process.env.TABLE, SEEDS = Number(process.env.SEEDS ?? (TABLE ? 30 : 6)), LIMIT = 120;
 const MISSIONS = process.env.ONLY?.split(',').map(Number) ?? [...Array.from({ length: 20 }, (_, i) => i + 1), 25, 40, 60, 80, 99];
@@ -19,9 +19,10 @@ interface Tally {
 }
 const empty = (): Tally => ({ games: 0, won: 0, late: 0, seconds: 0, foe: 0, own: 0, mine: 0, friend: 0, self: 0, kin: 0, mute: 0, stuck: 0, wall: 0, shots: 0, early: 0, walkers: 0, foes: 0 });
 
-/** One mission with one life */
+/** One mission with one life, and with the tank that one has built by then */
 function play(n: number, players: number, seed: number, out: Tally): void {
   const r = createRun(seed * 7919 + n, players, 100, n);
+  if (n > 1) grow(r, n);
   while (r.phase !== 'play') stepRun(r);
   r.events = [];
   const fired = new Set<number>(), moved = new Map<number, { x: number; y: number; still: number; most: number }>(), born = new Map<number, number>();
@@ -115,7 +116,7 @@ test.each([1, 2])('the curve rises and nothing is impossible, %i at the desk', (
   // Two of them win nearly all of these, and then one lost game more or less says nothing
   expect(mean([1, 2, 3, 4, 5], players)).toBeGreaterThan(mean([13, 14, 15, 17], players) - 0.1);
   expect(mean([13, 14, 15, 17], players)).toBeGreaterThan(mean([60, 80, 99], players));
-  // It can beat a boss with the tank of the beginning, though one that is meant to be won once in three tries with a better one
+  // A boss is meant to be won about twice in five tries
   expect(rate(20, players)).toBeGreaterThan(0);
 }, 600_000);
 
