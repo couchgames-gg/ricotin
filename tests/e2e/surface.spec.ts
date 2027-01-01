@@ -239,6 +239,8 @@ test.describe('online', () => {
         await both('improvements in a battle');
         show(battleAt('end', people));
         await both('end of a battle');
+        show(campaignAt('pick', Math.min(people, 4)));
+        await both('building in a campaign');
         // The guest is one of the four, whoever comes later looks on
         show(campaignAt('play', Math.min(people, 4)));
         await both('playing a campaign');

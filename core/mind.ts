@@ -434,6 +434,11 @@ function chooseWay(w: World, t: Tank, k: Kind, goal: Goal, coming: readonly Thre
   t.go = go;
 }
 
+/** Tiles between the middles of two tanks that are in each other's way */
+const JAM = 1.35;
+/** Whether one of its own stands right where this one wants to go */
+const jammed = (w: World, t: Tank, go: number): boolean => w.tanks.some((o) => o !== t && o.alive && sideOf(o) === sideOf(t) && near(o, t, (JAM * (1 + (o.size ?? 1))) / 2) && Math.abs(angleDiff(Math.atan2(o.y - t.y, o.x - t.x), go)) < 1);
+
 /** steps: to the closest foe. any: shoots at whichever foe is in the open, not only at the closest one. coming: what it has noticed. ground: the map as it is for this one's tracks, if it is another one for it. */
 export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.flow, any = false, coming?: readonly Threat[], ground?: Grid): Input {
   const side = sideOf(t), out = still(), foes = w.tanks.filter((o) => o.alive && sideOf(o) !== side);
@@ -506,6 +511,8 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
       if (hides) goal = hides;
       chooseWay(w, t, rush || hides ? { ...k, mind: { ...k.mind, push: k.mind.push * (1 + wits!.team!) + (hides ? TEAM.back * wits!.team! : 0) } } : k, goal, coming ?? (wits ? noticedThreats(w, t, wits) : threats(w)), speed, ground, limited && t.kind !== 'supply' && !rush && !hides ? moodOf(w, t, visible) : undefined);
       if (sight && pushes(w) && !goal.wait && (w.time < (t.roams ?? 0) || (t.go === null && !visible.length))) t.go = rail(t, goal.steps) ?? t.go;
+      // That way is one of its own in a narrow place: back, or both of them push for ever
+      if (sight && pushes(w) && w.time < (t.roams ?? 0) && t.go !== null && jammed(w, t, t.go)) t.go += Math.PI;
     }
     if (t.go !== null) { out.mx = Math.cos(t.go); out.my = Math.sin(t.go); }
   }

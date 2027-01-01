@@ -40,7 +40,7 @@ describe('dress', () => {
     expect(keys(a)).toEqual(keys(b));
     expect(new Set(keys(a)).size).toBe(2);
     // Which surface it is has to arrive in the program
-    expect(SLOTS.filter((s) => s !== 'decal').map((s) => compile(standard(a.materials[s])).uniforms.uKind!.value)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(SLOTS.filter((s) => s !== 'decal').map((s) => compile(standard(a.materials[s])).uniforms.uKind!.value)).toEqual([0, 1, 2, 3, 4, 5, 6, 6, 6, 7]);
     a.dispose();
     b.dispose();
   });

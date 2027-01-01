@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { BUILD, GUIDED, ROCKET, TICK, UPGRADES, startOf, waitOf, type Build } from '../core/content';
+import { BUILD, GUIDED, ROCKET, TICK, built, firstParts, startOf, waitOf, type Build } from '../core/content';
 import type { Level } from '../core/levels';
 import { BOOK, COLS, ROWS, SUGAR } from '../core/map';
 import { createWorld, explode, rocketOf, still, stepWorld, type Input, type World } from '../core/world';
@@ -80,14 +80,14 @@ test('a shell shoots it down', () => {
   expect([w.rockets!.length, w.shells.length, w.blasts.length]).toEqual([0, 0, 0]);
 });
 
-test('in the campaign the guided missile is ready sooner and reaches further than in a battle, in runs saved before as well', () => {
+test('in the campaign the guided missile is ready sooner and reaches further than in a battle', () => {
   const battle: Build = { ...BUILD, second: 'rocket' }, campaign: Build = { ...startOf('sherman'), second: 'rocket' };
   expect([waitOf(battle), waitOf(campaign)]).toEqual([ROCKET.wait, GUIDED.wait]);
-  // The crew twice, and then no further
-  const once = UPGRADES.loader.up(campaign)!, twice = UPGRADES.loader.up(once)!;
-  expect(waitOf(once)).toBeLessThan(GUIDED.wait);
-  expect(waitOf(twice)).toBe(GUIDED.least);
-  expect(UPGRADES.loader.up(twice)).toBeNull();
+  // The second stage is this one, the third is ready sooner still
+  const at = (second: number): Build => built('sherman', { ...firstParts('sherman'), second, way: 'rockets' });
+  expect([at(2).second, waitOf(at(2))]).toEqual(['rocket', GUIDED.wait]);
+  expect(waitOf(at(3))).toBeLessThan(GUIDED.wait);
+  expect(waitOf(at(3))).toBeGreaterThanOrEqual(GUIDED.least);
   for (const [build, blast] of [[battle, ROCKET.blast], [campaign, GUIDED.blast]] as const) {
     const w = createWorld(level(), [0], [], 1, [build]);
     w.rockets = [];

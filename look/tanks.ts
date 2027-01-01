@@ -12,6 +12,8 @@ import { KIND_IDS, KINDS, MUZZLE, type Coat, type Kind } from '../core/content';
 import type { Frame } from '../core/frame';
 import { TANK_OF, type TankId, type TeamId } from '../core/roster';
 import type { Around, MakePart, Moment, Part, Pose } from '../scene/parts';
+import { builtKey, massive, plainParts } from './shape-built';
+import type { Parts } from '../core/content';
 import { SLOTS, type Dress, type LookId, type MakeShape, type Piece, type Slot, type TankShape } from './kit';
 import { createMarks, marked, type Marked } from './marks';
 
@@ -32,6 +34,8 @@ export interface TankParts {
   tankOf: (who: number) => TankId;
   /** Whose flag a Pose.who carries, nobody's if left out */
   teamOf?: (who: number) => TeamId | null;
+  /** How far the tank of a Pose.who is built up in the campaign, left out if nobody's is */
+  partsOf?: (who: number) => Parts | undefined;
   /** What a Pose.who is coated in, its own paint if left out */
   coatOf?: (who: number) => Coat | null;
   /** false: no marks around the players, for a tank on show */
@@ -58,6 +62,8 @@ interface Rolling { local: Matrix4[]; at: readonly (readonly [number, number, nu
 interface Vehicle {
   who: number;
   tank: TankId;
+  /** See builtKey */
+  built: string;
   color: string | null;
   team: TeamId | null;
   coat: Coat | null;
@@ -103,7 +109,7 @@ const CATCH_UP = 1.2;
  * Shells begin MUZZLE from the middle of a tank, wherever its gun ends. This moves the young ones of a picture along their way,
  * so that they leave the real muzzle and then are where the rules say. The rules and the frames stay as they are.
  */
-export function fromMuzzles(tankOf: (who: number) => TankId, shapeOf: (tank: TankId) => Pick<TankShape, 'muzzle' | 'turretAt'>, size = SIZE) {
+export function fromMuzzles(tankOf: (who: number) => TankId, shapeOf: (tank: TankId, parts?: Parts) => Pick<TankShape, 'muzzle' | 'turretAt'>, size = SIZE) {
   const born = new Map<number, { x: number; y: number; ahead: number }>();
   return (frame: Frame): Frame => {
     const there = new Set<number>();
@@ -116,7 +122,7 @@ export function fromMuzzles(tankOf: (who: number) => TankId, shapeOf: (tank: Tan
         let near = 0.5, ahead = 0;
         for (const [, who, tx, ty, hull, horn] of frame.tanks) {
           const large = largeness(who), from = MUZZLE * large, off = Math.hypot(tx + c * from - x, ty + q * from - y);
-          if (off < near) { near = off; ahead = muzzleAhead(shapeOf(tankOf(who)), size * large, hull, horn) - from; }
+          if (off < near) { near = off; ahead = muzzleAhead(shapeOf(tankOf(who), frame.kit?.[-1 - who]?.parts), size * large * massive(frame.kit?.[-1 - who]?.parts), hull, horn) - from; }
         }
         born.set(id, (b = { x, y, ahead }));
       }
@@ -178,7 +184,7 @@ function block(link: Piece): Piece {
   const color = new BufferAttribute(new Float32Array(made.getAttribute('position').count * 3), 3);
   for (let i = 0; i < color.count; i++) color.setXYZ(i, mask[0]! / n, mask[1]! / n, mask[2]! / n);
   made.setAttribute('color', color);
-  return { steel: made };
+  return { [Object.keys(link)[0] ?? 'steel']: made };
 }
 
 /**
@@ -191,6 +197,8 @@ function reduce(shape: TankShape): TankShape {
     const all = [...(shape.hull[slot] ? [shape.hull[slot]!] : []), ...shape.wheels.flatMap((w) => (w.piece[slot] ? w.at.map(([x, y, z]) => w.piece[slot]!.clone().translate(x, y, z)) : []))];
     if (!all.length) continue;
     const flat = all.map((g) => (g.index ? g.toNonIndexed() : g.clone()));
+    // Which part it belongs to only matters on the page of the choice
+    for (const g of flat) g.deleteAttribute('made');
     hull[slot] = mergeGeometries(flat)!;
     for (const g of [...flat, ...all]) g.dispose();
   }
@@ -214,11 +222,11 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
     const spot = new Object3D(), world = new Matrix4();
     let picture = 0, far = false;
 
-    function shapeOf(tank: TankId): TankShape {
-      const key = tank + (far ? '-far' : '');
+    function shapeOf(tank: TankId, built: Parts | undefined): TankShape {
+      const key = tank + builtKey(built) + (far ? '-far' : '');
       let made = shapes.get(key);
       if (made) return made;
-      made = ((far && parts.coarse) || parts.shape)(tank);
+      made = ((far && parts.coarse) || parts.shape)(tank, built);
       if (far) made = reduce(made);
       shapes.set(key, made);
       return made;
@@ -264,8 +272,8 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
       b.mesh.setMatrixAt(b.used++, matrix);
     }
 
-    function make(p: Pose, tank: TankId, color: string | null, team: TeamId | null, coat: Coat | null): Vehicle {
-      const paint = kindAt(p.who)?.paint ?? coat ?? undefined, large = size * largeness(p.who), shape = shapeOf(tank), placed: Placed[] = [], level = far ? '-far' : '';
+    function make(p: Pose, tank: TankId, color: string | null, team: TeamId | null, built: Parts | undefined, coat: Coat | null): Vehicle {
+      const paint = kindAt(p.who)?.paint ?? coat ?? undefined, large = size * largeness(p.who) * (far ? massive(built) : 1), shape = shapeOf(tank, built), model = tank + builtKey(built), placed: Placed[] = [], level = far ? '-far' : '';
       const node = (name: string, to: Object3D): Group => { const g = new Group(); g.name = name; to.add(g); return g; };
       const slots = (piece: Piece): [Slot, BufferGeometry][] => SLOTS.flatMap((s): [Slot, BufferGeometry][] => (piece[s] ? [[s, piece[s]!]] : []));
       const add = (piece: Piece, part: string, at: Object3D, seat: string | null, local: Matrix4[] | null): void => {
@@ -274,7 +282,7 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
           const casts = !far || (whole && s === 'paint');
           // Running gear carries no sign: it is shared whatever the seat and the flag
           const flag = seat === null ? null : team, own = part === 'hull' || part === 'turretpart' || part === 'gunpart' ? paint : undefined;
-          placed.push({ batch: batch(`${tank}${level}-${part}-${s}${seat ?? ''}${flag ?? ''}${own ?? ''}`, g, dressOf(tank, seat, flag, own)[s], casts), node: at, local });
+          placed.push({ batch: batch(`${model}${level}-${part}-${s}${seat ?? ''}${flag ?? ''}${own ?? ''}`, g, dressOf(tank, seat, flag, own)[s], casts), node: at, local });
         }
       };
       const root = node('tank-' + p.id, rig);
@@ -302,7 +310,7 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
       const patch = new Matrix4().makeScale(length * 1.22, 1, Math.max(0.4, shape.trackAt * 2 + 0.2) * 1.2).setPosition(0, 0.006, 0);
       placed.push({ batch: batch('contact', plane, under, false), node: base, local: [patch] });
       return {
-        who: p.who, tank, color, team, coat, shape, size: large, sign: rollSign(shape), root, base, body, turret, gun, wheels, links, placed,
+        who: p.who, tank, built: builtKey(built), color, team, coat, shape, size: large, sign: rollSign(shape), root, base, body, turret, gun, wheels, links, placed,
         left: 0, right: 0, last: null, speed: 0, pitch: 0, tip: 0, kick: 0,
         shade: new Color(color ?? '#ffffff'), marks: marked(), seen: 0,
       };
@@ -400,10 +408,10 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
         marks?.start();
         for (const b of batches.values()) b.used = 0;
         for (const p of m.poses) {
-          const tank = parts.tankOf(p.who), color = p.who < 0 ? around.colors()[-1 - p.who] ?? '#c9ced6' : null, team = parts.teamOf?.(p.who) ?? null, coat = parts.coatOf?.(p.who) ?? null;
+          const tank = parts.tankOf(p.who), color = p.who < 0 ? around.colors()[-1 - p.who] ?? '#c9ced6' : null, team = parts.teamOf?.(p.who) ?? null, made = parts.partsOf?.(p.who), built = plainParts(made) ? undefined : made, coat = parts.coatOf?.(p.who) ?? null;
           let v = all.get(p.id);
-          if (v && (v.who !== p.who || v.tank !== tank || v.color !== color || v.team !== team || v.coat !== coat)) { drop(p.id, v); v = undefined; }
-          if (!v) { v = make(p, tank, color, team, coat); all.set(p.id, v); }
+          if (v && (v.who !== p.who || v.tank !== tank || v.color !== color || v.team !== team || v.built !== builtKey(built) || v.coat !== coat)) { drop(p.id, v); v = undefined; }
+          if (!v) { v = make(p, tank, color, team, built, coat); all.set(p.id, v); }
           v.seen = picture;
           place(v, p, m);
           if (p.hidden) continue;

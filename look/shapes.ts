@@ -12,7 +12,7 @@
  * the flag of the team, stretched over a square; v 0 to 1, upright and not mirrored. Number and small flag are on both sides of
  * the turret, the large flag lies on the rear deck. No tank carries any other sign.
  *
- * makeShape(id, detail): detail below 1 gives fewer segments and leaves small things off, for the game.
+ * makeShape(id, detail, parts): parts is how far a tank of the campaign is built up, see shape-built.ts. detail below 1 gives fewer segments and leaves small things off, for the game.
  */
 import { lighten, Shade } from './shape-kit';
 import { churchill } from './shape-churchill';
@@ -25,7 +25,9 @@ import { deckFlag } from './shape-parts';
 import { sherman } from './shape-sherman';
 import { t34 } from './shape-t34';
 import { tiger } from './shape-tiger';
+import { buildUp, measure, measured, plainParts, type Measures } from './shape-built';
 import type { Model } from './shape-model';
+import type { Parts } from '../core/content';
 import type { BufferGeometry } from 'three';
 import type { Piece, TankId, TankShape } from './kit';
 
@@ -44,7 +46,30 @@ function thicken(gun: Piece, axis: number): void {
   }
 }
 
-export function makeShape(id: TankId, detail = 1): TankShape {
+/** Every tank is made once, which takes its time, and copied from then on */
+const made = new Map<string, { shape: TankShape; measures: Measures }>();
+function original(id: TankId, detail: number): { shape: TankShape; measures: Measures } {
+  const key = `${id} ${detail}`;
+  let found = made.get(key);
+  if (!found) made.set(key, (found = shaped(id, detail)));
+  return found;
+}
+const copy = (p: Piece): Piece => Object.fromEntries(Object.entries(p).map(([slot, g]) => [slot, (g as BufferGeometry).clone()]));
+
+/** Where the muzzle and the tracks are, without making the shape. wide: of a track */
+export function measuresOf(id: TankId, detail = 1, parts?: Parts): Pick<TankShape, 'trackAt' | 'muzzle' | 'turretAt'> & { wide: number } {
+  const { shape, measures: m } = original(id, detail), now = parts ? measured(m, parts, detail < 1) : { ...m, wider: 0 };
+  return { trackAt: now.trackAt * SCALE, muzzle: now.muzzle * SCALE, turretAt: shape.turretAt, wide: (m.link.max.z - m.link.min.z + now.wider) * SCALE };
+}
+export function makeShape(id: TankId, detail = 1, parts?: Parts): TankShape {
+  const { shape: s, measures } = original(id, detail);
+  const own = { ...s, hull: copy(s.hull), turret: copy(s.turret), gun: copy(s.gun), link: copy(s.link), wheels: s.wheels.map((w) => ({ ...w, piece: copy(w.piece) })) };
+  if (!parts || plainParts(parts)) return own;
+  lighten(detail < 1);
+  return buildUp(own, measures, parts, detail < 1, SCALE);
+}
+
+function shaped(id: TankId, detail: number): { shape: TankShape; measures: Measures } {
   lighten(detail < 1);
   const m = MODELS[id](detail), k = SCALE;
 
@@ -52,6 +77,7 @@ export function makeShape(id: TankId, detail = 1): TankShape {
   m.hull.decal = deckFlag(m.hull, m.deck, detail >= 1);
   // In the game a barrel is less than a pixel wide: the light model has a thicker one, the mantlet stays
   if (detail < 1) thicken(m.gun, m.muzzleY);
+  const measures = measure(m);
   // Shade is found while everything still is in metres. The turret is left out of the hull's: it turns.
   const low = new Shade();
   low.add(m.hull);
@@ -77,7 +103,7 @@ export function makeShape(id: TankId, detail = 1): TankShape {
   low.bake(m.link, k, 0, 0, 0, 0.5);
 
   const path = m.way.path;
-  return {
+  const shape: TankShape = {
     hull: m.hull,
     turret: m.turret,
     turretAt: m.turretAt * k,
@@ -95,4 +121,5 @@ export function makeShape(id: TankId, detail = 1): TankShape {
     muzzleY: m.muzzleY * k,
     facts: m.facts,
   };
+  return { shape, measures };
 }

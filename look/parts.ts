@@ -5,12 +5,16 @@
  * All rules are derived from the geometry of TankShape in metres (divided by SCALE): x forward, y up, +z right.
  */
 import { Box3, BufferAttribute, Color, Vector3, type BufferGeometry, type Material, type WebGLProgramParametersWithUniforms } from 'three';
-import type { UpgradeId } from '../core/content';
+import { PARTS, type PartId, type UpgradeId } from '../core/content';
 import { SLOTS, type Piece, type Slot, type TankShape } from './kit';
 import { SCALE } from './shapes';
 
 export const HIGHLIGHT_RED = '#ff3b1f';
 export const DEFAULT_POSE = { hull: 0.45, horn: 0 } as const;
+
+/** What can be shown on a tank: an improvement of a battle, or a part of the campaign */
+export type Lit = UpgradeId | PartId;
+const isPart = (id: Lit): id is PartId => (PARTS as readonly string[]).includes(id);
 
 export interface PoseAngle { hull: number; horn: number }
 export interface HighlightUniforms {
@@ -171,29 +175,29 @@ export function measure(shape: TankShape): TankMeasures {
 }
 
 /** Where the tank turns so the highlighted part faces the camera cleanly */
-export function poseOf(shape: TankShape, upgrade: UpgradeId | null): PoseAngle {
+export function poseOf(shape: TankShape, upgrade: Lit | null): PoseAngle {
   if (!upgrade) return DEFAULT_POSE;
   const m = measure(shape);
   switch (upgrade) {
     case 'shell': return { hull: 0.3, horn: 0 };
     case 'bounce': return { hull: 0.3, horn: 0 };
-    case 'breaker': return { hull: 0.3, horn: 0 };
     case 'magazine': return { hull: -1.05, horn: 0 };
     case 'reload': return { hull: 0.42, horn: 0 };
     case 'drive': return { hull: -0.58, horn: 0 };
-    case 'quiet': return { hull: -0.58, horn: 0 };
     case 'turn': return { hull: m.sprocketX > 0 ? 0.22 : -0.22, horn: 0 };
     case 'mine': return { hull: -0.98, horn: 0 };
     case 'blast': return { hull: -0.98, horn: 0 };
-    case 'charge': return { hull: -0.98, horn: 0 };
     case 'rocket': return { hull: 0.42, horn: 0 };
     case 'homing': return { hull: 0.42, horn: 0 };
     case 'straight': return { hull: 0.3, horn: 0 };
     case 'launcher': return { hull: 0.42, horn: 0 };
-    case 'thrower':
-    case 'loader': return { hull: 0.42, horn: 0 };
     case 'armour': return { hull: 0.78, horn: 0 };
-    case 'light': return { hull: 0.45, horn: 0 };
+    // What the campaign builds on: the launcher is on the right side, the shells are behind the turret
+    case 'tracks': return { hull: 0.32, horn: 0 };
+    case 'gun': return { hull: 0.3, horn: 0 };
+    case 'loader': return { hull: -0.75, horn: 0 };
+    case 'second': return { hull: 0.2, horn: 0 };
+    case 'hull': return { hull: 0.72, horn: 0 };
   }
 }
 
@@ -254,15 +258,12 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
   switch (upgrade) {
     case 'shell':
     case 'bounce':
-    case 'breaker':
       return { gun: { comp: ALL } };
 
     case 'rocket':
     case 'homing':
     case 'straight':
     case 'launcher':
-    case 'loader':
-    case 'thrower':
       return { turret: { comp: ALL } };
 
     case 'turn':
@@ -296,7 +297,6 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
       };
 
     case 'drive':
-    case 'quiet':
       return {
         hull: {
           comp: (c, slot) => {
@@ -315,7 +315,6 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
 
     case 'mine':
     case 'blast':
-    case 'charge':
       return {
         hull: {
           comp: (c, slot) => {
@@ -336,9 +335,6 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
             nx > 0.3 && cx > m.turretFront + 0.45 && cy > m.hull.min.y + 0.02 && Math.abs(cz) <= m.trackAt + 0.28,
         },
       };
-
-    case 'light':
-      return { hull: { comp: ALL } };
   }
 }
 
@@ -347,6 +343,17 @@ export interface ShapeMasks {
   turret: Partial<Record<Slot, BufferAttribute>>;
   gun: Partial<Record<Slot, BufferAttribute>>;
   wheels: boolean[];
+  /** The tracks as well */
+  link?: boolean;
+}
+
+/** What has been built on for one part: the geometry says so itself, see shape-built.ts */
+function madeMasks(shape: TankShape, part: PartId): ShapeMasks {
+  const nr = PARTS.indexOf(part) + 1, of = (piece: Piece): Partial<Record<Slot, BufferAttribute>> => Object.fromEntries(Object.entries(piece).map(([slot, g]) => {
+    const made = (g as BufferGeometry).getAttribute('made') as BufferAttribute | undefined, n = (g as BufferGeometry).getAttribute('position').count;
+    return [slot, new BufferAttribute(Float32Array.from({ length: n }, (_, i) => (made?.getX(i) === nr ? 1 : 0)), 1)];
+  }));
+  return { hull: of(shape.hull), turret: of(shape.turret), gun: of(shape.gun), wheels: shape.wheels.map(() => false), link: part === 'tracks' };
 }
 
 function pieceMasks(piece: Piece, rule?: { comp?: CompTest; tri?: TriTest }): Partial<Record<Slot, BufferAttribute>> {
@@ -364,7 +371,8 @@ function pieceMasks(piece: Piece, rule?: { comp?: CompTest; tri?: TriTest }): Pa
  * Computes the `part` vertex attributes for all pieces of a non-indexed TankShape for one upgrade (or null for unlit).
  * Every geometry in `shape` should already be flattened via flatten().
  */
-export function masksFor(shape: TankShape, upgrade: UpgradeId | null): ShapeMasks {
+export function masksFor(shape: TankShape, upgrade: Lit | null): ShapeMasks {
+  if (upgrade && isPart(upgrade)) return madeMasks(shape, upgrade);
   const rule = upgrade ? ruleFor(measure(shape), upgrade) : null;
   return {
     hull: pieceMasks(shape.hull, rule?.hull),
@@ -398,7 +406,7 @@ function litCenter(piece: Piece, masks: Partial<Record<Slot, BufferAttribute>>):
  * Center of the highlighted part in the local space of hull, turret or gun (in tiles),
  * so a thread can start directly on the red part of the tank.
  */
-export function spotOf(shape: TankShape, upgrade: UpgradeId | null, masks?: ShapeMasks): Spot | null {
+export function spotOf(shape: TankShape, upgrade: Lit | null, masks?: ShapeMasks): Spot | null {
   if (!upgrade) return null;
   const m = masks ?? masksFor(shape, upgrade);
   const gunPt = litCenter(shape.gun, m.gun);
@@ -407,6 +415,8 @@ export function spotOf(shape: TankShape, upgrade: UpgradeId | null, masks?: Shap
   if (turretPt) return { on: 'turret', point: turretPt };
   const hullPt = litCenter(shape.hull, m.hull);
   if (hullPt) return { on: 'hull', point: hullPt };
+  // The upper run of the right track, towards the front
+  if (m.link) return { on: 'hull', point: new Vector3(shape.around * 0.12, shape.path(shape.around * 0.1).y, shape.trackAt) };
   // Wheel highlight (drive sprocket): pick the camera-facing (+z) side
   for (let i = 0; i < shape.wheels.length; i++) {
     if (!m.wheels[i]) continue;

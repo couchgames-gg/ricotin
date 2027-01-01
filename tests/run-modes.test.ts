@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { BUILD, ENDLESS, PICK, RUN, TICK, pickAfter, type Difficulty } from '../core/content';
+import { BUILD, ENDLESS, BUILDING, STEPS, RUN, TICK, pickAfter, type Difficulty } from '../core/content';
 import { takeFrame } from '../core/frame';
 import { addSeat, createRun, isOver, resetSeat, stepRun, type Run, type RunOptions } from '../core/run';
 import { demo } from '../core/demo';
@@ -71,21 +71,22 @@ test.each(['play', 'pick'] as const)('a run saved before there were drawn maps g
   expect(r.mission > first || isOver(r) || (r.lost ?? 0) > 0).toBe(true);
 }, 20_000);
 
-test('everybody picks one of three after some missions, and keeps it', () => {
+test('everybody builds something on after some missions, and keeps it', () => {
   const r = playing(run(2, {}, 3));
-  expect([1, 2, 3, 6, 9, 10, 13, 20, 30, 40, 43].map(pickAfter)).toEqual([null, null, 'small', 'small', 'small', 'big', 'small', 'big', 'big', null, 'small']);
+  expect([1, 2, 3, 6, 9, 10, 13, 20, 30, 40, 43].map(pickAfter)).toEqual([false, false, true, true, true, true, true, true, true, false, true]);
   win(r);
   until(r, () => r.phase === 'pick');
   const f = takeFrame(r);
-  expect(f.pick!.offers.map((o) => o.length)).toEqual([PICK.offers, PICK.offers]);
+  // All of it can be had, and both ways of the second weapon
+  expect(f.pick!.offers).toEqual([STEPS, STEPS]);
   expect(f.pick!.left).toEqual([1, 1]);
-  expect(pick(r, 0, 5)).toBe(false);
+  expect(pick(r, 0, 6)).toBe(false);
   expect(pick(r, 0, 1)).toBe(true);
   expect(pick(r, 0, 0)).toBe(false);
   const mine = r.builds![0]!;
   expect(mine).not.toEqual(BUILD);
   const first = r.pick!.offers[1]![0]!;
-  until(r, () => r.phase !== 'pick', PICK.time + 1);
+  until(r, () => r.phase !== 'pick', BUILDING.time + 1);
   expect(r.builds![1]).toBeDefined();
   expect(first).toBeDefined();
   playing(r);

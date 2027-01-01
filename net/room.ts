@@ -8,6 +8,7 @@ import { NONE_KNOWN, newInputs, type Data, type Game as NetGame, type Known, typ
 import { BATTLE, TICK, type Coat } from '../core/content';
 import { after } from '../core/run';
 import { changeShield } from '../core/shield';
+import { renew } from '../core/run';
 import { buildAt, pick, unpick } from '../core/upgrades';
 import { still, type Event, type Input, type World } from '../core/world';
 import {
@@ -272,6 +273,8 @@ export class Room implements NetGame {
     for (const [k, v] of s.gone) this.gone.set(k, v);
     this.kept = s.kept;
     this.game = s.game ?? null;
+    // A room from before tanks were built up part by part
+    for (const g of [this.game, this.kept.campaign?.game]) if (g?.mode === 'campaign') renew(g.run);
     this.match = typeof s.match === 'string' ? s.match : '';
     this.reported = typeof s.reported === 'string' ? s.reported : '';
     this.played = s.played;

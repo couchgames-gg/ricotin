@@ -229,9 +229,9 @@ describe('Controller', () => {
 
   it('has the right labels and places on a PlayStation and a Nintendo controller', () => {
     const ps = pad('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)');
-    expect(ps.d.labels).toEqual({ fire: 'R2', mine: 'L2', ok: '✕', back: '□', start: 'Options', placed: true });
+    expect(ps.d.labels).toEqual({ fire: 'R2', mine: 'L2', ok: '✕', back: '□', start: 'Options', more: 'R3', placed: true });
     const pro = pad('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)');
-    expect(pro.d.labels).toEqual({ fire: 'ZR', mine: 'ZL', ok: 'B', back: 'Y', start: '+', placed: true });
+    expect(pro.d.labels).toEqual({ fire: 'ZR', mine: 'ZL', ok: 'B', back: 'Y', start: '+', more: 'R3', placed: true });
     const press = (n: number) => { pro.raw.buttons[n]!.pressed = true; const { ok, back, oking } = pro.d.read(); pro.raw.buttons[n]!.pressed = false; pro.d.read(); return { ok, back, oking }; };
     // The lower and the right one confirm, the left one goes back
     for (const n of [0, 1]) expect(press(n)).toEqual({ ok: true, back: false, oking: true });

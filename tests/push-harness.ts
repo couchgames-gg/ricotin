@@ -70,7 +70,8 @@ export function idlers(mission: number, players: number, seed: number, seconds =
       if (r.world.time < 15) s.way += Math.hypot(t.x - s.px, t.y - s.py);
       s.px = t.x; s.py = t.y;
       if (Math.hypot(t.x - s.x, t.y - s.y) > 0.5) { s.x = t.x; s.y = t.y; s.still = 0; }
-      else if (!t.wind && !t.post && !r.world.rockets?.some((o) => o.owner === t.id)) s.still += TICK;
+      // Right in front of somebody it is where it wants to be, and only here nobody can be hurt and gets out of its way
+      else if (!t.wind && !t.post && !r.world.rockets?.some((o) => o.owner === t.id) && !people(r).some((o) => Math.hypot(o.x - t.x, o.y - t.y) < 1)) s.still += TICK;
       s.most = Math.max(s.most, s.still);
     }
   }

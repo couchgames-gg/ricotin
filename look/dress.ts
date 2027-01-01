@@ -49,10 +49,14 @@ const CAMO: Partial<Record<TankId, Camo>> = {
 const COATED: Record<Coat, string> = { silver: '#c9d0d6', gold: '#e0a526', night: '#23283a' };
 const PLAIN: Record<Exclude<Slot, 'paint' | 'decal'>, string> = {
   steel: '#4a423a', rubber: '#22201e', wood: '#80603a', cloth: '#77704c', dark: '#171511',
+  bronze: '#9c4c22', silver: '#b4b9be', titanium: '#2f4674', seat: '#8a8472',
 };
 
 /** How much of the room each kind mirrors */
-const MIRROR: Record<Kind, number> = { paint: 0.22, steel: 0.9, rubber: 0.08, wood: 0.12, cloth: 0.05, dark: 0.3, decal: 0.2 };
+const MIRROR: Record<Kind, number> = { paint: 0.22, steel: 0.9, rubber: 0.08, wood: 0.12, cloth: 0.05, dark: 0.3, metal: 0.8, seat: 0.1, decal: 0.2 };
+/** What a slot is painted as, if not as what it is called */
+const KIND: Partial<Record<Slot, Kind>> = { bronze: 'metal', silver: 'metal', titanium: 'metal' };
+const kindOf = (slot: Slot): Kind => KIND[slot] ?? (slot as Kind);
 
 /** Where the signs of the player go, in the space of the turret: see measure() */
 interface Marks { band: Vector4; panel: Vector4; panelAt: Vector2; deck: Vector2 }
@@ -104,9 +108,9 @@ export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team
   const noise = borrow('noise', noiseTexture), room = borrow('room', roomTexture), decals = borrow(sheet, () => decalTexture(id, team));
   const marks = MARKS[id], worn = look === 'diorama' ? 1 : 0, gaming = look === 'table' ? 1 : 0;
   const coat = COATED[own as Coat] as string | undefined;
-  const make = (kind: Slot): Material => {
-    const color = kind === 'paint' ? coat ?? own ?? (gaming ? GAMING : PAINT)[id] : kind === 'decal' ? '#ffffff' : PLAIN[kind];
-    const m = new MeshStandardMaterial({ envMap: room, envMapIntensity: coat && kind === 'paint' ? 1.5 : MIRROR[kind] * (worn ? 1 : 1.15), side: FrontSide });
+  const make = (slot: Slot): Material => {
+    const kind = kindOf(slot), color = slot === 'paint' ? coat ?? own ?? (gaming ? GAMING : PAINT)[id] : slot === 'decal' ? '#ffffff' : PLAIN[slot];
+    const m = new MeshStandardMaterial({ envMap: room, envMapIntensity: coat && slot === 'paint' ? 1.5 : MIRROR[kind] * (worn ? 1 : 1.15), side: FrontSide });
     // The vertex colours are masks, so they are read by the shader and never multiplied in
     m.defines = { STANDARD: '', USE_UV: '' };
     if (kind === 'decal') Object.assign(m, { map: decals, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -135,7 +139,7 @@ export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team
     };
     // One program for the decals and one for all else: what differs between surfaces, tanks and looks is in the uniforms
     m.customProgramCacheKey = () => (kind === 'decal' ? 'dress-decal' : 'dress');
-    m.name = id + '-' + look + '-' + kind;
+    m.name = id + '-' + look + '-' + slot;
     return m;
   };
   const materials = Object.fromEntries(SLOTS.map((slot) => [slot, make(slot)])) as Record<Slot, Material>;

@@ -42,11 +42,12 @@ export const ENDLESS = -1;
 
 /** A choice between improvements. time: seconds until whoever has not chosen gets the first; linger: seconds from the last choice of all until it goes on, in which it can still be taken back */
 export const PICK = { offers: 3, time: 20, linger: 1 };
-/** In the campaign: a small improvement after missions 3, 6 and 9 of a chapter, a big one after the boss of the first three */
-export const pickAfter = (mission: number): 'small' | 'big' | null => {
-  if (mission % 10 === 0) return mission <= 30 ? 'big' : null;
-  return mission % 10 % 3 === 0 ? 'small' : null;
-};
+/** In the campaign everybody builds their tank one stage further, out of all that is possible. time: as above, more: seconds on top for every choice that somebody has to catch up with */
+export const BUILDING = { time: 30, more: 8 };
+/** After missions 3, 6 and 9 of a chapter, and after the boss of the first three */
+export const pickAfter = (mission: number): boolean => (mission % 10 === 0 ? mission > 0 && mission <= 30 : mission % 10 % 3 === 0);
+/** How many choices somebody has had who has been there from the first mission to the end of this one */
+export const choicesBy = (mission: number): number => Array.from({ length: Math.max(0, mission) }, (_, i) => i + 1).filter(pickAfter).length;
 
 interface Gun { speed: number; bounces: number; /** On the desk at once */ most: number; cooldown: number }
 interface Body { speed: number; turn: number; mines: number }
@@ -62,19 +63,21 @@ export interface Build {
   second: 'mine' | 'rocket' | 'straight' | 'launcher';
   /** How fast a steered rocket comes around, and the wait after one has gone */
   rocketTurn: number; rocketWait: number;
-  /** Campaign only, all missing without the improvement. charge: tiles that blasts reach further; loader: share of the wait for a rocket; */
+  /** Campaign only: how far the five parts are built, see PARTS. Everything else in here follows from them, see built(). */
+  parts?: Parts;
+  /** Campaign only. charge: tiles that the blast of a rocket reaches further; loader: share of the wait for a rocket; */
   charge?: number; loader?: number;
   /** Which of the stages in LAUNCHER its launcher has, from 0. Missing: a tank of battles, with BATTLE_LAUNCHER and ROCKET as they are there */
   thrower?: number;
-  /** quiet: share of its sight in which a post notices this tank. breaker: shells blow the cubes away that they hit. */
-  quiet?: number; breaker?: boolean;
+  /** Shells blow the cubes away that they hit */
+  breaker?: boolean;
 }
 /** A rocket that whoever fired it steers, standing still meanwhile. wait: from one to the next, least: no improvement makes it shorter. size: what has to touch; blast: who and which cubes it takes along */
 export const ROCKET = { speed: 7, turn: 4.5, wait: 12, least: 7, life: 3, size: 0.12, blast: 0.8 };
 /** The same of a tank in the campaign: what moves there is hit less often */
 export const GUIDED = { wait: 8, least: 5, blast: 1 };
-/** Which of the two a tank has. Not kept in the build, so that runs saved before have it as well. */
-export const guidedOf = (b: Build | undefined): typeof GUIDED => (b?.thrower === undefined ? { wait: b?.rocketWait ?? ROCKET.wait, least: ROCKET.least, blast: ROCKET.blast } : GUIDED);
+/** Which of the two a tank has: one that is built up part by part is one of the campaign */
+export const guidedOf = (b: Build | undefined): typeof GUIDED => ({ wait: b?.rocketWait ?? ROCKET.wait, ...(b?.parts ? { least: GUIDED.least, blast: GUIDED.blast } : { least: ROCKET.least, blast: ROCKET.blast }) });
 /**
  * How bots fly the guided missile, so that it can be seen where it goes. leg: seconds of one arc of the course. turning, changing: what
  * a tight arc and a change of arc cost when a course is chosen. look: steps between two thoughts about a launch. least: seconds of
@@ -105,10 +108,10 @@ export const STRAIGHT = { speed: 9, wait: 8, least: 5, size: 0.12, blast: 0.8, h
  * throws, rate: how much faster the ring gets on its way, see throwOf().
  */
 export const GRENADE = { reach: 0.75, time: 0.65, far: 0.06, longest: 6, least: 1.6, early: 0.2, full: 1.4, rate: 2.634 };
-interface Launcher { most: number; reach: number; wait: number }
+interface Launcher { most: number; reach: number; wait: number; /** It throws three at once, side by side, so many tiles apart */ apart?: number }
 /** The stages of the launcher in the campaign. most: tiles it throws, reach: of its blast, wait: seconds from one to the next. */
 export const LAUNCHER: readonly Launcher[] = [
-  { most: 10, reach: 0.95, wait: 13 }, { most: 15, reach: 1.15, wait: 10 }, { most: 22, reach: 1.35, wait: 8 },
+  { most: 10, reach: 0.95, wait: 13 }, { most: 15, reach: 1.15, wait: 10 }, { most: 22, reach: 1, wait: 8, apart: 1.4 },
 ];
 /** And the one of battles, which stays as it is */
 export const BATTLE_LAUNCHER: Launcher = { most: 11, reach: 0.9, wait: 12 };
@@ -129,6 +132,11 @@ export const holdFor = (tiles: number, most: number): number =>
 export const THROWER = { look: 20, will: 0.25, least: 3, clear: 0.9, ahead: 1.2, late: 0.02, hand: 0.8, skew: 1.5, near: 0.12, patience: 0.8 };
 /** Armour holds against one hit a round, and only from within this angle of the front of the hull */
 export const ARMOUR_FRONT = 0.8;
+/**
+ * The shield as the hull is built up, from none on. hits: how many it holds in a mission; wide: how much further it reaches to either side.
+ * With one of the other ways of core/shield.ts everybody begins with the one after none, and comes one further than without.
+ */
+export const PLATES: readonly { hits: number; wide: number }[] = [{ hits: 0, wide: 1 }, { hits: 1, wide: 1 }, { hits: 1, wide: 1.5 }, { hits: 2, wide: 1.5 }, { hits: 3, wide: 1.5 }];
 /**
  * The trial of core/shield.ts. both: as ARMOUR_FRONT, for each of the two plates at the front and at the back. Steered like a tank:
  * turn is the share of a build's turning rate, turnMost radians in a second at most; dead: share of a lever that does nothing; gentle: how slowly turning begins.
@@ -157,16 +165,73 @@ export const TANKS: Record<TankId, Build> = {
   kv1: tankOf({ speed: 2, magazine: 8, shellSpeed: 5.35, turret: 6 }),
 };
 
-/**
- * What a tank begins a campaign with instead: two shells at once, a longer wait between two shots, and a launcher of the first stage once it gets one. The rest is earned. In a battle
- * everybody has all of it from the start.
- */
-const START: Record<TankId, Pick<Build, 'magazine' | 'cooldown'>> = {
-  sherman: { magazine: 2, cooldown: 0.4 }, t34: { magazine: 2, cooldown: 0.35 }, tiger: { magazine: 2, cooldown: 0.45 },
-  panzer3: { magazine: 2, cooldown: 0.3 }, panzer4: { magazine: 2, cooldown: 0.38 }, panther: { magazine: 2, cooldown: 0.5 },
-  churchill: { magazine: 2, cooldown: 0.45 }, cromwell: { magazine: 2, cooldown: 0.28 }, kv1: { magazine: 3, cooldown: 0.5 },
+// ---- the campaign: a tank that is built up part by part
+
+export const PARTS = ['tracks', 'gun', 'loader', 'second', 'hull'] as const;
+export type PartId = (typeof PARTS)[number];
+export const LAST_STAGE = 3;
+/** The stages of the five parts, 0 to LAST_STAGE. way: where the second weapon goes, from its first stage on. */
+export interface Parts extends Record<PartId, number> { way?: 'rockets' | 'grenades' }
+/** What can go up next. The second weapon has two ways, and whoever has taken one of them stays on it. */
+export const STEPS = ['tracks', 'gun', 'loader', 'rockets', 'grenades', 'hull'] as const;
+export type StepId = (typeof STEPS)[number];
+export const isStep = (id: string): id is StepId => (STEPS as readonly string[]).includes(id);
+export const partOf = (id: StepId): PartId => (id === 'rockets' || id === 'grenades' ? 'second' : id);
+/** The third stage of anything needs a boss that has been beaten */
+export const MASTER = 10;
+/** taste: how much a stand-in likes it among those that are equally far */
+export const TASTE: Record<StepId, number> = { loader: 1.2, gun: 1.1, hull: 1.1, rockets: 1, grenades: 0.9, tracks: 0.8 };
+
+/** Two shells at once, this long a wait between two shots, and nothing but mines: the rest is earned. In a battle everybody has all of it from the start. */
+const COOLDOWN: Record<TankId, number> = { sherman: 0.4, t34: 0.35, tiger: 0.45, panzer3: 0.3, panzer4: 0.38, panther: 0.5, churchill: 0.45, cromwell: 0.28, kv1: 0.69 };
+/** What some tanks have already when a campaign begins */
+const AHEAD: Partial<Record<TankId, Partial<Parts>>> = { kv1: { loader: 1 } };
+export const firstParts = (tank: TankId): Parts => ({ tracks: 0, gun: 0, loader: 0, second: 0, hull: 0, ...AHEAD[tank] });
+
+/** What every stage of a part changes about a tank. The launcher has its numbers in LAUNCHER, the hull in PLATES. */
+type Change = (b: Build) => Partial<Build>;
+const STAGES: Record<Exclude<StepId, 'hull'>, readonly [Change, Change, Change]> = {
+  tracks: [(b) => ({ speed: b.speed + 0.35 }), (b) => ({ turn: b.turn + 2.5 }), (b) => ({ speed: b.speed + 0.5, turn: b.turn + 3 })],
+  gun: [(b) => ({ shellSpeed: b.shellSpeed + 1.4 }), (b) => ({ bounces: b.bounces + 1 }), () => ({ breaker: true })],
+  loader: [loads, loads, loads],
+  rockets: [() => ({ second: 'straight', loader: 1.5 }), () => ({ second: 'rocket', loader: 1 }), (b) => ({ rocketTurn: b.rocketTurn + 1.5, rocketWait: 5.5, charge: 0.3 })],
+  grenades: [() => ({ second: 'launcher', thrower: 0 }), () => ({ thrower: 1 }), () => ({ thrower: 2 })],
 };
-export const startOf = (tank: TankId): Build => ({ ...TANKS[tank], ...START[tank], thrower: 0 });
+function loads(b: Build): Partial<Build> { return { magazine: b.magazine + 1, cooldown: Math.round(b.cooldown * 720) / 1000 }; }
+/** A tank of the campaign with its parts built so far */
+export function built(tank: TankId, parts: Parts): Build {
+  let b: Build = { ...TANKS[tank], magazine: 2, cooldown: COOLDOWN[tank], rocketWait: GUIDED.wait, parts: { ...parts }, armour: parts.hull > 0 };
+  for (const id of STEPS) {
+    if (id === 'hull' || (partOf(id) === 'second' && parts.way !== id)) continue;
+    for (const change of STAGES[id].slice(0, parts[partOf(id)])) b = { ...b, ...change(b) };
+  }
+  return b;
+}
+export const startOf = (tank: TankId): Build => built(tank, firstParts(tank));
+/** With one part a stage further */
+export const further = (parts: Parts, id: StepId): Parts => ({ ...parts, [partOf(id)]: parts[partOf(id)] + 1, ...(partOf(id) === 'second' && { way: id as Parts['way'] }) });
+/** Why a part does not go up: the other way of the second weapon has been taken, it is complete, or it waits for a boss. null: it does. */
+export function shutBy(parts: Parts, id: StepId, mission: number): 'other' | 'full' | 'boss' | null {
+  const at = parts[partOf(id)];
+  if (partOf(id) === 'second' && at && parts.way !== id) return 'other';
+  if (at >= LAST_STAGE) return 'full';
+  return at === LAST_STAGE - 1 && mission < MASTER ? 'boss' : null;
+}
+/** How many stages it is away from how it began */
+export const stagesOf = (parts: Parts, tank: TankId): number => { const first = firstParts(tank); return PARTS.reduce((n, id) => n + parts[id] - first[id], 0); };
+/** Runs saved before there were parts: the nearest ones to what had been improved about a tank */
+export function partsFrom(b: Build, tank: TankId): Parts {
+  const t = TANKS[tank], most = (n: number): number => Math.max(0, Math.min(LAST_STAGE, Math.round(n)));
+  const fast = b.speed > t.speed + 0.1, quick = b.turn > t.turn + 0.5, second = { mine: 0, straight: 1, rocket: 2, launcher: 1 + Math.min(2, b.thrower ?? 0) }[b.second];
+  return {
+    tracks: b.speed - t.speed >= 0.65 && quick ? 3 : fast && quick ? 2 : Number(fast || quick),
+    gun: b.breaker ? 3 : b.bounces > t.bounces ? 2 : Number(b.shellSpeed > t.shellSpeed + 0.1),
+    loader: Math.max(firstParts(tank).loader, most((b.magazine - 2 + Math.log(b.cooldown / (tank === 'kv1' ? 0.5 : COOLDOWN[tank])) / Math.log(0.72)) / 2)),
+    second: second && most(second + Number(b.second !== 'launcher' && (b.loader ?? 1) < 0.6)),
+    hull: Number(b.armour),
+    ...(second && { way: b.second === 'launcher' ? 'grenades' as const : 'rockets' as const }),
+  };
+}
 
 /** What a menu shows of a build: 1 to 5, the sherman is 3 wherever it is average */
 export const RATINGS = ['drive', 'agility', 'shell', 'fire', 'tricks'] as const;
@@ -191,11 +256,11 @@ const step = (b: Build, key: 'speed' | 'turn' | 'shellSpeed' | 'bounces' | 'maga
 const mined = (b: Build, raised: Build | null): Build | null => (b.second === 'mine' ? raised : null);
 
 /**
- * The improvements of both modes. null: cannot be raised. taste: how much a bot wants it.
+ * The improvements of a battle. null: cannot be raised. taste: how much a bot wants it.
  * Those that bots can make use of are stepped to win 55 to 62 of 100 duels against a tank without. What is about moving, mines and
  * spare shells they cannot value: those steps wait for people.
  */
-const BOTH = {
+export const UPGRADES = {
   shell: { taste: 1.2, up: (b: Build) => step(b, 'shellSpeed', 1.4, 8.2) },
   magazine: { taste: 0.7, up: (b: Build) => step(b, 'magazine', 1, 8) },
   reload: { taste: 1.3, up: (b: Build): Build | null => (b.cooldown <= 0.08 ? null : { ...b, cooldown: Math.max(0.07, b.cooldown * 0.72) }) },
@@ -211,28 +276,10 @@ const BOTH = {
   launcher: { taste: 1, up: (b: Build): Build | null => (b.second !== 'mine' ? null : { ...b, second: 'launcher' }) },
   armour: { taste: 1.5, up: (b: Build): Build | null => (b.armour ? null : { ...b, armour: true }) },
 } satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
-/** Those of the campaign alone, the first four small, the last two big ones */
-const ONLY_CAMPAIGN = {
-  charge: { taste: 0.8, up: (b: Build): Build | null => (b.second === 'launcher' || (b.charge ?? 0) >= 0.5 ? null : { ...b, charge: (b.charge ?? 0) + 0.3, mineRadius: b.mineRadius + 0.3 }) },
-  loader: { taste: 0.9, up: (b: Build): Build | null => {
-    const next = { ...b, loader: Math.round((b.loader ?? 1) * 72) / 100 };
-    return waitOf(next) < waitOf(b) ? next : null;
-  } },
-  // All of a stage at once: the launcher has neither charges nor a crew
-  thrower: { taste: 1, up: (b: Build): Build | null => (b.second !== 'launcher' || (b.thrower ?? 0) >= LAUNCHER.length - 1 ? null : { ...b, thrower: (b.thrower ?? 0) + 1 }) },
-  quiet: { taste: 0.6, up: (b: Build): Build | null => ((b.quiet ?? 1) <= 0.5 ? null : { ...b, quiet: Math.round((b.quiet ?? 1) * 70) / 100 }) },
-  breaker: { taste: 1, up: (b: Build): Build | null => (b.breaker ? null : { ...b, breaker: true }) },
-  light: { taste: 1, up: (b: Build): Build | null => ({ ...b, speed: b.speed + 0.7, turn: b.turn + 3 }) },
-} satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
-export const UPGRADES = { ...BOTH, ...ONLY_CAMPAIGN };
 export type UpgradeId = keyof typeof UPGRADES;
-/** What battles offer */
-export const UPGRADE_IDS = Object.keys(BOTH) as (keyof typeof BOTH)[];
-/** The small ones of the campaign, each at most so many times in a run */
-export const SMALL: readonly UpgradeId[] = ['shell', 'magazine', 'reload', 'drive', 'turn', 'charge', 'rocket', 'loader', 'thrower', 'quiet'];
-export const SMALL_MOST = 2;
-/** The big ones after the bosses of chapters one to three: second weapon, gun, hull. One of the two, the other one is gone. */
-export const BIG: readonly (readonly [UpgradeId, UpgradeId])[] = [['straight', 'launcher'], ['bounce', 'breaker'], ['armour', 'light']];
+export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
+/** Everything that can be chosen: in a battle an improvement, in the campaign the next stage of a part */
+export type ChoiceId = UpgradeId | StepId;
 /** Those that put another weapon in the place of what the second button did before */
 export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight', 'launcher'];
 const WAITS: Record<Exclude<Build['second'], 'mine'>, (b: Build) => readonly [wait: number, least: number]> = {
@@ -500,20 +547,20 @@ export const WITS: readonly Wits[] = [
   { from: -14, sight: true, react: 1.4, dodge: 0, speed: 0.45, turret: 0.5, fire: 0.6, more: 0, search: 20, weave: 0, around: 0, call: 0, out: 60, first: 1.7, team: 0 },
   { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0, out: 40, first: 1.2, team: 0 },
   { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2, out: 12, first: 0.95, team: 0.15 },
-  { from: 10, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85, team: 0.5 },
-  { from: 16, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55, team: 0.85 },
-  { from: 24, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4, team: 1 },
-  { from: 33, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3, team: 1 },
+  { from: 11, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85, team: 0.5 },
+  { from: 18, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55, team: 0.85 },
+  { from: 26, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4, team: 1 },
+  { from: 35, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3, team: 1 },
   { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14, out: 0.3, first: 0.2, team: 1 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call', 'out', 'first', 'team'] as const;
-/** Several players are better than one: for each on top the enemies are so many missions ahead, all of that from mission `whole` on */
-export const CROWD = { ahead: 5.5, whole: 10 };
+/** Several players are better than one: the enemies are so many missions ahead, by how many they are, all of that from mission `whole` on */
+export const CROWD = { ahead: [0, 6.5, 14, 21], whole: 10 } as const;
 /** How quick the boss of a mission is with its weapons, for one person, two, three and four of them: each of them gains something else from having company */
-export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.42, 1, 1.2, 1.3], 20: [0.66, 0.9, 1.1, 0.85], 30: [2.1, 1.35, 1.35, 1.5], 40: [0.87, 0.85, 0.85, 2.35] };
+export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.2, 1.5, 1.5, 2.3], 20: [0.85, 1.15, 1.3, 1.4], 30: [2.1, 1.85, 1.45, 2.7], 40: [0.87, 1.1, 0.75, 2.2] };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
-  const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead * (Math.max(1, players) - 1) * Math.min(1, (mission - 1) / (CROWD.whole - 1));
+  const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead[Math.min(4, Math.max(1, players)) - 1]! * Math.min(1, (mission - 1) / (CROWD.whole - 1));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
   const boss = DIFFICULTIES[difficulty].boss * (CREWED[mission]?.[Math.min(4, Math.max(1, players)) - 1] ?? 1);
   if (!next) return { ...row, boss };

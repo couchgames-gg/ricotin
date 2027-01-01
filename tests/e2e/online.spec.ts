@@ -274,7 +274,7 @@ test('three play three missions: kills are counted, everybody chooses an improve
 
   // Something to choose comes after the third mission
   await hunt(cleo, async () => (await cleo.slow())?.phase === 'pick');
-  for (const d of all) await expect(d.game().getByRole('heading', { name: 'Choose an improvement' })).toBeVisible({ timeout: 30_000 });
+  for (const d of all) await expect(d.game().getByRole('heading', { name: 'Build up your tank' })).toBeVisible({ timeout: 30_000 });
   for (const d of all) {
     const own = (await d.room())!.owners.indexOf(`p${d.who + 1}`), other = (own + 1) % 3;
     // Online only the own card is shown

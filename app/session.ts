@@ -385,6 +385,12 @@ function toTitle(): void {
   forgetScreen();
 }
 
+/** What has been chosen, and what the tank is with it, is there at once and not only with the next step */
+function chosen(): void {
+  const { pick: now, kit } = frameOf(S.game);
+  dirty = true;
+  S.frame = { ...S.frame, pick: now, kit };
+}
 export const act: Actions = {
   openSetup, start, resume, toTitle, goOn, standUp,
   changed: () => (S.online ? S.online.changed() : store.set('setup', S.setup)),
@@ -419,14 +425,12 @@ export const act: Actions = {
     // A stray shot must not choose
     if (justShown() || S.screen !== 'play' || !pick(coreOf(S.game), seat, index)) return;
     S.cursors.delete(`pick${seat}`);
-    dirty = true;
-    S.frame = { ...S.frame, pick: frameOf(S.game).pick };
+    chosen();
   },
   unchoose: (seat) => {
     if (S.online) return S.online.unchoose(seat);
     if (justShown() || S.screen !== 'play' || !unpick(coreOf(S.game), seat)) return;
-    dirty = true;
-    S.frame = { ...S.frame, pick: frameOf(S.game).pick };
+    chosen();
   },
   ready: (seat, on) => {
     const id = whoAt(S, seat);

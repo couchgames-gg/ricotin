@@ -4,6 +4,7 @@
  */
 import type { BufferGeometry, Color, Fog, Light, Material, Object3D } from 'three';
 import type { MakePart } from '../scene/parts';
+import type { Parts } from '../core/content';
 import type { TankId, TeamId } from '../core/roster';
 
 export { TANK_IDS, TANK_IDS as TANKS, TEAM_IDS } from '../core/roster';
@@ -12,8 +13,8 @@ export type { TankId, TeamId };
 export const LOOKS = ['table', 'kit', 'diorama'] as const;
 export type LookId = (typeof LOOKS)[number];
 
-/** What a surface is made of. One mesh per slot and moving piece. decal: thin sheets for numbers and signs just above the paint. */
-export const SLOTS = ['paint', 'steel', 'rubber', 'wood', 'cloth', 'dark', 'decal'] as const;
+/** What a surface is made of. One mesh per slot and moving piece. bronze, silver, titanium: the stages of what a tank is built up with, seat: what is in the colour of the player, see shape-built.ts. decal: thin sheets for numbers and signs just above the paint. */
+export const SLOTS = ['paint', 'steel', 'rubber', 'wood', 'cloth', 'dark', 'bronze', 'silver', 'titanium', 'seat', 'decal'] as const;
 export type Slot = (typeof SLOTS)[number];
 /**
  * Every geometry has position, normal, uv and color.
@@ -45,7 +46,7 @@ export interface TankShape {
   /** For the text next to it */
   facts: { name: string; year: number; country: string; length: number; width: number; height: number; tons: number; gun: string };
 }
-export type MakeShape = (id: TankId) => TankShape;
+export type MakeShape = (id: TankId, parts?: Parts) => TankShape;
 
 /**
  * Colours and textures of a tank in one look. dispose frees textures and materials. seat: a small sign in the colour of the

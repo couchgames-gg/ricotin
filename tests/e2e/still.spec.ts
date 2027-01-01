@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { openLobby, type TestLobby } from 'couchgames-sdk/playwright';
 import type { Game } from '../../app/game';
-import { TANKS, UPGRADES, UPGRADE_IDS, SMALL, BIG, type UpgradeId } from '../../core/content';
+import { UPGRADES, UPGRADE_IDS, type UpgradeId } from '../../core/content';
 import { TEAM_IDS } from '../../core/roster';
 import { NAMES, battleAt, campaignAt, kept, setupFor } from './fullest';
 
@@ -34,10 +34,10 @@ const places = (lobby: TestLobby): Promise<Places> => lobby.frame().then((f) => 
   box.querySelectorAll('.cards > *').forEach((card, i) => {
     const who = `card ${(card as HTMLElement).dataset.seat ?? `at ${i}`}`;
     note(who, card);
-    inside(who, card, ['.mt-pennant', '.mt-plinth', '.mt-stage .model', '.mt-setup-stage .model', '.mt-plinth-spin', '.mt-spin', '.mt-board', '.mt-remove', '.mt-leave-ask']);
-    card.querySelectorAll('.mt-offers > :not(.mt-more), .mt-big-offers > *').forEach((tile, slot) => {
+    inside(who, card, ['.mt-now', '.mt-more-btn', '.mt-pennant', '.mt-plinth', '.mt-stage .model', '.mt-setup-stage .model', '.mt-plinth-spin', '.mt-spin', '.mt-board', '.mt-remove', '.mt-leave-ask']);
+    card.querySelectorAll('.mt-offers > :not(.mt-more), .mt-steps > *').forEach((tile, slot) => {
       note(`${who} tile ${slot}`, tile);
-      inside(`${who} tile ${slot}`, tile, [':scope > .mt-icon, .mt-offer-body > .mt-icon, .mt-big-head > .mt-icon', 'strong', '.mt-change', '.mt-big-model']);
+      inside(`${who} tile ${slot}`, tile, [':scope > .mt-icon, .mt-offer-body > .mt-icon', 'strong', '.mt-change', '.mt-pips']);
     });
   });
   return out;
@@ -97,26 +97,25 @@ async function goOn(lobby: TestLobby): Promise<void> {
   await lobby.page().waitForTimeout(900);
 }
 
-type Kind = 'small' | 'big' | 'battle';
-/** Everybody is offered something else, so that every text comes up. In a battle some choose twice, and some out of five. */
+type Kind = 'campaign' | 'battle';
+/** Everybody is offered something else, so that every text comes up. In a battle some choose twice, and some out of five. In a campaign everybody builds, see fullest.ts. */
 function choosing(kind: Kind, people: number): Game {
-  const g = kind === 'battle' ? battleAt('pick', people) : campaignAt('pick', people), core = g.mode === 'battle' ? g.battle : g.run;
-  const all = kind === 'battle' ? UPGRADE_IDS : SMALL, n = core.seats.length, tank = (i: number) => (g.mode === 'battle' ? g.battle.seats[i]!.build : TANKS[g.run.tanks![i]!]);
-  const offers = core.seats.map((_, i): UpgradeId[] => {
+  const g = kind === 'battle' ? battleAt('pick', people) : campaignAt('pick', people);
+  if (g.mode !== 'battle') return g;
+  const core = g.battle, n = core.seats.length;
+  const offers = core.seats.map((seat, i): UpgradeId[] => {
     if (i >= people) return [];
-    if (kind === 'big') return BIG[1]!.slice();
-    const can = [...all.slice((i * 3) % all.length), ...all.slice(0, (i * 3) % all.length)].filter((id) => UPGRADES[id].up(tank(i)));
-    return can.slice(0, kind === 'battle' && i % 4 === 2 ? 5 : 3);
+    const can = [...UPGRADE_IDS.slice((i * 3) % UPGRADE_IDS.length), ...UPGRADE_IDS.slice(0, (i * 3) % UPGRADE_IDS.length)].filter((id) => UPGRADES[id].up(seat.build));
+    return can.slice(0, i % 4 === 2 ? 5 : 3);
   });
   core.pickTime = 99;
-  core.pick = {
-    offers, left: offers.map((o, i) => (!o.length ? 0 : kind === 'battle' && i % 4 === 1 ? 2 : 1)), taken: Array.from({ length: n }, () => []),
-    size: offers.map((o) => Math.max(3, o.length)), ...(kind === 'big' && { big: true }),
-  };
+  core.pick = { offers, left: offers.map((o, i) => (!o.length ? 0 : i % 4 === 1 ? 2 : 1)), taken: Array.from({ length: n }, () => []), size: offers.map((o) => Math.max(3, o.length)) };
   return g;
 }
+/** Who has two choices to make */
+const hasTwo = (kind: Kind, seat: number): boolean => seat % 4 === (kind === 'battle' ? 1 : 2);
 
-for (const language of ['de', 'en'] as const) for (const [kind, crowds] of [['battle', [1, 2, 3, 4, 5, 6, 8]], ['small', [1, 4]], ['big', [1, 2, 3, 4]]] as const) for (const people of crowds) {
+for (const language of ['de', 'en'] as const) for (const [kind, crowds] of [['battle', [1, 2, 3, 4, 5, 6, 8]], ['campaign', [1, 2, 3, 4]]] as const) for (const people of crowds) {
   test(`${kind} improvements, ${people} people, ${language}: whoever moves, chooses, pauses or leaves moves nothing`, async ({ browser }) => {
     test.setTimeout(240_000);
     const names = NAMES.slice(0, people), lobby = await open(browser, names, language), watch = new Watch(lobby);
@@ -126,15 +125,16 @@ for (const language of ['de', 'en'] as const) for (const [kind, crowds] of [['ba
         await show(lobby, names, choosing(kind, people));
         await watch.begin();
         for (const [nth, name] of order.entries()) {
-          const last = nth === order.length - 1, twice = kind === 'battle' && names.indexOf(name) % 4 === 1;
+          const last = nth === order.length - 1, twice = hasTwo(kind, names.indexOf(name));
           // To the first, the second or the last of the offers
           for (let i = 0; i < 1 + (nth % 3); i++) { await lobby.press(name, 'down'); await watch.step(`${name} moves`); }
+          if (kind === 'campaign') for (const how of ['opens', 'closes']) { await lobby.press(name, 'lt'); await watch.step(`${name} ${how} the details`); }
           for (let n = twice ? 2 : 1; n > 0; n--) {
             if (last && n === 1) break;
             await lobby.page().waitForTimeout(450);
             await lobby.press(name, 'a');
             // The second time other improvements are offered, only their texts may be of another length
-            await watch.step(`${name} chooses, ${order.length - nth - 1} to go`, n > 1 ? (key) => !new RegExp(`^card ${names.indexOf(name)} tile \\d .*(strong|icon|change)`).test(key) : undefined);
+            await watch.step(`${name} chooses, ${order.length - nth - 1} to go`, n > 1 ? (key) => !new RegExp(`^card ${names.indexOf(name)} (tile \\d .*(strong|icon|change)|what .*)`).test(key) : undefined);
           }
           if (nth === 1 && order === names) {
             await lobby.press(name, 'start');

@@ -4,7 +4,7 @@ import { COLS, ROWS, SUGAR, cellAt, flow, lineBetween, type Grid } from './map';
 import { thinkFort, thinkGeneral, thinkGiant, thinkTwin } from './bosses';
 import { around, headFor, think } from './mind';
 import { course, flying } from './rocket-bot';
-import { angleDiff, buildOf, destroy, explode, laid, launch, lob, muzzle, rocketOf, sideOf, steer, still, turnTo, type Input, type Tank, type World } from './world';
+import { angleDiff, destroy, explode, laid, launch, lob, muzzle, rocketOf, sideOf, steer, still, turnTo, type Input, type Tank, type World } from './world';
 
 type Place = { x: number; y: number };
 const far = (a: Place, b: Place): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -27,7 +27,7 @@ export function watching(w: World, t: Tank): boolean {
   const heard = due || w.blasts.some((b) => far(b, t) < POST.hear);
   // Not in every step, and not all of them at once
   const looks = (Math.round(w.time / TICK) + t.id) % 6 === 0;
-  if (!heard && !(looks && playersOf(w).some((p) => far(p, t) < POST.sight * (buildOf(p).quiet ?? 1) && between(w, t, p) === 'nothing'))) return true;
+  if (!heard && !(looks && playersOf(w).some((p) => far(p, t) < POST.sight && between(w, t, p) === 'nothing'))) return true;
   delete t.post;
   if (w.wits?.sight) t.woke = w.time;
   t.cool = Math.max(t.cool, Math.min(POST.wake, w.wits?.first ?? POST.wake));

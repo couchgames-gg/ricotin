@@ -1,7 +1,7 @@
 /** What the browser keeps: the game of each mode, the last setup and small settings. */
 import type { Battle } from '../core/battle';
 import type { TeamId } from '../core/roster';
-import { isOver as runOver, type Run } from '../core/run';
+import { isOver as runOver, renew, type Run } from '../core/run';
 import type { Game, Mode } from './game';
 
 export const store = {
@@ -29,7 +29,10 @@ export const keyOf = (base: string, mode: Mode): string => (base ? (mode === 'ca
 /** finished: also a game that is over comes back, as in a visit */
 export function readSaved(key: string, mode: Mode, finished: boolean): Saved | null {
   const s = store.get<Saved>(key), there = s?.version === VERSION && !!(mode === 'campaign' ? s.run?.world : s.battle?.world);
-  if (there) return finished || !over(s!) ? s : null;
+  if (there) {
+    if (s!.run) renew(s!.run);
+    return finished || !over(s!) ? s : null;
+  }
   // What cannot be read is put aside, a new game must not write over it
   const raw = store.raw(key);
   if (raw && raw !== 'null') store.set(`${key}.backup`, raw);

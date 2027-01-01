@@ -1,5 +1,7 @@
 /** What an improvement changes, as two values to read, and how numbers are formatted by language. No DOM in here. */
-import { POST, UPGRADES, launcherOf, waitOf, type Build, type UpgradeId } from '../core/content';
+import { guidedOf, STRAIGHT, UPGRADES, built, further, launcherOf, partOf, waitOf, type Build, type Parts, type StepId, type UpgradeId } from '../core/content';
+import type { TankId } from '../core/roster';
+import { halfOf, platesFor, type NewWay } from '../core/shield';
 
 export type Value = { number: number; unit: '' | 's' } | { second: Build['second'] } | { armour: boolean };
 export interface ValueLabels { second: Record<Build['second'], string>; front: string; yes: string; no: string }
@@ -14,8 +16,6 @@ const OF: Record<UpgradeId, (b: Build) => Value> = {
   shell: (b) => raw(b.shellSpeed), magazine: (b) => raw(b.magazine), reload: (b) => raw(b.cooldown, 's'), bounce: (b) => raw(b.bounces),
   drive: (b) => raw(b.speed), turn: (b) => raw(b.turn), mine: (b) => raw(b.mines), blast: (b) => raw(b.mineRadius),
   rocket: (b) => ({ second: b.second }), straight: (b) => ({ second: b.second }), launcher: (b) => ({ second: b.second }), homing: (b) => raw(b.rocketWait, 's'), armour: (b) => ({ armour: b.armour }),
-  charge: (b) => raw(b.mineRadius), loader: (b) => raw(waitOf(b), 's'), thrower: (b) => raw(launcherOf(b).most),
-  quiet: (b) => raw(POST.sight * (b.quiet ?? 1)), breaker: (b) => ({ armour: !!b.breaker }), light: (b) => raw(b.speed),
 };
 
 /** Rounds a numeric pair to 2 decimals, adding digits if two distinct values would otherwise show as equal. */
@@ -52,3 +52,47 @@ export function formatPair(before: Value, after: Value, labels: ValueLabels, lan
   }
   return [formatValue(before, labels, language, id), formatValue(after, labels, language, id)];
 }
+
+// ---- the campaign, where a tank is built up part by part
+
+/** What the stage of a part can change about a tank, in the order in which it is told */
+export const FACTS = ['weapon', 'hits', 'speed', 'turn', 'shell', 'bounces', 'cubes', 'shots', 'delay', 'grenades', 'reach', 'wait', 'blast', 'steer', 'shield'] as const;
+export type Fact = (typeof FACTS)[number];
+export interface Change { fact: Fact; before: string; after: string }
+
+type Told = number | string | boolean | null;
+/** null: there is nothing of it to tell */
+const TELL: Record<Fact, (b: Build, way?: NewWay) => Told> = {
+  weapon: (b) => b.second,
+  hits: (b, way) => platesFor(b, way).hits,
+  speed: (b) => b.speed, turn: (b) => b.turn, shell: (b) => b.shellSpeed, bounces: (b) => b.bounces, cubes: (b) => !!b.breaker, shots: (b) => b.magazine, delay: (b) => b.cooldown,
+  grenades: (b) => (b.second === 'launcher' ? (launcherOf(b).apart ? 3 : 1) : null),
+  reach: (b) => (b.second === 'launcher' ? launcherOf(b).most : null),
+  wait: (b) => (b.second === 'mine' ? null : waitOf(b)),
+  blast: (b) => BLAST[b.second]?.(b) ?? null,
+  steer: (b) => (b.second === 'rocket' ? b.rocketTurn : null),
+  // How much of the way around the tank is behind it, in degrees
+  shield: (b, way) => { const { hits, wide } = platesFor(b, way); return hits ? Math.round((halfOf(way ?? 'front', wide) * 360) / Math.PI) : null; },
+};
+const BLAST: Partial<Record<Build['second'], (b: Build) => number>> = {
+  straight: (b) => STRAIGHT.blast + (b.charge ?? 0), rocket: (b) => guidedOf(b).blast + (b.charge ?? 0), launcher: (b) => launcherOf(b).reach,
+};
+const UNITS: Partial<Record<Fact, string>> = { delay: ' s', wait: ' s', shield: '\u00b0' };
+
+/** Everything that the next stage changes, the most important first */
+export function changesOf(tank: TankId, parts: Parts, id: StepId, labels: ValueLabels, language: string, way?: NewWay): Change[] {
+  const a = built(tank, parts), b = built(tank, further(parts, id)), out: Change[] = [];
+  for (const fact of FACTS) {
+    const x = TELL[fact](a, way), y = TELL[fact](b, way), unit = UNITS[fact] ?? '';
+    // What a new weapon brings along is told with its second stage, when there is something to compare it with
+    if (x === y || x === null || y === null) continue;
+    if (typeof x === 'number' && typeof y === 'number') {
+      const [before, after] = distinctNumbers(x, y).map((v) => ('number' in v ? formatNumber(v.number, language) + unit : '')) as [string, string];
+      out.push({ fact, before, after });
+    } else if (typeof x === 'boolean') out.push({ fact, before: labels.no, after: labels.yes });
+    else out.push({ fact, before: labels.second[x as Build['second']], after: labels.second[y as Build['second']] });
+  }
+  return out;
+}
+/** The stage of a part that this one is, 0 to 2, and for the hull by its plates: with a shield from the start they begin one later */
+export const stepAt = (parts: Parts, id: StepId, way?: NewWay): number => parts[partOf(id)] + Number(id === 'hull' && !!way);

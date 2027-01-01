@@ -26,13 +26,15 @@ export interface Intent {
   mining: boolean;
   /** Controllers only, for the menus: Start, confirm, back and one step with the pad or the stick */
   start: boolean; ok: boolean; back: boolean; step: -1 | 0 | 1;
+  /** The right stick is pressed: more about what is selected */
+  more: boolean;
   /** Start and the button that confirms are still down, for what has to be held */
   starting: boolean; oking: boolean;
   /** The same step with its direction, a held one comes again after a while */
   dir: Direction | null;
 }
 /** What is printed on the buttons for these */
-export interface ButtonLabels { fire: string; mine: string; ok: string; back: string; start: string; /** ok is the lower button and back the left one, so that hints can say where they are */ placed?: true }
+export interface ButtonLabels { fire: string; mine: string; ok: string; back: string; start: string; /** More about what is selected */ more: string; /** ok is the lower button and back the left one, so that hints can say where they are */ placed?: true }
 export interface Device {
   readonly id: string;
   read(from: Aimed | null): Intent;
@@ -109,7 +111,7 @@ export class Desk implements Device {
   /** Mouse buttons while the mouse aims, otherwise keys */
   get labels(): ButtonLabels {
     const k = t.keys;
-    return { fire: mouse.aims ? k.left : k.space, mine: mouse.aims ? k.right : k.alt, ok: k.enter, back: k.esc, start: k.esc };
+    return { fire: mouse.aims ? k.left : k.space, mine: mouse.aims ? k.right : k.alt, ok: k.enter, back: k.esc, start: k.esc, more: 'R' };
   }
   get mouseAims(): boolean { return mouse.aims; }
   takeUsed(): boolean {
@@ -133,7 +135,7 @@ export class Desk implements Device {
     const fire = keys.fire!.some((k) => tapped.has(k)), firing = keys.fire!.some((k) => held.has(k)), mine = keys.mine!.some((k) => tapped.has(k)), mining = keys.mine!.some((k) => held.has(k));
     tapped.clear();
     const aim = this.aim(from, now, walks, mx, my);
-    return { mx, my, aim, faces: !this.ax && !this.ay, fire, mine, firing, mining, start: false, ok: false, back: false, starting: false, oking: false, step: 0, dir: null };
+    return { mx, my, aim, faces: !this.ax && !this.ay, fire, mine, firing, mining, start: false, ok: false, back: false, starting: false, oking: false, more: false, step: 0, dir: null };
   }
   private aim(from: Aimed | null, now: number, walks: (a: Action) => number, mx: number, my: number): number | null {
     if (mouse.aims) {
@@ -195,12 +197,15 @@ export class Pad implements Device {
     return this.known;
   }
 
+  /** A single Joy-Con has only one stick, and its press is that of the left one */
+  protected get more(): PadButton { return this.known.missing.includes('R3') ? 'L3' : 'R3'; }
+
   get labels(): ButtonLabels {
     const { family, labels, missing } = this.recognise(this.pad);
     const printed = (k: PadButton) => SIGNS[labels[k]] ?? labels[k];
     // The first button of the action that is there: a single Joy-Con has only one trigger
     const first = (a: 'fire' | 'mine') => { const all = DEFAULTS.pad[a] as readonly PadButton[]; return printed(all.find((k) => !missing.includes(k)) ?? all[0]!); };
-    return { fire: first('fire'), mine: first('mine'), ok: printed(menuButtons(family).confirm[0]!), back: printed(menuButtons(family).back[0]!), start: printed('Start'), placed: true };
+    return { fire: first('fire'), mine: first('mine'), ok: printed(menuButtons(family).confirm[0]!), back: printed(menuButtons(family).back[0]!), start: printed('Start'), more: printed(missing.includes('R3') ? 'L3' : 'R3'), placed: true };
   }
 
   read(_from?: Aimed | null): Intent {
@@ -220,7 +225,7 @@ export class Pad implements Device {
       mx, my, aim, faces, fire: DEFAULTS.pad.fire!.some(hit), mine: DEFAULTS.pad.mine!.some(hit),
       firing: (DEFAULTS.pad.fire as readonly PadButton[]).some((k) => s.down.has(k)), mining: (DEFAULTS.pad.mine as readonly PadButton[]).some((k) => s.down.has(k)),
       starting: !!on('Start'), oking: menu.confirm.some((k) => s.down.has(k)),
-      start: hit('Start'), ok: menu.confirm.some(hit), back: menu.back.some(hit),
+      start: hit('Start'), ok: menu.confirm.some(hit), back: menu.back.some(hit), more: hit(this.more),
       step: dir === 'up' || dir === 'left' ? -1 : dir ? 1 : 0, dir,
     };
   }
@@ -264,7 +269,9 @@ export class PhonePad extends Pad {
   }
   override get there(): boolean { return true; }
   /** As the lobby writes them on the phone, and the game in public/couchgame.json */
-  override get labels(): ButtonLabels { return { fire: t.phone.fire, mine: t.phone.extra, ok: 'OK', back: t.back, start: t.menu }; }
+  override get labels(): ButtonLabels { return { fire: t.phone.fire, mine: t.phone.extra, ok: 'OK', back: t.back, start: t.menu, more: t.phone.extra }; }
+  /** It has no sticks that can be pressed, and its second weapon means nothing in a menu */
+  protected override get more(): PadButton { return 'LT'; }
   override rumble(): void {}
   override read(): Intent {
     // Let go and pressed again between two frames is a new press as well

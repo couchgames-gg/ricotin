@@ -1,4 +1,4 @@
-{"game":"ricotin","version":"e7d0473","seed":2,"steps":1080,"setup":{"mode":"online","people":2,"map":"Orchard","level":"normal","skip":150,"seats":["panther germany","sherman usa","t34 germany","churchill usa"],"builds":{"0":{"second":"rocket"},"1":{"armour":true},"3":{"second":"straight"}}},"inputs":[
+{"game":"ricotin","version":"2bffb4c","seed":2,"steps":1080,"setup":{"mode":"online","people":2,"map":"Orchard","level":"normal","skip":150,"seats":["panther germany","sherman usa","t34 germany","churchill usa"],"builds":{"0":{"second":"rocket"},"1":{"armour":true},"3":{"second":"straight"}}},"inputs":[
 [44,[0,0.24,0.97,null,0,0]],
 [46,[1,-0.24,-0.97,null,0,0]],
 [56,[0,0.22,0.97,null,0,0]],
