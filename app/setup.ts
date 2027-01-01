@@ -8,17 +8,18 @@ import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
 import { SHIELD_WAYS, type ShieldWay } from '../core/shield';
 import { button, flag, h, hooks, lock, steps, type Child } from './dom';
-import { held, type Sign } from './hold';
+import { held, holdKey, type Sign } from './hold';
 import { icon, shieldIcon } from './icons';
 import { brass, feltTray, initLook, keyCap, noticeBanner, pennant, pin, ratingBoard } from './parts';
 import { card } from './preview';
+import { isReady, waiting, waitsFor, wouldBegin } from './ready';
 import { BATTLE_SEATS, CHOICES, WINS, botsOf, problem, tankOf, teamOf, type BotSetup, type Choice, type Setup } from './setup-model';
 import { colorOf, type Actions, type State } from './state';
 import { TANK_NAMES, t } from './texts';
 
 const cycle = <T>(of: readonly T[], now: T, by: 1 | -1): T => of[(of.indexOf(now) + by + of.length) % of.length]!;
 
-interface SpinOpts { own?: number; css?: string; prefix?: Child; pinColor?: string }
+interface SpinOpts { own?: number; css?: string; prefix?: Child; pinColor?: string; /** All it can say: it is as wide as the longest of them from the start, so that nothing beside it moves */ all?: readonly string[] }
 
 function mtSpin(id: string, label: string, onStep: (by: 1 | -1) => void, value: Child[], opts: SpinOpts = {}): HTMLButtonElement {
   const b = h('button', opts.css ?? 'mt-tile mt-spin',
@@ -28,6 +29,7 @@ function mtSpin(id: string, label: string, onStep: (by: 1 | -1) => void, value: 
     h('span', 'mt-spin-val', ...value),
     h('i', 'mt-spin-arrow', icon('on')),
     opts.pinColor ? pin(opts.pinColor) : null);
+  if (opts.all) b.querySelector<HTMLElement>('.mt-spin-val')!.dataset.widest = opts.all.join('\n');
   b.type = 'button';
   b.dataset.id = id;
   if (opts.own !== undefined) b.dataset.own = String(opts.own);
@@ -54,27 +56,19 @@ function bots(s: State, people: number, change: (list: BotSetup[]) => void, act:
   act.changed();
 }
 
-/** Somebody wants to give up their seat. Staying comes first, so a press too many changes nothing. */
-function leaveCard(s: State, seat: number, id: string, act: Actions): HTMLElement {
-  const color = colorOf(s, seat);
+/** Somebody wants to give up their seat. Staying comes first, so a press too many changes nothing. The card is as large as it was: what was on it is below, unseen. */
+function leaveCard(s: State, seat: number, id: string, act: Actions, below: HTMLElement): HTMLElement {
   const own = (b: HTMLButtonElement): HTMLButtonElement => { b.dataset.own = String(seat); return b; };
-  const box = h('section', 'card mt-setup-card mt-leave-card',
-    h('header', 'mt-setup-head', pennant(seat, t.player(seat + 1), color)),
+  lock(below).classList.add('mt-leaving');
+  below.append(h('div', 'mt-below', ...Array.from(below.childNodes)), h('div', 'mt-leave-card',
+    pennant(seat, t.player(seat + 1), colorOf(s, seat)),
     h('p', 'mt-leave-ask', t.leaveSeat),
     own(button(`stay${seat}`, () => { s.leaving.delete(id); }, 'mt-tile mt-btn mt-main', t.stay)),
-    own(button(`up${seat}`, () => act.standUp(id), 'mt-tile mt-btn', t.standUp)));
-  box.style.setProperty('--seat', color);
-  box.dataset.seat = String(seat);
-  return box;
+    own(button(`up${seat}`, () => act.standUp(id), 'mt-tile mt-btn', t.standUp))));
+  return below;
 }
 
-function personCard(s: State, seat: number, lead: number, act: Actions): HTMLElement {
-  const device = s.seats[seat]?.id;
-  if (device && s.leaving.has(device)) {
-    const asks = leaveCard(s, seat, device, act);
-    if (seat !== lead) for (const b of asks.querySelectorAll('button')) b.dataset.foreign = '';
-    return asks;
-  }
+function personCard(s: State, seat: number, lead: number, act: Actions, sign: Sign): HTMLElement {
   const battle = s.mode === 'battle', id = tankOf(s.setup, s.mode, seat), team = battle ? teamOf(s.setup, seat) : null, color = colorOf(s, seat);
   const set = <T>(into: T[], at: number, value: T, fallback: (i: number) => T): void => {
     for (let i = 0; i < at; i++) into[i] ??= fallback(i);
@@ -88,13 +82,22 @@ function personCard(s: State, seat: number, lead: number, act: Actions): HTMLEle
     h('header', 'mt-setup-head', pennant(seat, name, color)),
     h('div', 'model', card(id, team, color)),
     tankSpin);
-  const box = h('section', 'card mt-setup-card',
+  const ready = isReady(s, seat), row = button(`ready${seat}`, () => act.ready(seat, !isReady(s, seat)), 'mt-tile mt-spin mt-be-ready',
+    h('span', 'mt-ready-mark', h('span', 'by-keys', keyCap(sign.lower ? icon('lower') : null, sign.text)), icon('tick')), h('strong', '', t.ready), pin(color));
+  row.dataset.own = String(seat);
+  row.setAttribute('aria-pressed', String(ready));
+  const box = h('section', ready ? 'card mt-setup-card is-ready' : 'card mt-setup-card',
     stage,
     team ? mtSpin(`team${seat}`, '', (by) => set(s.setup.teams, seat, cycle(TEAM_IDS, team, by), (i) => teamOf(s.setup, i)),
       [flag(team), h('strong', '', t.teams[team])], { own: seat, pinColor: color }) : null,
+    row,
     ratingsOfTank(id));
+  // What is taken does not change any more, until it is taken back
+  if (ready) for (const b of box.querySelectorAll<HTMLButtonElement>('.mt-spin:not(.mt-be-ready), .mt-plinth-spin')) { lock(b); delete b.dataset.first; }
   box.style.setProperty('--seat', color);
   box.dataset.seat = String(seat);
+  const device = s.seats[seat]?.id;
+  if (device && s.leaving.has(device)) leaveCard(s, seat, device, act, box);
   // The device that leads goes past the cards of the others
   if (seat !== lead) for (const b of box.querySelectorAll('button')) b.dataset.foreign = '';
   // Online everybody has their own card
@@ -119,7 +122,6 @@ function botCard(s: State, people: number, at: number, bot: BotSetup, act: Actio
   const box = h('section', 'card bot mt-setup-card',
     stage,
     mtSpin(`bteam${at}`, '', (by) => set({ team: cycle(TEAM_IDS, bot.team, by) }), [flag(bot.team), h('strong', '', t.teams[bot.team])], { pinColor: color }),
-    bot.tank === 'random' ? null : ratingsOfTank(bot.tank),
     mtSpin(`blevel${at}`, t.level, (by) => set({ level: cycle(BOT_LEVELS, bot.level, by) }), [h('strong', '', t.levels[bot.level])], { pinColor: color }));
   box.style.setProperty('--seat', color);
   return box;
@@ -154,17 +156,18 @@ function rules(s: State, act: Actions): HTMLElement {
   const change = (to: Partial<Setup>): void => { Object.assign(s.setup, to); act.changed(); };
   const set = s.setup, shield = shieldSpin(set.shield, (way) => change({ shield: way }));
   if (s.mode === 'campaign') {
-    const [name, line] = t.difficulties[set.difficulty], all = Object.keys(DIFFICULTIES) as Difficulty[];
+    const [name, line] = t.difficulties[set.difficulty], all = Object.keys(DIFFICULTIES) as Difficulty[], note = h('p', 'mt-rule-note', line);
+    note.dataset.widest = all.map((d) => t.difficulties[d][1]).join('\n');
     return h('div', 'rules mt-rules-campaign', h('div', 'mt-rule-row',
-      mtSpin('difficulty', t.difficulty, (by) => change({ difficulty: cycle(all, set.difficulty, by) }), [h('strong', '', name)], { css: 'mt-tile mt-spin mt-rule-spin' }),
-      h('p', 'mt-rule-note', line)), shield);
+      mtSpin('difficulty', t.difficulty, (by) => change({ difficulty: cycle(all, set.difficulty, by) }), [h('strong', '', name)], { css: 'mt-tile mt-spin mt-rule-spin', all: all.map((d) => t.difficulties[d][0]) }),
+      note), shield);
   }
   const maps = [-1, ...ARENAS.map((_, i) => i)];
   return h('div', 'rules mt-rules-battle', h('div', 'mt-rule-row',
-    mtSpin('wins', t.winsLabel, (by) => change({ wins: cycle<number>(WINS, set.wins, by) }), [h('strong', '', t.wins(set.wins))], { css: 'mt-tile mt-spin mt-rule-spin' }),
+    mtSpin('wins', t.winsLabel, (by) => change({ wins: cycle<number>(WINS, set.wins, by) }), [h('strong', '', t.wins(set.wins))], { css: 'mt-tile mt-spin mt-rule-spin', all: WINS.map(t.wins) }),
     mtSpin('map', t.map, (by) => change({ map: cycle(maps, set.map, by) }), [h('strong', '', set.map < 0 ? t.chance : t.maps[set.map]!)],
-      { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map) }),
-    mtSpin('friendly', t.friendly, () => change({ friendly: !set.friendly }), [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin' })), shield);
+      { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map), all: [t.chance, ...t.maps] }),
+    mtSpin('friendly', t.friendly, () => change({ friendly: !set.friendly }), [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin', all: [t.on, t.off] })), shield);
 }
 
 function freeSlot(s: State, people: number, okLabel: string, act: Actions): HTMLElement {
@@ -191,6 +194,29 @@ function tooMany(s: State, act: Actions): HTMLElement[] {
   ];
 }
 
+/** The button that begins says whom it waits for. Both things it can say have their room from the start, so it stays as large as it is. */
+function startButton(s: State, act: Actions, sign: Sign, wrong: boolean): HTMLButtonElement {
+  const people = s.seats.map((_, i) => i), nameOf = (i: number): string => s.visit?.people[i]?.name ?? t.player(i + 1), leads = !s.online || s.online.leads;
+  // Whoever is alone waits for nobody: one press makes them ready, and held on it begins
+  const late = people.length > 1 ? waiting(s) : [], waits = late.length > 0 || (!leads && !!s.old[s.mode]), can = !waits || leads;
+  const names = late.length ? late.map(nameOf) : [s.online?.leaderName ?? ''];
+  const says = h('span', 'mt-start-waits', h('span', 'mt-start-who', waitsFor(names)), leads ? h('small', '', t.anyway) : null);
+  const go = h('span', 'mt-start-go', h('strong', '', t.start));
+  (waits ? go : says).setAttribute('aria-hidden', 'true');
+  const b = button('start', () => act.start(), wrong || !people.length || !can ? 'mt-tile mt-btn mt-main off' : 'mt-tile mt-btn mt-main', h('span', 'mt-start', go, people.length > 1 ? says : null));
+  b.classList.toggle('is-waiting', waits);
+  if (can && wouldBegin(s)) {
+    held(b, sign);
+    // Whoever leads can begin all the same
+    if (people.length > 1 && leads) b.querySelector('.mt-hold')!.prepend(h('small', 'mt-anyway', t.anyway));
+    return b;
+  }
+  if (!can) b.disabled = true;
+  // Nothing begins, but the room for the key stays
+  if (!s.old[s.mode] || !can) { b.append(holdKey(sign)); b.classList.add('waits'); }
+  return b;
+}
+
 /** sign: what is printed on the button that begins */
 export function setupScreen(s: State, act: Actions, okLabel: string, lead: number, sign: Sign): HTMLElement[] {
   if (s.visit && !s.visit.fits(s.mode)) return tooMany(s, act);
@@ -199,43 +225,46 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
   const wrong = s.mode === 'battle' ? problem(s.setup, people) : null;
   const theirs = !!s.online && !s.online.leads, given = <T extends HTMLElement>(e: T): T => (theirs ? lock(e) : e);
   const tankCards = [
-    ...s.seats.map((_, i) => personCard(s, i, lead, act)),
+    ...s.seats.map((_, i) => personCard(s, i, lead, act, sign)),
     ...list.map((b, i) => given(botCard(s, people, i, b, act))),
   ];
   const hasFree = !theirs && s.mode === 'battle' && people + list.length < BATTLE_SEATS;
   const cards = [...tankCards, ...(hasFree ? [freeSlot(s, people, okLabel, act)] : [])];
   const many = tankCards.length > 4;
-  const start = button('start', () => act.start(), wrong || !people ? 'mt-tile mt-btn mt-main off' : 'mt-tile mt-btn mt-main', t.start);
-  if (wouldBegin(s)) held(start, sign);
+  const start = startButton(s, act, sign, !!wrong);
   // The tank of one's own comes first: left and right change it right away
   const own = cards[lead]?.querySelector<HTMLElement>(`[data-own="${lead}"]`);
   if (own) own.dataset.first = '';
   else if (!theirs) start.dataset.first = '';
 
+  const keys = [keyCap(icon('back')), keyCap(icon('on')), h('span', '', t.change), keyCap(sign.lower ? icon('lower') : null, sign.text), h('span', '', t.ready)];
   const hint = s.visit
     ? (s.visit.has('phone') ? h('div', 'mt-hint-bar', h('span', '', t.setupPhone))
-      : h('div', 'mt-hint-bar', keyCap(icon('back')), keyCap(icon('on')), h('span', '', t.change)))
+      : h('div', 'mt-hint-bar', ...keys))
     : h('div', 'mt-hint-wrap',
-      h('div', 'mt-hint-bar by-keys', keyCap(icon('back')), keyCap(icon('on')), h('span', '', t.change)),
+      h('div', 'mt-hint-bar by-keys', ...keys),
       h('div', 'mt-hint-bar by-touch', h('span', '', t.setupTouch)));
 
-  const top = h('header', 'mt-setup-top', h('h1', '', s.mode === 'campaign' ? t.campaign : t.battle), hint);
+  // What is wrong stands in the place of the hint. All that can be wrong has its room there from the start.
+  const spot = h('div', 'mt-hint-spot', hint);
+  if (s.mode === 'battle' && !theirs) {
+    for (const id of ['teams', 'seats', 'large'] as const) {
+      const bar = noticeBanner(id === wrong ? t.problem[id] : '');
+      if (id === wrong) bar.classList.add('wrong');
+      else { bar.dataset.widest = t.problem[id]; bar.setAttribute('aria-hidden', 'true'); }
+      spot.append(bar);
+    }
+  } else if (wrong) { const bar = noticeBanner(t.problem[wrong]); bar.classList.add('wrong'); spot.append(bar); }
+  spot.classList.toggle('is-wrong', !!wrong);
+  const top = h('header', 'mt-setup-top', h('h1', '', s.mode === 'campaign' ? t.campaign : t.battle), spot);
   const cardsCss = many ? 'cards many' : cards.length === 5 ? 'cards five' : 'cards';
   const actions = theirs
-    ? h('div', 'row go mt-setup-go', h('span', 'mt-rule-note', t.online.starts(s.online!.leaderName)), button('lobby', act.leave, 'mt-tile mt-btn', t.lobby))
+    ? h('div', 'row go mt-setup-go', button('lobby', act.leave, 'mt-tile mt-btn', t.lobby), start)
     : h('div', 'row go mt-setup-go', button('back', act.toTitle, 'mt-tile mt-btn', t.back), start);
-  const problemBar = wrong ? (() => {
-    const bar = noticeBanner(t.problem[wrong]);
-    bar.classList.add('wrong');
-    return bar;
-  })() : null;
   const bottom = h('div', 'mt-setup-bar', given(rules(s, act)), actions);
 
-  return [top, h('div', cardsCss, ...cards), ...(problemBar ? [problemBar] : []), bottom];
+  return [top, h('div', cardsCss, ...cards), bottom];
 }
 
-/** The button would really begin: nothing is missing, and no kept game has to be asked about first */
-export const wouldBegin = (s: State): boolean => !!s.seats.length && !s.old[s.mode] && !(s.mode === 'battle' && problem(s.setup, s.seats.length));
-
 /** Everything that changes what the setup shows */
-export const setupKey = (s: State): string => JSON.stringify([s.online?.key(), s.mode, s.setup, s.seats.map((d) => d?.id), s.visit?.revision, !!s.old[s.mode], Array.from(s.leaving)]);
+export const setupKey = (s: State): string => JSON.stringify([s.online?.key(), s.mode, s.setup, s.seats.map((d) => d?.id), s.seats.map((_, i) => isReady(s, i)), waiting(s), s.visit?.revision, !!s.old[s.mode], Array.from(s.leaving)]);

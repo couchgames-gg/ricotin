@@ -141,6 +141,8 @@ export class GameClient {
   resume(mode: Mode): void { this.send({ t: 'resume', mode }); }
   pick(seat: number, index: number): void { this.send({ t: 'pick', seat, index }); }
   /** In the setup: the tank, and in a battle the team, of a person at this device */
+  unpick(seat: number): void { this.send({ t: 'unpick', seat }); }
+  ready(person: string, on: boolean): void { this.send({ t: 'ready', person, on }); }
   choose(person: string, tank: TankId, team?: TeamId): void { this.send({ t: 'choice', person, tank, ...(team && { team }) }); }
 
   input(seat: number, input: Input): void {

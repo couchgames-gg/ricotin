@@ -6,7 +6,7 @@ import { BATTLE } from '../core/content';
 import { createRun } from '../core/run';
 import { Sound } from '../core/sound';
 import { changeShield } from '../core/shield';
-import { pick } from '../core/upgrades';
+import { pick, unpick } from '../core/upgrades';
 import type { Lobby } from '../sdk/connect';
 import { fullscreen } from './fullscreen';
 import { campaign, coreOf, fight, frameOf, isOver, joinBattle, roundEnds, seatCount, steerByBot, type Game, type Mode } from './game';
@@ -15,11 +15,12 @@ import { forgetScreen, hush, justShown, warn } from './layer';
 import { Visit } from './lobby';
 import { Online } from './online';
 import { paint, pushFrame, stage } from './picture';
-import { BATTLE_SEATS, CAMPAIGN_SEATS, problem, restore, tankOf, toBattle, toRun } from './setup-model';
+import { BATTLE_SEATS, CAMPAIGN_SEATS, follow, problem, restore, tankOf, toBattle, toRun } from './setup-model';
 import type { Actions, State } from './state';
 import { VERSION, gameOf, keyOf, readSaved, store, type Saved } from './store';
 import { names, setLanguage, t } from './texts';
 import { Touch } from './touch';
+import { whoAt } from './ready';
 import { battleResult, manned, newMatch, reached, regroup, remember, resultOf, type Change } from './visit';
 
 export const query = new URLSearchParams(location.search);
@@ -47,7 +48,7 @@ export const demoGame = (seedOf = Date.now()): Game => campaign(createRun(seedOf
 const game = demoGame();
 export const S: State = {
   screen: 'title', seats: [], owners: [], game, frame: frameOf(game), old: { campaign: null, battle: null }, visit: null, online: null,
-  mode: 'campaign', setup: restore(store.get('setup')), asking: false, lost: false, steering: false, cursors: new Map(), leaving: new Set(),
+  mode: 'campaign', setup: restore(store.get('setup')), asking: false, lost: false, steering: false, cursors: new Map(), ready: new Set(), leaving: new Set(),
   no3d: false, fps: store.get<boolean>('fps') === true, muted: sound.muted,
 };
 
@@ -144,21 +145,31 @@ export function claim(d: Device): boolean {
  */
 export function handOver(to: Device): void {
   const at = S.seats.indexOf(to === thumbs ? desk : thumbs);
-  if (!S.visit && at >= 0 && !S.seats.includes(to)) S.seats[at] = to;
+  if (!S.visit && at >= 0 && !S.seats.includes(to)) {
+    const was = S.seats[at]!.id;
+    if (S.ready.delete(was)) S.ready.add(to.id);
+    if (S.setup.who) S.setup.who = S.setup.who.map((id) => (id === was ? to.id : id));
+    S.seats[at] = to;
+  }
 }
+
+/** Everybody keeps their tank and team, whoever has come or gone */
+function sortSetup(): void { S.setup = follow(S.setup, S.visit ? S.visit.people.map((p) => p.id) : S.seats.map((_, i) => whoAt(S, i))); }
 
 /** On the title and in the setup */
 export function sit(d: Device): boolean {
   const most = S.screen === 'setup' && S.mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS;
   if (S.visit || S.seats.includes(d) || S.seats.length >= most) return false;
   S.seats.push(d);
+  if (S.screen === 'setup') sortSetup();
   sound.unlock();
   return true;
 }
 function standUp(id: string): void {
   S.leaving.delete(id);
+  S.ready.delete(id);
   S.cursors.delete(id);
-  if (!S.visit) S.seats = S.seats.filter((d) => d?.id !== id);
+  if (!S.visit) { S.seats = S.seats.filter((d) => d?.id !== id); sortSetup(); }
 }
 
 /**
@@ -214,11 +225,13 @@ function openSetup(mode: Mode): void {
   S.screen = 'setup';
   S.asking = false;
   S.cursors.clear();
+  S.ready.clear();
   S.leaving.clear();
   if (S.visit) S.seats = S.visit.people.map((p) => S.visit!.device(p.id));
   S.seats = present().slice(0, mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS);
   // Whoever clicked here plays: a controller has joined with its press already
   if (!S.seats.length) S.seats = [atScreen()];
+  sortSetup();
   forgetPresses();
 }
 
@@ -235,6 +248,7 @@ function start(sure = false): void {
   if (v && !v.fits(mode)) return openSetup('battle');
   if (v) S.seats = v.people.map((p) => v.device(p.id));
   else if (!present().length) S.seats = [atScreen()];
+  sortSetup();
   const who = present().slice(0, mode === 'campaign' ? CAMPAIGN_SEATS : BATTLE_SEATS);
   if (mode === 'battle' && problem(S.setup, who.length)) { if (S.screen !== 'setup') openSetup(mode); return; }
   if (!sure && S.old[mode]) { S.mode = mode; S.asking = true; return; }
@@ -394,13 +408,26 @@ export const act: Actions = {
     dirty = true;
     S.frame = { ...S.frame, pick: frameOf(S.game).pick };
   },
+  unchoose: (seat) => {
+    if (S.online) return S.online.unchoose(seat);
+    if (justShown() || S.screen !== 'play' || !unpick(coreOf(S.game), seat)) return;
+    dirty = true;
+    S.frame = { ...S.frame, pick: frameOf(S.game).pick };
+  },
+  ready: (seat, on) => {
+    const id = whoAt(S, seat);
+    if (S.screen !== 'setup' || !id) return;
+    if (on) S.ready.add(id); else S.ready.delete(id);
+    S.online?.ready(id, on);
+  },
 };
 
 /** A controller that is gone frees its seat and stops the game */
 export function unplugged(pad: Pad): void {
   S.leaving.delete(pad.id);
+  S.ready.delete(pad.id);
   pads.delete(pad.index);
-  if (!inGame()) { S.seats = S.seats.filter((d) => d !== pad); return; }
+  if (!inGame()) { S.seats = S.seats.filter((d) => d !== pad); if (S.screen === 'setup') sortSetup(); return; }
   const at = S.seats.indexOf(pad);
   if (at < 0) return;
   keep();
@@ -418,6 +445,8 @@ function regrouped(v: Visit): void {
   here = v.here();
   v.update();
   if (S.screen === 'setup') S.seats = v.people.map((p) => v.device(p.id));
+  sortSetup();
+  for (const id of Array.from(S.ready)) if (!v.person(id)) S.ready.delete(id);
   if (inGame() && !isOver(S.game)) {
     const change = S.game.mode === 'campaign' ? regroup(S.game.run, S.owners, v.people, before) : regroupBattle(v, before);
     seatPeople(v);

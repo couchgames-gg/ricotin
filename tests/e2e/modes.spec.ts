@@ -129,7 +129,7 @@ test('two devices choose at the same time, each on their own card', async ({ pag
   await plug(page);
   await tap(page, A);
   await expect(page.locator('.card[data-seat]')).toHaveCount(2);
-  await button(page, 'Start').click();
+  await button(page, /^(Start|Waiting)/).click();
   await expect.poll(async () => (await battle(page))?.round).toBe(1);
   await hit(page, 'ricotin.battle', 1);
   await plug(page);

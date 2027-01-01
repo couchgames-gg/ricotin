@@ -6,7 +6,12 @@ import type { Run } from './run';
 import { withShield } from './shield';
 
 /** By seat: what is offered now, how many choices are still to make, what has been taken this time, how many are offered */
-export interface Picking { offers: UpgradeId[][]; left: number[]; taken: UpgradeId[][]; size: number[]; /** Campaign: one of two big ones, the other one is gone */ big?: boolean }
+export interface Picking { offers: UpgradeId[][]; left: number[]; taken: UpgradeId[][]; size: number[]; /** Campaign: one of two big ones, the other one is gone */ big?: boolean;
+  /** By seat, what was before each of its choices, so that the last one can be taken back as long as others are still choosing */
+  before?: Before[][];
+  /** By seat and by what it has taken: what was offered then, so that taking a choice back is no new draw */
+  then?: Record<string, UpgradeId[]>[] }
+interface Before { build: Build; offers: UpgradeId[]; left: number }
 
 export const raised = (b: Build, id: UpgradeId): Build => UPGRADES[id].up(b) ?? b;
 export const open = (b: Build): UpgradeId[] => UPGRADE_IDS.filter((id) => UPGRADES[id].up(b));
@@ -50,12 +55,26 @@ export const startBig = (r: Run, who: readonly boolean[], two: readonly UpgradeI
 export function pick(game: Run | Battle, seat: number, index: number): boolean {
   const p = game.pick, id = p?.offers[seat]?.[index];
   if (!p || game.phase !== 'pick' || !id || !p.left[seat]) return false;
+  ((p.before ??= [])[seat] ??= []).push({ build: { ...buildAt(game, seat) }, offers: p.offers[seat]!.slice(), left: p.left[seat]! });
   give(game, seat, raised(buildAt(game, seat), id));
   p.taken[seat]!.push(id);
   if (!('teams' in game) && !p.big) ((game.had ??= [])[seat] ??= []).push(id);
   p.left[seat]!--;
-  p.offers[seat] = p.left[seat] ? draw(diceOf(game), offerable(game, seat), p.size[seat]!) : [];
+  const same = ((p.then ??= [])[seat] ??= {}), way = p.taken[seat]!.join();
+  p.offers[seat] = p.left[seat] ? (same[way] ??= draw(diceOf(game), offerable(game, seat), p.size[seat]!)).slice() : [];
   if (!p.offers[seat]!.length) p.left[seat] = 0;
+  return true;
+}
+
+/** Takes the last choice of a seat back: the same offers are there again. false: there is none, or nothing is chosen any more. */
+export function unpick(game: Run | Battle, seat: number): boolean {
+  const p = game.pick, was = p?.before?.[seat]?.pop();
+  if (!p || game.phase !== 'pick' || !was) return false;
+  give(game, seat, was.build);
+  p.taken[seat]!.pop();
+  if (!('teams' in game) && !p.big) game.had?.[seat]?.pop();
+  p.offers[seat] = was.offers;
+  p.left[seat] = was.left;
   return true;
 }
 

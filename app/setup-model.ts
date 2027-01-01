@@ -22,6 +22,8 @@ export interface Setup {
   tanks: TankId[];
   battleTanks: TankId[];
   teams: TeamId[];
+  /** Whose those are, by seat: the person in a visit, otherwise the device. See follow(). */
+  who?: string[];
   /** null: as many as make the sides even */
   bots: BotSetup[] | null;
   wins: number;
@@ -45,6 +47,7 @@ export function restore(v: unknown): Setup {
   return {
     difficulty: one(s.difficulty, Object.keys(DIFFICULTIES) as Difficulty[], 'medium'),
     tanks: list(s.tanks, TANK_IDS), battleTanks: list(s.battleTanks, TANK_IDS), teams: list(s.teams, TEAM_IDS), bots,
+    ...(Array.isArray(s.who) && { who: s.who.slice(0, BATTLE_SEATS).map((id) => (typeof id === 'string' && /^[\w-]{1,40}$/.test(id) ? id : '')) }),
     wins: one(s.wins, WINS, base.wins),
     map: Number.isInteger(s.map) && ARENAS[s.map as number] ? (s.map as number) : -1,
     friendly: s.friendly !== false,
@@ -55,6 +58,26 @@ export function restore(v: unknown): Setup {
 export const tankOf = (s: Setup, mode: 'campaign' | 'battle', seat: number): TankId => (mode === 'campaign' ? s.tanks : s.battleTanks)[seat] ?? 'sherman';
 /** People go to the two first teams in turns */
 export const teamOf = (s: Setup, seat: number): TeamId => s.teams[seat] ?? TEAM_IDS[seat % 2]!;
+
+/**
+ * Tanks and teams belong to people and not to places: once somebody has left, or the order is another one, everybody still has
+ * theirs. Somebody new gets what nobody has chosen. A list of people who are all unknown is another evening, by place as it was.
+ */
+export function follow(s: Setup, ids: readonly string[]): Setup {
+  const who = s.who ?? [];
+  if (who.length === ids.length && who.every((id, i) => id === ids[i])) return s;
+  if (!ids.some((id) => id && who.includes(id))) return { ...s, who: ids.slice() };
+  const sorted = <T>(list: readonly T[], of: (i: number) => T, otherwise: (i: number) => T): T[] => Array.from({ length: Math.max(ids.length, list.length) }, (_, i) => {
+    const from = ids[i] ? who.indexOf(ids[i]!) : -1;
+    if (from >= 0) return of(from);
+    return i >= who.length ? of(i) : otherwise(i);
+  });
+  const tank = (): TankId => 'sherman';
+  return {
+    ...s, who: ids.slice(), tanks: sorted(s.tanks, (i) => tankOf(s, 'campaign', i), tank), battleTanks: sorted(s.battleTanks, (i) => tankOf(s, 'battle', i), tank),
+    teams: sorted(s.teams, (i) => teamOf(s, i), (i) => TEAM_IDS[i % 2]!),
+  };
+}
 
 /** The team with the fewest among these, germany before usa before the rest */
 function smallest(teams: readonly TeamId[]): TeamId {

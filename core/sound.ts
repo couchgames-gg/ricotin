@@ -180,8 +180,8 @@ export class Sound {
   }
 
   /** The hiss of every rocket in the air. It is higher the harder the rocket turns, and dies by itself when no frame comes. */
-  private rockets(f: Frame): void {
-    const c = this.ctx!, t = c.currentTime, list = f.rockets ?? [];
+  private rockets(list: NonNullable<Frame['rockets']>): void {
+    const c = this.ctx!, t = c.currentTime;
     for (const [id, h] of this.hisses) {
       if (list.some((r) => r[0] === id)) continue;
       h.gain.gain.cancelScheduledValues(t);
@@ -218,8 +218,8 @@ export class Sound {
   }
 
   /** The whistle of every grenade in the air: it falls, and gets louder until the bang. Like the hiss it dies when no frame comes. */
-  private falling(f: Frame): void {
-    const c = this.ctx!, t = c.currentTime, list = f.lobs ?? [];
+  private falling(list: NonNullable<Frame['lobs']>): void {
+    const c = this.ctx!, t = c.currentTime;
     for (const [id, h] of this.whistles) {
       if (list.some((o) => o[0] === id)) continue;
       h.gain.gain.cancelScheduledValues(t);
@@ -254,11 +254,20 @@ export class Sound {
     this.picks = taken;
   }
 
-  play(f: Frame): void {
+  /** No game is running: whatever goes on by itself ends. Call it in every picture of a menu, a pause or a lost line. */
+  rest(): void { if (this.hisses.size) this.rockets([]); if (this.whistles.size) this.falling([]); }
+
+  /** Somebody is ready */
+  tick(): void { if (!this.silent) this.pencil(); }
+
+  /** running: false while a pause shows the same moment again and again */
+  play(f: Frame, running = true): void {
     if (this.silent) return;
     const now = this.ctx!.currentTime;
-    this.rockets(f);
-    this.falling(f);
+    // A mission or a round that is over stands still with its rockets and grenades still in the air, for as long as people choose
+    const flies = running && f.phase === 'play';
+    this.rockets(flies ? f.rockets ?? [] : []);
+    this.falling(flies ? f.lobs ?? [] : []);
     this.choices(f);
     for (const [name, , , id, size] of f.events) {
       // A rocket that goes off sounds like neither a gun nor a mine
