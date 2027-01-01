@@ -37,14 +37,14 @@ type Parts = readonly (readonly [color: string, share: number])[];
 const tank = (paint: string, ...more: Parts): Parts => [[paint, 0.75 - more.reduce((sum, [, part]) => sum + part, 0)], ['#22201e', 0.25], ...more];
 /** The rings are as wide as their dark edges */
 const ring = (color: string): Parts => [[color, 0.5], ['#17100a', 0.5]];
-/** Everything that has to be seen, with its colours and how much of it has each: GAMING and CAMO in look/dress.ts, look/marks.ts, look/effects-geo.ts */
+/** Everything that has to be seen, with its colours and how much of it has each: GAMING and CAMO in look/dress.ts, look/marks.ts, look/effects-geo.ts, look/foes.ts */
 const PATCHES: Partial<Record<(typeof TANK_IDS)[number], Parts>> = { panzer4: [['#4f6134', 0.2], ['#7a4632', 0.15]], panther: [['#56622f', 0.2], ['#bfa160', 0.15]], cromwell: [['#1f201d', 0.25]], kv1: [['#4c5c38', 0.15]] };
 export const THINGS: Record<string, Parts> = {
   ...Object.fromEntries(TANK_IDS.map((id) => [`tank ${id}`, tank(GAMING[id], ...(PATCHES[id] ?? []))])),
   ...Object.fromEntries(Object.entries(KINDS).flatMap(([id, k]) => ('paint' in k && k.paint ? [[`enemy ${id}`, tank(k.paint)]] : []))),
   ...Object.fromEntries(Object.entries(COATED).map(([id, c]) => [`coat ${id}`, tank(c)])),
   ...Object.fromEntries(COLORS.map((c, i) => [`ring ${i + 1}`, ring(c)])),
-  shell: [['#d9a441', 0.4], ['#c6d0d8', 0.4], ['#14100c', 0.2]], mine: [['#4c5238', 1]], 'aim of an enemy': [['#ff2a10', 1]], 'blast ring': [['#e8861c', 1]],
+  shell: [['#d9a441', 0.4], ['#c6d0d8', 0.4], ['#14100c', 0.2]], mine: [['#4c5238', 1]], 'striped mines': [['#17181a', 0.5], ['#ffd21f', 0.5]], 'red barrel': [['#c81e14', 0.75], ['#3a1410', 0.15], ['#fff3d0', 0.1]], 'aim of an enemy': [['#ff2a10', 1]], 'blast ring': [['#e8861c', 1]],
 };
 
 /** A tile is so many pixels here: about what it has on a small phone, so what is too fine for one is not counted */

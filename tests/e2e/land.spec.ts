@@ -26,6 +26,8 @@ const BEFORE: Record<string, readonly [number, number, number]> = {
   'enemy flea': [0.313, 0.305, 0.236],
   'enemy kite': [0.206, 0.207, 0.207],
   'enemy toad': [0.339, 0.330, 0.336],
+  'enemy mole': [0.275, 0.291, 0.250],
+  'enemy cracker': [0.373, 0.405, 0.325],
   'coat silver': [0.176, 0.176, 0.176],
   'coat gold': [0.224, 0.232, 0.222],
   'coat night': [0.514, 0.508, 0.519],
@@ -39,6 +41,8 @@ const BEFORE: Record<string, readonly [number, number, number]> = {
   'ring 8': [0.395, 0.397, 0.394],
   shell: [0.197, 0.203, 0.194],
   mine: [0.357, 0.352, 0.357],
+  'striped mines': [0.373, 0.366, 0.377],
+  'red barrel': [0.335, 0.371, 0.283],
   'aim of an enemy': [0.273, 0.280, 0.161],
   'blast ring': [0.153, 0.163, 0.127],
 };
