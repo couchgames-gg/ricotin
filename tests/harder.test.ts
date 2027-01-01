@@ -144,7 +144,7 @@ test('enemies rise with the missions, are milder on easy and further on hard, an
 test('on easy some enemies stay at home, never a boss or a supply tank', () => {
   const foes = (n: number, difficulty: 'easy' | 'medium'): string[] => createRun(3, 2, 100, n, undefined, { difficulty }).level.foes.map((f) => f.kind);
   expect(foes(1, 'easy')).toEqual(foes(1, 'medium'));
-  for (const n of [8, 15, 20, 28, 38]) {
+  for (const n of [8, 15, 19, 28, 38]) {
     const easy = foes(n, 'easy'), medium = foes(n, 'medium'), special = (list: string[]): string[] => list.filter((k) => k === 'supply' || k === 'twin');
     expect(easy.length).toBeLessThan(medium.length);
     expect(easy.length).toBeGreaterThan(medium.length * 0.7);

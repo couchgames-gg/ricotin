@@ -59,7 +59,7 @@ export function campaignAt(moment: Moment, people: number): Game {
   const twin = r.world.tanks.find((t) => t.kind === 'twin');
   if (twin) twin.down = 9;
   // Nobody shoots while it is looked at
-  for (const t of r.world.tanks) if (t.kind) t.cool = 1e6;
+  for (const t of r.world.tanks) if (t.kind) t.cool = t.skyIn = t.throwIn = 1e6;
   if (moment === 'play') {
     r.builds = r.tanks!.map((id) => ({ ...TANKS[id], second: 'rocket' }));
     for (const t of r.world.tanks) if (!t.kind) { t.build = r.builds[t.seat]!; t.rocketIn = 5.5; }

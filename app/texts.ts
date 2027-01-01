@@ -35,7 +35,7 @@ const en = {
   setupHow: (ok: string) => `Left and right change. ${ok} on a controller joins and says ready.`,
   waitsFor: (who: string) => `Waiting for ${who}`, and: ' and ', anyway: 'Without waiting',
   freeSeat: 'Free seat', toJoin: 'to join',
-  choose: 'Choose an improvement', chooseBig: 'Choose one. The other is gone.', yes: 'Yes', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, nothing: 'Nothing this time',
+  choose: 'Choose an improvement', chooseBig: 'Choose one. The other is gone.', yes: 'Yes', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, goesOn: 'It goes on', nothing: 'Nothing this time',
   upgrades: {
     shell: ['Faster shells', 'Your shells fly faster.'], magazine: ['Larger magazine', 'One shell more at once.'], reload: ['Quick loader', 'Less time between two shots.'],
     bounce: ['Extra bounce', 'Your shells bounce once more.'], drive: ['Stronger engine', 'You drive faster.'], turn: ['Better steering', 'You turn faster.'],
@@ -159,7 +159,7 @@ const de: typeof en = {
   setupHow: (ok) => `Links und rechts ändern. ${ok} am Controller: dazukommen und bereit.`,
   waitsFor: (who) => `Wartet auf ${who}`, and: ' und ', anyway: 'Ohne Warten',
   freeSeat: 'Freier Platz', toJoin: 'zum Mitspielen',
-  choose: 'Wähle eine Verbesserung', chooseBig: 'Wähle eine. Die andere ist weg.', yes: 'Ja', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, nothing: 'Diesmal nichts',
+  choose: 'Wähle eine Verbesserung', chooseBig: 'Wähle eine. Die andere ist weg.', yes: 'Ja', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, goesOn: 'Es geht weiter', nothing: 'Diesmal nichts',
   upgrades: {
     shell: ['Schnellere Geschosse', 'Deine Geschosse fliegen schneller.'], magazine: ['Größeres Magazin', 'Ein Geschoss mehr auf einmal.'], reload: ['Schnelllader', 'Weniger Zeit zwischen zwei Schüssen.'],
     bounce: ['Noch ein Abpraller', 'Deine Geschosse prallen einmal mehr ab.'], drive: ['Stärkerer Motor', 'Du fährst schneller.'], turn: ['Bessere Lenkung', 'Du drehst schneller.'],

@@ -7,8 +7,8 @@ import { isDown, listen, type Device, type Direction } from './input';
 import { buttons, focus, justShown, layer } from './layer';
 import { steps } from './dom';
 import { keepEscape } from './fullscreen';
-import { begin, drawHeld, Hold, isHeld, nudge } from './hold';
-import { choosers, isLast } from './pick';
+import { begin, drawHeld, drawLate, Hold, isHeld, nudge } from './hold';
+import { choosers } from './pick';
 import { allReady, isReady, wouldBegin } from './ready';
 import { S, act, claim, covered, desk, inGame, inMenu, leader, present, sit, sound, thumbs, togglePause } from './session';
 
@@ -43,6 +43,7 @@ export function followHolds(ms: number): void {
     if (now === 'done') done = b; else nudge(b, b.querySelector('.mt-hold') ?? layer.querySelector('.mt-hold'));
   }
   said.clear();
+  drawLate(layer);
   if (done) holding.clear();
   for (const b of Array.from(layer.querySelectorAll<HTMLElement>('button[data-hold]'))) drawHeld(b, Math.max(0, ...Array.from(holding.values(), (h) => (h.id === b.dataset.id ? h.hold.share : 0))));
   if (done) begin(done);
@@ -140,18 +141,16 @@ function leading(d: Device, i: Press, still: Still): void {
 // ---- the choices
 
 const chosen = new Map<number, number>();
-function choosing(d: Device, i: Press, still: Still): void {
+function choosing(d: Device, i: Press): void {
   const seat = seatOf(d);
   if (seat < 0 || justShown() || !choosers(S).includes(seat) || !S.frame.pick) return;
-  // What was taken last can be taken back, as long as others are still choosing
+  // What was taken last can be taken back, until it goes on
   if (i.back && S.frame.pick.taken[seat]?.length) { chosen.delete(seat); return act.unchoose(seat); }
   if (!S.frame.pick.left[seat]) return;
   const key = `pick${seat}`, count = S.frame.pick.offers[seat]!.length, at = Math.min(cursorOf(key), count - 1);
   if (i.dir) S.cursors.set(key, (at + (i.dir === 'up' || i.dir === 'left' ? count - 1 : 1)) % count);
   // One press, one choice: with two to make the second one is not taken by a double press
   if (!i.ok || performance.now() - (chosen.get(seat) ?? 0) < 400) return;
-  // With the last choice of all everybody goes on
-  if (isLast(S)) return holdOn(d, `offer${seat}-${at}`, still);
   chosen.set(seat, performance.now());
   act.choose(seat, at);
 }
@@ -185,7 +184,7 @@ function start(d: Device, still: Still): void {
     if (d === leader()) return beginSetup(d, still);
     return S.leaving.has(d.id) ? undefined : confirm(d, still);
   }
-  if (isOver(S.game)) return press(d, still);
+  if (isOver(S.game)) return justShown() ? undefined : press(d, still);
   if (!S.visit) claim(d);
   togglePause();
 }
@@ -208,7 +207,7 @@ export function handle(by: Device, i: Press, key?: Still): void {
   }
   if (i.start) return start(d, still);
   if (join(d, i) || !inMenu()) return;
-  if (picking()) return choosing(d, i, still);
+  if (picking()) return choosing(d, i);
   if (S.screen === 'setup' && !S.asking) {
     const lead = leader();
     if (S.online ? lead !== d : lead && lead !== d) return S.seats.includes(d) ? onCard(d, i, still) : undefined;

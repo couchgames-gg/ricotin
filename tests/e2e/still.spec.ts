@@ -94,7 +94,7 @@ async function goOn(lobby: TestLobby): Promise<void> {
   await lobby.page().waitForTimeout(550);
   await go.click();
   await expect(lobby.game().locator('#layer .box.pick')).toBeVisible();
-  await lobby.page().waitForTimeout(550);
+  await lobby.page().waitForTimeout(900);
 }
 
 type Kind = 'small' | 'big' | 'battle';
@@ -147,10 +147,11 @@ for (const language of ['de', 'en'] as const) for (const [kind, crowds] of [['ba
           await lobby.page().waitForTimeout(200);
           await watch.step(`${order[1]} leaves`);
         }
-        // Too short to choose, and the last choice is still to make
+        // The last choice, taken back before it goes on
         const last = order[order.length - 1]!;
-        await lobby.press(last, 'a', 100);
-        await watch.step(`${last} does not hold it`);
+        await lobby.press(last, 'a');
+        await lobby.press(last, 'b');
+        await watch.step(`${last} takes the last one back`);
         if (order !== orders[orders.length - 1] && people > 2) await lobby.enter(order[1]!);
       }
       expect(watch.found.join('\n')).toBe('');

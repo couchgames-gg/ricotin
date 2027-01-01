@@ -41,12 +41,10 @@ async function hold(page: Page, b: number, there: () => Promise<unknown>, i = 0)
   await button(false);
   await page.waitForTimeout(100);
 }
-/** The last choice of all takes everybody along */
-const chosen = (page: Page) => () => expect.poll(() => phaseOf(page)).not.toBe('pick');
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name });
-/** A screen that has just come up does not take a press at once */
-const settle = (page: Page) => page.waitForTimeout(650);
+/** A screen that has just come up does not take a press at once, and one that has come by itself 0.8 seconds later */
+const settle = (page: Page) => page.waitForTimeout(950);
 
 const kept = <T>(page: Page, key: string) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null') as unknown, key) as Promise<T>;
 const battle = async (page: Page) => (await kept<{ battle: Battle } | null>(page, 'ricotin.battle'))?.battle;
@@ -144,13 +142,14 @@ test('two devices choose at the same time, each on their own card', async ({ pag
   await tap(page, A);
   await expect.poll(async () => (await builds())[1]).not.toBe(before[1]);
   expect((await builds())[0]).toBe(before[0]);
-  // The last one is held, everybody goes on with it
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(900);
-  expect((await builds())[0]).toBe(before[0]);
-  await page.keyboard.down('Space');
+  // One press takes the last one as well. The bar runs, and it goes on by itself.
+  const phase = async () => (await battle(page))!.phase;
+  expect(await phase()).toBe('pick');
+  await page.keyboard.press('Space', { delay: 60 });
+  await expect(page.getByText('It goes on')).toBeVisible();
   await expect.poll(async () => (await builds())[0]).not.toBe(before[0]);
-  await page.keyboard.up('Space');
+  await expect.poll(phase).not.toBe('pick');
+  await expect(page.locator('.card.pick')).toHaveCount(0);
 });
 
 test('a controller alone, from the title to the end of a battle and back', async ({ page }) => {
@@ -165,7 +164,7 @@ test('a controller alone, from the title to the end of a battle and back', async
   await expect(heading(page, 'Battle')).toBeVisible();
   await settle(page);
   await hold(page, START, () => expect.poll(async () => (await battle(page))?.round).toBe(1));
-  const choices = await fightItOut(page, async () => { await plug(page); await tap(page, START); }, () => hold(page, A, chosen(page)));
+  const choices = await fightItOut(page, async () => { await plug(page); await tap(page, START); }, () => tap(page, A));
   expect(choices).toBeGreaterThanOrEqual(2);
   await expect(heading(page, / wins$/)).toBeVisible();
   await settle(page);
