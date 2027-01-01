@@ -8,7 +8,7 @@ import type { TankId, TeamId } from '../core/roster';
 import { buildAt } from '../core/upgrades';
 import { button, h, lock, type Child } from './dom';
 import { coreOf } from './game';
-import { held, holdKey, type Sign } from './hold';
+import { late } from './hold';
 import { icon } from './icons';
 import { appendThread, brass, emptySlot, initLook, pegs, pennant, pin, plinth, watchPlate } from './parts';
 import { card } from './preview';
@@ -36,8 +36,10 @@ interface Shelf {
   name: string; color: string; tank: TankId; team: TeamId | null; mine: boolean;
 }
 const shelves = new Map<number, Shelf>();
+/** What the clock said when everybody had chosen, null while somebody has not */
+let done: number | null = null;
 /** The next page for improvements begins anew. A pause in between is still the same one. */
-export function forgetShelves(): void { if (shelves.size) shelves.clear(); }
+export function forgetShelves(): void { if (shelves.size) shelves.clear(); done = null; }
 
 /** The seats of people who have a tank that can be improved */
 export function choosers(s: State): number[] {
@@ -46,14 +48,16 @@ export function choosers(s: State): number[] {
   return pick.offers.flatMap((_, i) => (game.mode === 'battle' ? (s.owners[i] && !game.battle.seats[i]?.crew.bot ? [i] : []) : game.run.seats[i]?.active && !game.run.seats[i]?.out ? [i] : []));
 }
 
-/** One choice is missing, and with it everybody goes on */
-export const isLast = (s: State): boolean => !!s.frame.pick && choosers(s).reduce((n, i) => n + (s.frame.pick!.left[i] ?? 0), 0) === 1;
-/** What is printed on the button of whoever has the last choice, null if it is not that far or they tap */
-export function lastSign(s: State): Sign | null {
-  const seat = isLast(s) ? choosers(s).find((i) => s.frame.pick!.left[i]) : undefined;
-  if (seat === undefined || (s.online && !s.online.local(s.owners[seat] ?? ''))) return null;
-  const has = s.seats[seat]?.labels;
-  return has ? { text: has.ok, lower: !!has.placed } : null;
+/** Everybody has chosen: a bar says how long that can still be taken back */
+function goesOn(s: State): HTMLElement | null {
+  const pick = s.frame.pick!;
+  if (pick.left.some((n) => n)) { done = null; return null; }
+  done ??= pick.time;
+  const bar = h('u'), e = h('div', 'mt-goes-on', h('span', '', t.goesOn), h('i', '', bar));
+  // Built again in the middle of it, the bar goes on where it was
+  bar.style.animationDuration = `${PICK.linger}s`;
+  bar.style.animationDelay = `${Math.min(0, pick.time - done).toFixed(2)}s`;
+  return e;
 }
 
 function changeRow(id: UpgradeId, before: string, after: string): HTMLElement {
@@ -117,13 +121,13 @@ function chosenTiles(seat: number, shelf: Shelf, taken: readonly UpgradeId[], lo
   return offers.map((o, i) => (id && i === at ? tile(id, found < 0 ? undefined : pairs[i], i) : ghost(look, o, pairs[i]!, i, seed(i))));
 }
 
-function offerTiles(s: State, seat: number, shelf: Shelf, look: Look, act: Actions): HTMLButtonElement[] {
+function offerTiles(seat: number, shelf: Shelf, look: Look, act: Actions): HTMLButtonElement[] {
   return shelf.offers.map((id, i) => {
     const b = button(`offer${seat}-${i}`, () => { shelf.at = i; act.choose(seat, i); },
       `mt-tile ${look.css} offer${i === shelf.at ? ' at' : ''}`, ...look.content(id, shelf.pairs[i]!, i), i === shelf.at ? pin(shelf.color) : null);
     b.dataset.foreign = '';
     b.dataset.slot = String(i);
-    return isLast(s) ? held(b) : b;
+    return late(b);
   });
 }
 
@@ -157,7 +161,7 @@ function bigColumn(s: State, seat: number, cursor: number, act: Actions, solo: b
       ];
     },
   };
-  const body = col.left ? offerTiles(s, seat, shelf, look, act) : chosenTiles(seat, shelf, col.taken, look, true, backFor(act, seat, col));
+  const body = col.left ? offerTiles(seat, shelf, look, act) : chosenTiles(seat, shelf, col.taken, look, true, backFor(act, seat, col));
   const header = h('div', 'mt-big-who', pennant(seat, shelf.name, color), plinth(TANK_NAMES[tank], team));
   return dress(h('section', 'card pick mt-big-col', header, h('div', 'mt-big-offers', ...body)), seat, col, here);
 }
@@ -175,7 +179,7 @@ function column(s: State, seat: number, cursor: number, act: Actions, solo: bool
     if (box) updateThreads(box);
   };
   const look: Look = { css: 'mt-offer', content: (id, pair) => tileContent(id, pair, many) };
-  const tiles = left ? offerTiles(s, seat, shelf, look, act) : chosenTiles(seat, shelf, taken, look, false, backFor(act, seat, col));
+  const tiles = left ? offerTiles(seat, shelf, look, act) : chosenTiles(seat, shelf, taken, look, false, backFor(act, seat, col));
   if (left && !locked) tiles.forEach((b, i) => {
     b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') lookAt(shelf.offers[i]!, i); });
     b.addEventListener('focus', () => lookAt(shelf.offers[i]!, i));
@@ -269,12 +273,12 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
   const rimText = b
     ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round))
     : (missionTitle ? `${t.mission} ${s.frame.mission}: ${missionTitle}` : `${t.mission} ${s.frame.mission}`);
-  const sign = lastSign(s), headline = h('header', 'mt-headline',
+  const headline = h('header', 'mt-headline',
     h('h1', '', big ? t.chooseBig : t.choose),
     h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s), t.waits(88))));
-  // It comes with the last choice and has a place of its own, so that the page does not get wider in that moment
-  const waits = waitsText(s), top = h('div', `mt-top${sign || waits ? ' last' : ''}${waits ? ' waits' : ''}`, brass('mt-rim', rimText), headline,
-    sign || waits ? h('div', 'mt-last', waits ? h('span', 'mt-waits', waits) : null, sign ? holdKey(sign) : null) : null);
+  // It has a place of its own, so that the page does not get wider in that moment
+  const waits = waitsText(s), says = waits ? h('span', 'mt-waits', waits) : goesOn(s);
+  const top = h('div', says ? 'mt-top last' : 'mt-top', brass('mt-rim', rimText), headline, says ? h('div', 'mt-last', says) : null);
   if (big) {
     const cardsClass = solo ? 'cards big solo' : `cards big n${seats.length}`;
     const cards = h('div', cardsClass, ...seats.map((i) => bigColumn(s, i, cursorOf(i), act, solo, here.includes(i))));
@@ -291,4 +295,4 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
 }
 
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
-  JSON.stringify([s.online?.key(), s.frame.pick!.big, s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map((i) => [i, cursorOf(i)]), s.visit?.revision, lastSign(s)]);
+  JSON.stringify([s.online?.key(), s.frame.pick!.big, s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map((i) => [i, cursorOf(i)]), s.visit?.revision]);

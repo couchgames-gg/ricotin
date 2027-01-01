@@ -41,12 +41,10 @@ async function hold(page: Page, b: number, there: () => Promise<unknown>, i = 0)
   await button(false);
   await page.waitForTimeout(100);
 }
-/** The last choice of all takes everybody along */
-const chosen = (page: Page) => () => expect.poll(() => phaseOf(page)).not.toBe('pick');
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name });
-/** A screen that has just come up does not take a press at once */
-const settle = (page: Page) => page.waitForTimeout(650);
+/** A screen that has just come up does not take a press at once, and one that has come by itself 0.8 seconds later */
+const settle = (page: Page) => page.waitForTimeout(950);
 
 const kept = <T>(page: Page, key: string) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null') as unknown, key) as Promise<T>;
 const battle = async (page: Page) => (await kept<{ battle: Battle } | null>(page, 'ricotin.battle'))?.battle;
@@ -165,7 +163,7 @@ test('a controller alone, from the title to the end of a battle and back', async
   await expect(heading(page, 'Battle')).toBeVisible();
   await settle(page);
   await hold(page, START, () => expect.poll(async () => (await battle(page))?.round).toBe(1));
-  const choices = await fightItOut(page, async () => { await plug(page); await tap(page, START); }, () => hold(page, A, chosen(page)));
+  const choices = await fightItOut(page, async () => { await plug(page); await tap(page, START); }, () => tap(page, A));
   expect(choices).toBeGreaterThanOrEqual(2);
   await expect(heading(page, / wins$/)).toBeVisible();
   await settle(page);
