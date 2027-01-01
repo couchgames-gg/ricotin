@@ -4,11 +4,12 @@ import { BOOK, COLS, ROWS } from '../core/map';
 import type { Around } from '../scene/parts';
 import type { Setting } from './kit';
 import { blocks, cubes, puddles } from './setting-table-geo';
-import { MARGIN, paintMap } from './setting-table-map';
+import { MARGIN } from './setting-table-map';
 import { createScale } from './setting-table-rail';
+import { Sheets } from './setting-table-sheets';
 import { createSurround } from './setting-table-things';
 import { createContact, createWood } from './setting-surfaces';
-import { blank, canvasTexture, fieldPart, Geo, level, refill, solid, Stacks, surroundings } from './setting-util';
+import { blank, fieldPart, Geo, level, refill, solid, Stacks, surroundings } from './setting-util';
 
 const sq = (v: number): number => v * v;
 /** What polished things mirror: a dim room with the shade of the lamp high above */
@@ -27,9 +28,9 @@ export function tableSetting(): Setting {
     const dark = createWood('#6b3620', '#4a2212', 512), pale = createWood('#e6c998', '#cfab75', 256);
     for (const t of [dark.colour, dark.relief, pale.colour, pale.relief]) kept.keep(t);
 
-    const face = kept.keep(canvasTexture(paintMap(rough ? 1024 : 2048)));
+    const paper = new MeshStandardMaterial({ roughness: 0.9 }), sheets = new Sheets(rough ? 1024 : 2048, kept, (t) => { paper.map = t; }, (t) => around.ready?.(t));
     const sheet = new PlaneGeometry(COLS + 2 * MARGIN, ROWS + 2 * MARGIN).rotateX(-Math.PI / 2).translate(COLS / 2, 0, ROWS / 2);
-    solid(new Mesh(sheet, new MeshStandardMaterial({ map: face, roughness: 0.9 })), 'map', group, false, true);
+    solid(new Mesh(sheet, paper), 'map', group, false, true);
     const contact = createContact(kept, group, '46,26,10', 0.085, '', true);
 
     const walls = solid(new Mesh(new Geo().build(), new MeshStandardMaterial({ map: dark.colour, normalMap: dark.relief, normalScale: new Vector2(0.25, 0.25), vertexColors: true, roughness: 0.44, envMap: mirror, envMapIntensity: 0.6 })), 'blocks', group);
@@ -42,6 +43,8 @@ export function tableSetting(): Setting {
     createScale(group, kept, mirror);
 
     return {
+      push: (frame) => sheets.push(frame),
+      update: () => sheets.update(),
       build(grid) {
         const wood = new Geo(), brass = new Geo();
         blocks(grid, BOOK, wood, brass);

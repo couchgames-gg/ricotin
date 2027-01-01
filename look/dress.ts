@@ -27,7 +27,7 @@ const PAINT: Record<TankId, string> = {
  * the time: olive drab, 4BO green, Panzergrau RAL 7021, the sand of the desert, Dunkelgelb, red brown RAL 8017 as the primer
  * of late Panthers, the dark bronze green of British tanks, olive with black patches and the whitewash of the Soviet winter.
  */
-const GAMING: Record<TankId, string> = {
+export const GAMING: Record<TankId, string> = {
   sherman: '#6b5126', t34: '#29633a', tiger: '#59616c', panzer3: '#c08a46', panzer4: '#b5a64e', panther: '#7e3b2c',
   churchill: '#3a4534', cromwell: '#848a52', kv1: '#bcc4c6',
 };
@@ -46,7 +46,7 @@ const CAMO: Partial<Record<TankId, Camo>> = {
   kv1: { a: '#4c5c38', b: '#4c5c38', over: [0.76, 1], table: true, kit: false },
 };
 /** What is earned by winning the campaign: plated instead of painted. Night is a black that shines like lacquer. */
-const COATED: Record<Coat, string> = { silver: '#c9d0d6', gold: '#e0a526', night: '#23283a' };
+export const COATED: Record<Coat, string> = { silver: '#c9d0d6', gold: '#e0a526', night: '#23283a' };
 const PLAIN: Record<Exclude<Slot, 'paint' | 'decal'>, string> = {
   steel: '#4a423a', rubber: '#22201e', wood: '#80603a', cloth: '#77704c', dark: '#171511',
   bronze: '#9c4c22', silver: '#b4b9be', titanium: '#2f4674', seat: '#8a8472',

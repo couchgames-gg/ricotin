@@ -95,6 +95,8 @@ const en = {
     'The outer wall', 'The moth', 'The ring road', 'The mined bridge', 'The arsenal', 'The hunt', 'The courtyard', 'The last gate', 'The bodyguard', 'The General',
   ],
   bosses: { giant: 'The Colossus', twin: 'The Brothers', fort: 'The Fortress', general: 'The General' } as Partial<Record<KindId, string>>, bossBack: (s: number) => `back in ${s} s`, bossOpen: 'open',
+  /** What the map on the table shows, by chapter */
+  regions: { farm: 'Farmland', river: 'River country', winter: 'Winter mountains', coast: 'Port town' },
   missionAt: (n: number) => capital(inEnglish(n)), endlessRun: 'Endless', endlessLine: 'On with maps that never end',
   /** The end of the campaign, core/finale.ts */
   finale: {
@@ -244,6 +246,7 @@ const de: typeof en = {
     'Die Außenmauer', 'Nachtfalter', 'Die Ringstraße', 'Die Minenbrücke', 'Das Arsenal', 'Die Jagd', 'Der Innenhof', 'Das letzte Tor', 'Die Leibwache', 'Der General',
   ],
   bosses: { giant: 'Der Koloss', twin: 'Die Brüder', fort: 'Die Festung', general: 'Der General' }, bossBack: (s) => `zurück in ${s} s`, bossOpen: 'offen',
+  regions: { farm: 'Ackerland', river: 'Flussland', winter: 'Winterberge', coast: 'Hafenstadt' },
   missionAt: inGerman, endlessRun: 'Endlos', endlessLine: 'Weiter mit Karten ohne Ende',
   finale: {
     all: `Alle ${RUN.fixed} Missionen sind gewonnen`, skip: 'Überspringen', far: (n) => `Weitester Treffer ${n} Felder`, saved: (n) => `${n === 1 ? 'einmal' : `${n}-mal`} alle gerettet`, lost: (n) => `${n === 1 ? 'einmal' : `${n}-mal`} getroffen`,

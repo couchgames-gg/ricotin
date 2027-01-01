@@ -1,4 +1,5 @@
 /** What the page needs of the table picture as well: kept free of three.js, which is only loaded for 3D */
+import { CHAPTER } from '../core/campaign/index';
 import type { Frame } from '../core/frame';
 
 /** Where the `i`th of `n` places of a ring sits, clockwise from the top of the screen */
@@ -35,3 +36,8 @@ export function isDark(color: string): boolean {
   const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(color.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18;
 }
+
+/** The countries the paper maps on the table show, one for each chapter. After the last mission they come again in the same order. */
+export const REGIONS = ['farm', 'river', 'winter', 'coast'] as const;
+export type Region = (typeof REGIONS)[number];
+export const regionOf = (mission: number): Region => REGIONS[Math.floor((mission - 1) / CHAPTER) % REGIONS.length]!;

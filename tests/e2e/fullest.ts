@@ -67,6 +67,8 @@ export function campaignAt(moment: Moment | 'lap' | 'medals', people: number): G
     for (const t of r.world.tanks) if (!t.kind) { t.build = r.builds[t.seat]!; t.rocketIn = 5.5; }
   }
   if (moment === 'pick') building(r, people);
+  // The region with the longest name
+  if (moment === 'card') r.mission = 30;
   if (moment === 'lap' || moment === 'medals') {
     Object.assign(r, { mission: RUN.fixed, phase: 'finale', t: moment === 'lap' ? 0 : FINALE.show + 9 });
     // One has all the medals there are

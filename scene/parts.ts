@@ -2,7 +2,7 @@
  * What the parts of the 3D picture have in common. The table lies in the x/z plane, one tile is 1: x is the column, z the row, y is up.
  * An angle a of the rules points to (cos a, sin a) in x/z, so a model that looks along +x gets rotation.y = -a.
  */
-import type { Object3D } from 'three';
+import type { Object3D, Texture } from 'three';
 import type { Frame } from '../core/frame';
 
 /** How far the camera leans away from looking straight down, and its angle of view, both in degrees */
@@ -35,6 +35,8 @@ export interface Around {
   shake(seconds: number): void;
   /** Weak devices: fewer pieces, no shadows. Can change while it runs. */
   low(): boolean;
+  /** Takes a picture to the graphics card now, so that nothing waits for it when it is first seen */
+  ready?(picture: Texture): void;
 }
 export interface Part {
   readonly group: Object3D;
