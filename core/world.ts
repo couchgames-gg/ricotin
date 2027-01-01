@@ -2,7 +2,7 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { AT_ONCE, BODY, BOX, BUILD, GRENADE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
+import { AT_ONCE, BODY, BOX, BUILD, GRENADE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, launcherOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
 import { levers, shieldHolds, turning, type NewWay } from './shield';
@@ -483,12 +483,12 @@ function rocketeer(w: World, t: Tank, i: Input, b: Build): void {
 /** Where a grenade of this tank would come down if the button were let go now: along its gun, over everything, but never off the table */
 export function landing(t: Tank): { x: number; y: number } {
   const dx = Math.cos(t.horn), dy = Math.sin(t.horn), room = (at: number, d: number, size: number): number => (Math.abs(d) < 1e-6 ? Infinity : ((d > 0 ? size - EDGE : EDGE) - at) / d);
-  const far = Math.max(0, Math.min(throwOf(t.hold ?? 0), room(t.x, dx, COLS), room(t.y, dy, ROWS)));
+  const far = Math.max(0, Math.min(throwOf(t.hold ?? 0, launcherOf(buildOf(t)).most), room(t.x, dx, COLS), room(t.y, dy, ROWS)));
   return { x: t.x + dx * far, y: t.y + dy * far };
 }
 /** So far from the border a grenade comes down at least */
 const EDGE = 0.3;
-export const reachOfLauncher = (t: Tank): number => GRENADE.reach + (buildOf(t).charge ?? 0);
+export const reachOfLauncher = (t: Tank): number => launcherOf(buildOf(t)).reach;
 /** A tank with a launcher drives and shoots like any other. Its grenade goes when the button is let go, and only a fresh press begins to aim. */
 function grenadier(w: World, t: Tank, i: Input): void {
   const pressed = i.mine && !t.second;

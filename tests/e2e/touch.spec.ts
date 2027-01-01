@@ -216,7 +216,7 @@ test('the grenade flies as far as its button has been held, and goes when the fi
   await expect(button).toHaveText('Grenade');
   const lobs = async () => (await run(page)).world.lobs ?? [];
   await hand.on(3, page, '#thumbs .second');
-  await expect.poll(async () => (await me(page)).hold ?? 0, { intervals: [50] }).toBeGreaterThan(0.5);
+  await expect.poll(async () => (await me(page)).hold ?? 0, { intervals: [50] }).toBeGreaterThan(0.9);
   expect(await lobs()).toHaveLength(0);
   await hand.up(3);
   await expect.poll(async () => (await lobs()).length, { intervals: [50] }).toBe(1);
