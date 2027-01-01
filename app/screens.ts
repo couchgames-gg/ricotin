@@ -235,7 +235,7 @@ export function medalScreen(s: State, act: Actions): HTMLElement[] {
   const all = s.frame.honours!, coat = COAT_OF[s.frame.difficulty ?? 'medium'], out = wayOut(s, act).map(late);
   return [
     feltTray(
-      brass('mt-rim', t.finale.all),
+      brass('mt-rim mt-all-won', t.finale.all),
       h('h2', 'mt-end-title', t.won),
       h('div', all.length > 1 ? 'mt-honours' : 'mt-honours solo', ...all.map((x) => honourCard(s, x))),
       h('p', 'mt-earned', h('i', `mt-coat ${coat}`), h('span', '', t.finale.earned(coat))),
