@@ -4,10 +4,10 @@
  */
 import type { WebGLProgramParametersWithUniforms } from 'three';
 
-export type Kind = 'paint' | 'steel' | 'rubber' | 'wood' | 'cloth' | 'dark' | 'decal';
+export type Kind = 'paint' | 'steel' | 'rubber' | 'wood' | 'cloth' | 'dark' | 'metal' | 'seat' | 'decal';
 
 /** What uKind says to the one program of all surfaces that are not decals */
-export const SURFACES = ['paint', 'steel', 'rubber', 'wood', 'cloth', 'dark'] as const;
+export const SURFACES = ['paint', 'steel', 'rubber', 'wood', 'cloth', 'dark', 'metal', 'seat'] as const;
 
 const VERTEX_PARS = /* glsl */`
 #ifndef USE_COLOR
@@ -226,6 +226,21 @@ const KINDS: Record<Kind, string> = {
     dSurface += edge * 0.02;
     dRough = 0.55 + 0.3 * uWorn;
   `,
+  /* What a tank is built up with: bare metal that is kept clean, so that its colour is seen from far away */
+  metal: /* glsl */`
+    dSurface *= 0.94 + 0.12 * fine.r;
+    dRough = 0.34;
+    dMetal = 0.35;
+    dSurface *= mix(0.55, 1.0, open);
+    dSurface *= mix(0.72, 1.16, smoothstep(-0.1, 0.95, face.y));
+    dSurface = mix(dSurface, dSurface * 0.7 + vec3(0.36, 0.4, 0.46), smoothstep(0.3, 0.85, edge) * 0.75);
+  `,
+  /* In the colour of the player, or in that of the tank if it has none */
+  seat: /* glsl */`
+    dSurface = uSeated > 0.5 ? uSeat * 0.85 : uBase;
+    dSurface *= mix(0.8, 1.08, smoothstep(-0.1, 0.95, face.y)) * mix(0.7, 1.0, open);
+    dRough = 0.7;
+  `,
   /* The sheet of the decals: its uv is its own, so the noise is taken by the place */
   decal: /* glsl */`
     nuv = vec2(vSpot.x + vSpot.z * 0.83, vSpot.y + vSpot.z * 0.41);
@@ -251,7 +266,7 @@ dMix(dSign * 0.94, dSignColor * 0.85 * (1.0 - uWorn * (0.22 * smoothstep(0.4, 0.
 `;
 
 /** Kinds that take dust: the dark holes stay as they are */
-const SOILED: Record<Kind, boolean> = { paint: true, steel: true, rubber: true, wood: true, cloth: true, dark: false, decal: true };
+const SOILED: Record<Kind, boolean> = { paint: true, steel: true, rubber: true, wood: true, cloth: true, dark: false, metal: false, seat: false, decal: true };
 
 const surface = (kind: Kind): string => [KINDS[kind], SOILED[kind] ? SOIL : '', kind === 'paint' ? SIGN : ''].join('\n');
 /** All of them in one program, each in braces of its own: a program for every kind costs several times as long to compile */

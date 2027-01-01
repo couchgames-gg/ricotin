@@ -662,7 +662,7 @@ body.pick, body.setup { background: var(--map); }
 .mt-tile.ghost > * { visibility: hidden; }
 .box.pick.table-ui .mt-tile.ghost > .mt-empty { visibility: visible; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .mt-tile.no-values .mt-change { visibility: hidden; }
-.card.pick.gone .mt-stage, .card.pick.gone .mt-big-who { opacity: .45; }
+.card.pick.gone .mt-stage { opacity: .45; }
 /* Whom it waits for, or that it goes on: in the free half of the line above the headline, over nothing and without a size for the page */
 .mt-top { position: relative; }
 .mt-last { position: absolute; right: 0; top: 0; height: 38px; display: flex; align-items: center; }
@@ -1778,128 +1778,6 @@ body.couch .mt-boss-tag { height: 3vh; font-size: 1.9vh; padding: .2vh 2.2vh 0; 
 .mt-boss-tag::before { left: 6px; width: 7px; height: 7px; margin-top: -3.5px; }
 .mt-boss-tag::after { right: 6px; width: 7px; height: 7px; margin-top: -3.5px; }
 
-/* Big A-or-B choice after a campaign boss */
-.box.pick.table-ui .cards.big.solo {
-  display: block;
-  width: 1120px;
-}
-.box.pick.table-ui .cards.big.solo .mt-big-col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.mt-big-who {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.mt-big-who .mt-pennant-wrap { position: relative; }
-.mt-big-who .mt-pole { height: 42px; top: -3px; }
-.mt-big-who .mt-pole::after { display: none; }
-.mt-big-who .mt-plinth { flex: 0 1 auto; }
-.box.pick.table-ui .cards.big.solo .mt-big-offers {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-gap: 32px;
-  align-items: stretch;
-}
-.mt-big-card {
-  width: 100%;
-  min-height: 410px;
-  padding: 18px 22px 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-}
-.mt-big-model {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: radial-gradient(ellipse at center, rgba(214, 202, 169, .55) 0%, rgba(214, 202, 169, 0) 72%);
-  border-radius: 6px;
-  padding: 4px 0;
-}
-.mt-big-model canvas.tank { width: 420px; height: 249px; }
-.mt-big-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-.mt-big-head > .mt-icon { width: 54px; height: 54px; color: var(--dark); flex: none; }
-.mt-big-copy { flex: 1; min-width: 0; }
-.mt-big-copy strong { display: block; font: 900 30px/1.08 var(--title); color: var(--ink); }
-.mt-big-copy span { display: block; margin-top: 4px; font: 500 21px/1.2 var(--plain); color: var(--soft); }
-.box.pick.table-ui .mt-big-card .mt-change,
-.box.pick.table-ui .cards.solo .mt-big-card .mt-change { margin: 4px 0 0; padding-top: 10px; font-size: 27px; }
-.box.pick.table-ui .mt-big-card .mt-change .mt-what { font-size: 22px; margin-right: 10px; }
-.mt-big-card .mt-change b { font-size: 34px; }
-.mt-big-card .mt-ready { position: absolute; right: 16px; bottom: -22px; z-index: 4; }
-
-/* 2 to 4 players in a campaign big A-or-B choice */
-.box.pick.table-ui .cards.big:not(.solo) {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 314px;
-  grid-gap: 16px;
-  align-items: start;
-}
-.box.pick.table-ui .cards.big.n2 { grid-auto-columns: 560px; }
-.box.pick.table-ui .cards.big.n2 .mt-big-offers {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-gap: 16px;
-}
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-col { display: flex; flex-direction: column; gap: 12px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-offers { display: flex; flex-direction: column; gap: 24px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card { min-height: 278px; padding: 12px 14px 18px; gap: 8px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-model canvas.tank { width: 218px; height: 129px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-head > .mt-icon { width: 38px; height: 38px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-copy strong { font-size: 22px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-copy span { font-size: 19px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-change { font-size: 21px; padding-top: 7px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-change .mt-what { font-size: 19px; margin-right: 7px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-change b { font-size: 26px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-ready {
-  height: 32px;
-  font-size: 18px;
-  padding: 2px 22px 0;
-  right: 10px;
-  bottom: -18px;
-}
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-ready::before { left: 7px; width: 8px; height: 8px; margin-top: -4px; }
-.box.pick.table-ui .cards.big:not(.solo) .mt-big-card .mt-ready::after { right: 7px; width: 8px; height: 8px; margin-top: -4px; }
-
-body.no-preview .mt-big-model { display: none; }
-
-@media (pointer: coarse), (max-width: 700px), (max-height: 600px) {
-  .box.pick.table-ui .cards.big.solo,
-  .box.pick.table-ui .cards.big:not(.solo) {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    gap: 10px;
-  }
-  .box.pick.table-ui .cards.big .mt-big-offers {
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-gap: 10px;
-  }
-  .box.pick.table-ui .cards.big .mt-big-card { min-height: 120px; padding: 10px 12px; gap: 6px; }
-  .box.pick.table-ui .cards.big .mt-big-model canvas.tank { width: 168px; height: 100px; }
-  .box.pick.table-ui .cards.big .mt-big-head > .mt-icon { width: 34px; height: 34px; }
-  .box.pick.table-ui .cards.big .mt-big-copy strong { font-size: 19px; }
-  .box.pick.table-ui .cards.big .mt-big-copy span { font-size: 15px; }
-  .box.pick.table-ui .cards.big .mt-big-card .mt-change { font-size: 18px; padding-top: 5px; }
-  .box.pick.table-ui .cards.big .mt-big-card .mt-change b { font-size: 22px; }
-}
-@media (max-height: 600px) and (min-width: 520px) {
-  .box.pick.table-ui .cards.big .mt-big-offers {
-    grid-template-columns: repeat(2, 1fr);
-    grid-gap: 12px;
-  }
-  .box.pick.table-ui .cards.big .mt-big-model canvas.tank { width: 152px; height: 90px; }
-}
 
 /* ============================================================================
  * In-game HUD signs: brass plates, mahogany pegboard, wooden player tags,

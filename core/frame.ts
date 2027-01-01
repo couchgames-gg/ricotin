@@ -1,12 +1,12 @@
 /** What is needed to draw one moment. The page draws nothing else, whether the game runs in it or on a server. */
 import { ARENAS } from './arenas';
 import { closed, type Battle } from './battle';
-import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, kindOf, waitOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
+import { AT_ONCE, BATTLE, BUILD, ENDLESS, LAUNCHER, MINE, KIND_IDS, PLAYER, kindOf, waitOf, type Build, type Difficulty, type KindId, type ChoiceId, type Parts, type RewardId, type UpgradeId } from './content';
 import type { Crew, TeamId } from './roster';
-import { difficultyOf, foesLeft, type Phase, type Run } from './run';
-import type { NewWay } from './shield';
+import { difficultyOf, foesLeft, pickTimeOf, type Phase, type Run } from './run';
+import { platesFor, type NewWay } from './shield';
 import { buildAt, type Picking } from './upgrades';
-import { buildOf, flying, laid, landing, reachOfLauncher, rocketOf, sideOf, NOBODY, type Event, type Input, type Mine, type Tank, type World } from './world';
+import { beside, buildOf, flying, laid, landing, reachOfLauncher, rocketOf, sideOf, NOBODY, type Event, type Input, type Mine, type Tank, type World } from './world';
 
 /** Only its way is seen; stands still (at its post, or a twin that is down); an attack is about to come */
 export const HIDDEN = 1, WAITING = 2, WARNING = 4;
@@ -48,6 +48,8 @@ export interface Frame {
   loaded?: (number | null)[];
   /** Ids of the tanks whose armour has not been used up, and of enemies whose shield holds */
   armoured?: number[];
+  /** Campaign only: whose shield holds more than one further hit, its id once for each of them. Left out if there is nobody. */
+  spare?: number[];
   /** Another way to have the shield, for everybody at a seat, see shield.ts. Left out if it is as ever. */
   shield?: NewWay;
   /** Only in a battle */
@@ -76,12 +78,14 @@ export interface Frame {
   out?: number[];
 }
 /** By seat. A seat with left 0 has nothing (more) to choose; taken is what it has chosen this time. time: seconds until the rest is given out */
-export interface PickFrame { offers: UpgradeId[][]; left: number[]; taken: UpgradeId[][]; time: number; /** Campaign: one of two big ones, the other one is gone */ big?: boolean }
+export interface PickFrame { offers: ChoiceId[][]; left: number[]; taken: ChoiceId[][]; time: number }
 export type BoxFrame = [id: number, x: number, y: number];
 /** back: seconds until a twin that is down gets up again; open: the plates of the fortress are open */
 export interface BossFrame { kind: KindId; hits: number; most: number; back?: number; open?: boolean }
 /** mines: 1 with a rocket */
-export interface Kit { shots: number; mines: number; blast: number; second?: Build['second']; /** Seconds a rocket takes to load, left out with mines */ wait?: number }
+export interface Kit { shots: number; mines: number; blast: number; second?: Build['second']; /** Seconds a rocket takes to load, left out with mines */ wait?: number;
+  /** Campaign only: how far the tank is built, and how much further than usual its shield reaches, left out if it does not */
+  parts?: Parts; wide?: number }
 /**
  * A battle uses the phases of the campaign: card (the new map), ready, play, clear (the round has a winner),
  * down (nobody has won it), won (the match is over). mission is the round, last the wins needed, lives 0,
@@ -108,6 +112,13 @@ export interface BattleFrame {
 }
 
 export const kitOf = (f: Frame, seat: number): Kit => f.kit?.[seat] ?? { shots: PLAYER.most, mines: PLAYER.mines, blast: MINE.blast, second: 'mine' };
+
+/** All rings that are aimed: whoever throws three has one for each. nth: which of them, the one in the middle is 0. */
+export const aimed = (f: Frame): [...AimFrame, nth: number][] => (f.aiming ?? []).flatMap((a): [...AimFrame, nth: number][] => {
+  const { parts } = kitOf(f, a[0] - 100), tank = f.tanks.find((t) => t[0] === a[0]), apart = parts?.way === 'grenades' ? LAUNCHER[parts.second - 1]?.apart : undefined;
+  if (!apart || !tank) return [[...a, 0]];
+  return [[...a, 0], ...beside({ x: tank[2], y: tank[3] }, { x: a[1], y: a[2] }, apart).map((o, i): [...AimFrame, nth: number] => [a[0], o.x, o.y, a[3], a[4], i + 1])];
+});
 
 /** Seconds a place in the magazine takes to flash when it is used or filled */
 export const MAGAZINE_FADE = 0.15;
@@ -145,8 +156,8 @@ function tankFrame(w: World, t: Tank): TankFrame {
   return out;
 }
 
-const kit = (b: Build = BUILD): Kit => ({ shots: b.magazine, mines: b.second === 'mine' ? b.mines : 1, blast: b.mineRadius, second: b.second, ...(b.second !== 'mine' && { wait: waitOf(b) }) });
-const picking = (p: Picking, time: number): PickFrame => ({ offers: p.offers.map((o) => o.slice()), left: p.left.slice(), taken: p.taken.map((o) => o.slice()), time: r2(Math.max(0, time)), ...(p.big && { big: true }) });
+const kit = (b: Build = BUILD, way?: NewWay): Kit => ({ shots: b.magazine, mines: b.second === 'mine' ? b.mines : 1, blast: b.mineRadius, second: b.second, ...(b.second !== 'mine' && { wait: waitOf(b) }), ...(b.parts && { parts: { ...b.parts } }), ...(platesFor(b, way).wide > 1 && { wide: platesFor(b, way).wide }) });
+const picking = (p: Picking, time: number): PickFrame => ({ offers: p.offers.map((o) => o.slice()), left: p.left.slice(), taken: p.taken.map((o) => o.slice()), time: r2(Math.max(0, time)) });
 
 /** See Frame.wanted */
 function wanted(w: World, seats: readonly { input: Input }[], bot: (seat: number) => boolean): { wanted?: (number | null)[] } {
@@ -180,6 +191,11 @@ const aiming = (up: readonly Tank[]): { aiming?: AimFrame[] } => {
   return all.length ? { aiming: all } : {};
 };
 
+const spare = (up: readonly Tank[]): { spare?: number[] } => {
+  const all = up.flatMap((t) => (t.armoured && t.spare ? new Array<number>(t.spare).fill(t.id) : []));
+  return all.length ? { spare: all } : {};
+};
+
 /** What a run and a battle have alike. Takes the events with it: every one of them is in exactly one frame. */
 function field(game: { world: World; events: Event[] }) {
   const w = game.world, events = game.events.map(([n, x, y, id, size]): Event => (size ? [n, r2(x), r2(y), id, size] : [n, r2(x), r2(y), id]));
@@ -188,7 +204,7 @@ function field(game: { world: World; events: Event[] }) {
   return {
     grid: w.grid.join(''), events,
     tanks: up.map((t) => tankFrame(w, t)),
-    armoured: up.filter((t) => t.armoured || shielded(t)).map((t) => t.id), ...(w.shield && { shield: w.shield }),
+    armoured: up.filter((t) => t.armoured || shielded(t)).map((t) => t.id), ...spare(up), ...(w.shield && { shield: w.shield }),
     shells: w.shells.map((s): ShellFrame => [s.id, r2(s.x), r2(s.y), r2(Math.atan2(s.vy, s.vx)), s.rocket ? 2 : s.dart ? 1 : 0]),
     mines: w.mines.map((m): MineFrame => [m.id, r2(m.x), r2(m.y), mineLook(m)]),
     rockets: (w.rockets ?? []).map((o): RocketFrame => [o.id, r2(o.x), r2(o.y), r2(o.angle), w.tanks.find((t) => t.id === o.owner)!.seat, r2(o.t)]),
@@ -205,10 +221,10 @@ export function takeFrame(r: Run): Frame {
     phase: r.phase, t: r2(r.t), mission: r.mission, last: r.last, lives: difficultyOf(r).endless ? ENDLESS : r.lives, foes: foesLeft(r), ...field(r),
     ...wanted(r.world, r.seats, () => false), ...loaded(r.world, r.seats.length),
     difficulty: r.difficulty ?? 'medium', out: r.seats.flatMap((s, i) => (s.out ? [i] : [])),
-    ...(r.phase === 'pick' && r.pick && { pick: picking(r.pick, (r.pickTime ?? PICK.time) - r.t) }),
+    ...(r.phase === 'pick' && r.pick && { pick: picking(r.pick, pickTimeOf(r) - r.t) }),
     crew: r.seats.map((_, i): Crew => ({ tank: r.tanks?.[i] ?? 'sherman', team: null, bot: false })),
     // The tank on the table counts: a run saved before may have another one than it would begin with today. While choosing, what has just been chosen.
-    kit: r.seats.map((_, i) => kit((r.phase === 'pick' ? undefined : r.world.tanks.find((t) => t.seat === i)?.build) ?? buildAt(r, i))),
+    kit: r.seats.map((_, i) => kit((r.phase === 'pick' ? undefined : r.world.tanks.find((t) => t.seat === i)?.build) ?? buildAt(r, i), r.shield)),
   };
 }
 

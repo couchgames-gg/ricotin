@@ -2,7 +2,7 @@
  * Drawn SVG icons for the map-table look: all twelve improvements and UI controls.
  * Arrows, ticks and weapons are always drawn here, never typed as symbols.
  */
-import type { UpgradeId } from '../core/content';
+import type { StepId, UpgradeId } from '../core/content';
 import { halfOf, platesOf, type ShieldWay } from '../core/shield';
 import { EGG, MISSILE, UPRIGHT } from '../look/plain';
 
@@ -26,7 +26,7 @@ function polySpec(pts: readonly (readonly [number, number])[], k: number, x: num
   return ['polygon', { points: pointsOf(pts, k), fill: 'currentColor', ...(x || y || deg ? { transform: `translate(${x} ${y})${deg ? ` rotate(${deg})` : ''}` } : {}) }];
 }
 
-const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'back' | 'hit' | 'clock' | 'lower', readonly ElSpec[]> = {
+const ICONS: Record<UpgradeId | 'tracks' | 'gun' | 'loader' | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'back' | 'hit' | 'clock' | 'lower', readonly ElSpec[]> = {
   magazine: [
     full('M5 42V22c0-6 2.5-11 5-14 2.5 3 5 8 5 14v20zM19 42V22c0-6 2.5-11 5-14 2.5 3 5 8 5 14v20z'),
     path('M34 41V22c0-5.5 2-9.5 4-12.5 2 3 4 7 4 12.5v19z', { fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-dasharray': '4 3' }),
@@ -74,12 +74,6 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
     path('M6 27C8 5 30 1 34 14', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
     full('M14 26h8v18h-8z'),
   ],
-  // The same, with more of everything
-  thrower: [
-    polySpec(EGG, 62, 32, 32),
-    path('M5 27C8 4 28 0 32 14', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
-    full('M7 30h5v-5h5v5h5v5h-5v5h-5v-5H7z'),
-  ],
   rocket: [
     polySpec(MISSILE_UP, 88, 31, 17, 45),
     path('M21 29C12 36 20 42 8 43', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
@@ -89,29 +83,16 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
     path('M20 30C12 36 18 42 8 43', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
     path('M10 18a11 11 0 0 1 11-11M14 21a7 7 0 0 1 7-7', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round' }),
   ],
-  charge: [
-    ['polygon', { points: pointsOf(BURST), fill: 'currentColor' }],
-    ['circle', { cx: 24, cy: 24, r: 9, fill: 'none', stroke: 'var(--under, #efd8ab)', 'stroke-width': 3 }],
-    ['circle', { cx: 24, cy: 24, r: 4, fill: 'var(--under, #efd8ab)' }],
+  /** What a tank of the campaign is built up with: its track, its barrel and a box of shells. The rest looks like the improvement. */
+  tracks: [
+    path('M14 15h20a9 9 0 0 1 0 18H14a9 9 0 0 1 0-18z', { fill: 'none', stroke: 'currentColor', 'stroke-width': 6, 'stroke-dasharray': '5.5 2.6' }),
+    full('M14 20a4 4 0 1 0 .01 0zM24 20a4 4 0 1 0 .01 0zM34 20a4 4 0 1 0 .01 0z'),
   ],
+  gun: [full('M4 15h12v18H4zM16 19h19v10H16zM37 15h7v18h-7z')],
   loader: [
-    line('M38 14A16 16 0 0 0 10 14M10 34a16 16 0 0 0 28 0'),
-    full('M4 8l2 12 10-5zM44 40l-2-12-10 5z'),
-    polySpec(UPRIGHT, 62, 24, 24),
-  ],
-  quiet: [
-    full('M6 19h9l9-7v24l-9-7H6z'),
-    line('M30 17c4 4 4 10 0 14M36 13c6 6 6 16 0 22'),
-    path('M27 11l14 26', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round' }),
-  ],
-  breaker: [
-    full('M6 18h11c5 0 9 3 11 6-2 3-6 6-11 6H6z'),
-    full('M31 7h11v11H31zM31 30h11v11H31z'),
-    line('M28 24h14'),
-  ],
-  light: [
-    line('M8 31l14-14 14 14M8 21l14-14 14 14'),
-    line('M6 39h36'),
+    full('M5 25h38v18H5z'),
+    full('M9 22v-8c0-4 2-7 4-9 2 2 4 5 4 9v8zM20 22v-8c0-4 2-7 4-9 2 2 4 5 4 9v8zM31 22v-8c0-4 2-7 4-9 2 2 4 5 4 9v8z'),
+    path('M12 34h24', { fill: 'none', stroke: 'var(--under, #efd8ab)', 'stroke-width': 3 }),
   ],
   arrow: [line('M5 24h36M29 11l13 13-13 13')],
   tick: [line('M8 26l11 11 21-27')],
@@ -126,6 +107,15 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
 };
 
 export type IconId = keyof typeof ICONS;
+/** For a part of a tank. stage: what it is next, a rocket becomes one that is steered. */
+export const stepIcon = (id: StepId, stage = 0): IconId => {
+  switch (id) {
+    case 'rockets': return (['straight', 'rocket', 'homing'] as const)[stage] ?? 'homing';
+    case 'grenades': return 'launcher';
+    case 'hull': return 'armour';
+    default: return id;
+  }
+};
 
 /** A tank from above that drives up, and where its shield is: from the same numbers as the rule. Dashed: only as an improvement. */
 function shieldOf(way: ShieldWay): ElSpec[] {

@@ -1,0 +1,273 @@
+/*
+ * Building up a tank in the campaign, see build.ts. Every part of a column has its height from the start: what is selected, taken or
+ * explained changes what is written and drawn, never where something is.
+ */
+:root { --bronze: #b5652f; --silver: #cfd4d8; --titanium: #4a659e; }
+
+/* ---- The three stages as pieces of metal */
+.mt-pips { display: flex; flex: none; gap: 5px; margin-left: auto; }
+.mt-pips i, .mt-details li > i {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 2px solid rgba(93, 65, 37, .55);
+}
+.mt-pips i.in, .mt-details li.in > i { border-color: var(--ink); box-shadow: 0 2px 2px rgba(255, 255, 255, .55) inset, 0 -2px 2px rgba(0, 0, 0, .25) inset; }
+.mt-pips .in.m1, .mt-details .in .m1 { background: var(--bronze); }
+.mt-pips .in.m2, .mt-details .in .m2 { background: var(--silver); }
+.mt-pips .in.m3, .mt-details .in .m3 { background: var(--titanium); }
+.mt-pips i.next { border: 4px solid var(--red); }
+
+/* ---- One seat */
+.box.pick.table-ui .cards.build { align-items: stretch; grid-auto-columns: 336px; }
+.box.pick.table-ui .cards.build.n2 { grid-auto-columns: 400px; grid-gap: 40px; }
+.box.pick.table-ui .card.mt-build { --row: 46px; --gap: 12px; }
+.mt-look { position: relative; display: flex; flex-direction: column; }
+.mt-look .mt-stage { margin-bottom: 14px; }
+.mt-stage .mt-plinth { align-self: stretch; }
+.mt-look .mt-more-btn {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 8;
+  height: 34px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 700 18px/1 var(--title);
+  box-shadow: 0 1px 0 rgba(255, 250, 230, .75) inset, 0 4px 0 var(--front), 0 5px 0 var(--low), 3px 9px 7px rgba(44, 24, 8, .4);
+}
+.mt-more-btn.on { background-color: var(--brass-hi); }
+.mt-more-btn .mt-key { min-width: 24px; height: 22px; padding: 1px 5px 0; font-size: 16px; }
+body.touch .mt-more-btn .mt-key { display: none; }
+/* The own name has the rest of that line */
+.mt-build .mt-stage .mt-pennant-wrap { max-width: calc(100% - 118px); }
+
+.mt-now {
+  height: 126px;
+  box-sizing: border-box;
+  padding: 10px 12px 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background-color: #f6e7c4;
+  box-shadow: 0 0 0 1.5px var(--ink) inset, 0 0 0 5px var(--seat) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 5px 15px 11px rgba(44, 24, 8, .42);
+}
+.mt-now.none { align-items: center; justify-content: center; font: 700 24px/1.2 var(--title); color: var(--soft); }
+.mt-now > .mt-icon { width: 40px; height: 40px; margin-top: 4px; color: var(--dark); flex: none; }
+.mt-now-copy { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.mt-now strong { display: block; font: 700 23px/1.1 var(--title); letter-spacing: -.3px; padding-right: 14px; }
+.mt-now p { font: 500 19px/1.1 var(--plain); color: var(--soft); margin-top: 2px; }
+.mt-now .mt-facts { margin-top: auto; }
+.mt-now .mt-pin { position: absolute; }
+.box.pick.table-ui .mt-now .mt-ready { position: absolute; right: 12px; bottom: -21px; z-index: 3; height: 32px; font-size: 19px; }
+.mt-fact { display: inline-flex; align-items: baseline; font: 700 20px/1 var(--title); white-space: nowrap; color: var(--soft); }
+.mt-fact small { font: 500 19px/1 var(--plain); margin-right: 8px; }
+.mt-fact b { font-size: 25px; font-weight: 900; color: var(--ink); }
+.mt-fact .mt-icon { width: 18px; height: 18px; align-self: center; margin: -2px 6px 0; color: var(--ink); }
+/* A finger builds with this, or with a second tap on the row */
+.mt-take { display: none; }
+body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
+
+/* ---- The five parts */
+.mt-steps { display: flex; flex-direction: column; gap: var(--gap); margin-top: 20px; }
+.mt-steps .mt-more { margin: -6px 0 -4px; }
+.mt-two { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 10px; }
+.mt-step {
+  height: var(--row);
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 12px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-shadow: 0 2px 0 rgba(255, 250, 230, .75) inset, 0 5px 0 var(--front), 0 7px 0 var(--low), 4px 12px 8px rgba(44, 24, 8, .4);
+}
+.box.pick.table-ui .mt-step.at {
+  box-shadow: 0 0 0 1.5px var(--ink) inset, 0 0 0 5px var(--seat) inset, 0 5px 0 var(--front), 0 7px 0 var(--low), 7px 16px 10px rgba(44, 24, 8, .46);
+}
+.box.pick.table-ui .mt-step.taken { background-color: var(--brass-hi); }
+/* Nothing to choose: it lies flat on the map, and still says what is there */
+.box.pick.table-ui .mt-step.shut { background: rgba(239, 216, 171, .45); box-shadow: 0 0 0 2px rgba(93, 65, 37, .4) inset; }
+.mt-step.shut > .mt-icon, .mt-step.shut strong { opacity: .72; }
+.mt-step > .mt-icon { width: 29px; height: 29px; color: var(--dark); }
+.mt-part { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.mt-part strong { font: 700 20px/1.05 var(--title); white-space: nowrap; }
+.mt-part small { font: 500 17.5px/1 var(--plain); color: var(--soft); white-space: nowrap; }
+.mt-step.half { padding: 0 8px; gap: 7px; }
+
+/* ---- All three stages, over the tank */
+.mt-details {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 7;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  overflow: hidden;
+  border-radius: var(--r-board);
+  background-color: #f6e7c4;
+  box-shadow: 0 0 0 3px var(--dark) inset, 4px 12px 10px rgba(44, 24, 8, .45);
+}
+.mt-details h2 { height: 34px; font-size: 25px; line-height: 34px; }
+.mt-details ol { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.mt-details li { display: flex; gap: 10px; padding-top: 8px; border-top: 2px solid rgba(93, 65, 37, .3); }
+.mt-details li > i { flex: none; margin-top: 3px; }
+.mt-details strong { display: block; font: 700 20px/1.1 var(--title); }
+.mt-details p { font: 500 18px/1.1 var(--plain); color: var(--soft); }
+.mt-details .mt-facts { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 2px; }
+.mt-details .mt-fact { font-size: 17px; }
+.mt-details .mt-fact small { font-size: 17px; margin-right: 6px; }
+.mt-details .mt-fact b { font-size: 19px; }
+.mt-details .mt-fact .mt-icon { width: 14px; height: 14px; margin: -1px 5px 0; }
+
+/* ---- Alone at a screen: the tank large on the left, the parts beside it, below them what the others have built */
+.box.pick.table-ui .cards.build.one { display: block; width: 1180px; }
+.box.pick.table-ui .one .card.mt-build { display: grid; grid-template-columns: 1fr 440px; grid-gap: 40px; align-items: start; --row: 64px; --gap: 20px; }
+.one .mt-build .mt-steps { margin-top: 44px; }
+.one .mt-build .mt-stage .model { padding-top: 0; margin: -46px 0 -14px; }
+.one .mt-build .mt-stage .mt-pennant-wrap { position: relative; }
+.one .mt-build .mt-stage .model canvas.tank { width: 640px; height: 380px; }
+.one .mt-plinth { height: 46px; font-size: 28px; }
+.one .mt-more-btn { height: 44px; font-size: 23px; padding: 0 16px; }
+.one .mt-more-btn .mt-key { height: 28px; min-width: 32px; font-size: 20px; }
+.one .mt-now { height: 138px; padding: 14px 20px 12px; gap: 18px; }
+.one .mt-now > .mt-icon { width: 64px; height: 64px; }
+.one .mt-now strong { font-size: 31px; }
+.one .mt-now p { font-size: 24px; }
+.one .mt-fact { font-size: 26px; }
+.one .mt-fact small { font-size: 23px; }
+.one .mt-fact b { font-size: 32px; }
+.one .mt-step > .mt-icon { width: 40px; height: 40px; }
+.one .mt-part strong { font-size: 27px; }
+.one .mt-part small { font-size: 20px; }
+.one .mt-step { padding: 0 18px 0 14px; gap: 14px; }
+.one .mt-step.half { padding: 0 12px; gap: 10px; }
+.one .mt-pips { gap: 9px; }
+.one .mt-pips i, .one .mt-details li > i { width: 26px; height: 26px; }
+.one .mt-details { padding: 16px 24px; }
+.one .mt-details h2 { font-size: 36px; height: 48px; line-height: 48px; }
+.one .mt-details ol { gap: 20px; margin-top: 18px; }
+.one .mt-details li { padding-top: 18px; gap: 18px; }
+.one .mt-details strong { font-size: 30px; }
+.one .mt-details p { font-size: 24px; }
+.one .mt-details .mt-facts { gap: 6px 26px; margin-top: 8px; }
+.one .mt-details .mt-fact, .one .mt-details .mt-fact small { font-size: 24px; }
+.one .mt-details .mt-fact b { font-size: 29px; }
+.one .mt-details .mt-fact .mt-icon { width: 20px; height: 20px; }
+
+/* ---- What the others have built */
+.mt-others { display: flex; gap: 14px; margin-top: 16px; }
+.mt-other {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 4px;
+  border-radius: var(--r-board);
+  background: rgba(239, 216, 171, .55);
+  box-shadow: 0 0 0 2px rgba(93, 65, 37, .35) inset, 6px 0 0 var(--seat) inset;
+}
+.mt-other.gone { opacity: .5; }
+.mt-other .model { flex: none; display: flex; }
+.mt-other canvas.tank { width: 118px; height: 70px; }
+.mt-other-copy { position: relative; flex: 1; min-width: 0; }
+.mt-other em { display: block; font: 700 20px/1.1 var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 26px; }
+.mt-other .mt-other-ready { position: absolute; right: 0; top: 0; width: 22px; height: 22px; }
+.mt-five { display: flex; gap: 5px; margin-top: 5px; }
+.mt-five i { width: 29px; height: 29px; border-radius: 4px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 1.5px rgba(93, 65, 37, .4) inset; }
+.mt-five i.m0 { opacity: .5; }
+.mt-five i.m1 { background: var(--bronze); color: #fff; --under: var(--bronze); }
+.mt-five i.m2 { background: var(--silver); --under: var(--silver); }
+.mt-five i.m3 { background: var(--titanium); color: #fff; --under: var(--titanium); }
+.table-ui .mt-five .mt-icon { width: 21px; height: 21px; }
+
+/* ---- Phones and small windows */
+@media (pointer: coarse), (max-width: 700px), (max-height: 600px) {
+  .box.pick.table-ui .cards.build.one { display: flex; width: 100%; }
+  .box.pick.table-ui .cards.build .card.mt-build, .box.pick.table-ui .cards.build.one .card.mt-build { display: flex; align-items: stretch; gap: 0; --row: 44px; --gap: 9px; }
+  .box.pick.table-ui .mt-build .mt-stage { margin-bottom: 6px; padding-right: 0; }
+  .box.pick.table-ui .mt-build .mt-stage .model { margin: 0; }
+  .box.pick.table-ui .mt-build .mt-stage .model canvas.tank { width: 196px; height: 116px; }
+  @media (max-width: 499px) { .box.pick.table-ui .mt-top .mt-headline { flex-wrap: nowrap; } .box.pick.table-ui .mt-top h1 { font-size: 16.5px; padding-left: 10px; padding-right: 10px; } .box.pick.table-ui .mt-top .mt-watch { padding-left: 20px; padding-right: 20px; } }
+  .mt-build .mt-stage .mt-pennant-wrap { max-width: 100%; }
+  .mt-look .mt-more-btn, .one .mt-look .mt-more-btn { height: 44px; font-size: 17px; padding: 0 12px; }
+  .box.pick.table-ui .mt-build .mt-stage { min-height: 128px; align-items: flex-start; }
+  .box.pick.table-ui .mt-build .mt-stage .model { align-self: flex-end; }
+  .mt-build .mt-now, .one .mt-build .mt-now { height: 100px; padding: 8px 10px 7px; gap: 9px; }
+  .mt-build .mt-now > .mt-icon { width: 30px; height: 30px; }
+  .mt-build .mt-now strong { font-size: 18px; }
+  .mt-build .mt-now p { font-size: 15px; }
+  .mt-build .mt-fact { font-size: 16px; }
+  .mt-build .mt-fact small { font-size: 15px; margin-right: 6px; }
+  .mt-build .mt-fact b { font-size: 20px; }
+  .mt-build .mt-fact .mt-icon { width: 15px; height: 15px; margin: -1px 5px 0; }
+  .mt-build .mt-take { height: 44px; min-height: 0; margin: 0 0 2px; padding: 0 12px; font-size: 18px; box-shadow: 0 1px 0 rgba(255, 250, 230, .75) inset, 0 4px 0 var(--front), 0 5px 0 var(--low); }
+  @media (max-width: 499px) { .mt-build .mt-now > .mt-icon { display: none; } .mt-build .mt-now { padding-left: 14px; } }
+  .mt-build .mt-steps, .one .mt-build .mt-steps { margin-top: 15px; }
+  .mt-build .mt-step { padding: 0 12px 0 10px; gap: 9px; }
+  .mt-build .mt-step.half { padding: 0 8px; gap: 7px; }
+  .mt-build .mt-step > .mt-icon { width: 25px; height: 25px; }
+  .mt-build .mt-part strong { font-size: 18px; }
+  .mt-build .mt-part small { font-size: 14.5px; }
+  .mt-build .mt-pips { gap: 6px; }
+  .mt-build .mt-pips i, .mt-build .mt-details li > i { width: 17px; height: 17px; }
+  .mt-build .mt-details { padding: 6px 12px; bottom: 0; }
+  .mt-build .mt-details h2 { font-size: 20px; height: 26px; line-height: 26px; }
+  .mt-build .mt-details ol { gap: 5px; margin-top: 2px; }
+  .mt-build .mt-details li { padding-top: 5px; gap: 9px; }
+  .mt-build .mt-details strong { font-size: 16.5px; }
+  .mt-build .mt-details p { font-size: 15px; }
+  .mt-build .mt-details .mt-facts { gap: 1px 10px; margin-top: 1px; }
+  .mt-build .mt-details .mt-fact, .mt-build .mt-details .mt-fact small { font-size: 14.5px; }
+  .mt-build .mt-details .mt-fact b { font-size: 16px; }
+  .mt-others { gap: 8px; margin-top: 14px; }
+  .mt-other { height: 58px; padding: 0 6px 0 11px; }
+  .mt-other .model { display: none; }
+  .mt-other em { font-size: 15px; padding-right: 18px; }
+  .mt-other .mt-other-ready { width: 16px; height: 16px; }
+  .mt-five { gap: 2px; margin-top: 3px; }
+  .mt-five i { width: 17px; height: 17px; }
+  .table-ui .mt-five .mt-icon { width: 13px; height: 13px; }
+}
+/* Lying on its side: the tank on the left, the parts on the right */
+@media (max-height: 600px) and (min-width: 500px) {
+  .box.pick.table-ui .cards.build .card.mt-build, .box.pick.table-ui .cards.build.one .card.mt-build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 16px; align-items: start; }
+  .mt-build .mt-steps, .one .mt-build .mt-steps { margin-top: 0; }
+}
+@media (max-height: 600px) and (min-width: 500px) and (max-width: 719px) {
+  .box.pick.table-ui .mt-build .mt-stage { min-height: 112px; }
+  .box.pick.table-ui .mt-build .mt-stage-id { flex-direction: column; align-items: flex-start; }
+  .box.pick.table-ui .mt-build .mt-stage .model canvas.tank { width: 142px; height: 84px; }
+  .mt-build .mt-details { bottom: -40px; }
+  .box.pick.table-ui .cards.build .card.mt-build, .box.pick.table-ui .cards.build.one .card.mt-build { --gap: 8px; }
+}
+@media (max-height: 600px) and (max-width: 499px) {
+  .box.pick.table-ui .mt-build .mt-stage { min-height: 92px; }
+  .box.pick.table-ui .mt-build .mt-stage .model canvas.tank { width: 155px; height: 92px; }
+  .mt-build .mt-details { bottom: -30px; }
+}
+/* No room to spare: one line for what the others have built */
+@media (max-height: 600px) and (max-width: 719px) {
+  .mt-build .mt-step.half { padding: 0 6px; gap: 5px; }
+  .mt-build .mt-step.half > .mt-icon { width: 21px; height: 21px; }
+  .mt-others { margin-top: 12px; }
+  .mt-other { height: 30px; }
+  .mt-other-copy { display: flex; align-items: center; gap: 5px; }
+  .mt-other em { flex: 1; min-width: 0; padding: 0; }
+  .mt-five { margin: 0; }
+  .mt-other .mt-other-ready { display: none; }
+}
+@media (max-height: 600px) and (min-width: 720px) {
+  .box.pick.table-ui .mt-build .mt-stage { flex-direction: row; min-height: 136px; padding-top: 0; }
+  .box.pick.table-ui .mt-build .mt-stage-id { display: flex; }
+  .box.pick.table-ui .mt-build .mt-stage .model canvas.tank { width: 226px; height: 134px; }
+  .box.pick.table-ui .mt-build .mt-stage .mt-pole { height: 34px; }
+  .box.pick.table-ui .mt-build .mt-stage .mt-pole::after { display: none; }
+}

@@ -7,7 +7,8 @@ import type { Game } from '../../app/game';
 import { fresh, toBattle, toRun, type BotSetup, type Setup } from '../../app/setup-model';
 import type { Saved } from '../../app/store';
 import type { Battle } from '../../core/battle';
-import { TANKS, type UpgradeId } from '../../core/content';
+import { TANKS, built, type Parts, type UpgradeId } from '../../core/content';
+import { startBuilding } from '../../core/upgrades';
 import { TANK_IDS, TEAM_IDS } from '../../core/roster';
 import type { Run } from '../../core/run';
 
@@ -64,8 +65,20 @@ export function campaignAt(moment: Moment, people: number): Game {
     r.builds = r.tanks!.map((id) => ({ ...TANKS[id], second: 'rocket' }));
     for (const t of r.world.tanks) if (!t.kind) { t.build = r.builds[t.seat]!; t.rocketIn = 5.5; }
   }
-  if (moment === 'pick') r.pick = choices(people, people);
+  if (moment === 'pick') building(r, people);
   return { mode: 'campaign', run: r };
+}
+/** Tanks that are built up differently, so that every kind of row is there: nothing of the second weapon yet, both of its ways, what waits for a boss and what is complete */
+const BUILT: Parts[] = [
+  { tracks: 2, gun: 3, loader: 1, second: 0, hull: 1 }, { tracks: 1, gun: 2, loader: 3, second: 2, hull: 2, way: 'grenades' },
+  { tracks: 0, gun: 1, loader: 2, second: 2, hull: 3, way: 'rockets' }, { tracks: 3, gun: 2, loader: 2, second: 1, hull: 2, way: 'grenades' },
+];
+/** Everybody has a stage to choose, and the third has two of them */
+function building(r: Run, people: number): void {
+  r.builds = r.tanks!.map((id, i) => built(id, { ...BUILT[i % BUILT.length]! }));
+  r.pick = startBuilding(r, r.seats.map((_, i) => i < people));
+  r.pick.left = r.pick.left.map((n, i) => (n ? 1 + Number(i === 2) : 0));
+  r.pickTime = 99;
 }
 /** How the page keeps it for these people */
 export const kept = (g: Game, ids: readonly string[]): Saved => ({

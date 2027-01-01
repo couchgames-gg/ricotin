@@ -3,8 +3,8 @@
  * Everything is a miniature: smoke like cotton wool, parts of plastic or painted metal, no people.
  */
 import { Color, DynamicDrawUsage, Group, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, type BufferGeometry, type Material } from 'three';
-import { BODY, GRENADE, MINE, ROCKET } from '../core/content';
-import type { Frame, TankFrame } from '../core/frame';
+import { BODY, GRENADE, MINE, ROCKET, type Parts } from '../core/content';
+import { aimed, type Frame, type TankFrame } from '../core/frame';
 import { BOOK, cellAt, COLS, EMPTY, INK, ROWS, SUGAR, type Grid } from '../core/map';
 import type { Event, EventName } from '../core/world';
 import { HEIGHT, type Around, type MakePart, type Moment, type Part } from '../scene/parts';
@@ -13,13 +13,14 @@ import { arcOf, DASH, DOT, FACING, FLASH, FLAT, landOf, PUFF, RING, SCORCH, SCRA
 import type { TankId } from '../core/roster';
 import type { LookId } from './kit';
 import { blank } from './setting-util';
-import { makeShape } from './shapes';
+import { builtKey } from './shape-built';
+import { measuresOf } from './shapes';
 import { fromMuzzles, largeness, SIZE, tankMap } from './tanks';
 
 /** How high shells and the aim are: about the height of the guns */
 const FLY = 0.37;
 /** Room in the pools. On weak devices half of it is used. */
-const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES = 48, FIRES = 12, ROCKETS = 8, LOBS = 32, AIMS = 8;
+const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES = 48, FIRES = 12, ROCKETS = 8, LOBS = 32, AIMS = 24;
 /** How high a grenade flies: at least, and more for every tile of its way, up to the highest; and from where it falls out of the sky */
 const ARCH = { least: 0.9, far: 0.2, most: 3, sky: 5 };
 /** A rocket of a boss that goes up before it comes down. time: seconds until it is out of the picture, high: tiles until then, lean: tiles towards its target, apart: seconds and tiles between the tubes, tubes: so many */
@@ -176,21 +177,14 @@ class Heap {
   }
 }
 
-/** What is known about the tanks, asked once when it is first needed */
-const sizes = new Map<TankId, { trackAt: number; wide: number; muzzle: number; turretAt: number }>();
-function sizeOf(id: TankId) {
-  let found = sizes.get(id);
+/** What is known about the tanks, asked once when it is first needed. The tanks on the table are drawn smaller than their shapes. */
+const sizes = new Map<string, { trackAt: number; wide: number; muzzle: number; turretAt: number }>();
+function sizeOf(id: TankId, parts?: Parts) {
+  const key = id + builtKey(parts);
+  let found = sizes.get(key);
   if (found) return found;
-  const s = makeShape(id, 0.5);
-  let wide = 0.09;
-  for (const g of Object.values(s.link)) {
-    g.computeBoundingBox();
-    wide = g.boundingBox!.max.z - g.boundingBox!.min.z;
-  }
-  const pieces = [s.hull, s.turret, s.gun, s.link, ...s.wheels.map((w) => w.piece)];
-  for (const piece of pieces) for (const g of Object.values(piece)) g.dispose();
-  // The tanks on the table are drawn smaller than their shapes
-  sizes.set(id, (found = { trackAt: s.trackAt * SIZE, wide: wide * SIZE, muzzle: s.muzzle * SIZE, turretAt: s.turretAt * SIZE }));
+  const s = measuresOf(id, 0.5, parts);
+  sizes.set(key, (found = { trackAt: s.trackAt * SIZE, wide: s.wide * SIZE, muzzle: s.muzzle * SIZE, turretAt: s.turretAt * SIZE }));
   return found;
 }
 
@@ -249,6 +243,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   shells.renderOrder = 4;
   shells.receiveShadow = false;
   let tiles: Grid = [], gridText = '', loads: Frame['kit'];
+  const sizeAt = (who: number) => sizeOf(tankOf(who), loads?.[-1 - who]?.parts);
   const cells = (): Grid => tiles;
   const heap = (g: BufferGeometry, m: Material, room: number, name: string): Heap => new Heap(many(g, m, room, name), cells);
   const chips = heap(solid.chip(), rubble, CHIPS, 'chips'), clods = table ? heap(solid.cube(), rubble, CLODS, 'cubes') : heap(solid.clod(), rubble, CLODS, 'clods');
@@ -365,7 +360,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   }
   /** Both tracks leave their print, also those of a tank that nobody sees */
   function drive([id, w, x, z, hull]: TankFrame): void {
-    const size = sizeOf(tankOf(w)), apart = table ? 0 : size.trackAt, ox = -Math.sin(hull) * apart, oz = Math.cos(hull) * apart;
+    const size = sizeAt(w), apart = table ? 0 : size.trackAt, ox = -Math.sin(hull) * apart, oz = Math.cos(hull) * apart;
     let s = trails.get(id);
     if (!s || Math.hypot(x - s.x, z - s.z) > 1) {
       trails.set(id, { x, z, lx: x - ox, lz: z - oz, rx: x + ox, rz: z + oz });
@@ -478,7 +473,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     const t = places.get(id);
     let mx = x, mz = z, a = t?.horn ?? 0;
     if (t) {
-      const size = sizeOf(tankOf(who.get(id) ?? -1)), large = largeness(who.get(id) ?? -1);
+      const size = sizeAt(who.get(id) ?? -1), large = largeness(who.get(id) ?? -1);
       mx = t.x + (Math.cos(t.hull) * size.turretAt + Math.cos(a) * size.muzzle) * large;
       mz = t.z + (Math.sin(t.hull) * size.turretAt + Math.sin(a) * size.muzzle) * large;
     }
@@ -852,9 +847,9 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
 
   /** Where the grenades would come down that are still aimed, into the rings from this place on. That of others only as strongly as needed. */
   function sights(m: Moment, from: number, colors: readonly string[]): number {
-    const own = around.aims(), list = (m.frame.aiming ?? []).slice(0, AIMS);
-    list.forEach(([id, x, z, reach, held], i) => {
-      const seat = id - 100, color = paint(colors[seat % colors.length] ?? '#ffffff'), bot = !!m.frame.crew?.[seat]?.bot, was = m.prev.aiming?.find((o) => o[0] === id);
+    const own = around.aims(), list = aimed(m.frame).slice(0, AIMS), before = aimed(m.prev);
+    list.forEach(([id, x, z, reach, held, nth], i) => {
+      const seat = id - 100, color = paint(colors[seat % colors.length] ?? '#ffffff'), bot = !!m.frame.crew?.[seat]?.bot, was = before.find((o) => o[0] === id && o[5] === nth);
       const strong = bot || (own && !own.has(seat)) ? 0.35 : 0.95, k = was ? m.k : 1;
       rings.set(from + i, (was?.[1] ?? x) * (1 - k) + x * k, 0.021, (was?.[2] ?? z) * (1 - k) + z * k, reach, reach, 0, held >= GRENADE.full ? SHUT : SIGHT, color.r, color.g, color.b, strong, 0, FLAT);
     });
@@ -868,7 +863,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
       // Whoever steers a rocket cannot fire
       if (t.who >= 0 || (allowed && !allowed.has(seat)) || m.frame.steering?.includes(t.id)) continue;
       const bot = !!m.frame.crew?.[seat]?.bot, thin = bot ? 0.55 : 1;
-      const color = paint(colors[seat % colors.length] ?? '#ffffff'), c = Math.cos(t.horn), q = Math.sin(t.horn), from = sizeOf(tankOf(t.who)).muzzle + 0.22;
+      const color = paint(colors[seat % colors.length] ?? '#ffffff'), c = Math.cos(t.horn), q = Math.sin(t.horn), from = sizeAt(t.who).muzzle + 0.22;
       // Where the player points while the slow turret is still on its way there
       const to = m.frame.wanted?.[seat];
       if (to !== undefined && to !== null && Math.abs(Math.atan2(Math.sin(to - t.horn), Math.cos(to - t.horn))) > 0.06)

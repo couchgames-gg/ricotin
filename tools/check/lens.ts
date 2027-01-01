@@ -2,7 +2,7 @@
 import type { Thing } from 'couchgames-sdk/check';
 import { InstancedMesh, Matrix4, Quaternion, Vector3, type Camera, type Mesh, type Object3D, type Scene, type ShaderMaterial, type InstancedBufferGeometry, type InterleavedBufferAttribute } from 'three';
 import { KIND_IDS, KINDS, type Kind } from '../../core/content';
-import { HIDDEN, WAITING, WARNING, shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
+import { HIDDEN, WAITING, WARNING, aimed, shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
 import { COLS, ROWS } from '../../core/map';
 import { STRIDE } from '../../look/effects-sprites';
 import { TOPS } from '../../look/foes';
@@ -107,7 +107,8 @@ export class Lens {
     const data = (geometry.getAttribute('at') as InterleavedBufferAttribute).data.array;
     // After them those that are still aimed
     const down = frame.lobs ?? [];
-    for (let i = 0; i < geometry.instanceCount; i++) out.push({ ...(i < down.length ? { id: `ring ${down[i]![0]}`, kind: 'ring' } : { id: `sight ${frame.aiming![i - down.length]![0]}`, kind: 'sight' }), at: [data[i * STRIDE]!, data[i * STRIDE + 1]!, data[i * STRIDE + 2]!], size: data[i * STRIDE + 3]! });
+    const sights = aimed(frame).map(([id,,,,, nth]) => `sight ${id}${nth ? `-${nth}` : ''}`);
+    for (let i = 0; i < geometry.instanceCount; i++) out.push({ ...(i < down.length ? { id: `ring ${down[i]![0]}`, kind: 'ring' } : { id: sights[i - down.length]!, kind: 'sight' }), at: [data[i * STRIDE]!, data[i * STRIDE + 1]!, data[i * STRIDE + 2]!], size: data[i * STRIDE + 3]! });
   }
 
   /** The table as a whole, in pixels: a blast shakes the camera */

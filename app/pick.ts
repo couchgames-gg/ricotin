@@ -1,9 +1,9 @@
 /**
- * Choosing an improvement between missions and rounds: everybody at the same time on the open map table, with wooden tiles,
+ * Choosing an improvement between the rounds of a battle: everybody at the same time on the open map table, with wooden tiles,
  * brass plates, pennants, dark-wood plinths and a player-coloured thread from the red tank part to the selected tile.
- * After a campaign boss (`pick.big`), shows two large A-or-B cards side by side with the tank and red part on each.
+ * In the campaign a tank is built up instead, see build.ts, which shares the line at the top and the threads.
  */
-import { PICK, TANKS, type UpgradeId } from '../core/content';
+import { PICK, TANKS, isStep, type ChoiceId, type UpgradeId } from '../core/content';
 import type { TankId, TeamId } from '../core/roster';
 import { buildAt } from '../core/upgrades';
 import { button, h, lock, type Child } from './dom';
@@ -18,13 +18,13 @@ import { language, TANK_NAMES, t } from './texts';
 import { formatPair, valuesOf, type ValueLabels } from './values';
 
 const NS = 'http://www.w3.org/2000/svg';
-const valueLabels = (): ValueLabels => ({
+export const valueLabels = (): ValueLabels => ({
   second: { mine: t.mines, rocket: t.guided, straight: t.rocket, launcher: t.launcher },
   front: t.front,
   yes: t.yes,
   no: t.no,
 });
-const nameOf = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
+export const nameOf = (s: State, seat: number): string => (s.visit ? s.visit.name(s.owners[seat]!) : t.player(seat + 1));
 
 /**
  * What a seat has been offered on this page, and how it looked. Once it has chosen, the frame has no offers any more, but the
@@ -77,9 +77,10 @@ function tileContent(id: UpgradeId, [before, after]: readonly [string, string], 
   ];
 }
 
+const plain = (all: readonly ChoiceId[] | undefined): UpgradeId[] => (all ?? []).filter((id): id is UpgradeId => !isStep(id));
 /** Brings the shelf of a seat up to date with what it is offered. Without offers it has chosen before this page was there. */
 function shelve(s: State, seat: number, cursor: number): Shelf {
-  const pick = s.frame.pick!, offers = pick.offers[seat] ?? [], left = pick.left[seat] ?? 0, taken = pick.taken[seat] ?? [];
+  const pick = s.frame.pick!, offers = plain(pick.offers[seat]), left = pick.left[seat] ?? 0, taken = pick.taken[seat] ?? [];
   const crew = s.frame.crew?.[seat], tank = crew?.tank ?? 'sherman', build = buildAt(coreOf(s.game), seat) ?? TANKS[tank], labels = valueLabels();
   const old = shelves.get(seat), shelf: Shelf = {
     offers: old?.offers ?? [], pairs: old?.pairs ?? [], at: old?.at ?? 0, total: Math.max(old?.total ?? 0, left + taken.length),
@@ -101,7 +102,7 @@ const ghost = ({ css, content }: Look, id: UpgradeId, pair: readonly [string, st
   return e;
 };
 /** What is left of the offers once a seat has chosen: its choice, and the outlines of the others */
-function chosenTiles(seat: number, shelf: Shelf, taken: readonly UpgradeId[], look: Look, big: boolean, back: (() => void) | null): HTMLElement[] {
+function chosenTiles(seat: number, shelf: Shelf, taken: readonly UpgradeId[], look: Look, back: (() => void) | null): HTMLElement[] {
   const { offers, pairs, color } = shelf, id = taken[taken.length - 1], seed = (i: number): number => seat * 3 + i + 2;
   const tile = (id: UpgradeId, pair: readonly [string, string] | undefined, slot: number): HTMLElement => {
     const inside = [...look.content(id, pair ?? ['', ''], slot), pin(color), brass('mt-ready', icon('tick'), t.ready)], css = `mt-tile ${look.css} taken`;
@@ -115,7 +116,7 @@ function chosenTiles(seat: number, shelf: Shelf, taken: readonly UpgradeId[], lo
   };
   if (!offers.length) {
     if (!id) return [h('div', 'mt-nothing', t.nothing)];
-    return Array.from({ length: big ? 2 : PICK.offers }, (_, i) => (i === 0 ? tile(id, undefined, i) : emptySlot(308, 144, seed(i))));
+    return Array.from({ length: PICK.offers }, (_, i) => (i === 0 ? tile(id, undefined, i) : emptySlot(308, 144, seed(i))));
   }
   const found = id ? offers.indexOf(id) : -1, at = found < 0 ? shelf.at : found;
   return offers.map((o, i) => (id && i === at ? tile(id, found < 0 ? undefined : pairs[i], i) : ghost(look, o, pairs[i]!, i, seed(i))));
@@ -136,7 +137,7 @@ function columnOf(s: State, seat: number, cursor: number, here: boolean): Column
   const pick = s.frame.pick!;
   // Somebody has left: their place stays, with nothing in it
   if (!here) return { shelf: shelves.get(seat)!, left: 0, taken: [], locked: true };
-  return { shelf: shelve(s, seat, cursor), left: pick.left[seat] ?? 0, taken: pick.taken[seat] ?? [], locked: !!(s.online && !s.online.local(s.owners[seat] ?? '')) };
+  return { shelf: shelve(s, seat, cursor), left: pick.left[seat] ?? 0, taken: plain(pick.taken[seat]), locked: !!(s.online && !s.online.local(s.owners[seat] ?? '')) };
 }
 const backFor = (act: Actions, seat: number, { taken, locked }: Column): (() => void) | null => (taken.length && !locked ? () => act.unchoose(seat) : null);
 function dress(box: HTMLElement, seat: number, { shelf, locked }: Column, here: boolean): HTMLElement {
@@ -145,25 +146,6 @@ function dress(box: HTMLElement, seat: number, { shelf, locked }: Column, here: 
   box.style.setProperty('--seat', shelf.color);
   if (!here) box.classList.add('gone');
   return locked ? lock(box) : box;
-}
-
-/** Big boss choice: two large cards side by side, each with the tank and that card's changed part painted red */
-function bigColumn(s: State, seat: number, cursor: number, act: Actions, solo: boolean, here: boolean): HTMLElement {
-  const col = columnOf(s, seat, cursor, here), { shelf } = col, { tank, team, color } = shelf;
-  const look: Look = {
-    css: 'mt-big-card',
-    content: (id, [before, after], i) => {
-      const [title, line] = t.upgrades[id];
-      return [
-        h('div', 'mt-big-model', card(tank, team, color, { upgrade: id, seat: seat * 10 + i, pick: true, large: solo })),
-        h('div', 'mt-big-head', icon(id), h('div', 'mt-big-copy', h('strong', '', title), h('span', '', line))),
-        changeRow(id, before, after),
-      ];
-    },
-  };
-  const body = col.left ? offerTiles(seat, shelf, look, act) : chosenTiles(seat, shelf, col.taken, look, true, backFor(act, seat, col));
-  const header = h('div', 'mt-big-who', pennant(seat, shelf.name, color), plinth(TANK_NAMES[tank], team));
-  return dress(h('section', 'card pick mt-big-col', header, h('div', 'mt-big-offers', ...body)), seat, col, here);
 }
 
 function column(s: State, seat: number, cursor: number, act: Actions, solo: boolean, many: boolean, here: boolean): HTMLElement {
@@ -179,7 +161,7 @@ function column(s: State, seat: number, cursor: number, act: Actions, solo: bool
     if (box) updateThreads(box);
   };
   const look: Look = { css: 'mt-offer', content: (id, pair) => tileContent(id, pair, many) };
-  const tiles = left ? offerTiles(seat, shelf, look, act) : chosenTiles(seat, shelf, taken, look, false, backFor(act, seat, col));
+  const tiles = left ? offerTiles(seat, shelf, look, act) : chosenTiles(seat, shelf, taken, look, backFor(act, seat, col));
   if (left && !locked) tiles.forEach((b, i) => {
     b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') lookAt(shelf.offers[i]!, i); });
     b.addEventListener('focus', () => lookAt(shelf.offers[i]!, i));
@@ -225,13 +207,14 @@ export function updateThreads(root: HTMLElement): void {
   svg.setAttribute('viewBox', `0 0 ${box.offsetWidth} ${box.offsetHeight}`);
   svg.replaceChildren();
   const solo = !!box.querySelector('.cards.solo');
-  for (const col of Array.from(box.querySelectorAll<HTMLElement>('.card.pick:not(.mt-big-col)'))) {
+  for (const col of Array.from(box.querySelectorAll<HTMLElement>('.card.pick'))) {
     const canvas = col.querySelector<HTMLCanvasElement>('canvas.tank');
     if (!canvas || !canvas.dataset.spotX || !canvas.dataset.spotY) continue;
     const hover = canvas.dataset.hoverSlot;
     const target = (hover !== undefined ? col.querySelector<HTMLElement>(`.mt-tile[data-slot="${hover}"]`) : null)
-      ?? col.querySelector<HTMLElement>('.mt-tile.at, .mt-tile.taken');
-    if (!target) continue;
+      ?? col.querySelector<HTMLElement>('.mt-now, .mt-tile.at, .mt-tile.taken');
+    // Nothing of the tank is seen behind the details
+    if (!target || col.querySelector('.mt-details')) continue;
     const cr = canvas.getBoundingClientRect(), tr = target.getBoundingClientRect();
     if (cr.width < 1 || tr.width < 1) continue;
     const x0 = (cr.left - boxRect.left + Number(canvas.dataset.spotX) * cr.width) * sx;
@@ -242,7 +225,7 @@ export function updateThreads(root: HTMLElement): void {
     const tileTop = (tr.top - boxRect.top) * sy;
     const taken = target.classList.contains('taken');
     const slot = Number(target.dataset.slot ?? 0);
-    if (solo) {
+    if (solo && !target.classList.contains('mt-now')) {
       // Tank on left, tiles on right: arc cleanly from the red part directly to the pin at the tile's top-left corner
       const ex = tileLeft + 8, ey = tileTop - 10;
       const midX = (x0 + ex) / 2;
@@ -263,36 +246,39 @@ export function updateThreads(root: HTMLElement): void {
   }
 }
 
-export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => number): HTMLElement[] {
-  initLook();
-  const here = choosers(s), all = Array.from(new Set([...shelves.keys(), ...here])).sort((a, z) => a - z);
-  // Online only the own cards, a phone would have to scroll past those of the others
-  const own = all.filter((i) => (here.includes(i) ? s.online?.local(s.owners[i] ?? '') : shelves.get(i)!.mine)), seats = own.length ? own : all, b = s.frame.battle;
-  const solo = seats.length === 1, many = seats.length > 4, big = !!s.frame.pick!.big;
-  const missionTitle = t.missions[s.frame.mission - 1];
+/** The line at the top of both pages: where it is, what there is to do, the clock, and whom it waits for */
+export function topOf(s: State, title: string): HTMLElement {
+  const b = s.frame.battle, missionTitle = t.missions[s.frame.mission - 1];
   const rimText = b
     ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round))
     : (missionTitle ? `${t.mission} ${s.frame.mission}: ${missionTitle}` : `${t.mission} ${s.frame.mission}`);
   const headline = h('header', 'mt-headline',
-    h('h1', '', big ? t.chooseBig : t.choose),
+    h('h1', '', title),
     h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s), t.waits(88))));
   // It has a place of its own, so that the page does not get wider in that moment
   const waits = waitsText(s), says = waits ? h('span', 'mt-waits', waits) : goesOn(s);
-  const top = h('div', says ? 'mt-top last' : 'mt-top', brass('mt-rim', rimText), headline, says ? h('div', 'mt-last', says) : null);
-  if (big) {
-    const cardsClass = solo ? 'cards big solo' : `cards big n${seats.length}`;
-    const cards = h('div', cardsClass, ...seats.map((i) => bigColumn(s, i, cursorOf(i), act, solo, here.includes(i))));
-    return [top, cards];
-  }
+  return h('div', says ? 'mt-top last' : 'mt-top', brass('mt-rim', rimText), headline, says ? h('div', 'mt-last', says) : null);
+}
+/** Where updateThreads() draws */
+export function threads(): HTMLElement {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  return h('div', 'mt-threads', svg);
+}
+/** Everybody who has been on this page, and of those the ones this device shows: online only the own, a phone would have to scroll past the others */
+export function seatsHere(s: State, known: ReadonlyMap<number, { mine: boolean }>): { here: number[]; all: number[]; seats: number[] } {
+  const here = choosers(s), all = Array.from(new Set([...known.keys(), ...here])).sort((a, z) => a - z);
+  const own = all.filter((i) => (here.includes(i) ? s.online?.local(s.owners[i] ?? '') : known.get(i)!.mine));
+  return { here, all, seats: own.length ? own : all };
+}
+
+export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => number): HTMLElement[] {
+  initLook();
+  const { here, seats } = seatsHere(s, shelves), solo = seats.length === 1, many = seats.length > 4;
   const cardsClass = solo ? 'cards solo' : many ? `cards many${seats.length > 6 ? '' : ' six'}` : 'cards';
   const cards = h('div', cardsClass, ...seats.map((i) => column(s, i, cursorOf(i), act, solo, many, here.includes(i))));
-  const threads = !many ? (() => {
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('aria-hidden', 'true');
-    return h('div', 'mt-threads', svg);
-  })() : null;
-  return [top, cards, ...(threads ? [threads] : [])];
+  return [topOf(s, t.choose), cards, ...(many ? [] : [threads()])];
 }
 
 export const pickKey = (s: State, cursorOf: (seat: number) => number): string =>
-  JSON.stringify([s.online?.key(), s.frame.pick!.big, s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map((i) => [i, cursorOf(i)]), s.visit?.revision]);
+  JSON.stringify([s.online?.key(), s.frame.pick!.left, s.frame.pick!.offers, s.frame.pick!.taken, choosers(s).map((i) => [i, cursorOf(i)]), s.visit?.revision]);

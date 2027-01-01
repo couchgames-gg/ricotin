@@ -1,10 +1,10 @@
 /** A whole evening at the desk: missions one after the other, lives, kills. Plain JSON as well, so it can be saved and sent. */
-import { BIG, BOX, DIFFICULTIES, PICK, RUN, TICK, kindOf, pickAfter, startOf, witsFor, type Build, type Difficulty, type UpgradeId } from './content';
+import { BOX, DIFFICULTIES, RUN, TICK, built, isStep, kindOf, partsFrom, pickAfter, startOf, witsFor, type Build, type Difficulty } from './content';
 import { hasBoss, mission, type Level } from './levels';
 import type { Dice } from './rng';
 import type { TankId } from './roster';
 import { bear, type NewWay } from './shield';
-import { picked, startSmall, startBig, type Picking } from './upgrades';
+import { buildingTime, picked, startBuilding, type Picking } from './upgrades';
 import { createWorld, still, stepWorld, type Event, type Input, type World } from './world';
 
 export type Phase = 'card' | 'ready' | 'play' | 'clear' | 'down' | 'pick' | 'won' | 'over';
@@ -39,8 +39,6 @@ export interface Run {
   pick?: Picking;
   /** Chance for the offers, apart from that of the desks */
   luck?: Dice;
-  /** Small improvements by seat, for how often each of them has been taken */
-  had?: UpgradeId[][];
   /** Tries that have gone wrong */
   lost?: number;
   /** Seconds that the cleared mission has waited for somebody to fetch a box */
@@ -108,7 +106,6 @@ export function addSeat(r: Run): number { r.seats.push(seat()); return r.seats.l
 export function resetSeat(r: Run, i: number): void {
   delete r.seats[i]!.out;
   if (r.builds) r.builds[i] = undefined;
-  if (r.had) r.had[i] = [];
 }
 
 export const foesLeft = (r: Run): number => r.world.tanks.filter((t) => t.seat < 0 && t.alive).length;
@@ -134,6 +131,20 @@ function onward(r: Run): void {
   open(r, r.mission + 1);
 }
 
+const chooses = (r: Run): boolean[] => r.seats.map((s) => s.active && !s.out);
+/** Seconds to choose, while somebody does */
+export const pickTimeOf = (r: Run): number => r.pickTime ?? buildingTime(r.pick!);
+/** A run that was saved before tanks were built part by part goes on with the nearest parts. Whatever they have too few of they choose the next time. */
+export function renew(r: Run): Run {
+  const tank = (i: number): TankId => r.tanks?.[i] ?? 'sherman', now = (b: Build, i: number): Build => (b.parts ? b : built(tank(i), partsFrom(b, tank(i))));
+  r.builds?.forEach((b, i) => { if (b) r.builds![i] = now(b, i); });
+  for (const t of r.world.tanks) if (t.seat >= 0 && t.build) t.build = now(t.build, t.seat);
+  const old = r as Run & { had?: unknown };
+  delete old.had;
+  if (r.pick && !r.pick.offers.every((o) => o.every(isStep))) r.pick = startBuilding(r, chooses(r));
+  return r;
+}
+
 const NEXT: Partial<Record<Phase, (r: Run) => void>> = {
   card: (r) => { if (r.t >= RUN.card) enter(r, 'ready'); },
   ready: (r) => { if (r.t >= RUN.ready) { enter(r, 'play'); r.events.push(['go', 0, 0, -1]); } },
@@ -141,15 +152,13 @@ const NEXT: Partial<Record<Phase, (r: Run) => void>> = {
   clear: (r) => {
     if (r.t < RUN.end) return;
     if (r.mission >= r.last) { enter(r, 'won'); return; }
-    const size = pickAfter(r.mission);
-    if (r.upgrades === false || !size || !active(r).length) { onward(r); return; }
-    const who = r.seats.map((s) => s.active && !s.out);
-    r.pick = size === 'big' ? startBig(r, who, BIG[r.mission / 10 - 1]!) : startSmall(r, who);
+    if (r.upgrades === false || !pickAfter(r.mission) || !active(r).length) { onward(r); return; }
+    r.pick = startBuilding(r, chooses(r));
     // Everybody has everything
     if (r.pick.left.every((n) => !n)) { onward(r); return; }
     enter(r, 'pick');
   },
-  pick: (r) => { if (picked(r, r.t, r.pickTime ?? PICK.time)) onward(r); },
+  pick: (r) => { if (picked(r, r.t, pickTimeOf(r))) onward(r); },
   down: (r) => {
     if (r.t < RUN.end) return;
     if (difficultyOf(r).outForGood ? !active(r).length : !difficultyOf(r).endless && r.lives <= 0) { end(r); return; }

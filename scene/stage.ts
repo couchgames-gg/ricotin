@@ -36,6 +36,7 @@ export class Stage3D {
   private readonly lights = new Group();
   private readonly parts: Part[];
   private crew: readonly (Crew | undefined)[] = [];
+  private kit: Frame['kit'];
   private prev: Frame | null = null;
   private next: Frame | null = null;
   private at = 0;
@@ -62,7 +63,7 @@ export class Stage3D {
     const teamOf = (who: number) => (who < 0 ? this.crew[-1 - who]?.team ?? null : null);
     const setting = tableSetting();
     // In the picture of the game a tank is a few dozen pixels long: the light models are enough
-    const tanks = createTanks('table', { shape: makeShape, coarse: (id) => makeShape(id, 0.5), far: () => true, dress, tankOf, teamOf });
+    const tanks = createTanks('table', { shape: (id, built) => makeShape(id, 1, built), coarse: (id, built) => makeShape(id, 0.5, built), far: () => true, dress, tankOf, teamOf, partsOf: (who) => this.kit?.[-1 - who]?.parts });
     // The parts come first: if one of them fails, the canvas has not been touched yet
     this.parts = [setting.field(around), tanks(around), createGameEffects('table', tankOf)(around), createClosing(), createFoes()];
     const { objects, key } = setting.lights();
@@ -94,10 +95,11 @@ export class Stage3D {
     const nothing: Frame = { phase: 'card', t: 0, mission: 0, last: 0, lives: 0, foes: 0, grid: '0'.repeat(COLS * ROWS), tanks: [], shells: [], mines: [], events: [] };
     const all: Frame = {
       ...nothing, grid, tanks: [[1, -1, 5, 5, 0, 0, 0], [2, 0, 9, 5, 0, 0, 0], [6, KIND_IDS.indexOf('shield'), 12, 5, 0, 0, WARNING]], boxes: [[7, 11, 8]], shells: [[3, 7, 7, 0, 0]], mines: [[4, 8, 8, 0]],
-      crew: [{ tank: 'sherman', team: TEAM_IDS[0]!, bot: false }], kit: [{ shots: 5, mines: 1, blast: 1, second: 'rocket' }],
+      crew: [{ tank: 'sherman', team: TEAM_IDS[0]!, bot: false }], kit: [{ shots: 5, mines: 1, blast: 1, second: 'rocket', parts: { tracks: 1, gun: 2, loader: 3, second: 1, hull: 1, way: 'rockets' } }],
       rockets: [[5, 6, 7, 0, 0, 1]], lobs: [[8, 9, 9, 6, 6, 0.5, 1, 1.3, 100, 0]], aiming: [[1, 12, 9, 1.3, 0.5]], steering: [1], armoured: [1, 6],
     };
     this.crew = all.crew!;
+    this.kit = all.kit;
     for (const p of this.parts) p.push(all, true);
     const view = this.fit();
     this.resize(view);
@@ -118,6 +120,7 @@ export class Stage3D {
     const was = this.next, other = !!was && (f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card' && (was.phase !== 'down' || !f.battle)));
     if (other) this.shake = this.tired = 0;
     this.crew = f.crew ?? [];
+    this.kit = f.kit;
     const wait = now - this.at;
     if (wait > 0 && wait < 250) this.gap = lerp(this.gap, Math.max(16, wait), 0.15);
     this.prev = was && !other ? was : f;

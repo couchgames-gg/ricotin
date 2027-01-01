@@ -1,8 +1,9 @@
 /** Every visible text. t follows the language, which a lobby can set after the page has started. */
-import type { BotLevel, Difficulty, KindId, Rating, SealId, UpgradeId } from '../core/content';
+import type { BotLevel, Difficulty, KindId, PartId, Rating, SealId, StepId, UpgradeId } from '../core/content';
 import type { TankId, TeamId } from '../core/roster';
 import type { ShieldWay } from '../core/shield';
 import type { Device } from './input';
+import type { Fact } from './values';
 
 type Labels = Device['labels'];
 type Words<K extends string> = Record<K, string>;
@@ -35,20 +36,35 @@ const en = {
   setupHow: (ok: string) => `Left and right change. ${ok} on a controller joins and says ready.`,
   waitsFor: (who: string) => `Waiting for ${who}`, and: ' and ', anyway: 'Without waiting',
   freeSeat: 'Free seat', toJoin: 'to join',
-  choose: 'Choose an improvement', chooseBig: 'Choose one. The other is gone.', yes: 'Yes', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, goesOn: 'It goes on', nothing: 'Nothing this time',
+  choose: 'Choose an improvement', yes: 'Yes', ready: 'Ready', waits: (s: number) => `${s} s`, more: (n: number) => `${n} more to choose`, goesOn: 'It goes on', nothing: 'Nothing this time',
   upgrades: {
     shell: ['Faster shells', 'Your shells fly faster.'], magazine: ['Larger magazine', 'One shell more at once.'], reload: ['Quick loader', 'Less time between two shots.'],
     bounce: ['Extra bounce', 'Your shells bounce once more.'], drive: ['Stronger engine', 'You drive faster.'], turn: ['Better steering', 'You turn faster.'],
     mine: ['More mines', 'One mine more.'], blast: ['Bigger blast', 'Your mines reach further.'], rocket: ['Guided missile', 'You steer it and stand still. Replaces your rocket.'],
     straight: ['Rocket', 'Flies straight and fast, no shell stops it. Replaces your mines.'], launcher: ['Grenade launcher', 'Hold the button and the ring runs out. Let go: it flies over walls. Replaces your mines.'], homing: ['Better guided missile', 'It turns faster and is ready sooner.'], armour: ['Armour', 'Stops one hit on the front each round. Sides and back stay open.'],
-    charge: ['Stronger charges', 'Your mines and rockets reach further.'], loader: ['Loading crew', 'Your rocket is ready sooner.'], thrower: ['Better launcher', 'Throws further, hits wider and is ready sooner.'], quiet: ['Quiet engine', 'Enemies at their posts notice you later.'],
-    breaker: ['Heavy shells', 'They blow away the cubes they hit.'], light: ['Light hull', 'You drive and turn much faster.'],
   } as Record<UpgradeId, Named>,
   upgradeWhat: {
     shell: 'Speed', magazine: 'Shots', reload: 'Delay', bounce: 'Bounces', drive: 'Speed', turn: 'Turn',
     mine: 'Mines', blast: 'Range', rocket: '', straight: '', launcher: '', homing: 'Reload', armour: '',
-    charge: 'Range', loader: 'Reload', thrower: 'Range', quiet: 'Sight', breaker: '', light: 'Speed',
   } as Record<UpgradeId, string>,
+  /** The page where a tank is built up in the campaign, app/build.ts */
+  build: {
+    title: 'Build up your tank', details: 'Details', take: 'Build it', full: 'complete', boss: 'after the boss', stage: (n: number) => `Stage ${n}`,
+    parts: { tracks: 'Tracks', gun: 'Gun', loader: 'Ammo', second: 'Weapon', hull: 'Armour', rockets: 'Rocket', grenades: 'Grenades' } as Record<PartId | StepId, string>,
+    /** By part and stage. Those of the hull by core/content.ts PLATES: with a shield from the start it begins one later. */
+    steps: {
+      tracks: [['Bronze tracks', 'You drive faster.'], ['Silver tracks', 'You turn faster.'], ['Titanium tracks', 'You drive and turn much faster.']],
+      gun: [['Long barrel', 'Your shells fly faster.'], ['Thick barrel', 'Your shells bounce once more.'], ['Heavy barrel', 'Your shells blow cubes away.']],
+      loader: [['Ammo box', 'One more shell, and you load faster.'], ['Two boxes', 'One more shell, and you load faster.'], ['Three boxes', 'One more shell, and you load faster.']],
+      rockets: [['Rocket', 'Flies fast and straight. Replaces your mines.'], ['Guided missile', 'You steer it and stand still.'], ['Missile battery', 'Ready sooner, hits wider.']],
+      grenades: [['Grenade launcher', 'Throws over walls. Replaces your mines.'], ['Large launcher', 'Throws further, hits wider.'], ['Triple launcher', 'Throws three grenades at once.']],
+      hull: [['Front plate', 'Stops one hit on the front.'], ['Wide plate', 'Covers part of the sides, too.'], ['Double plate', 'Stops two hits.'], ['Triple plate', 'Stops three hits.']],
+    } as Record<StepId, Named[]>,
+    facts: {
+      speed: 'Speed', turn: 'Turn', shell: 'Shell speed', bounces: 'Bounces', cubes: 'Breaks cubes', shots: 'Shells', delay: 'Delay', weapon: 'Weapon', wait: 'Reload',
+      steer: 'Steering', blast: 'Blast', reach: 'Range', grenades: 'Grenades', hits: 'Hits stopped', shield: 'Width',
+    } as Record<Fact, string>,
+  },
   mines: 'Mines', rocket: 'Rocket', guided: 'Guided missile', launcher: 'Grenades', front: 'Front', no: 'No', tiles: '',
   firstTo: (n: number) => `First to ${n} wins`, hardcore: 'One hit and you are out', out: 'Out', rocketReady: 'Rocket ready', rocketWaits: (s?: number) => (s ? `Rocket in ${s} s` : 'Rocket loading'), guidedReady: 'Missile ready', guidedWaits: (s?: number) => (s ? `Missile in ${s} s` : 'Missile loading'), guidedFlies: 'Missile flying', grenadeReady: 'Grenade ready', grenadeWaits: (s?: number) => (s ? `Grenade in ${s} s` : 'Grenade loading'), minesLeft: (n: number) => `Mines ${n}`, endless: 'endless',
   winner: (team: string) => `${team} wins`, wonEnough: 'You have won',
@@ -159,19 +175,32 @@ const de: typeof en = {
   setupHow: (ok) => `Links und rechts ändern. ${ok} am Controller: dazukommen und bereit.`,
   waitsFor: (who) => `Wartet auf ${who}`, and: ' und ', anyway: 'Ohne Warten',
   freeSeat: 'Freier Platz', toJoin: 'zum Mitspielen',
-  choose: 'Wähle eine Verbesserung', chooseBig: 'Wähle eine. Die andere ist weg.', yes: 'Ja', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, goesOn: 'Es geht weiter', nothing: 'Diesmal nichts',
+  choose: 'Wähle eine Verbesserung', yes: 'Ja', ready: 'Bereit', waits: (s) => `${s} s`, more: (n) => `Noch ${n} zu wählen`, goesOn: 'Es geht weiter', nothing: 'Diesmal nichts',
   upgrades: {
     shell: ['Schnellere Geschosse', 'Deine Geschosse fliegen schneller.'], magazine: ['Größeres Magazin', 'Ein Geschoss mehr auf einmal.'], reload: ['Schnelllader', 'Weniger Zeit zwischen zwei Schüssen.'],
     bounce: ['Noch ein Abpraller', 'Deine Geschosse prallen einmal mehr ab.'], drive: ['Stärkerer Motor', 'Du fährst schneller.'], turn: ['Bessere Lenkung', 'Du drehst schneller.'],
     mine: ['Mehr Minen', 'Eine Mine mehr.'], blast: ['Größere Sprengung', 'Deine Minen reichen weiter.'], rocket: ['Lenkrakete', 'Du lenkst sie und stehst dabei. Statt der Rakete.'],
     straight: ['Rakete', 'Fliegt schnell geradeaus, kein Geschoss hält sie auf. Statt der Minen.'], launcher: ['Granatwerfer', 'Halten schickt den Ring hinaus, Loslassen wirft, auch über Wände. Statt der Minen.'], homing: ['Bessere Lenkrakete', 'Sie dreht schneller und ist eher bereit.'], armour: ['Panzerung', 'Hält je Runde einen Treffer von vorn auf. Seiten und Heck nicht.'],
-    charge: ['Stärkere Ladung', 'Deine Minen und Raketen reichen weiter.'], loader: ['Ladetrupp', 'Deine Rakete ist eher bereit.'], thrower: ['Besserer Werfer', 'Wirft weiter, trifft breiter und ist eher bereit.'], quiet: ['Leiser Motor', 'Gegner auf Posten bemerken dich später.'],
-    breaker: ['Schwere Geschosse', 'Sie sprengen Würfel weg, die sie treffen.'], light: ['Leichte Wanne', 'Du fährst und drehst viel schneller.'],
   },
   upgradeWhat: {
     shell: 'Tempo', magazine: 'Schuss', reload: 'Pause', bounce: 'Abpraller', drive: 'Tempo', turn: 'Drehung',
     mine: 'Minen', blast: 'Reichweite', rocket: '', straight: '', launcher: '', homing: 'Ladezeit', armour: '',
-    charge: 'Reichweite', loader: 'Ladezeit', thrower: 'Reichweite', quiet: 'Sicht', breaker: '', light: 'Tempo',
+  },
+  build: {
+    title: 'Baue deinen Panzer aus', details: 'Details', take: 'Bauen', full: 'fertig', boss: 'nach dem Boss', stage: (n) => `Stufe ${n}`,
+    parts: { tracks: 'Ketten', gun: 'Kanone', loader: 'Munition', second: 'Waffe', hull: 'Panzerung', rockets: 'Rakete', grenades: 'Granaten' },
+    steps: {
+      tracks: [['Bronzeketten', 'Du fährst schneller.'], ['Silberketten', 'Du drehst schneller.'], ['Titanketten', 'Du fährst und drehst viel schneller.']],
+      gun: [['Langes Rohr', 'Deine Geschosse fliegen schneller.'], ['Dickes Rohr', 'Deine Geschosse prallen einmal mehr ab.'], ['Schweres Rohr', 'Deine Geschosse sprengen Würfel weg.']],
+      loader: [['Munitionskiste', 'Ein Schuss mehr, und du lädst schneller.'], ['Zwei Kisten', 'Ein Schuss mehr, und du lädst schneller.'], ['Drei Kisten', 'Ein Schuss mehr, und du lädst schneller.']],
+      rockets: [['Rakete', 'Fliegt schnell geradeaus. Statt der Minen.'], ['Lenkrakete', 'Du lenkst sie und stehst dabei.'], ['Vierfachwerfer', 'Eher bereit, trifft breiter.']],
+      grenades: [['Granatwerfer', 'Wirft über Wände. Statt der Minen.'], ['Großer Werfer', 'Wirft weiter, trifft breiter.'], ['Drillingswerfer', 'Wirft drei Granaten auf einmal.']],
+      hull: [['Bugplatte', 'Hält einen Treffer von vorn.'], ['Breite Platte', 'Schützt auch schräg von der Seite.'], ['Doppelplatte', 'Hält zwei Treffer.'], ['Dreifachplatte', 'Hält drei Treffer.']],
+    },
+    facts: {
+      speed: 'Tempo', turn: 'Drehung', shell: 'Geschosstempo', bounces: 'Abpraller', cubes: 'Sprengt Würfel', shots: 'Schuss', delay: 'Pause', weapon: 'Waffe', wait: 'Ladezeit',
+      steer: 'Lenkung', blast: 'Umkreis', reach: 'Reichweite', grenades: 'Granaten', hits: 'Treffer', shield: 'Breite',
+    },
   },
   mines: 'Minen', rocket: 'Rakete', guided: 'Lenkrakete', launcher: 'Granaten', front: 'Vorn', no: 'Nein', tiles: '',
   firstTo: (n) => `${n} Siege gewinnen`, hardcore: 'Ein Treffer, und du bist raus', out: 'Raus', rocketReady: 'Rakete bereit', rocketWaits: (s) => (s ? `Rakete in ${s} s` : 'Rakete lädt'), guidedReady: 'Lenkrakete bereit', guidedWaits: (s) => (s ? `Lenkrakete in ${s} s` : 'Lenkrakete lädt'), guidedFlies: 'Lenkrakete fliegt', grenadeReady: 'Granate bereit', grenadeWaits: (s) => (s ? `Granate in ${s} s` : 'Granate lädt'), minesLeft: (n) => `Minen ${n}`, endless: 'endlos',
