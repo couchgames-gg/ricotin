@@ -5,7 +5,8 @@
  * A LETTER is a place where a team can start, the rest of the team stands around it. A B C D are for four teams. Two teams start
  * at one of them and its counterpart, or at G and H where a map has them. `three` has the places for three teams, as column,row:
  * about equally far from each other by the way a tank has to drive, because of three the one wins that is a little further away
- * than the two others. Where the map is like itself, they are also taken mirrored and turned. Without them three of the corners are.
+ * than the two others. The one where bots win least comes first, who starts where makes up for it over a battle. Where the map is
+ * like itself, they are also taken mirrored and turned. Without them three of the corners are.
  *
  * A MAP HAS TO BE FAIR: the right half is the left one mirrored or turned by half, or every quarter is the same. What is alike
  * is found by itself, so places that are alike have their tanks standing alike. tests/arenas.test.ts checks every map and says
@@ -19,7 +20,7 @@ export type Place = string;
 interface Plan { name: string; three?: string; map: string }
 export const ARENAS: readonly Plan[] = [
   // Two roads cross between four blocks, and whoever is on them is seen from far away.
-  { name: 'Crossroads', three: '20,1 7,6 20,13', map: `
+  { name: 'Crossroads', three: '3,1 1,12 14,8', map: `
 .......#......#.......
 .A.....#......#.....B.
 .......#......#.......
@@ -36,7 +37,7 @@ export const ARENAS: readonly Plan[] = [
 .C.....#......#.....D.
 .......#......#.......` },
   // Every corner is a yard with a wall, the middle is what they all have to cross.
-  { name: 'Four yards', three: '8,1 1,11 13,12', map: `
+  { name: 'Four yards', three: '1,11 13,13 10,1', map: `
 ......#........#......
 .A....#........#....B.
 ......#........#......
@@ -53,7 +54,7 @@ export const ARENAS: readonly Plan[] = [
 .C....#........#....D.
 ......#........#......` },
   // Hedges in rows: one looks along them and never through.
-  { name: 'Hedgerows', three: '5,1 1,13 13,13', map: `
+  { name: 'Hedgerows', three: '12,1 1,1 5,11', map: `
 ......#........#......
 .A....#........#....B.
 ......#..#..#..#......
@@ -87,7 +88,7 @@ export const ARENAS: readonly Plan[] = [
 .C....#........#....D.
 ......#........#......` },
   // Stalls and boxes close together, short ways and quick meetings.
-  { name: 'Market', three: '1,1 13,1 1,13', map: `
+  { name: 'Market', three: '20,1 9,2 20,12', map: `
 .....##...++...##.....
 .A...##...++...##...B.
 .....##...++...##.....
@@ -121,7 +122,7 @@ export const ARENAS: readonly Plan[] = [
 .C.....#..~~..#.....D.
 .......#..~~..#.......` },
   // Small blocks like trees, there is a gap to shoot through everywhere.
-  { name: 'Orchard', three: '3,1 14,6 4,13', map: `
+  { name: 'Orchard', three: '14,6 4,13 3,1', map: `
 .....+...#..#...+.....
 .A...#...#..#...#...B.
 .....#..........#.....
@@ -138,7 +139,7 @@ export const ARENAS: readonly Plan[] = [
 .C...#...#..#...#...D.
 .....+...#..#...+.....` },
   // Walls like the spokes of a wheel, all ways lead past the hub.
-  { name: 'Spokes', three: '3,1 14,6 4,13', map: `
+  { name: 'Spokes', three: '17,1 18,13 7,7', map: `
 .....#..........#.....
 .A...#..........#...B.
 .....#...####...#.....
@@ -155,7 +156,7 @@ export const ARENAS: readonly Plan[] = [
 .C...#..........#...D.
 .....#..........#.....` },
   // Long lanes side by side, changing from one into the next is the dangerous part.
-  { name: 'Lanes', three: '11,1 5,12 17,12', map: `
+  { name: 'Lanes', three: '9,1 2,11 14,12', map: `
 ......#........#......
 .A....#........#....B.
 ......#..#..#..#......
@@ -172,7 +173,7 @@ export const ARENAS: readonly Plan[] = [
 .C....#........#....D.
 ......#........#......` },
   // A fort in the middle that is worth having and hard to leave.
-  { name: 'Citadel', three: '1,1 13,1 5,13', map: `
+  { name: 'Citadel', three: '5,12 1,1 12,2', map: `
 ......#........#......
 .A....#........#....B.
 ......#........#......
@@ -189,7 +190,7 @@ export const ARENAS: readonly Plan[] = [
 .C....#........#....D.
 ......#........#......` },
   // Low banks and ink, and boxes that open the short ways.
-  { name: 'Sandbanks', three: '1,3 17,3 9,13', map: `
+  { name: 'Sandbanks', three: '12,1 19,13 5,13', map: `
 ......+.#....#.+......
 .A....+.#....#.+....B.
 ........#....#........
@@ -206,7 +207,7 @@ export const ARENAS: readonly Plan[] = [
 .C....+.#....#.+....D.
 ......+.#....#.+......` },
   // High walls from edge to edge with one gap each.
-  { name: 'Ramparts', three: '1,1 12,2 4,12', map: `
+  { name: 'Ramparts', three: '7,1 14,11 1,12', map: `
 .....#..........#.....
 .A...#..........#...B.
 .....#..........#.....
@@ -223,7 +224,7 @@ export const ARENAS: readonly Plan[] = [
 .C...#..........#...D.
 .....#..........#.....` },
   // Four arms like those of a windmill, everybody has one to hide behind and one to drive around.
-  { name: 'Pinwheel', three: '2,1 14,7 2,13', map: `
+  { name: 'Pinwheel', three: '19,1 19,13 5,7', map: `
 .......#..............
 .A.....#............B.
 .......#.......#......
@@ -240,7 +241,7 @@ export const ARENAS: readonly Plan[] = [
 .C............#.....D.
 ..............#.......` },
   // A river from top to bottom with three fords, shells fly over it anywhere.
-  { name: 'River', three: '5,1 20,1 16,13', map: `
+  { name: 'River', three: '20,1 5,1 16,13', map: `
 ......#...~~...#......
 .A....#...~~...#....B.
 ..........~~...#......
@@ -257,7 +258,7 @@ export const ARENAS: readonly Plan[] = [
 .C....#...~~...#....D.
 ......#...~~...#......` },
   // One wall like an S through the whole field, two boxes in it are the short way.
-  { name: 'Serpentine', three: '11,1 17,12 4,13', map: `
+  { name: 'Serpentine', three: '8,1 4,13 17,10', map: `
 .......#.....#........
 .A.....#............B.
 .....#................
@@ -274,7 +275,7 @@ export const ARENAS: readonly Plan[] = [
 .C............#.....D.
 ........#.....#.......` },
   // Houses above, ponds below: up there one hides, down there one sees far.
-  { name: 'Edge of town', three: '1,1 11,1 3,11', map: `
+  { name: 'Edge of town', three: '11,1 3,12 18,13', map: `
 ....#............#....
 .A..#..##....##..#..B.
 .......##....##.......
@@ -308,7 +309,7 @@ export const ARENAS: readonly Plan[] = [
 .C...#..#....#..#...D.
 .....#..........#.....` },
   // A room in the middle with two doors that are open and two that have to be blown up.
-  { name: 'Strongroom', three: '3,1 17,1 10,13', map: `
+  { name: 'Strongroom', three: '10,13 3,1 17,1', map: `
 .....#..........#.....
 .A...#..........#...B.
 .....#..........#.....
@@ -359,7 +360,7 @@ export const ARENAS: readonly Plan[] = [
 .C....#........#....D.
 ......#........#......` },
   // Teeth from above and from below, the way through is a slalom until the boxes are gone.
-  { name: 'Zipper', three: '20,1 10,2 20,13', map: `
+  { name: 'Zipper', three: '20,13 20,1 10,2', map: `
 .....#......#.........
 .A...#......#...#...B.
 .....#......#...#.....
@@ -376,7 +377,7 @@ export const ARENAS: readonly Plan[] = [
 .C...#...#......#...D.
 .........#......#.....` },
   // Long cushions: straight on there is nobody to hit, off the cushion there is.
-  { name: 'Billiards', three: '3,1 14,7 3,13', map: `
+  { name: 'Billiards', three: '3,13 3,1 14,7', map: `
 ..........##..........
 .A....#........#....B.
 ......#........#......
@@ -393,7 +394,7 @@ export const ARENAS: readonly Plan[] = [
 .C....#........#....D.
 ..........##..........` },
   // Stacks of boxes everywhere, with every mine the yard gets more open.
-  { name: 'Timber yard', three: '12,1 4,13 20,13', map: `
+  { name: 'Timber yard', three: '12,1 20,13 4,13', map: `
 .....+..+....+..+.....
 .A...#..+....+..#...B.
 .....#....++....#.....
@@ -410,7 +411,7 @@ export const ARENAS: readonly Plan[] = [
 .C...#..+....+..#...D.
 .....+..+....+..+.....` },
   // Two halls and a corridor between them with doors on both sides.
-  { name: 'Two halls', three: '12,1 5,13 19,13', map: `
+  { name: 'Two halls', three: '12,1 19,13 5,13', map: `
 ........#....#........
 .A......#....#......B.
 ........#....#........
@@ -430,7 +431,7 @@ export const ARENAS: readonly Plan[] = [
 
 /** The most that one team can be */
 export const TEAM_MOST = 7;
-/** Teams that start closer to each other than this are neighbours */
+/** Of four teams those that start closer to each other than this are neighbours */
 export const CLOSE = 14;
 export interface Arena {
   name: string;

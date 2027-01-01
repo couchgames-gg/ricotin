@@ -7,21 +7,18 @@ import { duel } from './bot-harness';
 
 const TABLE = !!process.env.TABLE, ROUNDS = Number(process.env.ROUNDS ?? (TABLE ? 1500 : 300));
 
-interface Tally { rounds: number; draws: number; seconds: number; closing: number; corner: number[]; played: number[]; team: number[]; ownGoals: number; deaths: number }
+interface Tally { rounds: number; draws: number; seconds: number; closing: number; team: number[]; ownGoals: number; deaths: number }
 
 /** levels: one team per entry, each with size seats of that level */
 function fight(levels: readonly BotLevel[], size: number, rounds: number, seed = 1): Tally {
   const seats: BattleSetup['seats'] = levels.flatMap((level, t) => Array.from({ length: size }, () => ({ tank: 'sherman' as const, team: TEAM_IDS[t]!, bot: true, level })));
-  const out: Tally = { rounds: 0, draws: 0, seconds: 0, closing: 0, corner: [0, 0, 0, 0], played: [0, 0, 0, 0], team: levels.map(() => 0), ownGoals: 0, deaths: 0 };
-  let b = createBattle(seed, { seats, wins: 1e9, reward: 'none' });
-  let corners: number[] = [], shut = false;
+  const out: Tally = { rounds: 0, draws: 0, seconds: 0, closing: 0, team: levels.map(() => 0), ownGoals: 0, deaths: 0 };
+  const b = createBattle(seed, { seats, wins: 1e9, reward: 'none' });
+  let shut = false;
   while (out.rounds < rounds) {
-    // A battle stays on its map, so a new one now and then
-    if (out.rounds && out.rounds % 8 === 0 && b.phase === 'clear') b = createBattle(seed + out.rounds, { seats, wins: 1e9, reward: 'none' });
     const was = b.phase, w = b.world, killers = b.events.length;
     stepBattle(b);
     if (was !== 'play' && b.phase === 'play') {
-      corners = b.teams.map((_, t) => { const at = b.world.tanks[t * size]!; return (at.x > 11 ? 1 : 0) + (at.y > 7.5 ? 2 : 0); });
       shut = false;
     }
     for (const [name, x, y, id] of b.events.slice(killers)) {
@@ -40,11 +37,9 @@ function fight(levels: readonly BotLevel[], size: number, rounds: number, seed =
     // The world only runs while the round is fought
     out.seconds += w.time;
     if (shut) out.closing++;
-    for (const c of corners) out.played[c]!++;
     if (b.taker === null) { out.draws++; continue; }
     const t = b.teams.indexOf(b.taker);
     out.team[t]!++;
-    out.corner[corners[t]!]!++;
   }
   return out;
 }
@@ -53,16 +48,15 @@ const percent = (a: number, b: number): string => `${Math.round((100 * a) / Math
 const show = (name: string, t: Tally): void => {
   if (!TABLE) return;
   console.log(`${name}: ${t.rounds} rounds, ${(t.seconds / t.rounds).toFixed(1)} s each, ${percent(t.closing, t.rounds)} reach the closing field, ${percent(t.draws, t.rounds)} drawn, ` +
-    `teams ${t.team.map((n) => percent(n, t.rounds - t.draws)).join(' ')}, corners (won of played) ${t.corner.map((n, i) => percent(n, t.played[i]!)).join(' ')}, own mines ${percent(t.ownGoals, t.deaths)} of deaths`);
+    `teams ${t.team.map((n) => percent(n, t.rounds - t.draws)).join(' ')}, own mines ${percent(t.ownGoals, t.deaths)} of deaths`);
 };
 
-// With two tanks a corner has the fewest rounds, and with 300 of them chance alone gets it close to the limit
-test.each([['1 v 1', 2, 1, 600], ['2 v 2', 2, 2, 0], ['three teams', 3, 1, 0], ['four teams', 4, 1, 0], ['4 v 4', 2, 4, 0]] as const)('no corner is much better: %s', (name, teams, size, least) => {
+// On all maps in turns. Where somebody starts is drawn, so over some rounds nobody is better off.
+test.each([['1 v 1', 2, 1, 600], ['2 v 2', 2, 2, 0], ['three teams', 3, 1, 0], ['four teams', 4, 1, 0], ['4 v 4', 2, 4, 0]] as const)('nobody is better off: %s', (name, teams, size, least) => {
   const t = fight(new Array<BotLevel>(teams).fill('normal'), size, Math.max(ROUNDS, least));
   show(name, t);
-  const won = t.corner.map((n, i) => n / t.played[i]!), fair = (t.rounds - t.draws) / t.rounds / teams;
-  for (const share of won) expect(Math.abs(share - fair)).toBeLessThan(0.12);
-  expect(t.seconds / t.rounds).toBeLessThan(90);
+  for (const n of t.team) expect(Math.abs(n / (t.rounds - t.draws) - 1 / teams)).toBeLessThan(0.1);
+  expect(t.seconds / t.rounds).toBeLessThan(30);
 }, 600_000);
 
 // Against the bot of old (old-bot.ts) as a yardstick, PERSON being its stand-in for somebody of average skill. Dodging is held
