@@ -32,7 +32,6 @@ const MEANT = [
   ...row('suddenly-gone', 'sign, line', 'announces', 'the attack that was announced begins', NOW),
   ...row('suddenly-gone', 'top', 'is destroyed', 'it goes with its tank', NOW),
   ...row('suddenly-gone', 'top', 'has something in the air', 'the missile of a Kite has left its rail', NOW),
-  ...row('suddenly-there', 'top', 'has something in the air', 'the next missile is put on the rail', NOW),
   ...row('suddenly-gone', 'post', 'waits or wakes up', 'it has noticed somebody', NOW),
   ...row('suddenly-gone', 'shield', 'opens or closes', 'a mine has blown the plates of the fortress open', NOW),
   ...row('suddenly-there', 'shield', 'opens or closes', 'the plates of the fortress close again', NOW),
