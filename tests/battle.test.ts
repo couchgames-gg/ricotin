@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { ARENAS } from '../core/arenas';
-import { closed, createBattle, setBuild, stepBattle, type Battle, type BattleSetup } from '../core/battle';
+import { closed, createBattle, deckOf, setBuild, stepBattle, type Battle, type BattleSetup } from '../core/battle';
 import { BATTLE, BUILD, MINE, PICK, TICK, type BotLevel } from '../core/content';
 import { takeBattleFrame, takeFrame } from '../core/frame';
 import { COLS, ROWS } from '../core/map';
@@ -40,9 +40,46 @@ test.each(['ab', 'aabb', 'abc', 'abcd', 'aaaaaaab'])('bots alone fight a whole m
   }, 1200);
   expect(Math.max(...b.wins)).toBe(2);
   expect(b.winner).toBe(b.teams[b.wins.indexOf(2)]);
-  // One map for the whole battle
-  expect(new Set(maps).size).toBe(1);
-  expect(ARENAS[maps[0]!]).toBeDefined();
+  expect(maps.every((i) => ARENAS[i])).toBe(true);
+  expect(new Set(maps).size).toBe(Math.min(maps.length, ARENAS.length));
+});
+
+/** Rounds in which the second seat loses at once */
+const maps = (b: Battle, rounds: number): number[] => Array.from({ length: rounds }, () => {
+  playing(b);
+  const { map, round } = b;
+  b.world.tanks[1]!.alive = false;
+  until(b, () => b.round > round || b.phase === 'won', 5);
+  return map;
+});
+const many = (more: Partial<BattleSetup>, seed = 4): Battle => createBattle(seed, { ...setup('ab', false), wins: 1000, reward: 'none', ...more });
+
+test('every round has another map, and none comes again before all others have been there', () => {
+  const n = ARENAS.length, all = maps(many({}), 4 * n);
+  for (let i = 0; i < 4; i++) expect(new Set(all.slice(i * n, (i + 1) * n)).size).toBe(n);
+  // Also where the deck is shuffled anew there is something in between
+  all.forEach((map, i) => { const was = all.lastIndexOf(map, i - 1); if (i && was >= 0) expect(i - was).toBeGreaterThan(4); });
+  expect(maps(many({}, 5), n)).not.toEqual(all.slice(0, n));
+});
+test('the next battle goes on with the same deck', () => {
+  const n = ARENAS.length, one = many({}), first = maps(one, 5), deck = deckOf(JSON.parse(JSON.stringify(one.deck)));
+  // The sixth has been dealt already
+  const second = maps(many({ deck }, 77), n - 6);
+  expect(new Set([...first, one.map, ...second]).size).toBe(n);
+  expect(deck).toEqual(one.deck);
+});
+test('a map that has been chosen stays, and so does that of a battle saved before there was a deck', () => {
+  const b = many({ map: 3 });
+  expect(b.deck).toBeUndefined();
+  expect(new Set(maps(b, 6))).toEqual(new Set([3]));
+});
+test('whatever was stored as a deck, every map is in it once', () => {
+  expect(deckOf(null)).toEqual({ next: [], gone: [] });
+  expect(deckOf({ next: 'x', gone: [99, -1, 1.5, '2'] })).toEqual({ next: [], gone: [] });
+  const d = deckOf({ next: [3, 3, 4], gone: [4, 1, 400] });
+  expect(d.gone).toEqual([4, 1]);
+  expect(d.next[0]).toBe(3);
+  expect([...d.next, ...d.gone].sort((a, z) => a - z)).toEqual(ARENAS.map((_, i) => i));
 });
 
 test('a round ends even if nobody does anything, and nobody takes it if all go at once', () => {

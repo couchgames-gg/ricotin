@@ -5,7 +5,7 @@ Miniature tanks on a strategy table, one hit is enough. A top-down arena for one
 ## Two modes
 
 - **Campaign**: together against the computer, forty missions in four chapters, each with a boss at its end. After the last one every map comes again, mirrored and with more enemies. Easy: endless lives, a hit tank is back when the map is set up again. Medium: 3 lives with others, 5 alone, 5 at most; one more comes from every boss, and from the box of a supply tank for whoever is quick enough. Hard: one hit and that player is out for the rest of the run.
-- **Battle**: 2 to 8 tanks in 2 to 4 teams under civil flags, people and bots (easy, normal, hard), round after round until one team has 3, 5 or 7 wins. After some time the field closes in: what is hatched red on the table destroys a tank.
+- **Battle**: 2 to 8 tanks in 2 to 4 teams under civil flags, people and bots (easy, normal, hard), round after round until one team has 3, 5 or 7 wins. Every round has another map: they are dealt like cards (`Battle.deck`), so none comes again before all others have been there, also from one battle to the next. A map that has been chosen stays for all rounds. After some time the field closes in: what is hatched red on the table destroys a tank.
 
 Before either one there is a page on which everybody picks a tank on their own card, all at once. Between rounds everybody picks one of three improvements in the same way. In the campaign that comes after missions 3, 6 and 9 of a chapter, and after the first three bosses a choice between two big ones that change how a tank fights. What was chosen last is remembered.
 

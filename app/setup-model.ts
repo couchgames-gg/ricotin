@@ -3,7 +3,7 @@
  * remembered. No DOM in here.
  */
 import { ARENAS, TEAM_MOST } from '../core/arenas';
-import { BATTLE_LIMITS, createBattle, type Battle } from '../core/battle';
+import { BATTLE_LIMITS, createBattle, deckOf, type Battle } from '../core/battle';
 import { BOT_LEVELS, DIFFICULTIES, type BotLevel, type Difficulty } from '../core/content';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
 import { SHIELD_WAYS, type NewWay, type ShieldWay } from '../core/shield';
@@ -27,7 +27,7 @@ export interface Setup {
   /** null: as many as make the sides even */
   bots: BotSetup[] | null;
   wins: number;
-  /** Index into ARENAS, -1 by chance */
+  /** Index into ARENAS for every round, -1: every round another one */
   map: number;
   friendly: boolean;
   /** For both modes, see core/shield.ts */
@@ -116,13 +116,13 @@ export function toRun(seed: number, people: number, s: Setup, first = 1): Run {
   return createRun(seed, people, 100, first, tanks, { difficulty: s.difficulty, ...shieldOf(s) });
 }
 
-/** The people have the first seats, the bots follow. roll: a number from 0 to 1, for tanks by chance. */
-export function toBattle(seed: number, people: number, s: Setup, roll: () => number = Math.random): Battle {
+/** The people have the first seats, the bots follow. roll: a number from 0 to 1, for tanks by chance. deck: what the battle before has left of the maps. */
+export function toBattle(seed: number, people: number, s: Setup, roll: () => number = Math.random, deck?: unknown): Battle {
   return createBattle(seed, {
     seats: [
       ...Array.from({ length: people }, (_, i) => ({ tank: tankOf(s, 'battle', i), team: teamOf(s, i), bot: false })),
       ...botsOf(s, people).map((b) => ({ tank: b.tank === 'random' ? TANK_IDS[Math.floor(roll() * TANK_IDS.length)]! : b.tank, team: b.team, bot: true, level: b.level })),
     ],
-    wins: s.wins, friendly: s.friendly, ...(s.map >= 0 && { map: s.map }), ...shieldOf(s),
+    wins: s.wins, friendly: s.friendly, ...(s.map >= 0 ? { map: s.map } : { deck: deckOf(deck) }), ...shieldOf(s),
   });
 }

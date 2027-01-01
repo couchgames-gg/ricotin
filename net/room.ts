@@ -3,6 +3,7 @@
  * and moves between them with save() and load(). Seats, joining, leaving and results are those of a visit on one screen
  * (app/visit.ts, app/game.ts); the course of things follows app/session.ts. No network and no DOM in here.
  */
+import { deckOf, type Deck } from '../core/battle';
 import { NONE_KNOWN, newInputs, type Data, type Game as NetGame, type Known, type Out, type Rules } from 'couchgames-sdk/net';
 import { BATTLE, TICK } from '../core/content';
 import { changeShield } from '../core/shield';
@@ -65,6 +66,7 @@ interface SavedRoom {
   open: boolean;
   /** Missing in a room of before */
   ready?: string[];
+  maps?: Deck;
   keys: [string, string][];
   group: Group;
   gone: [string, number][];
@@ -113,6 +115,8 @@ export class Room implements NetGame {
   private open = false;
   /** Who is ready on that page */
   private ready = new Set<string>();
+  /** What the last battle has left of the maps */
+  private maps = deckOf(null);
 
   private readonly devices = new Map<number, Device>();
   /** Person id -> SHA-256 digest of their secret lobby key, never the raw key */
@@ -215,7 +219,7 @@ export class Room implements NetGame {
 
   save(): Uint8Array {
     const saved: SavedRoom = {
-      v: 1, stage: this.stage, mode: this.mode, setup: this.setup, owners: this.owners, open: this.open, ready: Array.from(this.ready),
+      v: 1, stage: this.stage, mode: this.mode, setup: this.setup, owners: this.owners, open: this.open, ready: Array.from(this.ready), maps: this.maps,
       keys: Array.from(this.keys), group: this.group, gone: Array.from(this.gone), kept: this.kept, game: this.game,
       match: this.match, reported: this.reported, played: this.played, sides: this.sides, result: this.result,
       tick: this.tickCount, epoch: this.epoch, idleTicks: this.idleTicks,
@@ -259,6 +263,7 @@ export class Room implements NetGame {
     this.owners = s.owners;
     this.open = s.open;
     this.ready = new Set(Array.isArray(s.ready) ? s.ready.filter((id) => group.people.some((p) => p.id === id)) : []);
+    this.maps = deckOf(s.maps);
     this.keys.clear();
     for (const [k, v] of s.keys) this.keys.set(k, v);
     this.group = group;
@@ -481,7 +486,7 @@ export class Room implements NetGame {
     this.putAway();
     delete this.kept[mode];
     const seed = this.options.seed();
-    this.game = mode === 'campaign' ? campaign(toRun(seed, ids.length, this.setup)) : fight(toBattle(seed, ids.length, this.setup));
+    this.game = mode === 'campaign' ? campaign(toRun(seed, ids.length, this.setup)) : fight(toBattle(seed, ids.length, this.setup, undefined, this.maps));
     const g = this.game;
     this.mode = mode;
     this.owners = Array.from({ length: coreOf(g).seats.length }, (_, i) => ids[i] ?? '');
@@ -506,6 +511,7 @@ export class Room implements NetGame {
   private putAway(): void {
     const g = this.game;
     if (!g) return;
+    if (g.mode === 'battle' && g.battle.deck) this.maps = g.battle.deck;
     this.report(true);
     if (isOver(g)) delete this.kept[g.mode];
     else this.kept[g.mode] = { game: g, owners: this.owners, match: this.match, played: this.played, sides: this.sides };

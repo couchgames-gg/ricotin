@@ -18,8 +18,10 @@ export interface BattleSetup {
   wins?: number;
   /** false: shells and mines spare the own team */
   friendly?: boolean;
-  /** Index into ARENAS, by chance if missing. The same for the whole battle. */
+  /** Index into ARENAS, for every round. If missing, every round has another one from the deck. */
   map?: number;
+  /** What the battle before has left of the deck, see deal() */
+  deck?: Deck;
   /** Who chooses how much after a round, even if missing */
   reward?: RewardId;
   /** Seconds to choose */
@@ -28,6 +30,8 @@ export interface BattleSetup {
   shield?: NewWay;
 }
 export interface BattleSeat { crew: Crew; level: BotLevel; build: Build; /** Foes destroyed in the whole match */ kills: number; /** In this round */ now: number; input: Input; press: number }
+/** The maps like a deck of cards: next are those to come, gone those that have been there since it was shuffled, both as indices into ARENAS */
+export interface Deck { next: number[]; gone: number[] }
 export interface Battle {
   rng: number;
   seats: BattleSeat[];
@@ -41,6 +45,8 @@ export interface Battle {
   t: number;
   /** Index into ARENAS */
   map: number;
+  /** Missing: the map has been chosen and stays. So does that of a battle from before there was a deck. */
+  deck?: Deck;
   /** Where the round of corners starts */
   turn: number;
   reward: RewardId;
@@ -75,10 +81,39 @@ function corners(b: Battle): number[] {
   return b.teams.map((_, i) => AROUND[(((i + b.round) % n) + b.turn + Math.floor(b.round / n)) % CORNERS]!);
 }
 
+/** So many maps have to be between two times of the same one, also when the deck has just been shuffled */
+const BETWEEN = 8;
+function shuffled<T>(b: Battle, list: readonly T[]): T[] {
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(next(b) * (i + 1)); [out[i], out[j]] = [out[j]!, out[i]!]; }
+  return out;
+}
+/** The next map: none comes again before all others have been there */
+function deal(b: Battle, deck: Deck): number {
+  if (!deck.next.length) {
+    const late = deck.gone.slice(-BETWEEN), all = shuffled(b, ARENAS.map((_, i) => i));
+    // Those that have just been there do not come first
+    const first = all.filter((i) => !late.includes(i)).slice(0, BETWEEN);
+    deck.next = [...first, ...all.filter((i) => !first.includes(i))];
+    deck.gone = [];
+  }
+  const map = deck.next.shift()!;
+  deck.gone.push(map);
+  return map;
+}
+/** Whatever was stored: no map is in it twice, and one that is new comes last. Without anything it is shuffled when the first one is needed. */
+export function deckOf(v: unknown): Deck {
+  const { next: left, gone: done } = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof Deck, unknown>>, seen = new Set<number>();
+  const list = (x: unknown): number[] => (Array.isArray(x) ? x : []).filter((i): i is number => Number.isInteger(i) && !!ARENAS[i as number] && !seen.has(i as number) && !!seen.add(i as number));
+  const gone = list(done), to = list(left);
+  return { gone, next: seen.size ? [...to, ...ARENAS.map((_, i) => i).filter((i) => !seen.has(i))] : [] };
+}
+
 function open(b: Battle): void {
   b.round++;
   delete b.pick;
   delete b.shut;
+  if (b.deck) b.map = deal(b, b.deck);
   const { grid, starts } = arena(b.map), where = corners(b), taken = b.teams.map(() => 0);
   const tanks = b.seats.map((s, i) => {
     const side = b.teams.indexOf(s.crew.team!), corner = where[side]!, at = starts[corner]![taken[side]!++]!;
@@ -129,9 +164,8 @@ export function createBattle(seed: number, setup: BattleSetup): Battle {
     seats: setup.seats.map((s) => ({ crew: { tank: s.tank, team: s.team, bot: s.bot }, level: s.level ?? 'normal', build: { ...(s.build ?? TANKS[s.tank]) }, kills: 0, now: 0, input: still(), press: 0 })),
     teams, wins: teams.map(() => 0), need: setup.wins ?? BATTLE.wins, friendly: setup.friendly ?? true,
     reward: setup.reward ?? 'even', pickTime: setup.pickTime ?? PICK.time,
-    round: 0, phase: 'card', t: 0, map: setup.map ?? 0, turn: 0, world: undefined as unknown as World, ways: [], middle: [], taker: null, winner: null, events: [], ...(setup.shield && { shield: setup.shield }),
+    round: 0, phase: 'card', t: 0, map: setup.map ?? 0, ...(setup.map === undefined && { deck: deckOf(setup.deck) }), turn: 0, world: undefined as unknown as World, ways: [], middle: [], taker: null, winner: null, events: [], ...(setup.shield && { shield: setup.shield }),
   };
-  if (setup.map === undefined) b.map = Math.floor(next(b) * ARENAS.length);
   if (!ARENAS[b.map]) throw new Error('there is no such map');
   b.turn = Math.floor(next(b) * CORNERS);
   open(b);

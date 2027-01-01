@@ -60,9 +60,8 @@ test('with three teams each of them sits between the others in turn', () => {
   }
   expect(between).toEqual([4, 4, 4]);
 });
-test('the map stays and the corners move on', () => {
-  const b = make('none'), at: string[] = [], map = b.map;
+test('the corners move on', () => {
+  const b = make('none'), at: string[] = [];
   for (let i = 0; i < 4; i++) { at.push(`${b.world.tanks[0]!.x},${b.world.tanks[0]!.y}`); won(b); }
-  expect(b.map).toBe(map);
   expect(new Set(at).size).toBe(4);
 });
