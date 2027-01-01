@@ -8,6 +8,8 @@ import { botPick, pick, startBig, startSmall } from '../../core/upgrades';
 import { NOBODY, createWorld } from '../../core/world';
 
 const HANDS: Record<string, Hands> = { crew: CREW, stick: STICK, average: AVERAGE };
+/** One of those above, or some numbers of CREW changed: {"error":0.03,"react":0.2} */
+const gripOf = (hands: string): Hands => (hands.startsWith('{') ? { ...CREW, stick: { ...CREW.stick!, ...(JSON.parse(hands) as object) } } : HANDS[hands] ?? CREW);
 
 export interface Try { mission: number; won: boolean; late: boolean; seconds: number; /** What the players were destroyed by */ by: Record<string, number>; boss: number }
 export interface Played { tries: Try[]; /** The mission at which the run ended */ end: number; lives: number }
@@ -48,7 +50,7 @@ function grow(r: Run, first: number, second: string): void {
 
 /** grown: a single try with the improvements that one has by then. only: one mission with one try, otherwise a run until it is over or past the last one. hands: crew if missing */
 export function play(seed: number, players: number, first: number, last: number, only: boolean, difficulty: Difficulty, hands = 'crew', grown = false, second = 'rocket'): Played {
-  const grip = HANDS[hands] ?? CREW;
+  const grip = gripOf(hands);
   const r = createRun(seed * 7919 + first, players, 100, first, undefined, { difficulty }), tries: Try[] = [];
   if (grown && first > 1) grow(r, first, second);
   let now: Try | null = null, end = first;
@@ -104,7 +106,7 @@ const duelLevel = (kind: KindId): Level => {
   return { grid, start: { x: 2.5, y: 11.5 }, starts: [{ x: 2.5, y: 11.5 }, { x: 2.5, y: 12.5 }, { x: 2.5, y: 10.5 }, { x: 3.5, y: 11.5 }], foes: [{ kind, x: 19.5, y: 11.5 }] };
 };
 export function duel(kind: KindId, seed: number, hands = 'crew'): DuelResult {
-  const grip = HANDS[hands] ?? CREW;
+  const grip = gripOf(hands);
   const mission = DUEL_MISSION[kind], level = duelLevel(kind);
   const r = createRun(seed * 7919 + mission, 1, 100, mission, undefined, { difficulty: 'medium', upgrades: false });
   r.level = level;

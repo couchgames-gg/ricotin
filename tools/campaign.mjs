@@ -77,6 +77,11 @@ async function main() {
   // With lives without end this says how hard it is, the end of a run does not
   const chapters = Array.from({ length: Math.ceil(to / 10) }, (_, c) => ends.flatMap((e) => e.tries.filter((t) => Math.ceil(t.mission / 10) === c + 1)));
   console.log(`\nTries won in whole runs, by chapter: ${chapters.map((all) => (all.length ? `${share(all.filter((t) => t.won).length, all.length)} of ${all.length}` : '-')).join(', ')}`);
+  chapters.forEach((all, c) => {
+    const by = {};
+    for (const t of all) for (const [k, n] of Object.entries(t.by)) by[k] = (by[k] ?? 0) + n;
+    if (all.length) console.log(`  chapter ${c + 1}, per try: ${Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} ${(n / all.length).toFixed(2)}`).join(', ')}`);
+  });
   const stuck = Array.from({ length: to }, (_, i) => ends.flatMap((e) => e.tries.filter((t) => t.mission === i + 1))).map((all, i) => ({ m: i + 1, all, lost: all.filter((t) => !t.won).length }));
   console.log(`Most tries lost at: ${stuck.filter((o) => o.lost).sort((a, b) => b.lost - a.lost).slice(0, 8).map(({ m, all, lost }) => `${m} (${lost} of ${all.length}, ${all.filter((t) => t.late).length} late)`).join(', ')}`);
   const at = ends.map((e) => e.end).sort((a, b) => a - b), middle = (q) => at[Math.min(at.length - 1, Math.floor(at.length * q))];
