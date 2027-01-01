@@ -38,7 +38,7 @@ test('a campaign begins with two shells at once and a longer wait, a battle does
     const start = startOf(id);
     expect(start.magazine).toBe(id === 'kv1' ? 3 : 2);
     expect(start.cooldown).toBeGreaterThan(TANKS[id].cooldown);
-    expect({ ...start, magazine: 0, cooldown: 0 }).toEqual({ ...TANKS[id], magazine: 0, cooldown: 0 });
+    expect({ ...start, magazine: 0, cooldown: 0 }).toEqual({ ...TANKS[id], magazine: 0, cooldown: 0, thrower: 0 });
   }
   const run = createRun(1, 1, 100, 1, ['t34']), battle = createBattle(1, { seats: [{ tank: 't34', team: 'germany', bot: true }, { tank: 'kv1', team: 'usa', bot: true }] });
   expect(run.world.tanks.find((t) => t.seat === 0)!.build).toEqual(startOf('t34'));
