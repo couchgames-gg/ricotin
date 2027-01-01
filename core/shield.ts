@@ -1,5 +1,5 @@
 /**
- * A trial: three other ways to have the shield, besides the one of the armour (BelixRogner/ricotin#45). One of them stays, the
+ * A trial: three other ways to have the shield, besides the one of the armour (couchgames-gg/ricotin#45). One of them stays, the
  * others go. What each of them is stands here; it is chosen for a whole table, `World.shield` says which one, missing is as ever.
  * With each of the three everybody at a seat has a shield from the start, new whenever the tanks are set up.
  */

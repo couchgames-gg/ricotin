@@ -10,7 +10,7 @@ Every push to `main` is built by `.github/workflows/publish.yml`. GitHub only bu
 
 ## What the home server needs to know
 
-- **Repository** `BelixRogner/ricotin`, workflow "Publish", branch `main`. It is private: the server needs read access to its Actions to fetch the artifact.
+- **Repository** `couchgames-gg/ricotin`, workflow "Publish", branch `main`. It is public, so the server can fetch the artifact without any rights of its own.
 - **Static files and one server**, in the same shape as Morituri's, see below. The files alone are enough for one screen; playing online needs both.
 - **HTTPS** and an origin of its own, never that of the lobby.
 - **Headers:** exactly those of `deploy/headers.mjs`, and no `X-Frame-Options`. Whoever needs more changes both copies.
