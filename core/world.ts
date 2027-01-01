@@ -39,9 +39,11 @@ export interface Tank {
   /** Campaign only, see foes.ts and bosses.ts. size: against a tank of a player; post: waits until it sees somebody; arrives: seconds until it wakes up */
   size?: number; post?: boolean; arrives?: number;
   /** wind: seconds until the attack that it announces; plan: which one, and what is left of it */
-  wind?: number; plan?: { what: 'burst' | 'fan' | 'star' | 'rocket'; left: number; next: number }; attacks?: number;
+  wind?: number; plan?: { what: 'burst' | 'fan' | 'star' | 'rocket' | 'broad' | 'chase'; left: number; next: number }; attacks?: number;
   /** Bosses. hits: how many it still takes; down: seconds until a twin is back; open: seconds its plates stay open; layIn: until its next mine; called: calls for escorts so far */
   hits?: number; down?: number; open?: number; layIn?: number; called?: number;
+  /** Bosses. full: the hits it began with; skyIn, chaseIn, throwIn: seconds until its next rockets from above, guided missile and thrown mine */
+  full?: number; skyIn?: number; chaseIn?: number; throwIn?: number;
   /** Bots only, see tactics.ts: shells noticed (when, and how far off their way is judged), and what it has in mind */
   eyes?: Record<string, [from: number, skew: number, wrong?: boolean]>; tac?: Tactics;
   /** Campaign sight: where it last saw a player, when it woke from a post, and shells rolled on first sight (-1: ignore) */
@@ -62,7 +64,7 @@ export interface Mine { id: number; owner: number; x: number; y: number; t: numb
  * A grenade in the air, over everything: nothing meets it. fx, fy: where it comes from; x, y: where it comes down; t: seconds until
  * then, of so many; above: it falls from the sky instead of rising first.
  */
-export interface Lob { id: number; owner: number; fx: number; fy: number; x: number; y: number; t: number; of: number; reach: number; above?: boolean }
+export interface Lob { id: number; owner: number; fx: number; fy: number; x: number; y: number; t: number; of: number; reach: number; above?: boolean; /** Lies there as a mine instead of going off */ mine?: boolean }
 export const NOBODY = -1;
 /** What a supply tank has dropped: a life. from: which one */
 export interface Box { id: number; x: number; y: number; from?: number }
@@ -141,7 +143,8 @@ export function createWorld(level: Level, seats: readonly number[], fallen: read
 /** What only the kinds of the campaign have */
 function special(f: Foe, players: number): Partial<Tank> {
   const k = kindOf(f.kind);
-  return { ...(f.post && { post: true }), ...(k.size && { size: k.size }), ...(k.boss && { hits: k.boss.hits + k.boss.crew * Math.max(0, players - 1) }) };
+  const hits = k.boss && k.boss.hits + k.boss.crew * Math.max(0, players - 1);
+  return { ...(f.post && { post: true }), ...(k.size && { size: k.size }), ...(hits && { hits, full: hits }) };
 }
 /** An enemy of a drawn map looks along the way that leads to the start */
 function guards(way: readonly number[], f: { x: number; y: number }): number {
@@ -348,10 +351,10 @@ function stepRockets(w: World): void {
  * closest one on the table), and everybody sees the ring there from now on. owner: whose it is, for its colour and for whom it spares.
  * from: the owner if left out; time: seconds in the air, after the distance if left out; above: it falls out of the sky, right over the place.
  */
-export function lob(w: World, owner: number, to: { x: number; y: number }, how: { from?: { x: number; y: number }; time?: number; reach?: number; above?: boolean } = {}): Lob {
+export function lob(w: World, owner: number, to: { x: number; y: number }, how: { from?: { x: number; y: number }; time?: number; reach?: number; above?: boolean; mine?: boolean } = {}): Lob {
   const x = Math.max(0, Math.min(COLS, to.x)), y = Math.max(0, Math.min(ROWS, to.y)), by = w.tanks.find((t) => t.id === owner), start = how.from ?? (how.above ? undefined : by) ?? { x, y };
   const of = Math.min(GRENADE.longest, how.time ?? GRENADE.time + GRENADE.far * Math.hypot(x - start.x, y - start.y));
-  const made: Lob = { id: w.nextId++, owner, fx: start.x, fy: start.y, x, y, t: of, of, reach: how.reach ?? GRENADE.reach, ...(how.above && { above: true }) };
+  const made: Lob = { id: w.nextId++, owner, fx: start.x, fy: start.y, x, y, t: of, of, reach: how.reach ?? GRENADE.reach, ...(how.above && { above: true }), ...(how.mine && { mine: true }) };
   (w.lobs ??= []).push(made);
   w.events.push(['lob', by?.x ?? start.x, by?.y ?? start.y, owner]);
   return made;
@@ -362,6 +365,10 @@ function stepLobs(w: World): void {
   for (const o of w.lobs) {
     o.t -= TICK;
     if (o.t > 1e-9) continue;
+    if (o.mine) {
+      if (cellAt(w.grid, o.x, o.y) === EMPTY) { w.mines.push({ id: w.nextId++, owner: NOBODY, x: o.x, y: o.y, t: MINE.fuse, age: 0 }); w.events.push(['mine', o.x, o.y, -1]); }
+      continue;
+    }
     w.blasts.push({ x: o.x, y: o.y, t: MINE.lasts, owner: o.owner, reach: o.reach, over: true });
     w.events.push(['boom', o.x, o.y, o.owner, o.reach]);
   }

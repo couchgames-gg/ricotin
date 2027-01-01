@@ -21,9 +21,9 @@ export const ENDLESS_RUN = { foes: [9, 11, 13, 15], more: 4, most: 22, per: 0.08
 
 /** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
 export const DIFFICULTIES = {
-  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -14, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },
-  medium: { endless: false, outForGood: false, react: 0, ahead: 0, fewer: 0 },
-  hardcore: { endless: false, outForGood: true, react: 0, ahead: 6, fewer: 0 },
+  easy: { endless: true, outForGood: false, /** How quick the bosses are with their weapons */ boss: 0.6, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -14, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },
+  medium: { endless: false, outForGood: false, boss: 1, react: 0, ahead: 0, fewer: 0 },
+  hardcore: { endless: false, outForGood: true, boss: 1.25, react: 0, ahead: 6, fewer: 0 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
 /** What a frame says for lives without end */
@@ -342,23 +342,23 @@ export const KINDS = {
   },
   // At the end of the list: the place in it is what a saved run and the wire know a kind by
   giant: {
-    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.6, turn: 0.35, mines: 0, size: 1.7, shield: 1.05, wind: 0.8, boss: { hits: 3, crew: 1, guard: 1.4 },
-    gun: { speed: 4.2, bounces: 1, most: 12, cooldown: 3.2, burst: 1, gap: 0.24, dart: false },
+    name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.6, turn: 0.35, mines: 0, size: 1.7, shield: 0.85, wind: 0.8, boss: { hits: 3, crew: 2, guard: 1.2 },
+    gun: { speed: 4.2, bounces: 1, most: 12, cooldown: 2.8, burst: 1, gap: 0.24, dart: false },
     aim: { turn: 1.2, every: 0.3, off: 0.12, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 2, push: 1, dodge: 0, mineEvery: 0 },
   },
   twin: {
-    name: 'Twin', color: '#5a3f86', paint: '#6a4aa0', speed: 1.6, turn: 4, mines: 1, size: 1.25, wind: 0.55, boss: { hits: 3, crew: 0, guard: 1 },
-    gun: { speed: 4.4, bounces: 1, most: 4, cooldown: 2.4, burst: 2, gap: 0.2, dart: false },
+    name: 'Twin', color: '#5a3f86', paint: '#6a4aa0', speed: 1.6, turn: 4, mines: 1, size: 1.25, wind: 0.55, boss: { hits: 3, crew: 1, guard: 1 },
+    gun: { speed: 4.4, bounces: 1, most: 4, cooldown: 1.9, burst: 2, gap: 0.2, dart: false },
     aim: { turn: 2.1, every: 0.25, off: 0.14, lead: 0.5, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.6, mineEvery: 8 },
   },
   fort: {
-    name: 'Fort', color: '#4a5a4a', paint: '#56694f', speed: 0, turn: 0.35, mines: 0, size: 2, shield: Math.PI, wind: 0.9, boss: { hits: 4, crew: 1, guard: 1.2 },
-    gun: { speed: 4.8, bounces: 1, most: 20, cooldown: 2.4, burst: 3, gap: 0.2, dart: false },
+    name: 'Fort', color: '#4a5a4a', paint: '#56694f', speed: 0, turn: 0.35, mines: 0, size: 2, shield: Math.PI, wind: 0.9, boss: { hits: 5, crew: 2, guard: 1.2 },
+    gun: { speed: 4.8, bounces: 1, most: 20, cooldown: 1.7, burst: 3, gap: 0.2, dart: false },
     aim: { turn: 1.6, every: 0.25, off: 0.05, lead: 0.4, walls: 0, bank: 0 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
   },
   general: {
-    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: Math.PI, wind: 1.2, boss: { hits: 8, crew: 1, guard: 2.5 },
-    gun: { speed: 3.5, bounces: 1, most: 12, cooldown: 4.2, burst: 2, gap: 0.18, dart: false },
+    name: 'General', color: '#2f2f38', paint: '#3b3b48', speed: 1.3, turn: 1.7, mines: 0, size: 1.5, shield: Math.PI, wind: 1.2, boss: { hits: 5, crew: 2, guard: 2.2 },
+    gun: { speed: 3.5, bounces: 1, most: 12, cooldown: 3.2, burst: 2, gap: 0.18, dart: false },
     aim: { turn: 0.22, every: 0.4, off: 1.2, lead: 0, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
   },
   flea: {
@@ -397,14 +397,28 @@ export const KITE = { recall: 5, least: 1.1, wait: 7, look: 18 } as const;
 export const TOAD = { recall: 2.5, least: 3, most: 14, time: 1.15, far: 0.05, reach: 1.25, row: 3, apart: 1.9 } as const;
 /** What the bosses do, see bosses.ts. Times in seconds. */
 export const BOSSES = {
-  /** With every hit so much faster, quicker around and quicker with the gun. fan: from so many hits on every second attack is one of shells side by side, spread over so many radians. */
-  giant: { faster: 0.16, around: 0.14, hurry: 0.35, fan: 2, shells: 5, spread: 1.1 },
-  /** One that is down is back after this time if the other one still stands, with so many hits left */
-  twin: { back: 7, hits: 1 },
-  /** It lays a mine next to itself every so often, at most so many. A blast there opens its plates for a while. star: every third attack goes to all sides. */
-  fort: { every: 3.2, most: 3, away: 2, open: 4, star: 10 },
+  /** With every hit so much faster, quicker around and quicker with the gun. fan: from so many hits on shells side by side as well, spread over so many radians. broad: shells from each of its flanks, over so many radians. */
+  giant: { faster: 0.12, around: 0.1, hurry: 0.3, fan: 1, shells: 4, spread: 1.2, broad: 2, wide: 0.6 },
+  /** One that is down is back after this time if the other one still stands, with so many hits left. rage: how much quicker the other one is meanwhile */
+  twin: { back: 7, hits: 1, rage: 1.4 },
+  /** It lays a mine next to itself every so often, at most so many. A blast there opens its plates for a while. star: shells to all sides; salvos: so many of those by phase, each turned a little further */
+  fort: { every: 3.2, most: 3, away: 2, open: 4, star: 9, salvos: [2, 3, 4] as readonly number[], turn: 0.22 },
   /** Calls so many escorts after the listed hits, one after the other from its list. open: seconds its shield is down after each attack; wait: seconds before its first attack. */
-  general: { escorts: ['needle', 'hornet'] as readonly KindId[], calls: 1, after: [2, 4] as readonly number[], arrive: 1.5, mineEvery: 8, mines: 2, open: 2, wait: 5 },
+  general: { escorts: ['needle', 'hornet'] as readonly KindId[], calls: 1, after: [2, 4] as readonly number[], arrive: 1.5, mineEvery: 8, mines: 2, open: 2.8, wait: 5 },
+};
+/**
+ * What a boss does beside its gun, by phase: the first, after a third and after two thirds of its hits. null: nothing yet.
+ * What falls from above: every so many seconds (sky.every) a rocket for each of the people, and `more` beside them, or a row of them
+ * that creeps from the boss to somebody (creep: how many); the rings are there `time` seconds before.
+ * side: so many side guns fire at others whenever the main gun does. chase: seconds between guided missiles. throws: seconds between mines that it throws.
+ */
+export interface Phase { every: number; more?: number; creep?: number; side?: number; chase?: number; throws?: number }
+export const SKY = { time: 1.7, apart: 0.16, reach: 1.15, stray: 2.6, step: 1.7, row: 0.2, first: 3.5, near: 1.6, mine: 1.5 } as const;
+export const PHASES: Partial<Record<KindId, readonly [Phase | null, Phase | null, Phase | null]>> = {
+  giant: [{ every: 7, side: 1 }, { every: 5, side: 2 }, { every: 3.6, more: 1, side: 3 }],
+  twin: [{ every: 6 }, { every: 5, side: 1 }, { every: 4, more: 1, side: 1 }],
+  fort: [{ every: 5, side: 1 }, { every: 4, more: 1, side: 2 }, { every: 3, creep: 5, side: 3 }],
+  general: [{ every: 8, throws: 9 }, { every: 6, side: 1, throws: 7 }, { every: 4.5, more: 1, side: 2, chase: 7, throws: 6 }],
 };
 export const kindOf = (id: KindId): Kind => KINDS[id];
 
@@ -427,6 +441,8 @@ export interface Wits {
   speed: number;
   turret: number;
   fire?: number; more?: number; search?: number; weave?: number; around?: number; call?: number; out?: number; first?: number;
+  /** How quick the bosses are, by difficulty. Missing in runs saved before: as on medium */
+  boss?: number;
 }
 /** Seconds without seeing any player until an enemy goes looking, if WITS does not say so */
 export const SEARCH = 12;
@@ -445,13 +461,15 @@ export const WITS: readonly Wits[] = [
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call', 'out', 'first'] as const;
 /** Several players are better than one: for each on top the enemies are so many missions ahead, all of that from mission `whole` on */
-export const CROWD = { ahead: 5.5, whole: 10 };
+export const CROWD = { ahead: 5.5, whole: 10, /** How quick bosses are with their weapons for somebody alone, and so much quicker for everybody from the third on */ alone: 0.65, boss: 0.2 };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
   const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead * (Math.max(1, players) - 1) * Math.min(1, (mission - 1) / (CROWD.whole - 1));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
-  if (!next) return row;
+  // With more people there is more to do for a boss as well
+  const boss = DIFFICULTIES[difficulty].boss * (players < 2 ? CROWD.alone : 1 + CROWD.boss * (players - 2));
+  if (!next) return { ...row, boss };
   const t = Math.min(1, Math.max(0, (at - row.from) / (next.from - row.from)));
-  const out = { ...row, react: row.react === null || next.react === null ? null : lerp(row.react, next.react, t) };
+  const out = { ...row, boss, react: row.react === null || next.react === null ? null : lerp(row.react, next.react, t) };
   for (const key of RISING) out[key] = lerp(row[key]!, next[key]!, t);
   return out;
 };
