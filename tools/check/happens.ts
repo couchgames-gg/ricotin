@@ -18,6 +18,8 @@ const flying = (f: Frame): Place[] => [
   ...f.shells.map(([id, x, y, angle, dart]) => ({ id: `${dart ? 'rocket' : 'shell'} ${id}`, x, y, angle })),
   ...(f.rockets ?? []).map(([id, x, y, angle]) => ({ id: `missile ${id}`, x, y, angle })),
 ];
+const lobbed = (f: Frame): string[] => (f.lobs ?? []).map((o) => `${o[0]}`);
+const both = (id: string): string[] => [`grenade ${id}`, `ring ${id}`];
 const lying = (f: Frame): Place[] => f.mines.map(([id, x, y]) => ({ id: `mine ${id}`, x, y }));
 const only = (one: readonly Place[], other: readonly Place[]): Place[] => one.filter((a) => !other.some((b) => b.id === a.id));
 /** Those that are close to a place, or have come from there on a straight way */
@@ -70,6 +72,11 @@ export class Happens {
       const old = was.shells.find((s) => s[0] === id);
       return old && Math.abs(old[3] - angle) > 0.02 && WAYS.some(([dx, dy]) => stopsShell(tiles(f.grid), x + dx, y + dy));
     }).map(([id, , , , dart]) => `${dart ? 'rocket' : 'shell'} ${id}`));
+    say('is lobbed', lobbed(f).filter((id) => !lobbed(was).includes(id)).flatMap(both));
+    say('comes down', lobbed(was).filter((id) => !lobbed(f).includes(id)).flatMap(both));
+    const aims = (of: Frame): string[] => (of.aiming ?? []).map((o) => `sight ${o[0]}`);
+    say('aims a grenade', aims(f).filter((id) => !aims(was).includes(id)));
+    say('lets go', aims(was).filter((id) => !aims(f).includes(id)));
     for (const b of this.blasts) say('is in a blast', around(this.ended, b.x, b.y, b.far));
     const hidden = (of: Frame): number[] => of.tanks.filter((t) => (t[6] & 1) === 1).map((t) => t[0]), now = hidden(f), then = hidden(was);
     say('hides', now.filter((id) => !then.includes(id)).flatMap(partsOf));

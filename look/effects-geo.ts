@@ -1,5 +1,5 @@
 /** The solid things of the effects: shell, anti-tank mine and what a tank comes apart into. White parts take the colour of the instance. */
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, LatheGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 interface Piece {
@@ -90,6 +90,21 @@ export function straight(): BufferGeometry {
 }
 
 /**
+ * A fast dart of an enemy, along +x: a thin steel arrow with a pale point and hardly a tail. A shell stops it, so it must not be taken
+ * for the thick rocket with the red nose that nothing stops.
+ */
+export function dart(): BufferGeometry {
+  const dark = '#14100c';
+  return join([
+    { g: along(-0.2, 0.1, 0.05, 0.05), color: dark, inside: true },
+    { g: along(0.1, 0.27, 0.05, 0.012), color: dark, inside: true },
+    { g: along(-0.18, 0.1, 0.035, 0.035), color: '#8d98a3' },
+    { g: along(0.1, 0.25, 0.035, 0.004), color: '#eef1f4' },
+    { g: along(-0.2, -0.14, 0.05, 0.036), color: '#4d565e' },
+  ], true);
+}
+
+/**
  * A small wire guided anti-tank rocket in the manner of the X-7, along +x: a short body, two swept wings, a tail fin and the
  * nozzle. White parts take the colour of the player, with the same dark rim as a shell.
  */
@@ -116,6 +131,24 @@ export function rocket(): BufferGeometry {
     { g: new BoxGeometry(0.07, 0.085, 0.012).translate(-0.15, 0.045, 0), color: '#ffffff' },
     { g: new BoxGeometry(0.04, 0.012, 0.11).translate(-0.135, 0.085, 0), color: '#b8b8b0' },
     { g: along(-0.2, -0.17, 0.03, 0.036), color: '#2b2d24' },
+  ], true);
+}
+
+/**
+ * A grenade as it flies along +x: round and short, with a cap in front and a stub with a ring of fins behind. No shell, rocket or mine
+ * looks like it. White parts take the colour of whoever fired it, with the same dark rim as a shell.
+ */
+export function grenade(): BufferGeometry {
+  const body = (grow: number): BufferGeometry => new SphereGeometry(0.115 + grow, 16, 12).scale(1.12, 1, 1);
+  const dark = '#14100c';
+  return join([
+    { g: body(0.02), color: dark, inside: true },
+    { g: along(-0.24, -0.08, 0.075, 0.06), color: dark, inside: true },
+    { g: body(0), color: '#ffffff' },
+    { g: along(-0.02, 0.02, 0.122, 0.122, 16), color: '#2b2d24' },
+    { g: along(0.1, 0.155, 0.06, 0.035), color: '#efe6c8' },
+    { g: along(-0.2, -0.09, 0.03, 0.045), color: '#3c3c36' },
+    { g: along(-0.225, -0.165, 0.07, 0.07), color: '#8d8a7c' },
   ], true);
 }
 

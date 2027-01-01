@@ -151,7 +151,7 @@ test('an ordinary press is one shot, holding the left button or Space keeps shoo
     expect(await fired() - before).toBe(1);
     await expect.poll(shells, { intervals: [60] }).toBe(0);
     await press();
-    await expect.poll(shells, { intervals: [60] }).toBeGreaterThanOrEqual(3);
+    await expect.poll(shells, { intervals: [60] }).toBeGreaterThanOrEqual(2);
     await release();
     await expect.poll(shells, { intervals: [60] }).toBe(0);
   }

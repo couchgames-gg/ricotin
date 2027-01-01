@@ -79,6 +79,15 @@ describe('what goes on by itself', () => {
     }
   });
 
+  it('ends with a mission that is over while a grenade is in the air', () => {
+    const { play, going } = listen(), r = createRun(1, 1);
+    while (r.phase !== 'play') stepRun(r);
+    const f: Frame = { ...takeFrame(r), lobs: [[9, 3, 3, 6, 6, 0.5, 1, 2, 100, 0]] };
+    play(f);
+    expect(going()).toBeGreaterThan(0);
+    for (const phase of ['clear', 'pick', 'won'] as const) { play(f); play({ ...f, phase }); expect(going(), phase).toBe(0); }
+  });
+
   it('ends in the pause, with and without frames, and comes back after it', () => {
     const { play, going, sound } = listen(), r = createRun(1, 1);
     while (r.phase !== 'play') stepRun(r);

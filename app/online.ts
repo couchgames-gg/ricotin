@@ -225,7 +225,7 @@ export class Online {
     const playing = this.s.screen === 'play' && !this.hooks.covered();
     for (const { seat } of this.client.seats) {
       const i = this.inputFor(seat);
-      if (!playing) Object.assign(i, { mx: 0, my: 0, fire: false, mine: false });
+      if (!playing) Object.assign(i, { mx: 0, my: 0, fire: false, mine: false, held: false });
       this.client.input(seat, { ...i });
       i.fire = i.mine = false;
     }

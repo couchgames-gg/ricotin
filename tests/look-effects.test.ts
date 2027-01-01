@@ -11,7 +11,7 @@ import { PENCIL, RING, STREAK, STRIDE, WAX } from '../look/effects-sprites';
 import { LOOKS as ALL } from '../look/kit';
 import type { Around, Moment } from '../scene/parts';
 
-const NAMES: Record<EventName, true> = { shot: true, dart: true, rocket: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true, warn: true, hurt: true, wake: true, box: true };
+const NAMES: Record<EventName, true> = { shot: true, dart: true, rocket: true, bounce: true, puff: true, boom: true, crumble: true, dead: true, mine: true, go: true, clear: true, down: true, life: true, warn: true, hurt: true, wake: true, box: true, lob: true };
 const HEAPS = ['chips', 'clods', 'wheels', 'links', 'hatches', 'turrets'], MESHES = ['shells', 'mines', ...HEAPS];
 
 const LOOKS = ALL.filter((l) => l !== 'diorama');
@@ -182,11 +182,14 @@ test('map table: a stack flies apart into cubes', () => {
 test('one instance for every shell and mine, where it is', () => {
   const { part, mesh } = make('kit');
   const prev = frame({ shells: [[1, 2, 3, 0, 0], [2, 8, 8, 1, 1]], mines: [[9, 4.5, 6.5, 0]] });
-  const next = frame({ shells: [[2, 9, 8, 1, 1], [1, 3, 3, 0, 0], [3, 7, 7, 0, 0]], mines: [[9, 4.5, 6.5, 1], [10, 12, 2, 0]] });
+  const next = frame({ shells: [[2, 9, 8, 1, 1], [1, 3, 3, 0, 0], [3, 7, 7, 0, 0], [4, 12, 4, 0, 2]], mines: [[9, 4.5, 6.5, 1], [10, 12, 2, 0]] });
   part.push(prev, true);
   part.push(next, false);
   part.update(moment(next, prev, TICK, 0.5));
-  expect([mesh('shells').count, mesh('darts').count]).toEqual([2, 1]);
+  // The dart that a shell stops, and the rocket that nothing stops: two things, the second much larger
+  expect([mesh('shells').count, mesh('darts').count, mesh('heavies').count]).toEqual([2, 1, 1]);
+  const long = (name: string): number => { const m = mesh(name); m.geometry.computeBoundingBox(); const { min, max } = m.geometry.boundingBox!; return (max.x - min.x) * m.instanceMatrix.array[0]! / (name === 'darts' ? Math.cos(1) : 1); };
+  expect(long('heavies') / long('darts')).toBeGreaterThan(1.7);
   expect(mesh('mines').count).toBe(2);
   expect([place(mesh('darts'), 0).x, place(mesh('darts'), 0).z]).toEqual([8.5, 8]);
   expect([place(mesh('shells'), 0).x, place(mesh('shells'), 0).z]).toEqual([2.5, 3]);

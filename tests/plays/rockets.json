@@ -1,4 +1,4 @@
-{"game":"ricotin","version":"33c7820","seed":2,"steps":900,"setup":{"mode":"battle","people":2,"map":"Citadel","level":"hard","skip":120,"seats":["tiger germany","panzer4 usa","cromwell germany","churchill usa","sherman germany","kv1 usa"],"builds":{"0":{"second":"rocket","armour":true,"rocketWait":2},"1":{"second":"straight","armour":true},"2":{"second":"rocket","armour":true,"rocketWait":2},"3":{"second":"straight","magazine":8},"4":{"second":"straight"},"5":{"second":"rocket","armour":true}}},"inputs":[
+{"game":"ricotin","version":"3dadfc3","seed":2,"steps":900,"setup":{"mode":"battle","people":2,"map":"Citadel","level":"hard","skip":120,"seats":["tiger germany","panzer4 usa","cromwell germany","churchill usa","sherman germany","kv1 usa"],"builds":{"0":{"second":"rocket","armour":true,"rocketWait":2},"1":{"second":"straight","armour":true},"2":{"second":"rocket","armour":true,"rocketWait":2},"3":{"second":"straight","magazine":8},"4":{"second":"straight"},"5":{"second":"rocket","armour":true}}},"inputs":[
 [74,[1,0.55,-0.83,null,0,0]],
 [76,[0,-0.97,0.24,null,0,0]],
 [78,[1,0.8,-0.6,null,0,0]],
@@ -47,28 +47,12 @@
 [416,[0,-0.96,-0.26,null,1,0]],
 [420,[0,-0.96,-0.26,null,0,0]],
 [424,[0,-0.96,-0.27,null,0,0]],
-[428,[0,-0.96,-0.26,null,0,0]],
+[428,[0,-0.96,-0.26,null,1,0]],
 [432,[0,-0.96,-0.27,null,0,0]],
 [436,[0,-0.96,-0.26,null,0,0]],
 [444,[0,-0.96,-0.27,null,0,0]],
 [448,[0,-0.96,-0.26,null,0,0]],
-[452,[0,0.94,0.35,null,0,0]],
-[464,[0,0.94,0.35,null,1,0]],
-[468,[0,0.98,0.21,null,0,0]],
-[476,[0,0.98,0.21,null,1,0]],
-[480,[0,0.98,0.21,null,0,0]],
-[488,[0,0.98,0.21,null,1,0]],
-[492,[0,0.98,0.21,null,0,0]],
-[496,[0,0.98,0.2,null,0,0]],
-[500,[0,0.98,0.21,null,0,0]],
-[508,[0,0.98,0.2,null,0,0]],
-[512,[0,0.98,0.21,null,0,0]],
-[516,[0,0.98,0.2,null,0,0]],
-[520,[0,0.99,0.15,null,0,0]],
-[524,[0,1,0.05,null,0,0]],
-[536,[0,1,0.04,null,0,0]],
-[540,[0,1,0.05,null,0,0]],
-[544,[0,1,0.04,null,0,0]],
-[548,[0,1,0.06,null,0,0]],
-[552,[0,1,0.09,null,0,0]]
+[452,[0,0.81,-0.58,null,0,0]],
+[456,[0,0.8,-0.6,null,0,0]],
+[460,[0,0.79,-0.61,null,0,0]]
 ]}

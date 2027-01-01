@@ -6,9 +6,10 @@
 import { BODY, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, type Profile } from './content';
 import { COLS, ROWS, collide, fly, stopsShell, stopsTank } from './map';
 import { mirrored, type Threat } from './mind';
+import { tossing, type Toss } from './launcher-bot';
 import { next, range } from './rng';
 import { holdsAt, levers, leversTo, shieldHolds, turnedTo, turning } from './shield';
-import { angleDiff, buildOf, flying, laid, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
+import { angleDiff, buildOf, charges, flying, laid, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
 /** Memory of a bot. vx, vy: what it takes the speed of its target for. goal: tile it wants to be at. move: way it dodges. */
 export interface Tactics {
@@ -16,7 +17,7 @@ export interface Tactics {
   aim: number; off: number | null; aimIn: number; sure: number; since: number;
   goal: number; planIn: number; way: number[];
   go: number | null; goIn: number; seen: number;
-  swing: number; mineIn: number; quiet: number; cornered: boolean; /** How far off the way it first took to get out of the way */ slip?: number;
+  swing: number; mineIn: number; quiet: number; cornered: boolean; /** How far off the way it first took to get out of the way */ slip?: number; /** The grenade it has in mind */ toss?: Toss;
 }
 
 /** Seconds between two points of a path that is played through, and how many of them */
@@ -37,7 +38,7 @@ const CLOSE = BODY + SHELL + 0.08;
 interface Point { x: number; y: number }
 /** Where something will be, one point every DT seconds. blast: it goes off at the last point */
 interface Path { x: number[]; y: number[]; blast: number }
-interface Danger { path: Path; owner: number; id: string; eta: number; /** As it takes it to fly */ seen: Threat }
+interface Danger { path: Path; owner: number; id: string; eta: number; /** As it takes it to fly */ seen: Threat; /** No shell stops it */ hard?: boolean }
 
 /** Near enough to a normal spread, from two even ones */
 const wobble = (w: World): number => next(w) + next(w) - 1;
@@ -83,7 +84,7 @@ function meets(path: Path, x: readonly number[], y: readonly number[], near = CL
 /** Shells and rockets it has noticed by now. A new one takes a moment, one from behind or off a wall longer. */
 function notice(w: World, t: Tank, p: Profile): Danger[] {
   const eyes = (t.eyes ??= {}), there = new Set<string>(), out: Danger[] = [];
-  const look = (id: string, o: { x: number; y: number; owner: number }, angle: number, speed: number, bounced: boolean, bounces: number, blast: number): void => {
+  const look = (id: string, o: { x: number; y: number; owner: number }, angle: number, speed: number, bounced: boolean, bounces: number, blast: number, hard = false): void => {
     there.add(id);
     let known = eyes[id];
     if (!known) {
@@ -100,12 +101,12 @@ function notice(w: World, t: Tank, p: Profile): Danger[] {
     // The longer it is watched, the better it is judged
     const a = angle + known[1] * (known[2] ? 1 : Math.max(0, 1 - (w.time - known[0]) / 0.4));
     const seen = { x: o.x, y: o.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, owner: o.owner };
-    out.push({ path: pathOf(w, seen.x, seen.y, seen.vx, seen.vy, bounces, blast), owner: o.owner, id, eta: 0, seen });
+    out.push({ path: pathOf(w, seen.x, seen.y, seen.vx, seen.vy, bounces, blast), owner: o.owner, id, eta: 0, seen, hard });
   };
   for (const s of w.shells) {
     const of = w.tanks.find((o) => o.id === s.owner);
     const bounced = !s.rocket && s.left < (of ? buildOf(of).bounces : 1);
-    look(`${s.id}/${s.left}`, s, Math.atan2(s.vy, s.vx), Math.hypot(s.vx, s.vy), bounced, s.left, s.rocket ? STRAIGHT.blast : 0);
+    look(`${s.id}/${s.left}`, s, Math.atan2(s.vy, s.vx), Math.hypot(s.vx, s.vy), bounced, s.left, s.rocket ? STRAIGHT.blast : 0, s.rocket);
   }
   for (const r of w.rockets ?? []) if (r.owner !== t.id) look(`r${r.id}`, r, r.angle, ROCKET.speed, false, 0, ROCKET.blast);
   for (const id in eyes) if (!there.has(id)) delete eyes[id];
@@ -137,22 +138,22 @@ function drivePath(w: World, t: Tank, to: number | null, face: number | null = n
 }
 
 /** What is bad about being at this place: mines, and the closing edge */
-function ground(w: World, at: Point, close: number): number {
+function ground(w: World, at: Point, close: number, late: number): number {
   let bad = Math.min(at.x, COLS - at.x, at.y, ROWS - at.y) < close + EDGE ? 3 : 0;
-  for (const m of w.mines) {
+  for (const m of charges(w, late)) {
     const reach = reachOf(m) + BODY * 0.6, d = dist(at, m);
     if (d < reach) bad += (m.t < MINE.fuse / 3 ? 3 : 1.2) * (1.3 - d / reach);
   }
   return bad;
 }
 
-/** A mine that goes off while this way still has it inside the blast, one that it would set off itself included */
+/** A mine that goes off, or a grenade that comes down, while this way still has it inside the blast, one that it would set off itself included */
 function blown(w: World, t: Tank, me: { x: number[]; y: number[] }, p: Profile): boolean {
-  return w.mines.some((o) => {
+  return charges(w).some((o) => {
     if (o.age < p.react) return false;
     let boom = o.t;
     const theirs = sideOf(w.tanks.find((q) => q.id === o.owner) ?? t) !== sideOf(t);
-    if (theirs && !spares(w, t, o.owner))
+    if (theirs && !o.falls && !spares(w, t, o.owner))
       for (let i = 0; i <= STEPS; i++)
         if (o.age + i * DT > MINE.arm && Math.hypot(me.x[i]! - o.x, me.y[i]! - o.y) < MINE.near + 0.1) { boom = Math.min(boom, i * DT + MINE.hurry); break; }
     if (boom > STEPS * DT) return false;
@@ -175,7 +176,7 @@ function steerClear(w: World, t: Tank, p: Profile, want: number | null, dangers:
       cost += (20 - i * 0.4) * (held ? 0.4 : 1);
     }
     if (blown(w, t, me, p)) { hit = true; cost += 18; }
-    cost += ground(w, { x: me.x[12]!, y: me.y[12]! }, close) * 2;
+    cost += ground(w, { x: me.x[12]!, y: me.y[12]! }, close, p.react) * 2;
     return { cost, hit };
   };
   const first = rate(want);
@@ -208,13 +209,14 @@ function lines(w: World, foes: readonly Tank[]): number[] {
 }
 
 /** Mines on top: nobody drives past one without need, least of all past one that would go off for them */
-function mined(w: World, t: Tank, hot: number[]): number[] {
-  if (!w.mines.length) return hot;
+function mined(w: World, t: Tank, hot: number[], late: number): number[] {
+  const all = charges(w, late);
+  if (!all.length) return hot;
   for (let i = 0; i < hot.length; i++) {
     const at = centre(i);
-    for (const m of w.mines) {
+    for (const m of all) {
       const theirs = sideOf(w.tanks.find((o) => o.id === m.owner) ?? t) !== sideOf(t), d = dist(at, m);
-      if (theirs && d < MINE.near + 0.6) hot[i]! += 4;
+      if (theirs && !m.falls && d < MINE.near + 0.6) hot[i]! += 4;
       else if (d < reachOf(m) + BODY) hot[i]! += m.t < MINE.fuse / 3 ? 3 : 1;
     }
   }
@@ -268,7 +270,7 @@ function choosePlace(w: World, t: Tank, p: Profile, s: Scene, close: number): vo
   const careful = p.cover * (1 - bold * 0.8);
   // With a shell ready a turret that points this way is half as bad
   const shy = careful * (s.ready ? 0.3 : 1);
-  const trapped = mined(w, t, hot.map((h) => h * shy));
+  const trapped = mined(w, t, hot.map((h) => h * shy), p.react);
   // Not the way that somebody of the own side is taking already
   const taken = trapped.slice();
   for (const o of s.friends) for (const i of o.tac?.way ?? []) taken[i]! += p.team * 0.35;
@@ -286,7 +288,7 @@ function choosePlace(w: World, t: Tank, p: Profile, s: Scene, close: number): vo
     const cost = own.cost[i]!;
     if (cost > 16) continue;
     const at = centre(i);
-    let score = next(w) * p.whim - cost * 0.12 - trapped[i]! * 1.2 - ground(w, at, close + 0.5) * 2;
+    let score = next(w) * p.whim - cost * 0.12 - trapped[i]! * 1.2 - ground(w, at, close + 0.5, p.react) * 2;
     if (i === m.goal) score += 0.6;
     if (i === from && idle) score -= 1.5;
     // Far off, every step closer counts: nobody waits at the other end of the field
@@ -546,7 +548,7 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
     d.eta = i;
     if (i > 0 && (!urgent || i < urgent.eta)) urgent = d;
   }
-  let block = urgent && left > 0 && p.parry > 0 && (t.eyes![urgent.id]![1] / (p.skew || 1) + 1) / 2 < p.parry ? parry(w, t, p, urgent) : null;
+  let block = urgent && !urgent.hard && left > 0 && p.parry > 0 && (t.eyes![urgent.id]![1] / (p.skew || 1) + 1) / 2 < p.parry ? parry(w, t, p, urgent) : null;
   // Only if the turret is nearly there, or if there is nowhere to go
   if (block !== null && Math.abs(angleDiff(block, t.horn)) > 0.35 && !(dangers.length && m.cornered)) block = null;
   if (block !== null) aim = block;
@@ -564,8 +566,12 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
   // Its shield to where a shot comes from: with the turret if it turns with that, else with the hull further down
   const threat = w.shield && t.armoured ? urgent : null, from = threat ? { x: threat.path.x[threat.eta - 1]!, y: threat.path.y[threat.eta - 1]! } : foe;
   const face = w.shield && t.armoured ? Math.atan2(from.y - t.y, from.x - t.x) : null;
-  const shut = w.shield === 'turret' && !!threat && block === null && threat.eta * DT < 0.6;
+  const shut = w.shield === 'turret' && !!threat && block === null && t.hold === undefined && threat.eta * DT < 0.6;
   if (shut) aim = face!;
+
+  // A grenade: the gun is not free for a shell meanwhile. Once the button is down it is thrown, also with a shield that turns with the gun
+  const thrown = !shut && (block === null || t.hold !== undefined) ? tossing(w, t, p, foe, out) : null;
+  if (thrown !== null) { aim = thrown; block = null; }
 
   turret(t, p, aim);
   const settled = w.time - m.since >= p.react * 0.6 || !visible;
@@ -574,7 +580,7 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
   const need = left <= p.reserve && away > 3.5 ? 0.6 : p.sure + (flying(w, t.id) / b.magazine) * 0.15 - Math.min(0.12, Math.max(0, m.quiet - 3) * 0.04);
   const aligned = Math.abs(angleDiff(aim, t.horn)) < Math.max(0.05, Math.min(0.12, 0.2 / away));
   if (block !== null) out.fire = Math.abs(angleDiff(block, t.horn)) < 0.07 && t.cool <= 0;
-  else out.fire = !shut && !loose && w.time > 1 && t.cool <= 0 && left > 0 && settled && aligned && m.sure >= need && shot(w, t, t.horn, b.shellSpeed, b.bounces, 0) !== null;
+  else out.fire = !shut && !loose && thrown === null && w.time > 1 && t.cool <= 0 && left > 0 && settled && aligned && m.sure >= need && shot(w, t, t.horn, b.shellSpeed, b.bounces, 0) !== null;
   if (out.fire || loose) {
     // The shot goes a little elsewhere, more so on the move and in a hurry
     const worse = 1 + p.moving * (Math.hypot(t.vx, t.vy) > 0.5 ? 1 : 0) + p.hurry * (w.time - m.since < p.react + SETTLE ? 1 : 0);
@@ -593,10 +599,10 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
   if (p.halt && visible && m.sure >= p.sure && left > 0 && m.quiet < 1.5 && away < 9) want = null;
   if (Math.min(t.x, COLS - t.x, t.y, ROWS - t.y) < close + EDGE) want = inwards(t, middle);
   // Something new in the air: decides at once, else now and then
-  const news = dangers.length > m.seen;
-  m.seen = dangers.length;
+  const air = dangers.length + (w.lobs?.filter((o) => o.of - o.t >= p.react).length ?? 0), news = air > m.seen;
+  m.seen = air;
   let go = want;
-  if (dangers.length || w.mines.length) {
+  if (dangers.length || w.mines.length || w.lobs?.length) {
     if (news || (m.goIn -= TICK) <= 0) {
       m.goIn = p.steer;
       const way = steerClear(w, t, p, want, dangers, close, face);
