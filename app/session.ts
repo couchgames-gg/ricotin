@@ -89,6 +89,8 @@ export function keep(): void {
     version: VERSION, ...(S.game.mode === 'campaign' ? { run: S.game.run } : { battle: S.game.battle }),
     open: true, owners: S.owners, ...(S.visit && { match, played, sides, told: reported === match }),
   };
+  // Which maps have been there counts for the next battle as well
+  if (S.game.mode === 'battle' && S.game.battle.deck) store.set('maps', S.game.battle.deck);
   S.old[mode] = over ? null : now;
   store.set(keyOf(base, mode), S.visit ? now : S.old[mode]);
 }
@@ -255,7 +257,7 @@ function start(sure = false): void {
   // The end of the one before has been seen
   if (inGame()) report(true);
   putAway(mode === 'campaign' ? 'battle' : 'campaign');
-  S.game = mode === 'campaign' ? campaign(toRun(seed(), who.length, S.setup, first)) : fight(toBattle(seed(), who.length, S.setup));
+  S.game = mode === 'campaign' ? campaign(toRun(seed(), who.length, S.setup, first)) : fight(toBattle(seed(), who.length, S.setup, undefined, store.get('maps')));
   desk.freshAim();
   thumbs.freshAim();
   seatEverybody(who);

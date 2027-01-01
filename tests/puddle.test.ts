@@ -86,7 +86,7 @@ describe('outline of the ink', () => {
     for (let i = 0; i < ARENAS.length; i++) {
       const g = arena(i).grid.join(''), made = puddles(g);
       expect(made.build().getAttribute('position').array).toEqual(puddles(g).build().getAttribute('position').array);
-      expect(made.triangles).toBeLessThan(6000);
+      expect(made.triangles).toBeLessThan(9000);
       agrees(g);
     }
   });

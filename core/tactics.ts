@@ -478,9 +478,11 @@ function turret(t: Tank, p: Profile, to: number): void {
 
 /** Whom to go for: close, in sight, shared with the own side when that is the larger one. Sticks to it. */
 function choosePrey(w: World, t: Tank, p: Profile, foes: readonly Tank[], friends: readonly Tank[]): Tank {
+  // At the start of a round several can be equally close: without chance all would go for the one whose team comes first in the list
+  const first = t.tac!.target < 0 && foes.length > 1;
   let best = foes[0]!, least = Infinity;
   for (const f of foes) {
-    let v = dist(t, f) - (sees(w, t, f) ? 4 : 0) - (f.id === t.tac!.target ? 2 : 0);
+    let v = dist(t, f) - (sees(w, t, f) ? 4 : 0) - (f.id === t.tac!.target ? 2 : 0) + (first ? range(w, 0, 2) : 0);
     if (friends.length + 1 > foes.length) v -= friends.filter((o) => o.tac?.target === f.id).length * 3 * p.team;
     if (v < least) { least = v; best = f; }
   }

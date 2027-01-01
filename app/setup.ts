@@ -165,8 +165,8 @@ function rules(s: State, act: Actions): HTMLElement {
   const maps = [-1, ...ARENAS.map((_, i) => i)];
   return h('div', 'rules mt-rules-battle', h('div', 'mt-rule-row',
     mtSpin('wins', t.winsLabel, (by) => change({ wins: cycle<number>(WINS, set.wins, by) }), [h('strong', '', t.wins(set.wins))], { css: 'mt-tile mt-spin mt-rule-spin', all: WINS.map(t.wins) }),
-    mtSpin('map', t.map, (by) => change({ map: cycle(maps, set.map, by) }), [h('strong', '', set.map < 0 ? t.chance : t.maps[set.map]!)],
-      { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map), all: [t.chance, ...t.maps] }),
+    mtSpin('map', t.map, (by) => change({ map: cycle(maps, set.map, by) }), [h('strong', '', set.map < 0 ? t.newMaps : t.maps[set.map]!)],
+      { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map), all: [t.newMaps, ...t.maps] }),
     mtSpin('friendly', t.friendly, () => change({ friendly: !set.friendly }), [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin', all: [t.on, t.off] })), shield);
 }
 

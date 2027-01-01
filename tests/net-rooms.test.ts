@@ -203,6 +203,18 @@ describe('a room', () => {
     expect(r.news().ready).toEqual([]);
   });
 
+  it('goes on with the same deck of maps in the next battle, also in a room that has moved', () => {
+    const { net, a } = two('battle', { ...BOTS, map: -1 });
+    const first = battle(net).map, r = room(net), left = battle(net).deck!.next.slice();
+    a.client.stop();
+    net.run(100);
+    r.load(r.save());
+    a.client.start();
+    net.run(100);
+    expect(battle(net).map).toBe(left[0]);
+    expect(battle(net).deck).toEqual({ next: left.slice(1), gone: [first, left[0]] });
+  });
+
   it('pauses for the leader, and stands still when nobody is there', () => {
     const { net, a, b } = two();
     net.run(5000);

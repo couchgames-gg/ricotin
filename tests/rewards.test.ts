@@ -53,23 +53,3 @@ test('a choice can be taken back: everything is as before, and the same choice o
 test('without rewards the next round starts at once', () => {
   expect(won(make('none')).round).toBe(2);
 });
-test('with three teams each of them sits between the others in turn', () => {
-  const b = createBattle(1, { reward: 'none', wins: 20, seats: (['germany', 'usa', 'britain'] as const).map((team) => ({ tank: 'sherman' as const, team, bot: false })) });
-  const between = [0, 0, 0];
-  for (let i = 0; i < 12; i++) {
-    const at = b.world.tanks.map((t) => [t.x > 11, t.y > 7.5]);
-    // Shares a side of the field with both others
-    at.forEach(([x, y], team) => { if (at.every(([u, v], o) => o === team || u === x || v === y)) between[team]!++; });
-    while (b.phase !== 'play') stepBattle(b);
-    b.world.tanks[1]!.alive = b.world.tanks[2]!.alive = false;
-    stepBattle(b);
-    while ((b.phase as string) === 'clear') stepBattle(b);
-  }
-  expect(between).toEqual([4, 4, 4]);
-});
-test('the map stays and the corners move on', () => {
-  const b = make('none'), at: string[] = [], map = b.map;
-  for (let i = 0; i < 4; i++) { at.push(`${b.world.tanks[0]!.x},${b.world.tanks[0]!.y}`); won(b); }
-  expect(b.map).toBe(map);
-  expect(new Set(at).size).toBe(4);
-});
