@@ -74,6 +74,12 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
     path('M6 27C8 5 30 1 34 14', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
     full('M14 26h8v18h-8z'),
   ],
+  // The same, with more of everything
+  thrower: [
+    polySpec(EGG, 62, 32, 32),
+    path('M5 27C8 4 28 0 32 14', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
+    full('M7 30h5v-5h5v5h5v5h-5v5h-5v-5H7z'),
+  ],
   rocket: [
     polySpec(MISSILE_UP, 88, 31, 17, 45),
     path('M21 29C12 36 20 42 8 43', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),

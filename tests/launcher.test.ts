@@ -1,12 +1,12 @@
 /** The grenade launcher: how far it goes after how long, what the button does, and how bots use it */
 import { expect, test } from 'vitest';
-import { BUILD, GRENADE, TICK, UPGRADES, holdFor, profileOf, throwOf, waitOf, type Build } from '../core/content';
+import { BUILD, GRENADE, LAUNCHER, TANKS, TICK, UPGRADES, holdFor, launcherOf, profileOf, startOf, throwOf, waitOf, type Build } from '../core/content';
 import type { Level } from '../core/levels';
 import { BOOK, COLS, ROWS } from '../core/map';
 import { tossing } from '../core/launcher-bot';
 import { createWorld, still, stepWorld, type Input, type Tank, type World } from '../core/world';
 
-const build: Build = { ...BUILD, second: 'launcher' };
+const build: Build = { ...BUILD, second: 'launcher' }, MOST = launcherOf(build).most;
 /** Somebody on the left, a foe who does nothing on the right, and a wall between them */
 function field(more: Partial<Build> = {}): { w: World; me: Tank; foe: Tank } {
   const grid = new Array<number>(COLS * ROWS).fill(0);
@@ -24,18 +24,44 @@ function hold(w: World, steps: number, i: Partial<Input> = {}): void {
   say(w, i);
 }
 
-test('the ring runs slowly first, then faster and faster, up to the end of the table', () => {
-  expect(throwOf(0.2)).toBeCloseTo(1.6, 1);
-  expect(throwOf(0.8)).toBeCloseTo(5, 1);
-  expect(throwOf(1.4)).toBeCloseTo(22, 0);
-  expect(throwOf(9)).toBe(GRENADE.most);
-  for (let s = 0.3; s < 1.3; s += 0.1) expect(throwOf(s + 0.1) - throwOf(s)).toBeGreaterThan(throwOf(s) - throwOf(s - 0.1));
-  for (const far of [2, 5, 11, 20]) expect(throwOf(holdFor(far))).toBeCloseTo(far, 6);
+test('the ring runs slowly first, then faster and faster, and stops at the edge of the range of its stage', () => {
+  for (const { most } of LAUNCHER) {
+    expect(throwOf(0, most)).toBe(GRENADE.least);
+    // All of it takes as long in every stage, and most of that time goes into the near half
+    expect(throwOf(GRENADE.full - 0.05, most)).toBeLessThan(most);
+    expect(throwOf(GRENADE.full, most)).toBeCloseTo(most, 9);
+    expect(throwOf(9, most)).toBeCloseTo(most, 9);
+    expect(holdFor((GRENADE.least + most) / 2, most)).toBeGreaterThan(0.8 * GRENADE.full);
+    for (let s = 0.3; s < 1.3; s += 0.1) expect(throwOf(s + 0.1, most) - throwOf(s, most)).toBeGreaterThan(throwOf(s, most) - throwOf(s - 0.1, most));
+    for (const far of [2, 5, most]) expect(throwOf(holdFor(far, most), most)).toBeCloseTo(far, 6);
+  }
+});
+
+test('it gets better in stages: the first in a campaign, the second in a battle, and nothing else makes it stronger', () => {
+  for (let i = 1; i < LAUNCHER.length; i++) {
+    const a = LAUNCHER[i - 1]!, b = LAUNCHER[i]!;
+    expect(b.most > a.most && b.reach > a.reach && b.wait < a.wait).toBe(true);
+  }
+  let b = UPGRADES.launcher.up(startOf('tiger'))!;
+  expect(launcherOf(b)).toBe(LAUNCHER[0]);
+  expect(launcherOf(UPGRADES.launcher.up(TANKS.tiger)!)).toBe(LAUNCHER[1]);
+  for (const stage of LAUNCHER) {
+    expect([waitOf(b), launcherOf(b)]).toEqual([stage.wait, stage]);
+    expect([UPGRADES.loader.up(b), UPGRADES.charge.up(b)]).toEqual([null, null]);
+    b = UPGRADES.thrower.up(b) ?? b;
+  }
+  expect(UPGRADES.thrower.up(b)).toBeNull();
+  for (const second of ['mine', 'straight', 'rocket'] as const) expect(UPGRADES.thrower.up({ ...BUILD, second })).toBeNull();
+  // Somebody throws at the edge of the range, and the grenade is as large as the stage says
+  const { w, me } = field({ thrower: 0 });
+  hold(w, 200);
+  expect(w.lobs![0]!.x - me.x).toBeCloseTo(LAUNCHER[0]!.most, 6);
+  expect(w.lobs![0]!.reach).toBe(LAUNCHER[0]!.reach);
 });
 
 test('held and let go, it flies over the wall and gets who is behind it', () => {
   const { w, me, foe } = field();
-  hold(w, Math.round(holdFor(10) / TICK));
+  hold(w, Math.round(holdFor(10, MOST) / TICK));
   expect(w.lobs).toHaveLength(1);
   expect(w.lobs![0]!.x).toBeCloseTo(foe.x, 0);
   expect(me.hold).toBeUndefined();
@@ -55,7 +81,7 @@ test('a tap is the shortest throw, and it does not reach whoever threw it', () =
 test('it has to load, and a button that is still down from before does not begin a throw', () => {
   const { w, me } = field();
   hold(w, 10);
-  for (let i = 0; i < Math.round((GRENADE.wait - 0.1) / TICK); i++) say(w, { mine: i === 60, held: i > 60 });
+  for (let i = 0; i < Math.round((waitOf(build) - 0.1) / TICK); i++) say(w, { mine: i === 60, held: i > 60 });
   expect(me.hold).toBeUndefined();
   for (let i = 0; i < 20; i++) say(w, { held: true });
   expect(me.hold).toBeUndefined();
@@ -76,10 +102,9 @@ test('the tank drives, turns its gun and shoots while it aims, and nothing leave
   expect(x > 0 && x < COLS && y > 0 && y < ROWS).toBe(true);
 });
 
-test('only somebody with mines is offered it, and the crew loads it quicker', () => {
+test('only somebody with mines is offered it', () => {
   expect(UPGRADES.launcher.up(BUILD)!.second).toBe('launcher');
   for (const second of ['straight', 'rocket', 'launcher'] as const) expect(UPGRADES.launcher.up({ ...BUILD, second })).toBeNull();
-  expect(waitOf(UPGRADES.loader.up(build)!)).toBeLessThan(waitOf(build));
 });
 
 test('a bot holds the button as long as the distance needs, and the better one is closer', () => {

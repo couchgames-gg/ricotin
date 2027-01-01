@@ -1,5 +1,5 @@
 /** What an improvement changes, as two values to read, and how numbers are formatted by language. No DOM in here. */
-import { POST, UPGRADES, waitOf, type Build, type UpgradeId } from '../core/content';
+import { POST, UPGRADES, launcherOf, waitOf, type Build, type UpgradeId } from '../core/content';
 
 export type Value = { number: number; unit: '' | 's' } | { second: Build['second'] } | { armour: boolean };
 export interface ValueLabels { second: Record<Build['second'], string>; front: string; yes: string; no: string }
@@ -14,7 +14,7 @@ const OF: Record<UpgradeId, (b: Build) => Value> = {
   shell: (b) => raw(b.shellSpeed), magazine: (b) => raw(b.magazine), reload: (b) => raw(b.cooldown, 's'), bounce: (b) => raw(b.bounces),
   drive: (b) => raw(b.speed), turn: (b) => raw(b.turn), mine: (b) => raw(b.mines), blast: (b) => raw(b.mineRadius),
   rocket: (b) => ({ second: b.second }), straight: (b) => ({ second: b.second }), launcher: (b) => ({ second: b.second }), homing: (b) => raw(b.rocketWait, 's'), armour: (b) => ({ armour: b.armour }),
-  charge: (b) => raw(b.mineRadius), loader: (b) => raw(waitOf(b), 's'),
+  charge: (b) => raw(b.mineRadius), loader: (b) => raw(waitOf(b), 's'), thrower: (b) => raw(launcherOf(b).most),
   quiet: (b) => raw(POST.sight * (b.quiet ?? 1)), breaker: (b) => ({ armour: !!b.breaker }), light: (b) => raw(b.speed),
 };
 

@@ -6,7 +6,8 @@
 import { CustomBlending, DoubleSide, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from 'three';
 
 export const SOFT = 0, DOT = 1, RING = 2, FLASH = 3, PUFF = 4, TREAD = 5, SCORCH = 6, STREAK = 7, DASH = 8, SCRATCH = 9, PENCIL = 10, WAX = 11, ARC = 12, LAND = 13, SIGHT = 14;
-/** SIGHT: where a grenade would come down that is still aimed, only an outline of dashes. */
+/** SIGHT: where a grenade would come down that is still aimed, only an outline of dashes. SHUT: the same where it goes no further, two closed lines */
+export const SHUT = SIGHT + 0.4;
 /** An ARC shows so much of its circle, 0 to 1: added to its shape number */
 export const arcOf = (part: number): number => ARC + Math.min(1, Math.max(0, part)) * 0.48;
 /** Where a grenade comes down: LAND fills from its middle to its edge, 0 to 1, and is down when it is full */
@@ -152,8 +153,12 @@ void main() {
     float dash = smoothstep(0.18, 0.24, turn) * (1.0 - smoothstep(0.76, 0.82, turn));
     float edge = smoothstep(0.87, 0.89, d) * (1.0 - smoothstep(0.94, 0.96, d));
     float rim = smoothstep(0.83, 0.86, d) * (1.0 - smoothstep(0.98, 1.0, d));
+    // The end of its range: nothing runs any more
+    float shut = step(14.2, vShape);
+    dash = max(dash, shut);
+    float inner = smoothstep(0.66, 0.68, d) * (1.0 - smoothstep(0.73, 0.75, d)) * shut;
     float cross_ = (1.0 - smoothstep(0.035, 0.05, min(abs(vUv.x), abs(vUv.y)))) * (1.0 - smoothstep(0.17, 0.19, d));
-    a = max(max(edge, rim * 0.6) * dash, cross_);
+    a = max(max(max(edge, rim * 0.6) * dash, cross_), inner);
     color *= mix(1.0, 0.12, rim * (1.0 - edge));
   }
   a = clamp(a * vTone.a, 0.0, 1.0);
