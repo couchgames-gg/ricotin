@@ -298,13 +298,20 @@ async function reloaded(page: Page, ...kinds: string[]): Promise<void> {
   await playing(page);
   await page.reload();
 }
-/** Which tank a controller drives */
-async function drives(page: Page, i: number): Promise<number> {
-  const at = async () => (await saved(page))!.run.world.tanks.filter((t) => t.seat >= 0).sort((a, b) => a.seat - b.seat).map((t) => [t.x, t.y] as const);
-  const before = await at();
-  let moved = -1;
+/**
+ * Which tanks a controller drives. What is kept is up to a quarter of a second old, and a tank rolls on until it knows of a stick that
+ * was let go: so it is measured from a game that was kept with nobody steering.
+ */
+async function drives(page: Page, i: number): Promise<number[]> {
+  const run = async () => (await saved(page))!.run;
+  const at = ({ world }: Run) => world.tanks.filter((t) => t.seat >= 0).sort((a, b) => a.seat - b.seat).map((t) => [t.x, t.y] as const);
+  let before: ReturnType<typeof at> = [], moved: number[] = [];
+  await expect.poll(async () => { const now = await run(); before = at(now); return now.seats.some(({ input }) => input.mx || input.my); }).toBe(false);
   await stick(page, 1, -1, i);
-  await expect.poll(async () => { const now = await at(); moved = now.findIndex(([x, y], seat) => Math.hypot(x - before[seat]![0], y - before[seat]![1]) > 0.25); return moved; }, { timeout: 20_000 }).not.toBe(-1);
+  await expect.poll(async () => {
+    moved = at(await run()).flatMap(([x, y], seat) => (Math.hypot(x - before[seat]![0], y - before[seat]![1]) > 0.25 ? [seat] : []));
+    return moved.length;
+  }, { timeout: 20_000 }).toBeGreaterThan(0);
   await stick(page, 1, 0, i);
   return moved;
 }
@@ -319,7 +326,7 @@ test('after a reload controllers of different kinds are recognised, also in anot
   await expect(heading(page, 'Pause')).toBeHidden();
   await playing(page);
   expect((await saved(page))!.owners).toEqual(['pad1', 'pad0']);
-  expect([await drives(page, 0), await drives(page, 1)]).toEqual([1, 0]);
+  expect([await drives(page, 0), await drives(page, 1)]).toEqual([[1], [0]]);
 });
 
 test('after a reload people whose controllers are alike are asked one after the other, and nothing goes on before', async ({ page }) => {
