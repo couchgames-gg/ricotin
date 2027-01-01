@@ -87,6 +87,7 @@ export function show(key: string, content: () => HTMLElement[]): void {
   box.replaceChildren(...parts);
   box.classList.add('table-ui');
   box.classList.toggle('is-many', (screen === 'pick' || screen === 'setup') && !!box.querySelector('.cards.many'));
+  box.classList.toggle('is-medals', !!box.querySelector('.mt-honours'));
   if (!old) layer.replaceChildren(box);
   size(box);
   if (screen === 'pick') updateThreads(box);

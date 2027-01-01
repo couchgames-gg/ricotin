@@ -201,8 +201,7 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
   const ledger = pauseScores(s);
   return [
     feltTray(
-      h('h2', '', t.pause),
-      ...(s.game.mode === 'campaign' ? [p('mt-felt-sub mt-pause-at', t.missionAt(s.game.run.mission))] : []),
+      h('div', 'mt-pause-head', h('h2', '', t.pause), ...(s.game.mode === 'campaign' ? [p('mt-felt-sub mt-pause-at', t.missionAt(s.game.run.mission))] : [])),
       ...notes,
       h('div', ledger ? 'mt-pause-body has-scores' : 'mt-pause-body',
         h('div', 'mt-pause-btns', ...btns),
@@ -226,7 +225,7 @@ function honourCard(s: State, one: Honour): HTMLElement {
   const did = [words.far(Math.round(one.far)), ...(one.saved ? [words.saved(one.saved)] : []), words.lost(one.lost)].join(', ');
   return h('div', 'mt-honour',
     h('p', 'seat mt-score-row', seatDot(colorOf(s, one.seat), one.seat), h('em', '', label(s, one.seat)), h('b', '', String(one.kills)), h('span', '', t.kills)),
-    h('p', 'mt-medals', ...(one.medals.length ? one.medals.map((m) => medal(MEDAL_ICONS[m], words.medals[m])) : [medal('tick', words.there)])),
+    h('p', one.medals.length ? 'mt-medals' : 'mt-medals none', ...(one.medals.length ? one.medals.map((m) => medal(MEDAL_ICONS[m], words.medals[m])) : [medal('tick', words.there)])),
     p('mt-honour-did', did));
 }
 /** The medals, and how it goes on */
@@ -240,7 +239,7 @@ export function medalScreen(s: State, act: Actions): HTMLElement[] {
       h('div', all.length > 1 ? 'mt-honours' : 'mt-honours solo', ...all.map((x) => honourCard(s, x))),
       h('p', 'mt-earned', h('i', `mt-coat ${coat}`), h('span', '', t.finale.earned(coat))),
       ...(decides(s)
-        ? [h('div', 'row mt-btn-row', first(late(button('endless', () => act.after('endless'), 'mt-tile mt-btn mt-main', h('strong', '', t.endlessRun), h('small', 'mt-endless-line', t.endlessLine)))), late(button('quit', act.toTitle, 'mt-tile mt-btn', t.quit)), ...out)]
+        ? [h('div', 'row mt-btn-row mt-goes-on', first(late(button('endless', () => act.after('endless'), 'mt-tile mt-btn mt-main', h('strong', '', t.endlessRun), h('small', 'mt-endless-line', t.endlessLine)))), late(button('quit', act.toTitle, 'mt-tile mt-btn', t.quit)), ...out)]
         : [p('mt-felt-sub', t.online.decides(s.online!.leaderName)), h('div', 'row mt-btn-row mt-btn-sub', ...out)]),
     ),
   ];
