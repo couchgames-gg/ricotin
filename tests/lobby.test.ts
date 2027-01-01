@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Any, Visit } from '../app/lobby';
-import { Desk, Pad, PhonePad } from '../app/input';
+import { Desk, Pad, PassedPad, PhonePad } from '../app/input';
 import type { Lobby } from '../sdk/connect';
 import type { Seat } from '../sdk/contract';
 import { person, SECRET } from './lobby-examples';
@@ -98,5 +98,50 @@ describe('somebody who is still choosing their figure', () => {
     expect(made.leader()).toBe('b');
     lobby.group.people[1]!.choosing = true;
     expect(made.leader()).toBe('a');
+  });
+});
+
+describe('a real controller that only the lobby can read, as in Firefox', () => {
+  const PRO = '057e-2009-Pro Controller';
+  let held: number[] = [];
+  const plugged = () => vi.stubGlobal('navigator', { language: 'en', getGamepads: () => [{ id: PRO, index: 0, connected: true, mapping: 'standard', axes: AXES, buttons: held.map((value) => ({ value, pressed: value > 0 })) }] });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it('is called, labelled and read like one that this page reads itself, next to it', () => {
+    held = buttons();
+    plugged();
+    const { made } = visit(['a', 'b'], [{ person: 'a', input: 'controller', pad: 0, padId: PRO }, { person: 'b', input: 'controller', pad: null, padId: PRO }]);
+    const a = made.device('a') as Pad, b = made.device('b') as Pad;
+    expect(b).toBeInstanceOf(PassedPad);
+    expect([b.kind, b.labels, made.has('phone'), made.has('pad')]).toEqual([a.kind, a.labels, false, true]);
+    for (let i = 0; i < 16; i++) {
+      for (const now of [buttons(i), buttons()]) {
+        held = now;
+        made.pressed('b', now, AXES);
+        expect(b.read(), `button ${i}`).toEqual(a.read());
+      }
+    }
+  });
+  it('is there until it is unplugged, and holds on while the phone of its owner sleeps', () => {
+    const { made, lobby } = visit(['a', 'b'], [{ person: 'a', input: 'keyboard' }, { person: 'b', input: 'controller', pad: null, padId: PRO }]);
+    made.pressed('b', buttons(RT), AXES);
+    lobby.group.people[1]!.here = false;
+    made.update();
+    expect([made.device('b').there, made.device('b').read(null).firing]).toEqual([true, true]);
+    made.pressed('b', [], []);
+    expect([made.device('b').there, made.device('b').read(null).firing]).toEqual([false, false]);
+    // Now with the phone
+    lobby.seats = [lobby.seats[0]!, { person: 'b', key: SECRET, input: 'controller', pad: null }];
+    made.update();
+    expect(made.device('b')).toBeInstanceOf(PhonePad);
+  });
+  it('counts once for somebody who is alone, although this page sees it as well', () => {
+    held = buttons(RT);
+    plugged();
+    const { made, pads } = visit(['a'], [{ person: 'a', input: 'controller', pad: null, padId: PRO }]);
+    pads.set(0, new Pad(0));
+    made.pressed('a', buttons(), AXES);
+    expect(made.device('a').read(null).fire).toBe(false);
+    made.pressed('a', buttons(RT), AXES);
+    expect(made.device('a').read(null).fire).toBe(true);
   });
 });

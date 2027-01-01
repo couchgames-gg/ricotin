@@ -55,8 +55,7 @@ const decides = (s: State): boolean => !s.online || s.online.leads;
 /** How it is steered: in a visit only with what somebody there really has. Alone, style.css shows keys or fingers. */
 function hints(v: State['visit'], labels: Device['labels']): HTMLElement[] {
   if (!v) return [p('dim by-keys mt-felt-dim', `${t.how} ${t.howFull}`), p('dim by-keys mt-felt-dim', t.howPad(labels)), p('dim by-touch mt-felt-dim', t.howTouch)];
-  const real = v.lobby.seats.some((s) => typeof s.pad === 'number');
-  return [...(v.has('keyboard') ? [t.how] : []), ...(real ? [t.howPad(labels)] : []), ...(v.has('phone') ? [t.howPhone] : []), ...(v.lobby.seats.some((s) => s.input === 'touch') ? [t.howTouch] : [])].map((line) => p('dim mt-felt-dim', line));
+  return [...(v.has('keyboard') ? [t.how] : []), ...(v.has('pad') ? [t.howPad(labels)] : []), ...(v.has('phone') ? [t.howPhone] : []), ...(v.lobby.seats.some((s) => s.input === 'touch') ? [t.howTouch] : [])].map((line) => p('dim mt-felt-dim', line));
 }
 
 const closed = (b: HTMLButtonElement): HTMLButtonElement => { b.className = 'mt-tile mt-mode mode off closed'; return lock(b); };

@@ -252,29 +252,25 @@ export class Pad implements Device {
 }
 
 /**
- * A phone that the lobby makes a controller of: the same as a standard controller, but its buttons come in messages.
- * A press that is over before the next frame still counts.
+ * A controller whose buttons come in messages of the lobby. A press that is over before the next frame still counts.
+ * name: what the browser of the lobby calls it
  */
-export class PhonePad extends Pad {
+export abstract class SentPad extends Pad {
   private state: RawPad = NO_PAD;
   private readonly taps = new Set<number>();
-  constructor(person: string) { super(-1, `phone-${person}`); }
+  constructor(id: string, public name: string) { super(-1, id); }
   set(buttons: readonly number[], axes: readonly number[]): void {
     const next = buttons.map((value) => ({ value, pressed: value > 0.5 }));
     next.forEach((b, i) => { if (b.pressed && !this.state.buttons[i]?.pressed) this.taps.add(i); });
-    this.state = { id: 'phone', mapping: 'standard', buttons: next, axes };
+    this.state = { id: this.name, mapping: 'standard', buttons: next, axes };
   }
-  /** Its person is away: nothing stays pressed */
-  clear(): void { this.state = NO_PAD; this.taps.clear(); }
+  /** Nothing stays pressed */
+  clear(): void { this.state = { ...NO_PAD, id: this.name }; this.taps.clear(); }
   protected override get pad(): RawPad {
     const { state, taps } = this;
-    return { ...state, buttons: state.buttons.map((b, i) => (taps.has(i) ? { value: 1, pressed: true } : b)) };
+    return { ...state, id: this.name, buttons: state.buttons.map((b, i) => (taps.has(i) ? { value: 1, pressed: true } : b)) };
   }
   override get there(): boolean { return true; }
-  /** As the lobby writes them on the phone, and the game in public/couchgame.json */
-  override get labels(): ButtonLabels { return { fire: t.phone.fire, mine: t.phone.extra, ok: 'OK', back: t.back, start: t.menu, more: t.phone.extra }; }
-  /** It has no sticks that can be pressed, and its second weapon means nothing in a menu */
-  protected override get more(): PadButton { return 'LT'; }
   override rumble(): void {}
   override read(): Intent {
     // Let go and pressed again between two frames is a new press as well
@@ -283,6 +279,25 @@ export class PhonePad extends Pad {
     this.taps.clear();
     return out;
   }
+}
+/** A phone that the lobby makes a controller of: the same as a standard controller */
+export class PhonePad extends SentPad {
+  constructor(person: string) { super(`phone-${person}`, 'phone'); }
+  /** As the lobby writes them on the phone, and the game in public/couchgame.json */
+  override get labels(): ButtonLabels { return { fire: t.phone.fire, mine: t.phone.extra, ok: 'OK', back: t.back, start: t.menu, more: t.phone.extra }; }
+  /** It has no sticks that can be pressed, and its second weapon means nothing in a menu */
+  protected override get more(): PadButton { return 'LT'; }
+}
+/** A real controller that only the lobby can read, as in Firefox. It has put the buttons into their usual places. */
+export class PassedPad extends SentPad {
+  private plugged = true;
+  constructor(person: string, name: string) { super(`passed-${person}`, name); }
+  override set(buttons: readonly number[], axes: readonly number[]): void {
+    // That is how the lobby says that it is unplugged
+    this.plugged = buttons.length + axes.length > 0;
+    if (this.plugged) super.set(buttons, axes); else this.clear();
+  }
+  override get there(): boolean { return this.plugged; }
 }
 
 /** Direction in menus */

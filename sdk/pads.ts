@@ -1,5 +1,6 @@
 /** Controllers: real ones and phones in the same form, so that a game that can do controllers gets phones as controllers for nothing. */
 import type { Lobby } from './connect';
+import { realPad } from './contract';
 import { asStandard } from './controllers';
 
 /** The part of a Gamepad that games use, in the order of https://w3c.github.io/gamepad/#remapping */
@@ -86,17 +87,22 @@ export interface Pads {
 
 /** Call it once, right after connect(): what a phone has sent before that is lost. */
 export function pads(lobby: Pick<Lobby, 'group' | 'seats' | 'on'>, browser: Controllers = navigator, clock: Clock = CLOCK): Pads {
-  const phones = new Map<string, Phone>();
+  /** Whoever comes as messages: phones, and real controllers that only the lobby can read */
+  const phones = new Map<string, { phone: Phone; real: boolean }>();
+  const passedOn = (person: string): boolean => lobby.seats.some((s) => s.person === person && s.pad === null && realPad(s));
   const stop = [
     lobby.on('pad', ({ person, buttons, axes }) => {
-      const phone = phones.get(person) ?? new Phone(clock);
-      phones.set(person, phone);
+      const real = passedOn(person), known = phones.get(person);
+      // Unplugged: everything is let go at once. A phone says that by being gone from the group.
+      if (real && !buttons.length && !axes.length) { phones.set(person, { phone: new Phone(clock), real }); return; }
+      const phone = known?.real === real ? known.phone : new Phone(clock);
+      phones.set(person, { phone, real });
       phone.say({ connected: true, mapping: 'standard', buttons: filled(buttons.map((value) => ({ pressed: value >= 0.5, value })), REST.buttons), axes: filled(axes, REST.axes) });
     }),
-    // Whoever sleeps or has changed to something else has let go of everything
+    // Whoever sleeps or has changed to something else has let go of everything. A real controller says itself whether it is there.
     lobby.on('group', ({ group, seats }) => {
-      const holds = (id: string): boolean => seats.some((s) => s.person === id && s.pad === null) && group.people.some((p) => p.id === id && p.here);
-      for (const id of Array.from(phones.keys())) if (!holds(id)) phones.delete(id);
+      const holds = (id: string, real: boolean): boolean => seats.some((s) => s.person === id && s.pad === null && realPad(s) === real) && (real || group.people.some((p) => p.id === id && p.here));
+      for (const [id, { real }] of Array.from(phones)) if (!holds(id, real)) phones.delete(id);
     }),
   ];
   const real = (index: number, id = ''): Pad => {
@@ -113,7 +119,8 @@ export function pads(lobby: Pick<Lobby, 'group' | 'seats' | 'on'>, browser: Cont
       const seat = lobby.seats.find((s) => s.person === person);
       if (seat?.input !== 'controller') return null;
       if (typeof seat.pad === 'number') return real(seat.pad, seat.padId);
-      return phones.get(person)?.look() ?? { ...REST, connected: lobby.group.people.some((p) => p.id === person && p.here) };
+      const pad = phones.get(person)?.phone.look() ?? { ...REST, connected: lobby.group.people.some((p) => p.id === person && p.here) };
+      return { ...pad, id: seat.padId ?? '' };
     },
     stop: () => stop.forEach((s) => s()),
   };
