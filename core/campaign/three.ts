@@ -168,7 +168,7 @@ export const THREE: readonly Mission[] = [
       .......~...h..~.......
       ..............~....E..
     `,
-    more: { two: 'G 15,12; m 20,8; K 17,10; R 10,5; q 17,8; q 12,9; m 4,13', three: 'E 18,12; H 15,9; M 18,6', four: 'D 15,4; h 21,13; D 18,3' },
+    more: { two: 'G 15,12; m 20,8; K 17,10; R 10,5; q 17,8; q 12,9', three: 'E 18,12; H 15,9; M 18,6', four: 'D 15,4; h 21,13; D 18,3' },
   },
   // 29. The players start in the middle, with the posts on one side to clear first and the other after.
   {
