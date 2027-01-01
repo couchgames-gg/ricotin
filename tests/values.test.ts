@@ -3,7 +3,7 @@ import { TANKS, UPGRADES, UPGRADE_IDS } from '../core/content';
 import { TANK_IDS } from '../core/roster';
 import { distinctNumbers, formatNumber, formatPair, valuesOf, type ValueLabels } from '../app/values';
 
-const LABELS: ValueLabels = { second: { mine: 'Mines', rocket: 'Guided', straight: 'Rocket' }, front: 'Front', yes: 'Yes', no: 'No' };
+const LABELS: ValueLabels = { second: { mine: 'Mines', rocket: 'Guided', straight: 'Rocket', launcher: 'Launcher' }, front: 'Front', yes: 'Yes', no: 'No' };
 
 describe('values formatting', () => {
   it('uses a decimal comma in German and a dot in English', () => {

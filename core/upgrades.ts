@@ -1,6 +1,6 @@
 /** Choosing improvements, between the missions of a run and between the rounds of a battle. */
 import type { Battle } from './battle';
-import { PICK, SMALL, SMALL_MOST, TANKS, UPGRADES, UPGRADE_IDS, WEAPONS, type Build, type UpgradeId } from './content';
+import { PICK, SMALL, SMALL_MOST, UPGRADES, UPGRADE_IDS, startOf, type Build, type UpgradeId } from './content';
 import { next, type Dice } from './rng';
 import type { Run } from './run';
 import { withShield } from './shield';
@@ -18,7 +18,7 @@ const some = (dice: Dice, from: UpgradeId[], count: number): UpgradeId[] => {
 };
 export const draw = (dice: Dice, b: Build, count: number): UpgradeId[] => some(dice, open(b), count);
 
-export const buildAt = (game: Run | Battle, seat: number): Build => ('teams' in game ? game.seats[seat]!.build : game.builds?.[seat] ?? TANKS[game.tanks?.[seat] ?? 'sherman']);
+export const buildAt = (game: Run | Battle, seat: number): Build => ('teams' in game ? game.seats[seat]!.build : game.builds?.[seat] ?? startOf(game.tanks?.[seat] ?? 'sherman'));
 /** The same as the offers see it */
 const offerable = (game: Run | Battle, seat: number): Build => withShield(buildAt(game, seat), game.shield);
 const diceOf = (game: Run | Battle): Dice => ('teams' in game ? game : (game.luck ??= { rng: (game.rng ^ 0x5eed) >>> 0 }));
@@ -71,13 +71,8 @@ export function botPick(game: Run | Battle, seat: number, any: boolean): void {
   const p = game.pick!;
   const worth = (id: UpgradeId): number => (any ? 1 : UPGRADES[id].taste) * (0.5 + next(diceOf(game)));
   while (p.left[seat]) {
-    // Whoever has a rocket gains little by taking the other one
-    const armed = buildAt(game, seat).second !== 'mine';
     // Easy bots have no idea how to steer
-    const scores = p.offers[seat]!.map((id) => {
-      if (any && id === 'rocket') return -1;
-      return armed && WEAPONS.includes(id) ? 0.2 : worth(id);
-    });
+    const scores = p.offers[seat]!.map((id) => (any && id === 'rocket' ? -1 : worth(id)));
     pick(game, seat, scores.indexOf(Math.max(...scores)));
   }
 }

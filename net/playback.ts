@@ -4,14 +4,14 @@
  * Fairness with 50 to 100 ms of delay, when one hit destroys a tank. The server alone decides hits and deaths, on where
  * everything is at its own time; it does not turn the clock back for anybody (that would kill people behind cover). So the
  * page shows what the server will test the own tank against: the own tank is predicted, and shells and rockets, whose way
- * is certain, are carried on by the same delay. What it looks like it will hit, it hits. Other tanks cannot be guessed,
+ * is certain, are carried on by the same delay, grenades in the air too. What it looks like it will hit, it hits. Other tanks cannot be guessed,
  * they are shown a moment in the past, smoothly. So a shot at a moving tank has to lead it a little more than on one screen,
  * the same for everybody who plays online. Whether a tank or shell is there at all, and every event, comes from the newest
  * snapshot right away. Simple on purpose.
  */
 import { ROCKET, SHELL, TICK } from '../core/content';
 import { fly, stopsShell, type Grid } from '../core/map';
-import type { Frame, TankFrame } from '../core/frame';
+import type { AimFrame, Frame, TankFrame } from '../core/frame';
 import { angleDiff } from '../core/world';
 import type { Fast } from './snapshot';
 
@@ -22,7 +22,7 @@ const AHEAD = 0.35;
 /** A tank cannot drive so far between two snapshots: it has been put somewhere else */
 const JUMP = 1.5;
 
-export interface View { tanks: TankFrame[]; shells: Frame['shells']; mines: Frame['mines']; rockets: NonNullable<Frame['rockets']> }
+export interface View { tanks: TankFrame[]; shells: Frame['shells']; mines: Frame['mines']; rockets: NonNullable<Frame['rockets']>; lobs: NonNullable<Frame['lobs']>; aiming: AimFrame[] }
 
 export class Playback {
   private buffer: Fast[] = [];
@@ -31,15 +31,15 @@ export class Playback {
   /** Server time that the others are shown at, in seconds */
   private shown = 0;
   private last = 0;
-  /** The shells and rockets of the last picture, and how far they had been carried */
-  private seen: Pick<View, 'shells' | 'rockets'> = { shells: [], rockets: [] };
+  /** What flew in the last picture, and how far it had been carried */
+  private seen: Pick<View, 'shells' | 'rockets' | 'lobs'> = { shells: [], rockets: [], lobs: [] };
   private ahead = 0;
 
   get newest(): Fast | undefined { return this.buffer[this.buffer.length - 1]; }
   get delay(): number { return BEHIND + this.late; }
 
   clear(): void { this.late = 0; this.restart(); }
-  private restart(): void { this.buffer = []; this.seen = { shells: [], rockets: [] }; this.ahead = 0; }
+  private restart(): void { this.buffer = []; this.seen = { shells: [], rockets: [], lobs: [] }; this.ahead = 0; }
 
   /** now: seconds */
   push(s: Fast, now: number): void {
@@ -61,8 +61,8 @@ export class Playback {
       this.shown = newest.tick * TICK;
       this.last = now;
       const tanks = newest.tanks.map((t) => t.slice() as TankFrame);
-      this.seen = { shells: newest.shells, rockets: newest.rockets };
-      return { tanks, mines: newest.mines, shells: newest.shells, rockets: newest.rockets };
+      this.seen = { shells: newest.shells, rockets: newest.rockets, lobs: newest.lobs };
+      return { tanks, mines: newest.mines, shells: newest.shells, rockets: newest.rockets, lobs: newest.lobs, aiming: newest.aiming };
     }
     // Follows the server's clock gently, jumps only when far off
     const target = newest.tick * TICK + (now - this.arrived) - this.delay, dt = Math.max(0, now - this.last);
@@ -85,14 +85,20 @@ export class Playback {
       return out;
     });
     if (lead >= 0) this.ahead = Math.min(AHEAD, Math.max(0, this.shown + this.delay + lead - newest.tick * TICK));
-    let shells = carried(newest, this.ahead, grid), rockets = flown(newest, this.ahead, grid);
+    let shells = carried(newest, this.ahead, grid), rockets = flown(newest, this.ahead, grid), lobs = fallen(newest, this.ahead);
     // They stay where they were seen last. The server has them a little further back, and would pull them there.
     if (lead < 0) {
       shells = shells.map((s) => this.seen.shells.find((x) => x[0] === s[0]) ?? s);
       rockets = rockets.map((r) => this.seen.rockets.find((x) => x[0] === r[0]) ?? r);
+      lobs = lobs.map((o) => this.seen.lobs.find((x) => x[0] === o[0]) ?? o);
     }
-    this.seen = { shells, rockets };
-    return { tanks, mines: newest.mines, shells, rockets };
+    this.seen = { shells, rockets, lobs };
+    // The rings of others run with their tanks
+    const aiming = newest.aiming.map((o): AimFrame => {
+      const from = a.aiming.find((x) => x[0] === o[0]), to = b.aiming.find((x) => x[0] === o[0]) ?? o;
+      return from && from[4] <= to[4] ? [o[0], from[1] + (to[1] - from[1]) * f, from[2] + (to[2] - from[2]) * f, o[3], from[4] + (to[4] - from[4]) * f] : to;
+    });
+    return { tanks, mines: newest.mines, shells, rockets, lobs, aiming };
   }
 }
 
@@ -105,6 +111,9 @@ export function carried(f: Fast, ahead: number, grid: Grid): Frame['shells'] {
     return [[id, s.x, s.y, Math.atan2(s.vy, s.vx), dart]];
   });
 }
+
+/** On the ground it waits for the server to say that it has gone off */
+const fallen = (f: Fast, ahead: number): View['lobs'] => f.lobs.map((o) => { const out = o.slice() as typeof o; out[5] = Math.max(0, o[5] - ahead); return out; });
 
 function flown(f: Fast, ahead: number, grid: Grid): View['rockets'] {
   return f.rockets.map(([id, x, y, angle, seat, left]) => {

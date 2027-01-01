@@ -32,7 +32,7 @@ describe('what an improvement changes', () => {
   it('is read from the build before and after it', () => {
     const b = TANKS.sherman;
     expect(valuesOf('drive', b)).toEqual([{ number: b.speed, unit: '' }, { number: Math.round(UPGRADES.drive.up(b)!.speed * 100) / 100, unit: '' }]);
-    expect(valuesOf('rocket', b)).toEqual([{ second: 'mine' }, { second: 'rocket' }]);
+    expect(valuesOf('straight', b)).toEqual([{ second: 'mine' }, { second: 'straight' }]);
     expect(valuesOf('armour', b)).toEqual([{ armour: false }, { armour: true }]);
   });
 });

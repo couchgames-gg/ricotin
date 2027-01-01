@@ -189,6 +189,7 @@ export function poseOf(shape: TankShape, upgrade: UpgradeId | null): PoseAngle {
     case 'rocket': return { hull: 0.42, horn: 0 };
     case 'homing': return { hull: 0.42, horn: 0 };
     case 'straight': return { hull: 0.3, horn: 0 };
+    case 'launcher': return { hull: 0.42, horn: 0 };
     case 'loader': return { hull: 0.42, horn: 0 };
     case 'armour': return { hull: 0.78, horn: 0 };
     case 'light': return { hull: 0.45, horn: 0 };
@@ -258,6 +259,7 @@ function ruleFor(m: TankMeasures, upgrade: UpgradeId): Rule {
     case 'rocket':
     case 'homing':
     case 'straight':
+    case 'launcher':
     case 'loader':
       return { turret: { comp: ALL } };
 

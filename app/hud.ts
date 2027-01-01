@@ -24,8 +24,8 @@ watch.classList.add('table-ui');
 /** From so many people on they have a row of their own at the bottom: the line at the top is too short for their names */
 const CROWD = 5;
 
-/** A rocket in the line at the top: its sign, how it is, and how far it has loaded */
-interface Rocket { sign: 'rocket' | 'straight'; state: 'ready' | 'wait' | 'fly'; loaded: number }
+/** A rocket or a launcher in the line at the top: its sign, how it is, and how far it has loaded */
+interface Rocket { sign: 'rocket' | 'straight' | 'launcher'; state: 'ready' | 'wait' | 'fly'; loaded: number }
 /** What a player has as second weapon: the words about it and, for a rocket, the rest. Empty without a tank. */
 function second(s: State, seat: number): { extra: string; rocket?: Rocket; mine?: boolean } {
   const tank = s.frame.tanks.find((x) => x[1] === -1 - seat);
@@ -39,6 +39,7 @@ function second(s: State, seat: number): { extra: string; rocket?: Rocket; mine?
   const says = {
     rocket: { ready: () => t.guidedReady, wait: () => t.guidedWaits(seconds), fly: () => t.guidedFlies },
     straight: { ready: () => t.rocketReady, wait: () => t.rocketWaits(seconds), fly: () => t.rocketWaits(seconds) },
+    launcher: { ready: () => t.grenadeReady, wait: () => t.grenadeWaits(seconds), fly: () => t.grenadeWaits(seconds) },
   };
   return { extra: says[sign][state](), rocket: { sign, state, loaded } };
 }

@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { createBattle, stepBattle } from '../core/battle';
-import { AT_ONCE, BUILD, PLAYER, RATINGS, TANKS, TICK, UPGRADES, UPGRADE_IDS, WEAPONS, ratingsOf, type Build } from '../core/content';
+import { AT_ONCE, BUILD, PLAYER, RATINGS, TANKS, TICK, UPGRADES, UPGRADE_IDS, ratingsOf, startOf, type Build } from '../core/content';
+import { takeFrame } from '../core/frame';
+import { createRun } from '../core/run';
 import { TANK_IDS, type TankId } from '../core/roster';
 
 test('the sherman is the tank of old, and no two tanks are alike', () => {
@@ -25,10 +27,25 @@ test('improvements end at the same limits for every tank', () => {
     expect(b.shellSpeed).toBeLessThanOrEqual(8.2);
     expect(b.magazine).toBeLessThanOrEqual(8);
     expect(b.bounces).toBeLessThanOrEqual(3);
-    // Only the other rocket stays open: it takes the place of the one it has
-    expect(UPGRADE_IDS.filter((up) => !WEAPONS.includes(up) && UPGRADES[up].up(b))).toEqual([]);
-    expect(UPGRADE_IDS.filter((up) => UPGRADES[up].up(b))).toHaveLength(1);
+    // Mines, rocket, guided missile: there the way ends as well
+    expect(b.second).toBe('rocket');
+    expect(UPGRADE_IDS.filter((up) => UPGRADES[up].up(b))).toEqual([]);
   }
+});
+
+test('a campaign begins with two shells at once and a longer wait, a battle does not', () => {
+  for (const id of TANK_IDS) {
+    const start = startOf(id);
+    expect(start.magazine).toBe(id === 'kv1' ? 3 : 2);
+    expect(start.cooldown).toBeGreaterThan(TANKS[id].cooldown);
+    expect({ ...start, magazine: 0, cooldown: 0 }).toEqual({ ...TANKS[id], magazine: 0, cooldown: 0 });
+  }
+  const run = createRun(1, 1, 100, 1, ['t34']), battle = createBattle(1, { seats: [{ tank: 't34', team: 'germany', bot: true }, { tank: 'kv1', team: 'usa', bot: true }] });
+  expect(run.world.tanks.find((t) => t.seat === 0)!.build).toEqual(startOf('t34'));
+  expect(battle.world.tanks[0]!.build).toEqual(TANKS.t34);
+  // One that was saved before keeps its tank for this mission, and the picture shows that one
+  run.world.tanks.find((t) => t.seat === 0)!.build = { ...TANKS.t34 };
+  expect(takeFrame(run).kit![0]!.shots).toBe(TANKS.t34.magazine);
 });
 
 /** Share of rounds the first tank wins, both driven by bots */

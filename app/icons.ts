@@ -4,7 +4,7 @@
  */
 import type { UpgradeId } from '../core/content';
 import { halfOf, platesOf, type ShieldWay } from '../core/shield';
-import { MISSILE, UPRIGHT } from '../look/plain';
+import { EGG, MISSILE, UPRIGHT } from '../look/plain';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -68,6 +68,12 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
     ['circle', { cx: 24, cy: 24, r: 5, fill: 'var(--under, #efd8ab)' }],
   ],
   straight: [polySpec(UPRIGHT, 100, 24, 24)],
+  // Over the wall and down behind it
+  launcher: [
+    polySpec(EGG, 62, 34, 32),
+    path('M6 27C8 5 30 1 34 14', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
+    full('M14 26h8v18h-8z'),
+  ],
   rocket: [
     polySpec(MISSILE_UP, 88, 31, 17, 45),
     path('M21 29C12 36 20 42 8 43', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),

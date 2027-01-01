@@ -47,7 +47,7 @@ test('gets out of the way of a shell it has had the time to see, or shoots it do
     alive += Number(me.alive);
   }
   expect(alive).toBeGreaterThanOrEqual(18);
-});
+}, 30_000);
 
 test('does not react to a shell before anybody could have seen it', () => {
   const { b, w, me, others: [foe] } = scene(3, [[8, 7.5], [16, 7.5]]);

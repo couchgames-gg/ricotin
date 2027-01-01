@@ -3,12 +3,12 @@ import { InstancedMesh, Group, Color } from 'three';
 import { describe, expect, it, test } from 'vitest';
 import { fresh, restore, toBattle, toRun } from '../app/setup-model';
 import { createBattle, stepBattle, type Battle } from '../core/battle';
-import { BIG, BUILD, TICK, UPGRADES } from '../core/content';
+import { BIG, BUILD, TICK, UPGRADES, holdFor } from '../core/content';
 import { takeBattleFrame, takeFrame, type Frame } from '../core/frame';
 import { stepRun, type Run } from '../core/run';
 import { SHIELD_WAYS, changeShield, levers, leversTo, turning, type NewWay, type ShieldWay } from '../core/shield';
-import { startBig, startPicking } from '../core/upgrades';
-import { angleDiff, still, stepWorld, tank, type Input, type Tank, type World } from '../core/world';
+import { buildAt, pick, startBig, startPicking } from '../core/upgrades';
+import { angleDiff, landing, lob, still, stepWorld, tank, type Input, type Tank, type World } from '../core/world';
 import { createMarks, marked } from '../look/marks';
 import { Net, VISIT, groupOfAll } from './net-harness';
 
@@ -152,7 +152,69 @@ describe('a game with it', () => {
   });
 });
 
+describe('with grenades', () => {
+  const thrower = (): Tank => ({ ...at(), build: { ...BUILD, second: 'launcher' }, armoured: true });
+  it('one comes from above: no shield of a tank holds it, on no side', () => {
+    for (const way of [undefined, ...NEW]) for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const t = { ...at(), armoured: true }, w = open(way, t);
+      lob(w, 1, { x: 11 + Math.cos(a) * 0.8, y: 7.5 + Math.sin(a) * 0.8 }, { time: 0.1 });
+      for (let i = 0; i < 30; i++) stepWorld(w, []);
+      expect(t.alive, `${way} ${a}`).toBe(false);
+    }
+  });
+  it('steered like a tank it drives and turns while the button is held, and the grenade goes along the gun', () => {
+    const t = thrower(), w = open('tank', t), steps = Math.round(holdFor(5) / TICK);
+    for (let i = 0; i < steps; i++) stepWorld(w, [{ ...still(), my: -1, mx: 0.6, aim: Math.PI, mine: i === 0, held: true }]);
+    expect(Math.hypot(t.x - 11, t.y - 7.5)).toBeGreaterThan(0.5);
+    expect(t.hull).toBeGreaterThan(0.3);
+    expect(t.horn).toBe(Math.PI);
+    stepWorld(w, [{ ...still(), aim: Math.PI }]);
+    expect([w.lobs![0]!.x - t.x, w.lobs![0]!.y - t.y]).toEqual([expect.closeTo(-5, 0), expect.closeTo(0, 5)]);
+  });
+  it('the shield on the turret looks where the launcher aims, also while the button is held', () => {
+    for (const [aim, holds] of [[0, true], [Math.PI / 2, false]] as const) {
+      const t = thrower(), w = open('turret', t);
+      for (let i = 0; i < 6; i++) stepWorld(w, [{ ...still(), aim, mine: i === 0, held: true }]);
+      w.shells.push({ id: 5, owner: 1, x: 13, y: 7.5, vx: -5, vy: 0, left: 0, dart: false });
+      for (let i = 0; i < 30; i++) stepWorld(w, [{ ...still(), aim, held: true }]);
+      expect(t.alive, `${aim}`).toBe(holds);
+      if (holds) expect([t.armoured, t.hold! > 0.5, landing(t).y]).toEqual([false, true, 7.5]);
+    }
+  });
+  it('the way up of the second weapon is offered as ever, and choosing it gives nobody the improvement of the front', () => {
+    for (const shield of NEW) {
+      const r = toRun(1, 1, { ...fresh(), shield });
+      r.pick = startBig(r, [true], BIG[0]!);
+      expect(r.pick.offers[0]!.slice().sort()).toEqual(['launcher', 'straight']);
+      r.phase = 'pick';
+      expect(pick(r, 0, r.pick.offers[0]!.indexOf('launcher'))).toBe(true);
+      expect([buildAt(r, 0).second, buildAt(r, 0).armour]).toEqual(['launcher', false]);
+      expect(UPGRADES.rocket.up(buildAt(r, 0))).toBeNull();
+    }
+  });
+});
+
 describe('online', () => {
+  it.each(NEW)('the ring of the launcher is predicted, driving and aiming: %s', (shield) => {
+    const net = new Net(40), a = net.join(['p1'], groupOfAll(['p1']));
+    a.client.allowDirect(false);
+    net.run(300);
+    a.client.settings('campaign', { ...fresh(), shield });
+    a.client.start();
+    expect(net.until(() => a.client.table?.phase === 'play')).toBe(true);
+    const r = (net.rooms.room(VISIT)!.game as { run: Run }).run, me = r.world.tanks.find((t) => t.seat === 0)!;
+    for (const t of r.world.tanks) if (t.seat < 0) t.cool = t.mineIn = 1e9;
+    me.build = { ...me.build!, second: 'launcher' };
+    let n = 0, ring: number[] = [], lobbed: number[] | undefined;
+    const say = (held: boolean) => a.client.input(0, { ...still(), mx: 0.5, my: -0.5, aim: 0.3, mine: held && n++ === 0, held });
+    net.run(500, () => say(false));
+    Object.assign(a.client.correction, { last: 0, most: 0, sum: 0, count: 0 });
+    net.run(700, () => { say(true); ring = a.client.frame()!.aiming?.[0] ?? ring; });
+    expect(a.client.correction.most).toBeLessThan(0.05);
+    net.run(500, () => { say(false); const f = a.client.frame()!; ring = f.aiming?.[0] ?? ring; lobbed ??= f.lobs?.[0]; });
+    expect(Math.hypot(lobbed![1]! - ring[1]!, lobbed![2]! - ring[2]!)).toBeLessThan(0.9);
+    expect(a.client.frame()!.shield).toBe(shield);
+  });
   it.each(NEW)('the own tank is predicted as the server drives it: %s', (shield) => {
     const net = new Net(40), group = groupOfAll(['p1', 'p2']), a = net.join(['p1'], group), b = net.join(['p2'], group);
     a.client.allowDirect(false);

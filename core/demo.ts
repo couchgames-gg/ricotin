@@ -1,10 +1,10 @@
 /** Plays by itself: behind the title, in tests and for pictures. A decent player, not a perfect one: it looks a moment ahead, tries a few banks and misses a little. */
-import { BODY, MINE, ROCKET, SHELL, TICK, kindOf } from './content';
+import { BODY, GRENADE, MINE, ROCKET, SHELL, THROWER, TICK, holdFor, kindOf } from './content';
 import { between } from './foes';
 import { COLS, EMPTY, ROWS, SUGAR, collide, flow, fly, stopsShell, stopsTank } from './map';
 import { next, range, type Dice } from './rng';
 import type { Run } from './run';
-import { NOBODY, angleDiff, bodyOf, buildOf, holds, laid, muzzle, reachOf, sideOf, type Mine, type Shell, type Tank, type World } from './world';
+import { NOBODY, angleDiff, bodyOf, buildOf, charges, holds, laid, muzzle, reachOf, sideOf, type Mine, type Shell, type Tank, type World } from './world';
 
 const AHEAD = 12, SPAN = 0.08;
 
@@ -182,14 +182,46 @@ function stickPaths(w: World, me: Tank, st: StickState): number[][] {
   });
 }
 
+/** What somebody with a launcher has in mind: where, how far off the hand is in seconds, and until when it tries */
+const tosses = new WeakMap<Tank, { x: number; y: number; late: number; until: number }>();
+/** The grenades of a stand-in: at somebody it cannot shoot at, or who stands, with the button held for as long as it needs */
+function throws(w: World, me: Tank, input: Run['seats'][number]['input'], hands: Hands): void {
+  const beat = Math.round(w.time / TICK) + me.seat * 5;
+  input.held = false;
+  let o = tosses.get(me);
+  if (!o && !me.rocketIn && beat % 30 === 0) {
+    const foe = w.tanks.find((f) => {
+      const d = Math.hypot(f.x - me.x, f.y - me.y);
+      if (!f.alive || f.down || sideOf(f) === sideOf(me) || d < THROWER.least || d > THROWER.most) return false;
+      return w.tanks.every((q) => !q.alive || sideOf(q) !== sideOf(me) || Math.hypot(q.x - f.x, q.y - f.y) > GRENADE.reach + 1);
+    });
+    // Not a new number every time: chance never touches the state of the run
+    if (foe) tosses.set(me, (o = { x: foe.x + foe.vx * 0.6, y: foe.y + foe.vy * 0.6, late: Math.sin(beat * 7.13) * hands.shaky * 0.8, until: w.time + 1 }));
+  }
+  if (!o) return;
+  const far = Math.hypot(o.x - me.x, o.y - me.y), a = Math.atan2(o.y - me.y, o.x - me.x);
+  if (me.hold !== undefined) {
+    input.aim = a;
+    input.held = me.hold < holdFor(far) + o.late;
+    if (!input.held) tosses.delete(me);
+    return;
+  }
+  if (me.rocketIn || w.time > o.until) { tosses.delete(me); return; }
+  input.aim = a;
+  if (Math.abs(angleDiff(a, me.horn)) < 0.1) input.mine = input.held = true;
+}
+
 export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
   if (!me || !input) return;
+  if (buildOf(me).second === 'launcher') throws(w, me, input, hands);
   if (hands.stick) { stick(w, me, input, seat); return; }
   const build = buildOf(me), side = sideOf(me);
   const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
   const spot = Math.floor(me.y) * COLS + Math.floor(me.x), boxes = w.boxes ?? [];
   const beat = Math.round(w.time / TICK) + seat * 3;
+  // A press waits for the gun, and by then it points somewhere else: at a friend, too
+  const ready = me.cool <= 0 && w.shells.filter((x) => x.owner === me.id).length < Math.min(3, build.magazine);
 
   // Aim, a few times a second
   if (beat % 6 === 0) {
@@ -208,13 +240,13 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
     }
     if (shot !== null) {
       input.aim = shot + wobble;
-      if (beat % (6 * hands.rest) === 0 && w.shells.filter((s) => s.owner === me.id).length < 3) input.fire = true;
+      if (beat % (6 * hands.rest) === 0 && ready) input.fire = true;
     }
     if (shot === null) {
       const mine = charge(w, me, shut, foes);
       if (mine) {
         input.aim = Math.atan2(mine.y - me.y, mine.x - me.x) + wobble * 0.4;
-        if (beat % 18 === 0) input.fire = true;
+        if (beat % 18 === 0 && ready) input.fire = true;
         return;
       }
     }
@@ -258,7 +290,7 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
         if (d < BODY + SHELL + 0.3) { score -= (d < BODY + SHELL + 0.08 ? 20 : 6) * (1 - (j / 2) / (AHEAD + 2)); break; }
       }
     for (const b of w.blasts) if (Math.hypot(b.x - x, b.y - y) < reachOf(b) + 0.6) score -= 12;
-    for (const m of w.mines) {
+    for (const m of charges(w)) {
       const d = Math.hypot(m.x - x, m.y - y), wide = Math.max(0, 1 - d / (reachOf(m) + 0.8));
       // One of the map only goes off if somebody touches or shoots it: past it, but not for long
       score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : 8 * wide;
@@ -434,7 +466,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
         if (d < BODY + SHELL + 0.3) { score -= (d < BODY + SHELL + 0.08 ? 20 : 6) * (1 - (j / 2) / (AHEAD + 2)); break; }
       }
     for (const b of w.blasts) if (Math.hypot(b.x - x, b.y - y) < reachOf(b) + 0.6) score -= 12;
-    for (const m of w.mines) {
+    for (const m of charges(w)) {
       const d = Math.hypot(m.x - x, m.y - y), reach = reachOf(m), wide = Math.max(0, 1 - d / (reach + 0.8));
       const now = Math.hypot(m.x - me.x, m.y - me.y), ownMine = own(m), hot = ownMine && hotMines.has(m);
       if (ownMine && now < reach + 0.8) score += (d - now) * 8;
@@ -491,6 +523,8 @@ function opens(w: World, me: Tank, input: Run['seats'][number]['input'], way: re
   const next = [1, -1, COLS, -COLS].map((d) => spot + d).find((i) => way[i] === way[spot]! - 1 && w.grid[i] === SUGAR && Math.abs((i % COLS) - (spot % COLS)) <= 1);
   if (next === undefined) return;
   if (buildOf(me).second === 'mine') { input.mine = true; return; }
+  // It has a place in mind already, see throws()
+  if (buildOf(me).second === 'launcher') { tosses.set(me, { x: (next % COLS) + 0.5, y: Math.floor(next / COLS) + 0.5, late: 0, until: w.time + 1 }); return; }
   input.aim = Math.atan2(Math.floor(next / COLS) + 0.5 - me.y, (next % COLS) + 0.5 - me.x);
   input.mine = !me.second;
 }

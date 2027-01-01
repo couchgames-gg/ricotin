@@ -132,24 +132,24 @@ test('a battle is set up, paused and left by tapping', async ({ browser }) => {
 });
 
 /** Puts a run into the storage, as if it had been left there by somebody with a keyboard. Its enemies never shoot. */
-async function left(page: Page, rocket: boolean): Promise<void> {
-  await page.evaluate(async (rocket) => {
+async function left(page: Page, second?: 'rocket' | 'launcher'): Promise<void> {
+  await page.evaluate(async (second) => {
     const path = '/core/run.ts', core = (await import(path)) as typeof import('../../core/run');
     const made = core.createRun(3, 1);
     made.phase = 'play';
     for (const x of made.world.tanks) if (x.seat < 0) { x.cool = x.mineIn = 1e9; }
     const own = made.world.tanks.find((x) => x.seat === 0)!;
-    if (rocket) made.builds = [own.build = { ...own.build!, second: 'rocket' }];
+    if (second) made.builds = [own.build = { ...own.build!, second }];
     localStorage.setItem('ricotin.run', JSON.stringify({ version: 1, open: true, owners: ['keys'], run: made }));
     // What is played now must not be written over it on the way out
     Storage.prototype.setItem = () => undefined;
-  }, rocket);
+  }, second);
   await page.reload();
 }
 
 test('one tap is one shot, holding keeps shooting, and the second button lays a mine', async ({ browser }) => {
   const { page, hand } = await phone(browser);
-  await left(page, false);
+  await left(page);
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('#thumbs .second')).toHaveText('Mines');
   expect(await shells(page)).toBe(0);
@@ -167,9 +167,9 @@ test('one tap is one shot, holding keeps shooting, and the second button lays a 
   await page.waitForTimeout(150);
   expect(await shells(page)).toBeLessThanOrEqual(1);
   await expect.poll(() => shells(page), { intervals: [100] }).toBe(0);
-  // Held, it goes on, and stops when the finger is taken away by the browser
+  // Held, it goes on up to the two that a tank of the campaign begins with, and stops when the finger is taken away by the browser
   await hand.on(3, page, '#thumbs .fire');
-  await expect.poll(() => shells(page), { intervals: [60] }).toBeGreaterThanOrEqual(3);
+  await expect.poll(() => shells(page), { intervals: [60] }).toBeGreaterThanOrEqual(2);
   await hand.cancel();
   await expect.poll(() => shells(page), { intervals: [100] }).toBe(0);
   await page.waitForTimeout(500);
@@ -189,7 +189,7 @@ test('one tap is one shot, holding keeps shooting, and the second button lays a 
 
 test('a game of the keyboard goes on by touch, and the right thumb steers the guided missile', async ({ browser }) => {
   const { page, hand } = await phone(browser);
-  await left(page, true);
+  await left(page, 'rocket');
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('#thumbs .second')).toHaveText('Guided missile');
   await expect.poll(async () => (await saved(page))!.owners).toEqual(['touch']);
@@ -205,5 +205,24 @@ test('a game of the keyboard goes on by touch, and the right thumb steers the gu
   await hand.down(2, 600, 180);
   await hand.drag(2, -60, 0);
   await expect.poll(async () => { const r = (await rockets())[0]; return r ? Math.cos(r.angle) : 0; }, { intervals: [50] }).toBeLessThan(-0.7);
+  await page.context().close();
+});
+
+test('the grenade flies as far as its button has been held, and goes when the finger lets go', async ({ browser }) => {
+  const { page, hand } = await phone(browser);
+  await left(page, 'launcher');
+  await page.getByRole('button', { name: 'Go on' }).tap();
+  const button = page.locator('#thumbs .second');
+  await expect(button).toHaveText('Grenade');
+  const lobs = async () => (await run(page)).world.lobs ?? [];
+  await hand.on(3, page, '#thumbs .second');
+  await expect.poll(async () => (await me(page)).hold ?? 0, { intervals: [50] }).toBeGreaterThan(0.5);
+  expect(await lobs()).toHaveLength(0);
+  await hand.up(3);
+  await expect.poll(async () => (await lobs()).length, { intervals: [50] }).toBe(1);
+  const [lob] = await lobs(), own = await me(page);
+  // A tap would be 1.6 tiles
+  expect(Math.hypot(lob!.x - own.x, lob!.y - own.y)).toBeGreaterThan(2);
+  expect(own.rocketIn).toBeGreaterThan(5);
   await page.context().close();
 });
