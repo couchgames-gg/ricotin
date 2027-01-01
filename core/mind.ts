@@ -1,8 +1,8 @@
 /** How the enemies think. One mind for all of them, what makes them different is in content.ts. */
-import { BODY, ROCKET, SEARCH, SHELL, TICK, type Kind, type Wits } from './content';
-import { COLS, ROWS, cellAt, flow, fly, lineBetween, stopsShell, stopsTank, type Flying, type Grid } from './map';
+import { BODY, MINE, PUSH, ROCKET, SEARCH, SHELL, TICK, type Kind, type Wits } from './content';
+import { COLS, EMPTY, ROWS, SUGAR, cellAt, flow, fly, lineBetween, stopsShell, stopsTank, type Flying, type Grid } from './map';
 import { next, range } from './rng';
-import { angleDiff, buildOf, charges, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
+import { NOBODY, angleDiff, buildOf, charges, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
 const FAR = 34;
 /** Directions of the sweep for shots over two walls, fine enough for a beetle across the desk */
@@ -11,6 +11,8 @@ const SWEEP = 250;
 const ROOM = 2.6;
 /** Seconds for which one that has lost sight of somebody still shoots off walls at them */
 const RECALL = 4;
+/** So many seconds ahead it reckons with where its own are driving, when it shoots */
+const AHEAD = 0.8;
 
 /** Something in the air to get out of the way of */
 export type Threat = Flying & { owner: number };
@@ -74,12 +76,16 @@ export function trace(w: World, t: Tank, a: number, k: Kind): -1 | 0 | 1 {
   let left = k.gun.bounces, bounced = false;
   // In the same steps as the real shell, or a long shot over a wall comes out elsewhere
   const step = k.gun.speed * TICK;
-  for (let way = 0; way < FAR; way += step) {
+  // In a pack there is always somebody close beside the line
+  const beside = w.wits ? 0.62 : 0.75;
+  for (let way = 0, when = 0; way < FAR; way += step, when = Math.min(AHEAD, when + TICK)) {
     if (fly(w.grid, s, step, SHELL)) { if (--left < 0) return 0; bounced = true; }
     for (const o of up) {
       if (o === t && !bounced) continue;
       const friend = sideOf(o) === side;
-      if (near(o, s, friend ? 0.75 : 0.5) && !spares(w, o, t.id)) return friend ? -1 : 1;
+      if (near(o, s, friend ? beside : 0.5) && !spares(w, o, t.id)) return friend ? -1 : 1;
+      // One of its own that is about to drive into the line
+      if (friend && o !== t && t.kind && near({ x: o.x + o.vx * when, y: o.y + o.vy * when }, s, beside) && !spares(w, o, t.id)) return -1;
     }
     if (risky.length && risky.some((m) => near(m, s, 0.34))) return -1;
   }
@@ -122,6 +128,7 @@ function bankShot(w: World, t: Tank & { seek?: number }, k: Kind, foe: Tank, swe
 /** Points the turret at where it saw somebody last, without firing */
 function aimAtLast(t: Tank): void {
   t.lock = false;
+  if (t.front) { t.aim = Math.atan2(t.front.y - t.y, t.front.x - t.x); return; }
   if (t.seen && Math.hypot(t.seen.x - t.x, t.seen.y - t.y) > 0.2) t.aim = Math.atan2(t.seen.y - t.y, t.seen.x - t.x);
 }
 
@@ -135,7 +142,7 @@ function takeAim(w: World, t: Tank, k: Kind, closest: Tank | null, others: reado
     const direct = k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
     const open = (o: Tank): boolean => lineBetween(w.grid, t, o) === 'nothing' && wouldHit(w, t, Math.atan2(o.y - t.y, o.x - t.x), direct);
     const seen = open(closest) ? closest : others.find((o) => o !== closest && open(o));
-    if (!seen) { aimAtLast(t); return; }
+    if (!seen) { aimAtLast(t); t.look = Math.min(t.look, 0.1); return; }
     const d = Math.hypot(seen.x - t.x, seen.y - t.y), ahead = (d / k.gun.speed) * k.aim.lead;
     const straight = Math.atan2(seen.y + seen.vy * ahead - t.y, seen.x + seen.vx * ahead - t.x);
     t.lock = true;
@@ -198,10 +205,70 @@ function stepsTo(t: Tank, ground: Grid, to: { x: number; y: number }, wits: Wits
   const other = flow(ground.map((c, i) => (shut.includes(i) ? 1 : c)), [to]);
   return other[here]! >= 0 ? other : plain;
 }
+const pushes = (w: World): boolean => (w.wits?.out ?? Infinity) <= PUSH.out;
+/** One nobody can get to, and who cannot get out: through the cubes then */
+const freed = (ground: Grid): Grid => ground.map((c) => (c === SUGAR ? EMPTY : c));
+/** A place anywhere that it gets to, another one every few seconds */
+function roam(w: World, t: Tank, ground: Grid): Goal {
+  for (let i = 0; i < 12; i++) {
+    const at = (Math.floor((t.roams ?? w.time) / 1.5) * 97 + t.id * 53 + i * 71) % (COLS * ROWS);
+    if (ground[at]) continue;
+    const steps = flow(ground, [{ x: (at % COLS) + 0.5, y: Math.floor(at / COLS) + 0.5 }]);
+    if (steps[Math.floor(t.y) * COLS + Math.floor(t.x)]! > 2) return { steps, range: 0, wait: false };
+  }
+  return { steps: w.flow, range: 0, wait: false };
+}
+/** Mines that lie there are walls to whoever has another way */
+function around(w: World, t: Tank, ground: Grid): Grid {
+  const lying = w.mines.filter((m) => m.owner === NOBODY && m.t === MINE.fuse && (Math.floor(m.x) !== Math.floor(t.x) || Math.floor(m.y) !== Math.floor(t.y)));
+  if (!lying.length) return ground;
+  const out = ground.slice();
+  for (const m of lying) out[Math.floor(m.y) * COLS + Math.floor(m.x)] = 1;
+  return out;
+}
+/** Nobody in sight: to where it has seen somebody just now, to where somebody was heard, and otherwise right to the people. It never waits. */
+function chase(w: World, t: Tank, k: Kind, ground: Grid): Goal {
+  if (t.kind === 'supply' || w.time < (t.roams ?? 0)) return roam(w, t, around(w, t, ground));
+  const away = (p: { x: number; y: number }): number => Math.hypot(p.x - t.x, p.y - t.y), side = sideOf(t), foes = w.tanks.filter((o) => o.alive && sideOf(o) !== side);
+  const known = [...(t.seen && w.time - t.seen.at < PUSH.seen ? [t.seen] : []), ...(w.heard && w.time - w.heard.at < PUSH.heard ? [w.heard] : [])].find((p) => away(p) > 1.5);
+  const to = known ?? foes.reduce((a, b) => (away(b) < away(a) ? b : a)), here = Math.floor(t.y) * COLS + Math.floor(t.x);
+  const safe = around(w, t, ground);
+  let steps = stepsTo(t, safe, to, w.wits);
+  if (steps[here]! < 0 && safe !== ground) steps = stepsTo(t, ground, to, w.wits);
+  if (steps[here]! < 0) {
+    steps = flow(freed(ground), [to]);
+    breaks(w, t, steps);
+  }
+  // The gun points to where somebody has to come from: some tiles ahead on its way
+  let at = here;
+  for (let i = 0; i < PUSH.front; i++) {
+    const on = [at - COLS, at + COLS, ...(at % COLS ? [at - 1] : []), ...(at % COLS < COLS - 1 ? [at + 1] : [])].find((n) => steps[n] === steps[at]! - 1);
+    if (on === undefined) break;
+    at = on;
+  }
+  t.front = at === here ? { x: to.x, y: to.y } : { x: (at % COLS) + 0.5, y: Math.floor(at / COLS) + 0.5 };
+  return { steps, range: k.gun.most ? 0 : 3, wait: false };
+}
+/** Along the middle of the tiles of its way: in a lane of one tile, a little off the middle, every way looks shut */
+function rail(t: Tank, steps: readonly number[]): number | null {
+  const c = Math.floor(t.x), r = Math.floor(t.y), here = r * COLS + c, on = [[0, -1], [0, 1], [-1, 0], [1, 0]].find(([dx, dy]) => c + dx! >= 0 && c + dx! < COLS && steps[here + dx! + dy! * COLS] === steps[here]! - 1);
+  if (!on) return null;
+  const [dx, dy] = on as [number, number], side = dx ? r + 0.5 - t.y : c + 0.5 - t.x;
+  return dx ? Math.atan2(side * 2, dx) : Math.atan2(dy, side * 2);
+}
+/** It drives through the cubes that lock it in */
+function breaks(w: World, t: Tank, steps: readonly number[]): void {
+  const here = Math.floor(t.y) * COLS + Math.floor(t.x);
+  const next = [here - COLS, here + COLS, here - 1, here + 1].find((i) => w.grid[i] === SUGAR && steps[i] === steps[here]! - 1);
+  if (next === undefined) return;
+  w.grid[next] = EMPTY;
+  w.events.push(['crumble', (next % COLS) + 0.5, Math.floor(next / COLS) + 0.5, t.id]);
+}
 /** Where to drive when acting on sight only: to the last seen place, waiting there, then looking after SEARCH seconds */
 function wayFor(w: World, t: Tank, k: Kind, steps: readonly number[], ground: Grid, sight: boolean, seesFoe: boolean): Goal {
   const usual: Goal = { steps, range: k.mind.range, wait: false };
   if (!sight || seesFoe) return usual;
+  if (pushes(w)) return chase(w, t, k, ground);
   const since = Math.max(t.seen?.at ?? 0, t.woke ?? 0);
   if (w.time - since >= (w.wits?.search ?? SEARCH)) {
     if (!w.wits?.around || t.kind === 'supply') return usual;
@@ -256,6 +323,8 @@ function worth(w: World, t: Tank, k: Kind, a: number | null, goal: Goal, coming:
   const side = sideOf(t), wary = m.wary ?? 1;
   for (const mine of charges(w)) {
     if (m.blind && w.tanks.some((o) => o.id === mine.owner && sideOf(o) !== side)) continue;
+    // One that lies there only goes off if somebody touches it: past it, or nobody would ever come out from behind a row of them
+    if (mine.owner === NOBODY && mine.t === MINE.fuse && pushes(w)) { score -= 30 * Math.max(0, 1 - Math.min(Math.hypot(mine.x - x, mine.y - y), Math.hypot(mine.x - t.x - dx * 0.7, mine.y - t.y - dy * 0.7)) / 1.05); continue; }
     const blast = reachOf(mine);
     score -= 9 * wary * Math.max(0, 1 - Math.hypot(mine.x - x, mine.y - y) / (blast + 0.9));
     // Already inside the blast: every step away counts, more than anything else
@@ -316,7 +385,19 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   if (sight && visible.length) {
     const spot = closestOf(visible);
     t.seen = { x: spot.x, y: spot.y, at: w.time };
+    // Somebody new: how long it takes to shoot is the same for all, whatever it was doing
+    if (wits.first && w.time - (t.kept ?? -9) > 0.6) {
+      t.met = w.time; t.lock = false; t.burst = 0;
+      // Whom it has just lost it expects, that takes half as long
+      const long = wits.first * (w.time - (t.kept ?? -9) < PUSH.seen ? 0.5 : 1);
+      t.look = long * range(w, 0.3, 0.6);
+      // Never sooner than it has loaded
+      t.cool = Math.max(t.cool, long * range(w, 0.7, 1));
+    }
+    t.kept = w.time;
+    delete t.front;
   }
+  const fresh = !!wits?.first && t.met !== undefined && visible.length > 0 && w.time - t.met < wits.first + 0.3;
 
   const aimTarget = mode === 'seen' ? (visible.length ? closestOf(visible) : null) : (visible.length ? closestOf(visible) : closestOf(foes));
   const aimOthers = mode === 'seen' ? visible : (any ? foes : []);
@@ -325,9 +406,10 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   if ((t.look -= TICK) <= 0) {
     t.look = k.aim.every * range(w, 0.8, 1.2);
     if (blind) aimAtLast(t);
-    else takeAim(w, t, k, aimTarget, aimOthers, mode, sight);
+    // The first shot of a quick one is not its best
+    else takeAim(w, t, fresh ? { ...k, aim: { ...k.aim, off: k.aim.off * 1.5 } } : k, aimTarget, aimOthers, mode, sight);
   }
-  t.horn = turnTo(t.horn, t.aim, turret * TICK);
+  t.horn = turnTo(t.horn, t.aim, (fresh && t.lock ? Math.max(turret, 4 / wits!.first!) : turret) * TICK);
   const direct = mode === 'seen' && k.gun.bounces ? { ...k, gun: { ...k.gun, bounces: 0 } } : k;
   const aimsSeen = mode !== 'seen' || visible.some((o) => Math.abs(angleDiff(Math.atan2(o.y - t.y, o.x - t.x), t.horn)) < 0.65);
   // A shot at a lead aim would miss the current spot of a moving target; check the line to where it is now
@@ -337,18 +419,24 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   };
   // A burst ends when nobody is left to shoot at
   if (limited && wits.fire && !t.lock) t.burst = 0;
-  // The first second belongs to the players
-  if (aimsSeen && t.lock && t.cool <= 0 && w.time > 1 && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || aimed())) {
+  // The first moments belong to the players
+  if (aimsSeen && t.lock && t.cool <= 0 && w.time > (wits?.first ? PUSH.quiet : 1) && Math.abs(angleDiff(t.aim, t.horn)) < 0.04 && (t.burst > 0 || aimed())) {
     out.fire = true;
     if (t.burst <= 0) t.burst = k.gun.burst;
   }
 
   if (k.speed) {
+    // Stuck behind others or at a corner: somewhere else for a moment
+    if (sight && pushes(w)) {
+      if (!t.been || Math.hypot(t.x - t.been.x, t.y - t.been.y) > 0.5) t.been = { x: t.x, y: t.y, at: w.time };
+      if (w.time - t.been.at > PUSH.stuck) { t.roams = w.time + PUSH.roam; t.been.at = w.time; t.steer = 0; }
+    }
     if (wits && !coming) noticeThreats(w, t, k, wits);
     if ((t.steer -= TICK) <= 0) {
       t.steer = k.mind.steer ?? (k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5));
-      const goal = wayFor(w, t, k, steps, ground ?? w.grid, sight, visible.length > 0);
+      const goal = wayFor(w, t, k, steps, ground ?? w.grid, sight, visible.length > 0 && w.time >= (t.roams ?? 0));
       chooseWay(w, t, k, goal, coming ?? (wits ? noticedThreats(w, t, wits) : threats(w)), speed, ground, limited && t.kind !== 'supply' ? moodOf(w, t, visible) : undefined);
+      if (sight && pushes(w) && !goal.wait && (w.time < (t.roams ?? 0) || (t.go === null && !visible.length))) t.go = rail(t, goal.steps) ?? t.go;
     }
     if (t.go !== null) { out.mx = Math.cos(t.go); out.my = Math.sin(t.go); }
   }

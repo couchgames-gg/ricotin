@@ -46,6 +46,10 @@ export interface Tank {
   eyes?: Record<string, [from: number, skew: number, wrong?: boolean]>; tac?: Tactics;
   /** Campaign sight: where it last saw a player, when it woke from a post, and shells rolled on first sight (-1: ignore) */
   seen?: { x: number; y: number; at: number }; woke?: number; saw?: Record<string, number>;
+  /** Campaign: since when it has somebody in sight, and until when it had; where its gun points while it has nobody */
+  met?: number; kept?: number; front?: { x: number; y: number };
+  /** Campaign: where it has been since when, and until when it goes somewhere else because it was stuck */
+  been?: { x: number; y: number; at: number }; roams?: number;
   /** The other way that it takes to a place: tiles that it keeps out of */
   round?: { x: number; y: number; shut: number[] };
 }
@@ -97,6 +101,8 @@ export interface World {
   boxes?: Box[]; found?: number;
   /** Supply tanks whose box has been fetched: there is no second life in them */
   given?: number[];
+  /** Campaign: where a player was last heard shooting, and when the first shot of this try was */
+  heard?: { x: number; y: number; at: number }; loud?: number;
   /** Campaign: seconds since any player did anything */
   idle?: number;
   /** Another way to have the shield, for everybody at a seat, see shield.ts */
@@ -537,6 +543,7 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
     else drive(w, t, i, w.wits && !k.boss ? k.speed * w.wits.speed : k.speed, k.turn);
     act(w, t, i);
   }
+  for (const [name, x, y, id] of w.events) if (w.wits && id >= 100 && LOUD.has(name)) { w.heard = { x, y, at: w.time }; w.loud ??= w.time; }
   stepShells(w);
   stepRockets(w);
   stepLobs(w);
@@ -545,6 +552,8 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
   if (w.tanks.some((t) => t.alive && t.kind)) impatient(w, inputs);
 }
 
+/** What everybody on the table hears of a player */
+const LOUD: ReadonlySet<EventName> = new Set<EventName>(['shot', 'rocket', 'dart', 'lob']);
 /**
  * Whoever has left must not hold up the others: if no player does anything for long, those at their posts go looking for them. Some
  * cannot come, they stand or are behind a door. If somebody who is out waits for the next try, those who do nothing are out as well then.
