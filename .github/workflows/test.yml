@@ -1,4 +1,5 @@
-# Types, unit tests and build in one job, browser tests next to it. Every push gets a run, publish.yml waits for the one of its commit.
+# Types and build, unit tests and browser tests next to each other. Every push gets a run, publish.yml waits for the one of its commit,
+# which is only green if every job here is.
 name: Test
 
 on:
@@ -14,10 +15,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  unit:
-    name: Types, unit tests and build
+  build:
+    name: Types and build
     runs-on: ubuntu-latest
-    # The bots play hundreds of battles against each other
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,9 +29,37 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run types
-      - run: npm test
       - run: npm run build
       - run: npm run build:server
+
+  unit:
+    name: Unit tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # In two files the bots play hundreds of battles against each other, each takes longer than all others together. By name and not
+        # with --shard, which may put both into one part. Whatever is new runs with the others by itself; a file that gets a part of its
+        # own here has to be excluded there.
+        include:
+          - part: battles
+            files: tests/battle-balance.test.ts
+          - part: tanks
+            # The name is looked for anywhere in the path
+            files: tests/tanks.test.ts --exclude '**/look-tanks.test.ts'
+          - part: all others
+            files: --exclude '**/battle-balance.test.ts' --exclude '**/tanks.test.ts'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- ${{ matrix.files }}
 
   browser:
     name: Browser tests (${{ matrix.part }} of 4)

@@ -1,7 +1,7 @@
 /** How the recorded games begin */
 import { ARENAS } from '../../core/arenas';
 import { createBattle } from '../../core/battle';
-import { TANKS, startOf, type BotLevel, type Build } from '../../core/content';
+import { TANKS, startOf, witsFor, type BotLevel, type Build } from '../../core/content';
 import type { TankId, TeamId } from '../../core/roster';
 import { parse } from '../../core/campaign/index';
 import type { NewWay } from '../../core/shield';
@@ -33,8 +33,24 @@ export interface Setup {
   skip?: number;
 }
 
-/** Maps with everything that came with the drawn ones in one place, so that a short play has seen it all. chapter: whose boss X is, from 0. */
+/** Maps with everything that came with the drawn ones in one place, so that a short play has seen it all. chapter: whose boss X is, from 0; mission: what enemies know and can do, the old way if missing. */
 const DRAWINGS = {
+  hunt: { chapter: 2, mission: 25, map: `
+......................
+..........#.......f...
+.....##...#........f..
+..........+...........
+..............#.......
+.S.S......#...#....e..
+..........#...#.......
+..............#.......
+..........#...#.......
+.S.S......#...#....d..
+..............#.......
+..........+...........
+.....##...#........f..
+..........#.......m...
+......................` },
   yard: { chapter: 3, map: `
 ......................
 ..........#......T....
@@ -68,10 +84,10 @@ const DRAWINGS = {
 ......................
 ......................` },
 };
-function drawn(r: Run, people: number, { map, chapter }: (typeof DRAWINGS)[keyof typeof DRAWINGS]): Run {
+function drawn(r: Run, people: number, { map, chapter, mission }: { map: string; chapter: number; mission?: number }): Run {
   const seats = Array.from({ length: people }, (_, i) => i), { boxes } = r.world;
   r.level = parse({ map }, chapter, people);
-  r.world = { ...createWorld(r.level, seats, [], r.rng, seats.map((i) => startOf(r.tanks![i]!))), ...(boxes && { boxes }) };
+  r.world = { ...createWorld(r.level, seats, [], r.rng, seats.map((i) => startOf(r.tanks![i]!))), ...(boxes && { boxes }), ...(mission && { wits: { ...witsFor(mission) } }) };
   return r;
 }
 

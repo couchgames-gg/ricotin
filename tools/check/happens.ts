@@ -28,8 +28,8 @@ const around = (all: readonly Place[], x: number, y: number, far = NEAR): string
   return Math.hypot(dx - way * Math.cos(p.angle ?? 0), dy - way * Math.sin(p.angle ?? 0)) < far;
 }).map((p) => p.id);
 
-/** From a shell to the walls that it can have come off: its radius, and a step on from there. SEAM: places are rounded, along the edge of a tile that can be the wrong one */
-const WALL = 0.35, SEAM = 0.02, WAYS = [[WALL, 0], [-WALL, 0], [0, WALL], [0, -WALL]].flatMap(([x, y]) => [-SEAM, 0, SEAM].map((s) => [x! || s, y! || s] as const));
+/** From a shell to the walls that it can have come off: its radius, and a step on from there. SEAM: as much along the wall, past its end in the same step */
+const WALL = 0.35, SEAM = 0.1, WAYS = [[WALL, 0], [-WALL, 0], [0, WALL], [0, -WALL]].flatMap(([x, y]) => [-SEAM, 0, SEAM].map((s) => [x! || s, y! || s] as const));
 const tiles = (grid: string): number[] => Array.from(grid, Number);
 
 export class Happens {
@@ -84,6 +84,7 @@ export class Happens {
     const flag = (of: Frame, bit: number): number[] => of.tanks.filter((t) => t[6] & bit).map((t) => t[0]), differ = (a: number[], b: number[]): number[] => [...a.filter((id) => !b.includes(id)), ...b.filter((id) => !a.includes(id))];
     say('announces', differ(flag(f, WARNING), flag(was, WARNING)).flatMap((id) => [foePart('sign', id), foePart('line', id)]));
     say('waits or wakes up', differ(flag(f, WAITING), flag(was, WAITING)).map((id) => foePart('post', id)));
+    say('has something in the air', differ(f.steering ?? [], was.steering ?? []).map((id) => foePart('top', id)));
     say('opens or closes', differ(f.armoured ?? [], was.armoured ?? []).map((id) => foePart('shield', id)));
     const boxes = (of: Frame): number[] => (of.boxes ?? []).map((b) => b[0]);
     say('drops or is fetched', differ(boxes(f), boxes(was)).map((id) => `box ${id}`));

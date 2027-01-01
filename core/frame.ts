@@ -12,7 +12,7 @@ import { buildOf, flying, laid, landing, reachOfLauncher, rocketOf, sideOf, NOBO
 export const HIDDEN = 1, WAITING = 2, WARNING = 4;
 export type TankFrame = [id: number, /** Index into KIND_IDS, or -1 - seat for a player */ who: number, x: number, y: number, hull: number, horn: number, /** HIDDEN, WAITING and WARNING, added up */ flags: number, /** Players only: shells left in the magazine */ shots?: number, /** Players only: mines left to lay; with a rocket 1 if it is ready, else 0 */ mines?: number];
 /** left: seconds of flight. The mouse aims from here while the seat steers. */
-export type RocketFrame = [id: number, x: number, y: number, angle: number, seat: number, left: number];
+export type RocketFrame = [id: number, x: number, y: number, angle: number, /** -1: of an enemy */ seat: number, left: number];
 /** dart 1: a fast dart of an enemy, which a shell stops. 2: a rocket that flies straight, of an enemy or of a player, which nothing stops */
 export type ShellFrame = [id: number, x: number, y: number, angle: number, dart: number];
 /**

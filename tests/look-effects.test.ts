@@ -1,13 +1,13 @@
 import { InstancedMesh, Matrix4, Mesh, Vector3, type InstancedBufferGeometry, type InterleavedBufferAttribute } from 'three';
 import { expect, test } from 'vitest';
-import { MINE, TICK } from '../core/content';
+import { GRENADE, MINE, TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { takeFrame, type Frame } from '../core/frame';
 import { COLS, ROWS } from '../core/map';
 import { createRun, isOver, stepRun } from '../core/run';
 import type { EventName } from '../core/world';
 import { createLookEffects } from '../look/effects';
-import { PENCIL, RING, STREAK, STRIDE, WAX } from '../look/effects-sprites';
+import { PENCIL, RING, SHUT, SIGHT, STREAK, STRIDE, WAX } from '../look/effects-sprites';
 import { LOOKS as ALL } from '../look/kit';
 import type { Around, Moment } from '../scene/parts';
 
@@ -21,7 +21,7 @@ const make = (look: (typeof LOOKS)[number] = 'table', low = false) => {
   const part = createLookEffects(look)(around);
   const mesh = (name: string) => part.group.getObjectByName(name) as InstancedMesh;
   /** How many shapes, and their numbers */
-  const sprites = (name: 'bits' | 'marks') => {
+  const sprites = (name: 'bits' | 'marks' | 'landing') => {
     const g = (part.group.getObjectByName(name) as Mesh<InstancedBufferGeometry>).geometry, a = (g.getAttribute('at') as InterleavedBufferAttribute).data.array as Float32Array;
     return { count: g.instanceCount, room: a.length / STRIDE, data: Array.from(a.slice(0, g.instanceCount * STRIDE)) };
   };
@@ -216,4 +216,14 @@ test('a rocket flies with its wire and the ring of its time, and goes off as sma
   let widest = 0;
   for (const one of shaped(sprites('bits'), RING)) widest = Math.max(widest, one[3]!);
   expect(widest).toBeCloseTo(0.8, 2);
+});
+
+test('the ring of a launcher closes where it goes no further', () => {
+  const { part, sprites } = make('table');
+  const at = (held: number): Frame => frame({ tanks: [[100, -1, 3, 5, 0, 0, 0]], aiming: [[100, 9, 5, 0.75, held]] });
+  for (const [held, shape] of [[GRENADE.full - 0.1, SIGHT], [GRENADE.full, Math.fround(SHUT)]] as const) {
+    part.push(at(held), true);
+    part.update(moment(at(held)));
+    expect(shaped(sprites('landing'), shape)).toHaveLength(1);
+  }
 });

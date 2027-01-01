@@ -13,16 +13,17 @@ export const LYING = { near: 0.62, rocket: 1.5 };
 /** An enemy at its post. sight: tiles it sees along a free line; hear: tiles to a blast that wakes it; wake: seconds until it can shoot; patience: seconds without anything from any player until all wake up; waits: so long after that whoever does nothing is out, if others wait for the next try */
 export const POST = { sight: 8.5, hear: 4, wake: 0.7, patience: 40, waits: 15 };
 /**
- * After mission 40: every map again, mirrored, with other enemies. more: missions for each enemy on top, most: so many on top.
- * from, per: the mildest kind that comes, by its place in KINDS, and how much it rises with every mission.
+ * After mission 40: the maps of the later chapters again, mirrored, with other enemies. foes: how many there are at least in mission
+ * 41, by players; more: missions for each one on top, most: never more than that. per: how much the mildest kind that comes rises
+ * with every mission, by its place in LATE.
  */
-export const ENDLESS_RUN = { more: 4, most: 5, from: 1, per: 0.35 };
+export const ENDLESS_RUN = { foes: [9, 11, 13, 15], more: 4, most: 22, per: 0.08 };
 
 /** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
 export const DIFFICULTIES = {
-  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS */ ahead: 0 },
-  medium: { endless: false, outForGood: false, react: 0, ahead: 0 },
-  hardcore: { endless: false, outForGood: true, react: 0, ahead: 10 },
+  easy: { endless: true, outForGood: false, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -14, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },
+  medium: { endless: false, outForGood: false, react: 0, ahead: 0, fewer: 0 },
+  hardcore: { endless: false, outForGood: true, react: 0, ahead: 6, fewer: 0 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
 /** What a frame says for lives without end */
@@ -52,6 +53,8 @@ export interface Build {
   rocketTurn: number; rocketWait: number;
   /** Campaign only, all missing without the improvement. charge: tiles that blasts reach further; loader: share of the wait for a rocket; */
   charge?: number; loader?: number;
+  /** Which of the stages in LAUNCHER its launcher has, from 0. Missing: that of battles */
+  thrower?: number;
   /** quiet: share of its sight in which a post notices this tank. breaker: shells blow the cubes away that they hit. */
   quiet?: number; breaker?: boolean;
 }
@@ -83,20 +86,29 @@ export const STRAIGHT = { speed: 9, wait: 8, least: 5, size: 0.12, blast: 0.8, h
 /**
  * A grenade that is lobbed over the walls, by lob() in core/world.ts. reach: of its blast. time, far: seconds it is in the air, and
  * more of them for every tile of the way. longest: no flight takes more seconds than that.
- * The launcher of a player, wait: from one to the next, soonest: no improvement makes it shorter. least, most: tiles it throws; from, grow, rate: how far after which time, see throwOf().
+ * The launcher of a player: full: seconds until the button has been held for all of its range, whatever stage it is in, least: tiles a tap
+ * throws, rate: how much faster the ring gets on its way, see throwOf().
  */
-export const GRENADE = { reach: 1.3, time: 0.65, far: 0.06, longest: 6, wait: 9, soonest: 5, least: 1.6, most: 22, from: 0.592, grow: 0.536, rate: 2.634 };
-/** How far a grenade goes after the button was held for so many seconds: slowly first, then faster and faster. 0.2 s: 1.6 tiles, 0.8 s: 5, 1.4 s: all of the table */
-export const throwOf = (held: number): number => Math.max(GRENADE.least, Math.min(GRENADE.most, GRENADE.from + GRENADE.grow * Math.exp(GRENADE.rate * held)));
+export const GRENADE = { reach: 0.75, time: 0.65, far: 0.06, longest: 6, least: 1.6, early: 0.2, full: 1.4, rate: 2.634 };
+/** The stages of the launcher. most: tiles it throws, reach: of its blast, wait: seconds from one to the next. A campaign begins with the first, battles have the second. */
+export const LAUNCHER: readonly { most: number; reach: number; wait: number }[] = [
+  { most: 7, reach: 0.75, wait: 16 }, { most: 11, reach: 0.9, wait: 12 }, { most: 15, reach: 1.05, wait: 10 },
+];
+export const launcherOf = (b: Build): (typeof LAUNCHER)[number] => LAUNCHER[b.thrower ?? 1]!;
+const SWELL = Math.exp(GRENADE.rate * (GRENADE.full - GRENADE.early)) - 1;
+/** How far a grenade goes after the button was held for so many seconds: slowly first, then faster and faster, and after GRENADE.full no further */
+export const throwOf = (held: number, most: number): number =>
+  GRENADE.least + ((most - GRENADE.least) * (Math.exp(GRENADE.rate * (Math.max(GRENADE.early, Math.min(GRENADE.full, held)) - GRENADE.early)) - 1)) / SWELL;
 /** The other way round: how long to hold it for that distance */
-export const holdFor = (tiles: number): number => Math.max(0, Math.log((Math.max(GRENADE.least, Math.min(GRENADE.most, tiles)) - GRENADE.from) / GRENADE.grow) / GRENADE.rate);
+export const holdFor = (tiles: number, most: number): number =>
+  GRENADE.early + Math.log(1 + (SWELL * (Math.max(GRENADE.least, Math.min(most, tiles)) - GRENADE.least)) / (most - GRENADE.least)) / GRENADE.rate;
 /**
- * How bots use the launcher. look: steps between two thoughts about it, will: the chance that it does then. least, most: tiles to the
- * place; clear: so far beyond the blast the own side has to be. ahead: seconds that it thinks ahead at most. late: seconds that a hand is
+ * How bots use the launcher. look: steps between two thoughts about it, will: the chance that it does then. least: tiles to the
+ * place at least; clear: so far beyond the blast the own side has to be. ahead: seconds that it thinks ahead at most. late: seconds that a hand is
  * early or late in any case, hand, skew: how much more by the error of its aim, and how far off its direction is. near: how close the gun
  * has to be before it presses, patience: seconds until it gives up on that.
  */
-export const THROWER = { look: 20, will: 0.25, least: 3, most: 14, clear: 0.9, ahead: 1.2, late: 0.02, hand: 0.8, skew: 1.5, near: 0.12, patience: 0.8 };
+export const THROWER = { look: 20, will: 0.25, least: 3, clear: 0.9, ahead: 1.2, late: 0.02, hand: 0.8, skew: 1.5, near: 0.12, patience: 0.8 };
 /** Armour holds against one hit a round, and only from within this angle of the front of the hull */
 export const ARMOUR_FRONT = 0.8;
 /**
@@ -128,7 +140,7 @@ export const TANKS: Record<TankId, Build> = {
 };
 
 /**
- * What a tank begins a campaign with instead: two shells at once and a longer wait between two shots. The rest is earned. In a battle
+ * What a tank begins a campaign with instead: two shells at once, a longer wait between two shots, and a launcher of the first stage once it gets one. The rest is earned. In a battle
  * everybody has all of it from the start.
  */
 const START: Record<TankId, Pick<Build, 'magazine' | 'cooldown'>> = {
@@ -136,7 +148,7 @@ const START: Record<TankId, Pick<Build, 'magazine' | 'cooldown'>> = {
   panzer3: { magazine: 2, cooldown: 0.3 }, panzer4: { magazine: 2, cooldown: 0.38 }, panther: { magazine: 2, cooldown: 0.5 },
   churchill: { magazine: 2, cooldown: 0.45 }, cromwell: { magazine: 2, cooldown: 0.28 }, kv1: { magazine: 3, cooldown: 0.5 },
 };
-export const startOf = (tank: TankId): Build => ({ ...TANKS[tank], ...START[tank] });
+export const startOf = (tank: TankId): Build => ({ ...TANKS[tank], ...START[tank], thrower: 0 });
 
 /** What a menu shows of a build: 1 to 5, the sherman is 3 wherever it is average */
 export const RATINGS = ['drive', 'agility', 'shell', 'fire', 'tricks'] as const;
@@ -181,13 +193,15 @@ const BOTH = {
   launcher: { taste: 1, up: (b: Build): Build | null => (b.second !== 'mine' ? null : { ...b, second: 'launcher' }) },
   armour: { taste: 1.5, up: (b: Build): Build | null => (b.armour ? null : { ...b, armour: true }) },
 } satisfies Record<string, { taste: number; up: (b: Build) => Build | null }>;
-/** Those of the campaign alone, the first three small, the last two big ones */
+/** Those of the campaign alone, the first four small, the last two big ones */
 const ONLY_CAMPAIGN = {
-  charge: { taste: 0.8, up: (b: Build): Build | null => ((b.charge ?? 0) >= 0.5 ? null : { ...b, charge: (b.charge ?? 0) + 0.3, mineRadius: b.mineRadius + 0.3 }) },
+  charge: { taste: 0.8, up: (b: Build): Build | null => (b.second === 'launcher' || (b.charge ?? 0) >= 0.5 ? null : { ...b, charge: (b.charge ?? 0) + 0.3, mineRadius: b.mineRadius + 0.3 }) },
   loader: { taste: 0.9, up: (b: Build): Build | null => {
     const next = { ...b, loader: Math.round((b.loader ?? 1) * 72) / 100 };
     return waitOf(next) < waitOf(b) ? next : null;
   } },
+  // All of a stage at once: the launcher has neither charges nor a crew
+  thrower: { taste: 1, up: (b: Build): Build | null => (b.second !== 'launcher' || (b.thrower ?? 1) >= LAUNCHER.length - 1 ? null : { ...b, thrower: (b.thrower ?? 1) + 1 }) },
   quiet: { taste: 0.6, up: (b: Build): Build | null => ((b.quiet ?? 1) <= 0.5 ? null : { ...b, quiet: Math.round((b.quiet ?? 1) * 70) / 100 }) },
   breaker: { taste: 1, up: (b: Build): Build | null => (b.breaker ? null : { ...b, breaker: true }) },
   light: { taste: 1, up: (b: Build): Build | null => ({ ...b, speed: b.speed + 0.7, turn: b.turn + 3 }) },
@@ -197,14 +211,14 @@ export type UpgradeId = keyof typeof UPGRADES;
 /** What battles offer */
 export const UPGRADE_IDS = Object.keys(BOTH) as (keyof typeof BOTH)[];
 /** The small ones of the campaign, each at most so many times in a run */
-export const SMALL: readonly UpgradeId[] = ['shell', 'magazine', 'reload', 'drive', 'turn', 'charge', 'rocket', 'loader', 'quiet'];
+export const SMALL: readonly UpgradeId[] = ['shell', 'magazine', 'reload', 'drive', 'turn', 'charge', 'rocket', 'loader', 'thrower', 'quiet'];
 export const SMALL_MOST = 2;
 /** The big ones after the bosses of chapters one to three: second weapon, gun, hull. One of the two, the other one is gone. */
 export const BIG: readonly (readonly [UpgradeId, UpgradeId])[] = [['straight', 'launcher'], ['bounce', 'breaker'], ['armour', 'light']];
 /** Those that put another weapon in the place of what the second button did before */
 export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight', 'launcher'];
 const WAITS: Record<Exclude<Build['second'], 'mine'>, (b: Build) => readonly [wait: number, least: number]> = {
-  rocket: (b) => [b.rocketWait, ROCKET.least], straight: () => [STRAIGHT.wait, STRAIGHT.least], launcher: () => [GRENADE.wait, GRENADE.soonest],
+  rocket: (b) => [b.rocketWait, ROCKET.least], straight: () => [STRAIGHT.wait, STRAIGHT.least], launcher: (b) => [launcherOf(b).wait, launcherOf(b).wait],
 };
 /** Seconds from one use of the second weapon to the next, 0 for mines */
 export function waitOf(b: Build): number {
@@ -272,21 +286,21 @@ export const KINDS = {
   },
   crank: {
     name: 'Crank', color: '#7f93a8', speed: 1.3, turn: 3, mines: 0,
-    gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.2, burst: 1, gap: 0, dart: false },
+    gun: { speed: 4.6, bounces: 1, most: 2, cooldown: 2, burst: 1, gap: 0, dart: false },
     aim: { turn: 1.8, every: 0.5, off: 0.12, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 7, push: 0.6, dodge: 0.4, mineEvery: 0 },
   },
   crumb: {
     name: 'Crumb', color: '#e07b2e', speed: 2.1, turn: 6, mines: 3,
-    gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 3.2, burst: 1, gap: 0, dart: false },
+    gun: { speed: 4.6, bounces: 1, most: 2, cooldown: 2.4, burst: 1, gap: 0, dart: false },
     aim: { turn: 1.6, every: 0.6, off: 0.16, lead: 0, walls: 0, bank: 0 }, mind: { range: 5, push: 0.3, dodge: 0.3, mineEvery: 3.2 },
   },
   needle: {
-    name: 'Needle', color: '#9fc131', speed: 1.1, turn: 3, mines: 0,
-    gun: { speed: 9.5, bounces: 0, most: 1, cooldown: 3, burst: 1, gap: 0, dart: true },
+    name: 'Needle', color: '#9fc131', speed: 1.5, turn: 3.5, mines: 0,
+    gun: { speed: 8.4, bounces: 0, most: 1, cooldown: 2.6, burst: 1, gap: 0, dart: true },
     aim: { turn: 1.8, every: 0.3, off: 0.05, lead: 0.5, walls: 0, bank: 0 }, mind: { range: 8, push: 0.5, dodge: 0.4, mineEvery: 0 },
   },
   trio: {
-    name: 'Trio', color: '#a8324a', speed: 1.3, turn: 3.5, mines: 0,
+    name: 'Trio', color: '#a8324a', speed: 1.6, turn: 4, mines: 0,
     gun: { speed: 4.6, bounces: 1, most: 3, cooldown: 2.6, burst: 3, gap: 0.22, dart: false },
     aim: { turn: 2.2, every: 0.3, off: 0.14, lead: 0.2, walls: 1, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
   },
@@ -297,23 +311,23 @@ export const KINDS = {
   },
   hornet: {
     name: 'Hornet', color: '#d9b310', speed: 2.4, turn: 7, mines: 2,
-    gun: { speed: 4, bounces: 1, most: 5, cooldown: 1.43, burst: 2, gap: 0.2, dart: false },
+    gun: { speed: 4, bounces: 1, most: 5, cooldown: 2, burst: 2, gap: 0.2, dart: false },
     aim: { turn: 2.4, every: 0.2, off: 0.17, lead: 0.56, walls: 1, bank: 0 }, mind: { range: 8, push: 1, dodge: 1, mineEvery: 7 },
   },
   moth: {
     name: 'Moth', color: '#cfc6dd', speed: 1.6, turn: 5, mines: 1,
-    gun: { speed: 4.4, bounces: 1, most: 3, cooldown: 2.2, burst: 1, gap: 0, dart: false },
+    gun: { speed: 4.4, bounces: 1, most: 3, cooldown: 1.9, burst: 1, gap: 0, dart: false },
     aim: { turn: 2, every: 0.38, off: 0.14, lead: 0.35, walls: 1, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.7, mineEvery: 9, hides: true },
   },
   stag: {
     name: 'Stag', color: '#4a3b57', speed: 2.2, turn: 7, mines: 2,
-    gun: { speed: 7.5, bounces: 0, most: 2, cooldown: 2, burst: 1, gap: 0, dart: true },
+    gun: { speed: 7.5, bounces: 0, most: 2, cooldown: 1.8, burst: 1, gap: 0, dart: true },
     aim: { turn: 2.6, every: 0.19, off: 0.12, lead: 0.58, walls: 0, bank: 0 }, mind: { range: 3, push: 1.2, dodge: 1, mineEvery: 6, blind: true },
   },
   // New in the campaign of forty maps. What makes them special is in foes.ts and bosses.ts.
   shield: {
-    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 0.75, turn: 0.45, mines: 0, shield: 0.75,
-    gun: { speed: 4, bounces: 1, most: 1, cooldown: 3.4, burst: 1, gap: 0, dart: false },
+    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 0.9, turn: 0.5, mines: 0, shield: 0.75,
+    gun: { speed: 4, bounces: 1, most: 2, cooldown: 2.8, burst: 1, gap: 0, dart: false },
     aim: { turn: 1.2, every: 0.6, off: 0.2, lead: 0.1, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
   },
   rocketeer: {
@@ -326,6 +340,7 @@ export const KINDS = {
     gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 9, burst: 1, gap: 0, dart: false },
     aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 40, push: 1, dodge: 0.6, mineEvery: 0 },
   },
+  // At the end of the list: the place in it is what a saved run and the wire know a kind by
   giant: {
     name: 'Giant', color: '#7a2f2b', paint: '#8c3a30', speed: 0.6, turn: 0.35, mines: 0, size: 1.7, shield: 1.05, wind: 0.8, boss: { hits: 3, crew: 1, guard: 1.4 },
     gun: { speed: 4.2, bounces: 1, most: 12, cooldown: 3.2, burst: 1, gap: 0.24, dart: false },
@@ -346,11 +361,40 @@ export const KINDS = {
     gun: { speed: 3.5, bounces: 1, most: 12, cooldown: 4.2, burst: 2, gap: 0.18, dart: false },
     aim: { turn: 0.22, every: 0.4, off: 1.2, lead: 0, walls: 0, bank: 0 }, mind: { range: 6, push: 0.8, dodge: 0.4, mineEvery: 0 },
   },
+  flea: {
+    name: 'Flea', color: '#e85d9a', paint: '#e0528f', speed: 3.1, turn: 9, mines: 0, size: 0.82,
+    gun: { speed: 4.4, bounces: 0, most: 1, cooldown: 1.7, burst: 1, gap: 0, dart: false },
+    aim: { turn: 3, every: 0.25, off: 0.2, lead: 0.2, walls: 0, bank: 0 }, mind: { range: 3, push: 1.3, dodge: 0.5, mineEvery: 0, steer: 0.2 },
+  },
+  kite: {
+    name: 'Kite', color: '#f2f0e6', paint: '#e9e6d8', speed: 1.2, turn: 3, mines: 0, wind: 1.1,
+    gun: { speed: 4.6, bounces: 1, most: 1, cooldown: 2.8, burst: 1, gap: 0, dart: false },
+    aim: { turn: 1.8, every: 0.3, off: 0.14, lead: 0.3, walls: 0, bank: 0 }, mind: { range: 9, push: 0.6, dodge: 0.5, mineEvery: 0 },
+  },
+  toad: {
+    name: 'Toad', color: '#6b7a3a', paint: '#5f7034', speed: 1.1, turn: 3, mines: 0, wind: 0.8,
+    gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 4.4, burst: 1, gap: 0, dart: false },
+    aim: { turn: 1.8, every: 0.4, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 9, push: 0.5, dodge: 0.4, mineEvery: 0 },
+  },
 } satisfies Record<string, Kind>;
 export type KindId = keyof typeof KINDS;
 export const KIND_IDS = Object.keys(KINDS) as KindId[];
 /** The nine of the first campaign, from mild to nasty, which mixed missions choose from */
 export const MIXED = KIND_IDS.slice(0, KIND_IDS.indexOf('stag') + 1);
+/** Those that come after the last drawn mission, from mild to nasty */
+export const LATE: readonly KindId[] = ['trio', 'rocketeer', 'shield', 'prism', 'flea', 'toad', 'moth', 'kite', 'hornet', 'stag'];
+/**
+ * The guided missile of a kite, flown as bots do (rocket-bot.ts). recall: seconds for which it knows where it has seen somebody;
+ * least: seconds of flight below which it is not fired, so that it can be seen, heard and shot down; wait: until the next one, shorter
+ * the further the campaign is; look: steps between two thoughts about a launch.
+ */
+export const KITE = { recall: 5, least: 1.1, wait: 7, look: 18 } as const;
+/**
+ * The grenades of a toad, lob() in world.ts. It throws at a place where it, or one of its own, has seen somebody not longer than recall
+ * seconds ago, at least `least` and at most `most` tiles away. time, far: seconds in the air, longer than those of a player, so that
+ * whoever goes on driving is out of the ring. row: with `more` of WITS there are up to so many, each `apart` tiles further the way they drive.
+ */
+export const TOAD = { recall: 2.5, least: 3, most: 14, time: 1.15, far: 0.05, reach: 1.25, row: 3, apart: 1.9 } as const;
 /** What the bosses do, see bosses.ts. Times in seconds. */
 export const BOSSES = {
   /** With every hit so much faster, quicker around and quicker with the gun. fan: from so many hits on every second attack is one of shells side by side, spread over so many radians. */
@@ -367,8 +411,12 @@ export const kindOf = (id: KindId): Kind => KINDS[id];
 /**
  * What campaign enemies know and can do, by mission. sight: only sees shells and players along a free line;
  * react: seconds from a shell entering sight until it is noticed (null: never); dodge: share of shells it tries
- * to dodge, multiplied with the kind's own; speed and turret: shares of the kind's numbers. The rows are anchors:
- * react, dodge, speed and turret rise evenly from mission to mission between them, and missions 1 to 3 keep the first row.
+ * to dodge, multiplied with the kind's own; speed and turret: shares of the kind's numbers; fire: how much quicker it is ready to
+ * shoot again; more: shells on top that it may have on the table at once; search: seconds without seeing anybody until it goes looking;
+ * weave: how much it drives across the line to whoever it sees; around: share of those that take another way than the shortest;
+ * call: tiles within which others at their posts wake up as well when one sees somebody.
+ * The rows are anchors: everything rises evenly from mission to mission between them, there is no level stretch. Those before mission
+ * 1 are for easy, see DIFFICULTIES. Whatever came later is missing in runs saved before, they go on as they were.
  */
 export interface Wits {
   from: number;
@@ -377,30 +425,32 @@ export interface Wits {
   dodge: number;
   speed: number;
   turret: number;
+  fire?: number; more?: number; search?: number; weave?: number; around?: number; call?: number;
 }
-/** Seconds without seeing any player until an enemy goes looking as usual */
+/** Seconds without seeing any player until an enemy goes looking, if WITS does not say so */
 export const SEARCH = 12;
 export const WITS: readonly Wits[] = [
-  { from: 1, sight: true, react: null, dodge: 0, speed: 0.6, turret: 0.7 },
-  { from: 4, sight: true, react: 0.6, dodge: 0.25, speed: 0.75, turret: 0.8 },
-  { from: 11, sight: true, react: 0.5, dodge: 0.4, speed: 0.85, turret: 0.9 },
-  { from: 21, sight: true, react: 0.49, dodge: 0.41, speed: 0.86, turret: 0.91 },
-  { from: 31, sight: true, react: 0.42, dodge: 0.48, speed: 0.9, turret: 0.94 },
-  { from: 41, sight: false, react: 0.15, dodge: 0.8, speed: 0.98, turret: 0.99 },
+  { from: -14, sight: true, react: 1.4, dodge: 0, speed: 0.45, turret: 0.5, fire: 0.6, more: 0, search: 20, weave: 0, around: 0, call: 0 },
+  { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0 },
+  { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2 },
+  { from: 13, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5 },
+  { from: 25, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6 },
+  { from: 35, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7 },
+  { from: 46, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5 },
+  { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-export const witsFor = (mission: number, difficulty: Difficulty = 'medium'): Wits => {
-  const at = mission + DIFFICULTIES[difficulty].ahead;
+const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call'] as const;
+/** Several players are better than one: for each on top the enemies are so many missions ahead, all of that from mission `whole` on */
+export const CROWD = { ahead: 5.5, whole: 10 };
+export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
+  const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead * (Math.max(1, players) - 1) * Math.min(1, (mission - 1) / (CROWD.whole - 1));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
-  if (!i || !next) return row;
+  if (!next) return row;
   const t = Math.min(1, Math.max(0, (at - row.from) / (next.from - row.from)));
-  return {
-    ...row,
-    react: row.react === null || next.react === null ? null : lerp(row.react, next.react, t),
-    dodge: lerp(row.dodge, next.dodge, t),
-    speed: lerp(row.speed, next.speed, t),
-    turret: lerp(row.turret, next.turret, t),
-  };
+  const out = { ...row, react: row.react === null || next.react === null ? null : lerp(row.react, next.react, t) };
+  for (const key of RISING) out[key] = lerp(row[key]!, next[key]!, t);
+  return out;
 };
 
 /** A battle of teams. After limit seconds the field closes in from every side by shrink tiles a second, so that every round ends. */
