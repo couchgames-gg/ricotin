@@ -60,7 +60,7 @@ function choose(r: Run, style: Style): void {
   });
 }
 /** What people have by this mission: all choices on the way there, and the one right before it */
-function grow(r: Run, first: number, style: Style): void {
+export function grow(r: Run, first: number, style: Style = 'sensible'): void {
   const who = r.seats.map(() => true);
   for (let n = 1; n < first - 1; n++) {
     if (!pickAfter(n)) continue;
