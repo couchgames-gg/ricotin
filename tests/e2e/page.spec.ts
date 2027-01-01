@@ -79,8 +79,8 @@ async function hold(page: Page, b: number, there: () => Promise<unknown>, i = 0)
 const A = 0, B = 1, X = 2, RT = 7, START = 9, UP = 12, DOWN = 13, RIGHT = 15;
 /** The button a controller has selected */
 const selected = (page: Page, name: string | RegExp) => expect(button(page, name)).toHaveClass(/\bcur\b/);
-/** A screen that has just come up does not take A at once */
-const settle = (page: Page) => page.waitForTimeout(650);
+/** A screen that has just come up does not take A at once, and one that has come by itself only after 0.8 seconds */
+const settle = (page: Page) => page.waitForTimeout(950);
 
 test('start, drive, shoot and pause with keyboard and mouse', async ({ page }) => {
   await page.goto('/?blind&seed=1');
@@ -254,7 +254,8 @@ test('everything can be done with a controller', async ({ page }) => {
   await selected(page, 'Keep it');
   await tap(page, RIGHT);
   await settle(page);
-  await hold(page, A, () => expect(heading(page, 'Mission 1')).toBeVisible());
+  await tap(page, A);
+  await expect(heading(page, 'Mission 1')).toBeVisible();
 });
 
 test('an unplugged controller pauses, and another one takes its tank', async ({ page }) => {
@@ -304,7 +305,42 @@ test('the end can be left with a controller', async ({ page }) => {
   await selected(page, 'New run');
   await expect.poll(() => saved(page)).toBeNull();
   await settle(page);
-  await hold(page, A, () => expect(heading(page, 'Mission 1')).toBeVisible());
+  await tap(page, A);
+  await expect(heading(page, 'Mission 1')).toBeVisible();
+});
+
+test('hammering on the fire button while a run ends skips nothing, and one press afterwards is enough', async ({ page }) => {
+  await controllers(page);
+  // Again if the machine was too slow for it
+  await expect(async () => {
+    await leave(page, 1, { phase: 'down', lives: 0, t: 0 }, ['pad0']);
+    await plug(page);
+    await page.waitForTimeout(100);
+    await tap(page, A);
+    await tap(page, START);
+    const seen = await page.evaluate(async (A) => {
+      const w = window as unknown as Hands, picture = () => new Promise<void>((done) => { requestAnimationFrame(() => done()); });
+      const again = () => document.querySelector<HTMLElement>('.box.end button[data-id="again"]'), place = () => JSON.stringify(again()!.getBoundingClientRect());
+      let since = 0, early = '', pale = false;
+      for (let on = true; !since || performance.now() - since < 600; on = !on) {
+        w.button(0, A, on);
+        // The mouse hammers as well
+        if (on) again()?.click();
+        for (let i = 0; i < 3; i++) await picture();
+        if (!again()) continue;
+        since ||= performance.now();
+        // What is selected comes up a little at first
+        if (!early && performance.now() - since > 300) { early = place(); pale = getComputedStyle(again()!).opacity !== '1'; }
+      }
+      w.button(0, A, false);
+      const took = performance.now() - since, still = !!again();
+      for (let i = 0; i < 200 && again()?.hasAttribute('aria-disabled'); i++) await picture();
+      return { inTime: took < 750, still, pale, clear: !!again() && getComputedStyle(again()!).opacity === '1', moved: !!again() && place() !== early };
+    }, A);
+    expect(seen).toEqual({ inTime: true, still: true, pale: true, clear: true, moved: false });
+  }).toPass({ timeout: 60_000 });
+  await tap(page, A);
+  await expect(heading(page, 'Mission 1')).toBeVisible();
 });
 
 for (const [width, height] of [[1024, 640], [2560, 1080]] as const) {

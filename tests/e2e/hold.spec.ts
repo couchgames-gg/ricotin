@@ -102,15 +102,21 @@ test('a phone as a controller, in the frame of a lobby', async ({ browser }) => 
 test('a click counts although the page says something else by the time the button is let go', async ({ browser }) => {
   const lobby = await openLobby(browser, { game: `http://localhost:${PORT}/?blind&seed=1`, shared: 'en', language: 'en', people: [{ name: 'Ada', input: 'controller' }] });
   try {
-    const campaign = lobby.game().locator('#layer button[data-id="campaign"]'), mouse = lobby.page().mouse;
+    // On the page of the tanks the button says what it is held with, so the page changes with the device
+    const begin = lobby.game().locator('#layer button[data-id="start"]'), mouse = lobby.page().mouse;
     // Marks the button that is there now: one that was made anew has no mark
-    const mark = () => campaign.evaluate((b) => { b.dataset.mark = 'yes'; }), marked = () => campaign.evaluate((b) => b.dataset.mark);
-    await expect(campaign).toBeVisible();
-    const box = (await campaign.boundingBox())!;
+    const mark = () => begin.evaluate((b) => { b.dataset.mark = 'yes'; }), marked = () => begin.evaluate((b) => b.dataset.mark);
+    await lobby.game().locator('#layer button[data-id="campaign"]').click();
+    await expect(begin).toBeVisible();
+    await settle(lobby.page());
+    await lobby.press('Ada', 'right');
     await mark();
-    await mouse.move(box.x + 30, box.y + 20);
+    const aim = async (by: number): Promise<void> => { const box = (await begin.boundingBox())!; await mouse.move(box.x + 30 + by, box.y + 20); };
+    await aim(0);
     // The mouse is what counts now, and the page names its buttons
     await expect.poll(marked).toBeUndefined();
+    await settle(lobby.page());
+    await aim(5);
     await mark();
     await mouse.down();
     // The phone again, in the middle of the click
@@ -118,7 +124,7 @@ test('a click counts although the page says something else by the time the butto
     await lobby.page().waitForTimeout(300);
     expect(await marked()).toBe('yes');
     await mouse.up();
-    await expect(lobby.game().locator('#layer button[data-id="start"]')).toBeVisible({ timeout: 5000 });
+    await expect(begin).toHaveCount(0, { timeout: 5000 });
     lobby.check();
   } finally { await lobby.close(); }
 });

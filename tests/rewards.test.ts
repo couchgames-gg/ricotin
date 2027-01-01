@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createBattle, stepBattle, type Battle } from '../core/battle';
-import { PICK, REWARDS, type RewardId } from '../core/content';
+import { PICK, REWARDS, TICK, type RewardId } from '../core/content';
 import { takeBattleFrame } from '../core/frame';
 import { pick, unpick } from '../core/upgrades';
 
@@ -40,7 +40,14 @@ test('a choice can be taken back: everything is as before, and the same choice o
   pick(b, 0, 1);
   expect(now()).toBe(second);
   pick(b, 0, 0); pick(b, 1, 0);
-  while (b.phase === 'pick') stepBattle(b);
+  // Everybody has chosen: for a second the last choice can still be taken back, and then it waits again
+  const wait = (seconds: number): string => { for (let i = 0; i < Math.round(seconds / TICK); i++) stepBattle(b); return b.phase; };
+  expect(wait(PICK.linger - 0.1)).toBe('pick');
+  expect(unpick(b, 1)).toBe(true);
+  expect(wait(PICK.linger * 2)).toBe('pick');
+  pick(b, 1, 0);
+  expect(wait(PICK.linger - 0.1)).toBe('pick');
+  expect(wait(0.2)).not.toBe('pick');
   expect(unpick(b, 0)).toBe(false);
 });
 test('without rewards the next round starts at once', () => {
