@@ -119,7 +119,7 @@ export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
   w.u8(f.mines.length);
   for (const [id, x, y, flash] of f.mines.slice(0, 255)) { w.u16(id); w.cents(x); w.cents(y); w.u8(flash); }
   w.u8(f.rockets.length);
-  for (const [id, x, y, angle, seat, left] of f.rockets.slice(0, 255)) { w.u16(id); w.cents(x); w.cents(y); w.angle(angle); w.u8(seat); w.cents(left); }
+  for (const [id, x, y, angle, seat, left] of f.rockets.slice(0, 255)) { w.u16(id); w.cents(x); w.cents(y); w.angle(angle); w.i8(seat); w.cents(left); }
   const lobs = f.lobs.slice(0, 255);
   w.u8(lobs.length);
   for (const [id, x, y, fx, fy, left, of, reach, owner, above] of lobs) {
@@ -179,7 +179,7 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
       s.flights.push({ speed, left: bits & 63 });
     }
     for (let n = r.u8(); n > 0; n--) s.mines.push([r.u16(), r.cents(), r.cents(), r.u8()]);
-    for (let n = r.u8(); n > 0; n--) s.rockets.push([r.u16(), r.cents(), r.cents(), r.angle(), r.u8(), r.cents()]);
+    for (let n = r.u8(); n > 0; n--) s.rockets.push([r.u16(), r.cents(), r.cents(), r.angle(), r.i8(), r.cents()]);
     for (let n = r.u8(); n > 0; n--) s.lobs.push([r.u16(), r.cents(), r.cents(), r.cents(), r.cents(), r.flight(), r.flight(), r.cents(), r.i16(), r.u8()]);
     for (let n = r.u8(); n > 0; n--) s.aiming.push([r.u16(), r.cents(), r.cents(), r.cents(), r.flight()]);
     return r.left ? null : s;

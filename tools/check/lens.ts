@@ -5,6 +5,7 @@ import { KIND_IDS, KINDS, type Kind } from '../../core/content';
 import { HIDDEN, WAITING, WARNING, shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
 import { COLS, ROWS } from '../../core/map';
 import { STRIDE } from '../../look/effects-sprites';
+import { TOPS } from '../../look/foes';
 import { HIGH, WIDE } from './pretended';
 
 /** Things that are thrown and then lie there (Heap in look/effects.ts), and about how large they are */
@@ -20,8 +21,8 @@ function drawn(id: string, kind: string, large: number, from: Matrix4, scale = f
   from.decompose(at, turn, size);
   return { id, kind, at: at.toArray(), size: scale ? large * size.x : large, turn: turn.toArray() };
 }
-const FOE = ['shield', 'post', 'sign', 'line'];
-export const foePart = (part: 'shield' | 'post' | 'sign' | 'line', tank: number): string => `${part} ${tank}`;
+const FOE = ['shield', 'post', 'sign', 'line', 'top'];
+export const foePart = (part: 'shield' | 'post' | 'sign' | 'line' | 'top', tank: number): string => `${part} ${tank}`;
 export const partsOf = (tank: number): string[] => [...PARTS.map(([, part]) => `${part} ${tank}`), `armour ${tank}`, `number ${tank}`, ...FOE.map((part) => `${part} ${tank}`), ...Array.from({ length: 8 }, (_, i) => `shot ${i} of ${tank}`)];
 export const stackAt = (x: number, y: number): string => `stack ${Math.floor(x)},${Math.floor(y)}`;
 
@@ -149,6 +150,10 @@ export class Lens {
     for (const name of new Set(all.map((t) => kind(t)).filter((k) => k.shield).map((k) => k.name))) {
       const own = all.filter((t) => kind(t).name === name && frame.armoured?.includes(t[0]));
       pool(`shield-${name}`, (i) => drawn(`shield ${own[i]![0]}`, 'shield', 0.9, matrix));
+    }
+    for (const [kind, { name, flown }] of Object.entries(TOPS)) {
+      const own = all.filter((t) => KIND_IDS[t[1]] === kind && !(flown && frame.steering?.includes(t[0])));
+      pool(name, (i) => drawn(`top ${own[i]![0]}`, 'top', 0.5, matrix));
     }
     const waiting = all.filter((t) => t[6] & WAITING), warning = all.filter((t) => t[6] & WARNING);
     pool('waiting', (i) => drawn(`post ${waiting[i]![0]}`, 'post', 0.9, matrix));

@@ -112,8 +112,8 @@ export class Stage3D {
   }
 
   push(f: Frame, now: number): void {
-    // A new mission has a clean table. After a player is down the same one goes on, with what lies on it
-    const was = this.next, other = !!was && (f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card' && was.phase !== 'down'));
+    // A new mission has a clean table, and so has every try. Only in a battle nobody has won it goes on with what lies there
+    const was = this.next, other = !!was && (f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card' && (was.phase !== 'down' || !f.battle)));
     if (other) this.shake = 0;
     this.crew = f.crew ?? [];
     const wait = now - this.at;

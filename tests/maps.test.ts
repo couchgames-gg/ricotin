@@ -2,9 +2,9 @@
 import { expect, test } from 'vitest';
 import { t as texts } from '../app/texts';
 import { CHAPTER, CHAPTERS, drawn, drawnMissions, parse } from '../core/campaign/index';
-import { KINDS, POST, TICK, kindOf } from '../core/content';
-import { mission, type Level } from '../core/levels';
-import { COLS, EMPTY, ROWS, SUGAR, flow } from '../core/map';
+import { KINDS, KIND_IDS, POST, TICK, kindOf, witsFor, type KindId } from '../core/content';
+import { mission, type Level, type Spot } from '../core/levels';
+import { COLS, EMPTY, ROWS, SUGAR, flow, lineBetween } from '../core/map';
 import { watching } from '../core/foes';
 import { createWorld, still, stepWorld } from '../core/world';
 
@@ -31,7 +31,13 @@ test.each(all)('mission %i', (n) => {
     const level = drawn(n, players)!, at = (x: { x: number; y: number }): string => `mission ${n} with ${players}, column ${Math.floor(x.x)} line ${Math.floor(x.y)}`;
     const ways = flow(doorsOpen(level), [level.start]), starts = level.starts!;
     expect(level.foes.length, `mission ${n}: nobody to fight`).toBeGreaterThan(0);
-    for (const s of starts) expect(Math.hypot(s.x - starts[0]!.x, s.y - starts[0]!.y), `${at(s)}: the starts are far apart`).toBeLessThan(6);
+    const [a, b, c, d] = starts as [Spot, Spot, Spot, Spot], gap = (x: Spot, y: Spot): number => Math.hypot(x.x - y.x, x.y - y.y);
+    for (const [x, y] of [[a, b], [c, d]] as const) {
+      expect(gap(x, y), `${at(x)}: two of one camp are far apart`).toBeLessThan(3);
+      expect(gap(x, y), `${at(x)}: two of one camp stand in each other's way`).toBeGreaterThan(1.8);
+    }
+    for (const x of [a, b]) for (const y of [c, d]) expect(gap(x, y), `${at(y)}: the camps are in the same place`).toBeGreaterThan(5);
+    for (const s of starts) for (const f of level.foes) expect(lineBetween(level.grid, s, f), `${at(f)}: ${f.kind} has a free line to the start in column ${Math.floor(s.x)}, line ${Math.floor(s.y)}`).not.toBe('nothing');
     for (const f of level.foes) {
       expect(level.grid[cell(f)], `${at(f)}: ${f.kind} stands in something`).toBe(EMPTY);
       expect(ways[cell(f)], `${at(f)}: ${f.kind} cannot be reached, not even through cubes`).toBeGreaterThan(0);
@@ -47,6 +53,7 @@ test.each(all)('nobody is hit in the first two seconds of mission %i', (n) => {
   for (const players of [1, 4])
     for (let seed = 1; seed <= 8; seed++) {
       const level = drawn(n, players)!, seats = Array.from({ length: players }, (_, i) => i), w = createWorld(level, seats, [], seed * 7919);
+      w.wits = { ...witsFor(n, 'medium', players) };
       for (const t of w.tanks) if (t.post) expect(watching(w, t), `mission ${n}: ${t.kind} at its post in column ${Math.floor(t.x)}, line ${Math.floor(t.y)} sees a start from there (${POST.sight} tiles)`).toBe(true);
       for (let i = 0; i < 2 / TICK; i++) stepWorld(w, seats.map(still));
       expect(w.tanks.filter((t) => t.seat >= 0 && t.alive), `mission ${n}: an enemy that is awake hits a start`).toHaveLength(players);
@@ -96,4 +103,19 @@ test('after the last mission the maps come again, mirrored and with more and mor
     for (const f of level.foes) expect(ways[cell(f)]).toBeGreaterThan(0);
     for (const x of level.starts!) expect(level.grid[cell(x)]).toBe(EMPTY);
   }
+});
+
+test('every kind has its time', () => {
+  const when = (kind: KindId): number[] => all.filter((n) => drawn(n, 4)!.foes.some((f) => f.kind === kind)), last = (kind: KindId): number => Math.max(...when(kind)), first = (kind: KindId): number => Math.min(...when(kind));
+  expect(last('tack')).toBeLessThanOrEqual(5);
+  expect(last('crank')).toBeLessThanOrEqual(12);
+  expect(when('crank').filter((n) => n > 5).length).toBeLessThan(6);
+  expect(last('crumb')).toBeLessThanOrEqual(18);
+  for (const kind of ['flea', 'hornet', 'kite', 'toad', 'stag'] as const) expect(first(kind)).toBeGreaterThan(12);
+  // From one chapter to the next there is something new
+  for (const chapter of [1, 2]) expect(KIND_IDS.filter((k) => !(kindOf(k).boss) && Math.ceil(first(k) / CHAPTER) === chapter + 1).length).toBeGreaterThan(1);
+});
+test('no mission has the enemies of the one before', () => {
+  const mix = (n: number): string => drawn(n, 1)!.foes.map((f) => f.kind).sort().join();
+  for (const n of all.slice(1)) expect(mix(n), `mission ${n}`).not.toBe(mix(n - 1));
 });

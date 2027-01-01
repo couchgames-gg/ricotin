@@ -214,7 +214,7 @@ function tick(): void {
   frame = takeFrame(run);
   // The lab stays with the mission that was chosen
   if (run.mission !== state.mission) { rounds++; newRun(); return; }
-  const clean = frame.phase === 'card' && was.phase !== 'card' && was.phase !== 'down';
+  const clean = frame.phase === 'card' && was.phase !== 'card';
   if (clean) prev = frame;
   deliver(clean);
 }
