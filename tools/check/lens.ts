@@ -82,6 +82,10 @@ export class Lens {
     this.marks(frame, pool);
     this.foes(frame, pool);
     this.closing(out);
+    pool('flags', (i) => drawn(`flag ${i}`, 'flag', 0.6, matrix));
+    // Those that are still to fall have no size yet
+    const papers = this.parts.get('papers') as InstancedMesh | undefined;
+    if (papers?.visible) for (let i = 0; i < papers.count; i++) { papers.getMatrixAt(i, matrix); if (matrix.determinant()) out.push(drawn(`paper ${i}`, 'paper', 0.2, matrix)); }
     const sprites = (this.parts.get('bits') as Mesh<InstancedBufferGeometry>).geometry.instanceCount;
     let calls = 0;
     scene.traverseVisible((o) => { if ('isMesh' in o && (!(o instanceof InstancedMesh) || o.count)) calls++; });

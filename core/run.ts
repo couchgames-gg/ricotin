@@ -1,5 +1,6 @@
 /** A whole evening at the desk: missions one after the other, lives, kills. Plain JSON as well, so it can be saved and sent. */
-import { BIG, BOX, DIFFICULTIES, PICK, RUN, TICK, kindOf, pickAfter, startOf, witsFor, type Build, type Difficulty, type UpgradeId } from './content';
+import { BIG, BOX, DIFFICULTIES, FINALE, PICK, RUN, TICK, kindOf, pickAfter, startOf, witsFor, type Build, type Coat, type Difficulty, type UpgradeId } from './content';
+import { beginFinale, isShown, noteClear, noteKill, stepFinale, type Deeds } from './finale';
 import { hasBoss, mission, type Level } from './levels';
 import type { Dice } from './rng';
 import type { TankId } from './roster';
@@ -7,12 +8,12 @@ import { bear, type NewWay } from './shield';
 import { picked, startSmall, startBig, type Picking } from './upgrades';
 import { createWorld, still, stepWorld, type Event, type Input, type World } from './world';
 
-export type Phase = 'card' | 'ready' | 'play' | 'clear' | 'down' | 'pick' | 'won' | 'over';
+export type Phase = 'card' | 'ready' | 'play' | 'clear' | 'down' | 'pick' | 'finale' | 'won' | 'over';
 /** How long a press of fire waits for the cannon */
 const HOLD = 0.2;
 export interface Seat { active: boolean; kills: number; /** Kills in this mission, counted when it is cleared or lost */ now: number; points: number; input: Input; /** Seconds a press of fire is still good for */ press: number; /** Hardcore: destroyed, and out for the rest of the run */ out?: boolean }
 /** difficulty: medium if missing. upgrades: false for a run without choices. pickTime: seconds to choose. */
-export interface RunOptions { difficulty?: Difficulty; upgrades?: boolean; pickTime?: number; /** See shield.ts */ shield?: NewWay }
+export interface RunOptions { difficulty?: Difficulty; upgrades?: boolean; pickTime?: number; /** See shield.ts */ shield?: NewWay; coats?: (Coat | null)[] }
 export interface Run {
   rng: number;
   mission: number;
@@ -47,6 +48,10 @@ export interface Run {
   wait?: number;
   /** Another way to have the shield, see shield.ts */
   shield?: NewWay;
+  /** What everybody has done so far, for the end of it, see finale.ts */
+  deeds?: (Deeds | undefined)[];
+  /** By seat: what its tank is coated in, null for its own paint */
+  coats?: (Coat | null)[];
 }
 
 export const difficultyOf = (r: Run) => DIFFICULTIES[r.difficulty ?? 'medium'];
@@ -109,6 +114,8 @@ export function resetSeat(r: Run, i: number): void {
   delete r.seats[i]!.out;
   if (r.builds) r.builds[i] = undefined;
   if (r.had) r.had[i] = [];
+  if (r.deeds) r.deeds[i] = undefined;
+  if (r.coats) r.coats[i] = null;
 }
 
 export const foesLeft = (r: Run): number => r.world.tanks.filter((t) => t.seat < 0 && t.alive).length;
@@ -141,6 +148,8 @@ const NEXT: Partial<Record<Phase, (r: Run) => void>> = {
   clear: (r) => {
     if (r.t < RUN.end) return;
     if (r.mission >= r.last) { enter(r, 'won'); return; }
+    // All that are drawn are won. What comes after that is for whoever wants more.
+    if (r.mission === RUN.fixed) { beginFinale(r); enter(r, 'finale'); return; }
     const size = pickAfter(r.mission);
     if (r.upgrades === false || !size || !active(r).length) { onward(r); return; }
     const who = r.seats.map((s) => s.active && !s.out);
@@ -150,6 +159,7 @@ const NEXT: Partial<Record<Phase, (r: Run) => void>> = {
     enter(r, 'pick');
   },
   pick: (r) => { if (picked(r, r.t, r.pickTime ?? PICK.time)) onward(r); },
+  finale: stepFinale,
   down: (r) => {
     if (r.t < RUN.end) return;
     if (difficultyOf(r).outForGood ? !active(r).length : !difficultyOf(r).endless && r.lives <= 0) { end(r); return; }
@@ -181,6 +191,7 @@ function play(r: Run): void {
   const { world } = r;
   stepSeats(world, r.seats);
   for (const [by, id] of world.kills) {
+    noteKill(r, by, id);
     if (id >= 100) {
       if (difficultyOf(r).outForGood) r.seats[id - 100]!.out = true;
       continue;
@@ -196,6 +207,7 @@ function play(r: Run): void {
   if (!foesLeft(r)) {
     if (alive && world.boxes?.length && (r.wait ?? 0) < BOX.wait) { r.wait = (r.wait ?? 0) + TICK; return; }
     r.cleared++;
+    noteClear(r);
     count(r, true);
     r.events.push(['clear', 0, 0, -1]);
     if (hasBoss(r.level) && gain(r, RUN.boss)) r.events.push(['life', 0, 0, -1]);
@@ -213,5 +225,15 @@ export function stepRun(r: Run): void {
   r.t += TICK;
   NEXT[r.phase]?.(r);
   if (r.world.events.length) { r.events.push(...r.world.events); r.world.events = []; }
+}
+/** What comes after the last drawn mission. skip: the medals at once; endless: on with maps that never end; enough: that was the run. false: not now */
+export type After = 'skip' | 'endless' | 'enough';
+export function after(r: Run, what: After): boolean {
+  if (r.phase !== 'finale' || (what === 'skip' && (r.t < FINALE.skip || isShown(r.t)))) return false;
+  switch (what) {
+    case 'skip': r.t = FINALE.show; return true;
+    case 'endless': onward(r); return true;
+    case 'enough': enter(r, 'won'); return true;
+  }
 }
 export const isOver = (r: Run): boolean => r.phase === 'won' || r.phase === 'over';

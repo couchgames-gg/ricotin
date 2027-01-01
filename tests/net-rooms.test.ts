@@ -25,6 +25,40 @@ const winMission = (net: Net): void => { const r = run(net); for (const t of r.w
 const lose = (net: Net, ...seats: number[]): void => { const w = room(net).game!.mode === 'campaign' ? run(net).world : battle(net).world; for (const t of w.tanks) if (seats.includes(t.seat)) destroy(w, t, 0); };
 
 describe('a room', () => {
+  it('shows everybody the end of the campaign, and its leader says how it goes on', () => {
+    const { net, a, b } = two('campaign', { ...fresh(), coats: ['gold'] });
+    run(net).mission = 40;
+    net.until(() => run(net).phase === 'play', 20_000);
+    winMission(net);
+    expect(net.until(() => a.client.table?.phase === 'finale' && b.client.table?.phase === 'finale', 20_000)).toBe(true);
+    expect(a.client.frame()?.crew?.[0]?.coat).toBe('gold');
+    expect(room(net).playing).toBe(false);
+    net.run(1500);
+    b.client.after('skip');
+    net.run(200);
+    expect(b.client.frame()?.honours).toBeUndefined();
+    a.client.after('skip');
+    net.run(300);
+    expect(b.client.frame()?.honours?.map((h) => h.seat)).toEqual([0, 1]);
+    a.client.after('endless');
+    net.run(300);
+    expect([b.client.table?.mission, b.client.table?.phase]).toEqual([41, 'card']);
+    expect(room(net).playing).toBe(true);
+  });
+  it('a run that is left at its end is won', () => {
+    const { net, a } = two(), got: unknown[] = [];
+    a.client.onResult = (r) => got.push(r);
+    run(net).mission = 40;
+    net.until(() => run(net).phase === 'play', 20_000);
+    winMission(net);
+    net.until(() => run(net).phase === 'finale', 20_000);
+    a.client.stop();
+    net.run(300);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ winners: ['p1', 'p2'] });
+    expect(room(net).news().kept.campaign).toBe(false);
+  });
+
   it('takes two devices, gives each a seat and lets only the host lead', () => {
     const net = new Net(), group = groupOfAll(['p1', 'p2']);
     const a = net.join(['p1'], group), b = net.join(['p2'], group);

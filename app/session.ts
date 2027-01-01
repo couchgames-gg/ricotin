@@ -3,19 +3,20 @@
  * visit of a lobby changes about all of that.
  */
 import { BATTLE } from '../core/content';
-import { createRun } from '../core/run';
+import { after, createRun } from '../core/run';
 import { Sound } from '../core/sound';
 import { changeShield } from '../core/shield';
 import { pick, unpick } from '../core/upgrades';
 import type { Lobby } from '../sdk/connect';
+import { dressUp } from './coats';
 import { fullscreen } from './fullscreen';
-import { campaign, coreOf, fight, frameOf, isOver, joinBattle, roundEnds, seatCount, steerByBot, type Game, type Mode } from './game';
+import { campaign, coreOf, fight, frameOf, isOver, joinBattle, rests, roundEnds, seatCount, steerByBot, type Game, type Mode } from './game';
 import { Desk, Pad, forgetPresses, type Device } from './input';
 import { forgetScreen, hush, justShown, warn } from './layer';
 import { Visit } from './lobby';
 import { Online } from './online';
 import { paint, pushFrame, stage } from './picture';
-import { BATTLE_SEATS, CAMPAIGN_SEATS, follow, problem, restore, tankOf, toBattle, toRun } from './setup-model';
+import { BATTLE_SEATS, CAMPAIGN_SEATS, coatOf, follow, problem, restore, tankOf, toBattle, toRun } from './setup-model';
 import type { Actions, State } from './state';
 import { VERSION, gameOf, keyOf, readSaved, store, type Saved } from './store';
 import { names, setLanguage, t } from './texts';
@@ -69,7 +70,7 @@ const noRoom = new Set<string>();
 
 export const present = (): Device[] => S.seats.filter((d): d is Device => !!d);
 export const inGame = (): boolean => S.screen === 'play' || S.screen === 'pause';
-export const inMenu = (): boolean => !!S.online?.blocked || S.screen !== 'play' || isOver(S.game) || coreOf(S.game).phase === 'pick';
+export const inMenu = (): boolean => !!S.online?.blocked || S.screen !== 'play' || rests(S.game) || coreOf(S.game).phase === 'pick';
 /** In a visit: nobody is there who could go on with this game */
 export const nobodyPlays = (): boolean => !!S.visit && inGame() && !isOver(S.game) && !(S.game.mode === 'campaign' ? manned(S.owners, here) : here.size);
 export const awake = (): ReadonlySet<string> => here;
@@ -187,7 +188,8 @@ function bench(): void {
       if (S.seats[i]) return;
       s.active = false;
       const tank = run.world.tanks.find((x) => x.seat === i);
-      if (manned && tank) tank.alive = false;
+      // The last lap is for everybody who was there, whoever still has a controller
+      if (manned && tank && run.phase !== 'finale') tank.alive = false;
     });
   }
   retake();
@@ -213,7 +215,7 @@ export function goOn(): void {
 export function togglePause(): void {
   if (S.online) return S.online.togglePause();
   if (S.screen === 'pause') return goOn();
-  if (S.screen !== 'play' || isOver(S.game)) return;
+  if (S.screen !== 'play' || rests(S.game)) return;
   S.screen = 'pause';
   dirty = true;
   keep();
@@ -234,6 +236,7 @@ function openSetup(mode: Mode): void {
   // Whoever clicked here plays: a controller has joined with its press already
   if (!S.seats.length) S.seats = [atScreen()];
   sortSetup();
+  dressUp(S.setup, mode, S.seats.map((_, i) => i));
   forgetPresses();
 }
 
@@ -302,7 +305,7 @@ export function admit(): void {
   if (!v || g.mode !== 'battle' || !roundEnds(g.battle, BATTLE.end)) return;
   v.people.forEach(({ id, name }, nth) => {
     if (S.owners.includes(id)) return;
-    const at = joinBattle(g.battle, tankOf(S.setup, 'battle', nth));
+    const at = joinBattle(g.battle, tankOf(S.setup, 'battle', nth), coatOf(S.setup, nth));
     if (at < 0) {
       if (!noRoom.has(id)) warn(t.noRoom(name));
       noRoom.add(id);
@@ -362,6 +365,8 @@ function toTitle(): void {
     const { mode } = S.game;
     // It was about the game that is left, and would lie over the buttons
     hush();
+    // Whoever leaves the end of the campaign has had enough, and that is a run that is won
+    if (S.game.mode === 'campaign') after(S.game.run, 'enough');
     report(true);
     dirty = true;
     keep();
@@ -388,6 +393,13 @@ export const act: Actions = {
     S.setup.shield = way;
     store.set('setup', S.setup);
     changeShield(coreOf(S.game), way);
+    dirty = true;
+    retake();
+    keep();
+  },
+  after: (what) => {
+    if (S.online) return S.online.after(what);
+    if (S.screen !== 'play' || S.game.mode !== 'campaign' || !after(S.game.run, what)) return;
     dirty = true;
     retake();
     keep();

@@ -272,7 +272,7 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
   const missionTitle = t.missions[s.frame.mission - 1];
   const rimText = b
     ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round))
-    : (missionTitle ? `${t.mission} ${s.frame.mission}: ${missionTitle}` : `${t.mission} ${s.frame.mission}`);
+    : (missionTitle ? `${t.missionAt(s.frame.mission)}: ${missionTitle}` : t.missionAt(s.frame.mission));
   const headline = h('header', 'mt-headline',
     h('h1', '', big ? t.chooseBig : t.choose),
     h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s), t.waits(88))));

@@ -192,7 +192,7 @@ export function createBattle(seed: number, setup: BattleSetup): Battle {
   if (teams.some((t) => setup.seats.filter((s) => s.team === t).length > TEAM_MOST)) throw new Error('a team is too large');
   const b: Battle = {
     rng: seed >>> 0,
-    seats: setup.seats.map((s) => ({ crew: { tank: s.tank, team: s.team, bot: s.bot }, level: s.level ?? 'normal', build: { ...(s.build ?? TANKS[s.tank]) }, kills: 0, now: 0, input: still(), press: 0 })),
+    seats: setup.seats.map((s) => ({ crew: { tank: s.tank, team: s.team, bot: s.bot, ...(s.coat && { coat: s.coat }) }, level: s.level ?? 'normal', build: { ...(s.build ?? TANKS[s.tank]) }, kills: 0, now: 0, input: still(), press: 0 })),
     teams, wins: teams.map(() => 0), need: setup.wins ?? BATTLE.wins, friendly: setup.friendly ?? true,
     reward: setup.reward ?? 'even', pickTime: setup.pickTime ?? PICK.time,
     round: 0, phase: 'card', t: 0, map: setup.map ?? 0, ...(setup.map === undefined && { deck: deckOf(setup.deck) }), world: undefined as unknown as World, ways: [], middle: [], taker: null, winner: null, events: [], ...(setup.shield && { shield: setup.shield }),

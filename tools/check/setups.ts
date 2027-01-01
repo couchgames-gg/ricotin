@@ -25,6 +25,8 @@ export interface Setup {
   shield?: NewWay;
   /** Campaign: the first one */
   mission?: number;
+  /** Campaign: that one is won, and nobody had to play it */
+  won?: boolean;
   /** Campaign: one of DRAWINGS instead of that mission */
   drawing?: keyof typeof DRAWINGS;
   /** Grenades that are in the air when it begins, one of each seat in turn: where they come down and after how many seconds, from above or not */
@@ -107,10 +109,19 @@ function drawn(r: Run, people: number, { map, chapter, mission }: { map: string;
   return r;
 }
 
-export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, shield, mission, drawing, lobs }: Setup): Game {
+/** Nothing of an enemy is left, as if it had been shot just now */
+function emptied(r: Run): Run {
+  r.phase = 'play';
+  for (const t of r.world.tanks) if (t.seat < 0) t.alive = false;
+  return r;
+}
+export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, shield, mission, won, drawing, lobs }: Setup): Game {
   const all = seats.map((s) => s.split(' ') as [TankId, TeamId]);
   if (drawing) return campaign(drawn(createRun(seed, people, 100, 1, all.map(([tank]) => tank), { difficulty: 'medium' }), people, DRAWINGS[drawing]));
-  if (mode === 'campaign') return campaign(createRun(seed, people, 100, mission, all.map(([tank]) => tank), { difficulty: 'easy' }));
+  if (mode === 'campaign') {
+    const run = createRun(seed, people, 100, mission, all.map(([tank]) => tank), { difficulty: 'easy' });
+    return campaign(won ? emptied(run) : run);
+  }
   const battle = createBattle(seed, {
     seats: all.map(([tank, team], i) => ({ tank, team, bot: i >= people, level, build: { ...TANKS[tank], ...builds?.[i] } })),
     map: ARENAS.findIndex((a) => a.name === map), wins: 7, ...(shield && { shield }),

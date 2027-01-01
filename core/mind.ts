@@ -195,7 +195,8 @@ function weak(w: World, foe: Tank): boolean {
 function tells(w: World, t: Tank, spot: Tank): void {
   const team = w.wits?.team, reach = (w.wits?.call ?? 0) * (team ?? 0);
   if (!team || (Math.round(w.time / TICK) + t.id * 7) % 30) return;
-  for (const o of mates(w, t)) if (!busy(w, o) && Math.hypot(o.x - t.x, o.y - t.y) < reach) o.seen = { x: spot.x, y: spot.y, at: w.time };
+  // A toad hears by itself, see foes.ts
+  for (const o of mates(w, t)) if (o.kind !== 'toad' && !busy(w, o) && Math.hypot(o.x - t.x, o.y - t.y) < reach) o.seen = { x: spot.x, y: spot.y, at: w.time };
 }
 /**
  * At the last corner before somebody: it waits for those that are about to be there as well, and until it has loaded, and then they come

@@ -5,14 +5,15 @@
  */
 import { deckOf, type Deck } from '../core/battle';
 import { NONE_KNOWN, newInputs, type Data, type Game as NetGame, type Known, type Out, type Rules } from 'couchgames-sdk/net';
-import { BATTLE, TICK } from '../core/content';
+import { BATTLE, TICK, type Coat } from '../core/content';
+import { after } from '../core/run';
 import { changeShield } from '../core/shield';
 import { buildAt, pick, unpick } from '../core/upgrades';
 import { still, type Event, type Input, type World } from '../core/world';
 import {
-  campaign, coreOf, fight, frameOf, isOver, joinBattle, roundEnds, steerByBot, step, worldOf, type Game, type Mode,
+  campaign, coreOf, fight, frameOf, isOver, joinBattle, rests, roundEnds, steerByBot, step, worldOf, type Game, type Mode,
 } from '../app/game';
-import { follow, fresh, problem, restore, seatsOf, tankOf, teamOf, toBattle, toRun, type Setup } from '../app/setup-model';
+import { coatOf, follow, fresh, problem, restore, seatsOf, tankOf, teamOf, toBattle, toRun, type Setup } from '../app/setup-model';
 import { battleResult, manned, newMatch, reached, regroup, resultOf, sweep, type Member } from '../app/visit';
 import type { Result } from '../sdk/contract';
 import { digestOf } from './digest';
@@ -141,7 +142,7 @@ export class Room implements NetGame {
 
   /** So many people would lose something if the server ended now */
   get playingCount(): number {
-    return this.game && !isOver(this.game) ? Array.from(this.devices.values()).filter((d) => d.here).reduce((n, d) => n + d.people.length, 0) : 0;
+    return this.game && !rests(this.game) ? Array.from(this.devices.values()).filter((d) => d.here).reduce((n, d) => n + d.people.length, 0) : 0;
   }
   get playing(): boolean { return this.playingCount > 0; }
   /** Quiet moments where nobody notices a short handoff: menus, pause, card, upgrade pick, round end, game over */
@@ -365,7 +366,7 @@ export class Room implements NetGame {
     if (g.mode !== 'battle' || !roundEnds(g.battle, BATTLE.end)) return;
     this.group.people.slice(0, PEOPLE).forEach(({ id }, nth) => {
       if (this.owners.includes(id)) return;
-      const at = joinBattle(g.battle, tankOf(this.setup, 'battle', nth));
+      const at = joinBattle(g.battle, tankOf(this.setup, 'battle', nth), coatOf(this.setup, nth));
       if (at < 0) return;
       this.owners = g.battle.seats.map((_, i) => (i === at ? id : this.owners[i] ?? ''));
       this.sides[id] = g.battle.seats[at]!.crew.team!;
@@ -416,16 +417,16 @@ export class Room implements NetGame {
   }
 
   /** The tank and team of a person go where the setup has them: by their place in the group, which follow() keeps in order */
-  private prefer(d: Device, { person, tank, team }: Extract<ToServer, { t: 'choice' }>): void {
+  private prefer(d: Device, { person, tank, team, coat }: Extract<ToServer, { t: 'choice' }>): void {
     const nth = this.group.people.slice(0, PEOPLE).findIndex((p) => p.id === person);
     if (this.stage !== 'setup' || nth < 0 || !d.people.includes(person)) return;
     const set = <T>(list: T[], value: T, other: (i: number) => T): T[] =>
       Array.from({ length: Math.max(list.length, nth + 1) }, (_, i) => (i === nth ? value : list[i] ?? other(i)));
     const s = this.setup, key = this.mode === 'campaign' ? 'tanks' : 'battleTanks';
-    this.setup = { ...s, [key]: set(s[key], tank, () => 'sherman'), ...(team && { teams: set(s.teams, team, (i) => teamOf(s, i)) }) };
+    this.setup = { ...s, [key]: set(s[key], tank, () => 'sherman'), ...(team && { teams: set(s.teams, team, (i) => teamOf(s, i)) }), ...((coat || s.coats) && { coats: set<Coat | null>(s.coats ?? [], coat ?? null, () => null) }) };
   }
 
-  private lead(d: Device, m: Extract<ToServer, { t: 'settings' | 'pause' | 'again' | 'stop' | 'resume' }>): void {
+  private lead(d: Device, m: Extract<ToServer, { t: 'settings' | 'pause' | 'again' | 'after' | 'stop' | 'resume' }>): void {
     switch (m.t) {
       case 'settings':
         // In a pause the way to have the shield can be changed, and only that
@@ -442,8 +443,11 @@ export class Room implements NetGame {
         this.open = !!m.open;
         return;
       case 'again': if (this.game && isOver(this.game)) this.start(d, this.game.mode); return;
+      case 'after':
+        if (this.stage === 'play' && this.game?.mode === 'campaign' && after(this.game.run, m.what)) this.dirty = true;
+        return;
       case 'pause':
-        if (!this.game || isOver(this.game) || this.stage === 'setup') return;
+        if (!this.game || rests(this.game) || this.stage === 'setup') return;
         this.stage = m.on ? 'pause' : 'play';
         for (const x of this.devices.values()) x.queue = [];
         this.dirty = true;
@@ -469,6 +473,7 @@ export class Room implements NetGame {
       keep(out.tanks, this.setup.tanks, () => 'sherman');
       keep(out.battleTanks, this.setup.battleTanks, () => 'sherman');
       keep(out.teams, this.setup.teams, (i) => teamOf(out, i));
+      if (this.setup.coats || out.coats) keep((out.coats = (out.coats ?? []).slice()), Array.from({ length: PEOPLE }, (_, i) => coatOf(this.setup, i)), () => null);
     });
     return out;
   }
@@ -519,6 +524,8 @@ export class Room implements NetGame {
     this.owners = [];
   }
   private stop(): void {
+    // Whoever leaves the end of the campaign has had enough, and that is a run that is won
+    if (this.game?.mode === 'campaign') after(this.game.run, 'enough');
     this.putAway();
     this.stage = 'setup';
     this.open = false;

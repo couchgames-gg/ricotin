@@ -9,6 +9,7 @@ import { HIDDEN, WARNING, type Frame } from '../core/frame';
 import { TANK_OF, TEAM_IDS, type Crew, type TankId } from '../core/roster';
 import { dress } from '../look/dress';
 import { createGameEffects } from '../look/effects';
+import { createFinale } from '../look/finale';
 import { createFoes } from '../look/foes';
 import { createClosing } from '../look/closing';
 import { tableSetting } from '../look/setting-table';
@@ -23,6 +24,7 @@ const PIXELS = 2560 * 1440;
 /** What gets cheaper, step by step. None of these needs a program to be compiled again, and there is no way back up. */
 const ROUGH_SHADOWS = 1, FEWER_PIXELS = 2, NO_SHADOWS = 3;
 
+const NOBODY: ReadonlySet<number> = new Set();
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const turn = (a: number, b: number, t: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
@@ -54,7 +56,8 @@ export class Stage3D {
   constructor(private readonly canvas: HTMLCanvasElement, public colors: readonly string[], public room: () => Room = () => ({ left: 0, right: 0, top: 0, bottom: 0 })) {
     const around: Around = {
       colors: () => this.colors,
-      aims: () => this.aims,
+      // On the last lap nobody aims at anything
+      aims: () => (this.next?.phase === 'finale' ? NOBODY : this.aims),
       shake: (seconds) => { this.shake = Math.max(this.shake, seconds * (1 - this.tired)); this.tired = Math.min(0.95, this.tired + seconds * 2); },
       low: () => this.pace.level >= NO_SHADOWS,
     };
@@ -62,9 +65,9 @@ export class Stage3D {
     const teamOf = (who: number) => (who < 0 ? this.crew[-1 - who]?.team ?? null : null);
     const setting = tableSetting();
     // In the picture of the game a tank is a few dozen pixels long: the light models are enough
-    const tanks = createTanks('table', { shape: makeShape, coarse: (id) => makeShape(id, 0.5), far: () => true, dress, tankOf, teamOf });
+    const tanks = createTanks('table', { shape: makeShape, coarse: (id) => makeShape(id, 0.5), far: () => true, dress, tankOf, teamOf, coatOf: (who) => (who < 0 ? this.crew[-1 - who]?.coat ?? null : null) });
     // The parts come first: if one of them fails, the canvas has not been touched yet
-    this.parts = [setting.field(around), tanks(around), createGameEffects('table', tankOf)(around), createClosing(), createFoes()];
+    this.parts = [setting.field(around), tanks(around), createGameEffects('table', tankOf)(around), createClosing(), createFoes(), createFinale()];
     const { objects, key } = setting.lights();
     this.lamp = key;
     this.lights.add(...objects);
@@ -115,7 +118,7 @@ export class Stage3D {
 
   push(f: Frame, now: number): void {
     // A new mission has a clean table, and so has every try. Only in a battle nobody has won it goes on with what lies there
-    const was = this.next, other = !!was && (f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card' && (was.phase !== 'down' || !f.battle)));
+    const was = this.next, other = !!was && (f.mission !== was.mission || (f.phase === 'finale' && was.phase !== 'finale') || (f.phase === 'card' && was.phase !== 'card' && (was.phase !== 'down' || !f.battle)));
     if (other) this.shake = this.tired = 0;
     this.crew = f.crew ?? [];
     const wait = now - this.at;

@@ -4,7 +4,7 @@
  * Whoever is best placed computes (the server, or a local desktop page via WebRTC LAN / STUN / hybrid relay).
  */
 import { Inputs, type Net, type NetError, type OpenOptions, type SessionEvents } from 'couchgames-sdk/net';
-import { TICK } from '../core/content';
+import { TICK, type Coat } from '../core/content';
 import type { AimFrame, Frame } from '../core/frame';
 import { angleDiff, still, type Event, type Input, type World } from '../core/world';
 import type { Mode } from '../app/game';
@@ -143,7 +143,9 @@ export class GameClient {
   /** In the setup: the tank, and in a battle the team, of a person at this device */
   unpick(seat: number): void { this.send({ t: 'unpick', seat }); }
   ready(person: string, on: boolean): void { this.send({ t: 'ready', person, on }); }
-  choose(person: string, tank: TankId, team?: TeamId): void { this.send({ t: 'choice', person, tank, ...(team && { team }) }); }
+  choose(person: string, tank: TankId, team?: TeamId, coat?: Coat | null): void { this.send({ t: 'choice', person, tank, ...(team && { team }), ...(coat && { coat }) }); }
+  /** At the end of the campaign */
+  after(what: 'skip' | 'endless'): void { this.send({ t: 'after', what }); }
 
   input(seat: number, input: Input): void {
     const before = this.wanted.get(seat);
@@ -169,7 +171,8 @@ export class GameClient {
     const running = this.room.stage === 'play' && slow.phase === 'play';
     const view = this.playback.view(now / 1000, running ? Math.max(0, this.delay - 0.025) : -1, Array.from(slow.grid, Number), mine);
     if (!view) return null;
-    if (!mine) {
+    // On the last lap nobody steers
+    if (!mine && slow.phase !== 'finale') {
       for (const [seat, own] of this.own) {
         const tank = view.tanks.find((t) => t[0] === 100 + seat);
         if (!own.world || !tank) continue;
