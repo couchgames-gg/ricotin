@@ -148,11 +148,11 @@ export const ONE: readonly Mission[] = [
     `,
     more: { two: 'N 13,0; B 13,12; B 9,7', three: 'B 10,2; A 21,10', four: 'N 16,12' },
   },
-  // 8. Three sections, each with somebody who has been waiting for it
+  // 8. Three sections, and the first mole: it closes the gaps between them with mines
   {
     map: `
       ....#.......#.........
-      Z...#.......#......b..
+      Z...#.......#......l..
       ....#.......#.........
       ..Z.#.......#....###..
       ....#..###..#.........
@@ -169,7 +169,7 @@ export const ONE: readonly Mission[] = [
     `,
     more: { two: 'N 13,13; b 14,0', three: 'K 14,9; B 8,1', four: 'N 11,5; B 21,6' },
   },
-  // 9. Pillars and corners: simple guards at their posts
+  // 9. Pillars and corners, and the first cracker: one alone, with a long way to come and room to shoot it
   {
     map: `
       .....#................
@@ -185,7 +185,7 @@ export const ONE: readonly Mission[] = [
       .....#.....#....##.##.
       .....#...###..........
       ................++....
-      .....#...+......#..B..
+      .....#...+......#..Q..
       ..Z.Z#...+......#.....
     `,
     more: { two: 'R 11,4; N 11,14', three: 'B 12,8; b 16,4', four: 'R 6,2; K 13,6' },

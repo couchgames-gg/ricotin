@@ -17,6 +17,7 @@
  *              supply tank (no gun, flees, drops a box with a life)
  *   f e d      flea (fast and light, comes in packs), kite (steers a missile around corners, it can be shot down), toad (no gun, lobs
  *              grenades over walls at where one of its own has just seen somebody)
+ *   l q        mole (no gun, closes passages with mines or leaves one right beside somebody), cracker (no gun, drives at people and blows up)
  *   T C B ...  the same letter in capitals keeps its post until it sees somebody or something goes off near it, see POST in
  *              core/content.ts. S is taken, a stag that waits is G.
  *              From mission 6 on they leave it by themselves after some seconds (`out` of WITS). No t after mission 5: nobody
@@ -51,7 +52,7 @@ export const CHAPTERS: readonly (readonly Mission[])[] = [ONE, TWO, THREE, FOUR]
 /** The boss of every chapter */
 export const BOSS_OF: readonly KindId[] = ['giant', 'twin', 'fort', 'general'];
 const GROUND: Record<string, number> = { '.': EMPTY, '#': BOOK, '+': SUGAR, '~': INK };
-const LETTERS: Record<string, KindId> = { t: 'tack', c: 'crank', b: 'crumb', n: 'needle', r: 'trio', p: 'prism', h: 'hornet', m: 'moth', s: 'stag', a: 'shield', k: 'rocketeer', v: 'supply', f: 'flea', e: 'kite', d: 'toad' };
+const LETTERS: Record<string, KindId> = { t: 'tack', c: 'crank', b: 'crumb', n: 'needle', r: 'trio', p: 'prism', h: 'hornet', m: 'moth', s: 'stag', a: 'shield', k: 'rocketeer', v: 'supply', f: 'flea', e: 'kite', d: 'toad', l: 'mole', q: 'cracker' };
 
 /** Which enemy a letter is, and whether it keeps its post. null: none */
 function foeOf(sign: string, chapter: number): Pick<Foe, 'kind' | 'post'> | null {

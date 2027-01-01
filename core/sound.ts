@@ -3,7 +3,7 @@
  * our own under them. The mixer comes from Rotbox.
  */
 import { KIND_IDS, type KindId } from './content';
-import type { Frame } from './frame';
+import { burning, tickOf, type Frame } from './frame';
 import { DEFAULT_VOLUMES, Mixer } from './mixer';
 import type { EventName } from './world';
 
@@ -50,6 +50,8 @@ export class Sound {
   private quiet = false;
   private readonly hisses = new Map<number, Hiss>();
   private readonly whistles = new Map<number, Whistle>();
+  /** By cracker: when it ticked last */
+  private readonly ticks = new Map<number, number>();
   /** Choices made so far in the pause that is on the screen, -1 outside of one */
   private picks = -1;
   /** The most enemies this mission has had, to know when only a few are left */
@@ -157,6 +159,11 @@ export class Sound {
     'warn kite': () => { [0, 0.13, 0.26].forEach((at, i) => this.tone('square', 980 + i * 260, 980 + i * 260, 0.06, 0.09, at)); this.tone('sine', 700, 1900, 0.75, 0.09, 0.3, this.mixer.sfx, 0.2); },
     // A grenade slides into the tube: a ratchet that gets deeper, and a hollow croak
     'warn toad': () => { [0, 0.09, 0.18].forEach((at, i) => this.knock(0.2, 1.5 - i * 0.35, at)); this.tone('sawtooth', 165, 88, 0.3, 0.2, 0.3); this.tone('square', 82, 58, 0.26, 0.12, 0.32); },
+    // One with a short fuse has been left right here: a clack, and a clock that runs as long as the fuse does (MOLE.fuse)
+    'warn mole': () => { this.knock(0.35, 0.6); for (let i = 0; i < 9; i++) this.tone('square', 1250 + i * 70, 1250 + i * 70, 0.035, 0.1, 0.05 + 1.4 * (1 - (1 - i / 9) ** 1.5)); },
+    // The fuse of a cracker burns down: a hiss that rises, over a shriek
+    'warn cracker': () => { this.burst(0.5, 0.35, 'highpass', 2500, 7500, 0, this.mixer.sfx, 0.01); this.tone('sawtooth', 520, 1900, 0.5, 0.13); },
+    'wake cracker': () => { this.burst(0.3, 0.3, 'highpass', 5000, 2500, 0, this.mixer.sfx, 0.005); this.tone('square', 1500, 1500, 0.04, 0.1, 0.05); this.tone('square', 1500, 1500, 0.04, 0.1, 0.17); },
     // A pack comes: a rattle like small engines that start
     'wake flea': () => [0, 0.06, 0.12, 0.18, 0.24].forEach((at, i) => { this.tone('sawtooth', 210 + i * 45, 260 + i * 50, 0.05, 0.09, at); this.knock(0.08, 1.7, at); }),
   };
@@ -248,6 +255,19 @@ export class Sound {
     }
   }
 
+  /** Crackers tick, faster the closer they are to somebody. Two of them are two clocks. */
+  private ticking(f: Frame): void {
+    const t = this.ctx!.currentTime, up = f.tanks.filter((o) => o[1] >= 0 && KIND_IDS[o[1]] === 'cracker');
+    for (const id of this.ticks.keys()) if (!up.some((o) => o[0] === id)) this.ticks.delete(id);
+    for (const o of up) {
+      const burns = burning(f, o);
+      if (!burns || burns >= 1 || t - (this.ticks.get(o[0]) ?? -9) < tickOf(burns)) continue;
+      this.ticks.set(o[0], t);
+      const high = 1100 + 900 * burns + (o[0] % 4) * 45;
+      this.tone('square', high, high * 0.9, 0.03, 0.04 + 0.1 * burns);
+    }
+  }
+
   private choices(f: Frame): void {
     const taken = f.pick ? f.pick.taken.reduce((n, list) => n + list.length, 0) : -1;
     // Not for what bots have taken before the pause is seen
@@ -284,6 +304,7 @@ export class Sound {
     const flies = running && f.phase === 'play';
     this.rockets(flies ? f.rockets ?? [] : []);
     this.falling(flies ? f.lobs ?? [] : []);
+    if (flies) this.ticking(f);
     this.choices(f);
     if (f.phase === 'finale' && this.phase !== 'finale' && this.phase) this.fanfare();
     this.phase = f.phase;
