@@ -517,7 +517,7 @@ const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', '
 /** Several players are better than one: the enemies are so many missions ahead, by how many they are, all of that from mission `whole` on */
 export const CROWD = { ahead: [0, 6.5, 14, 24], whole: 10 } as const;
 /** How quick the boss of a mission is with its weapons, for one person, two, three and four of them: each of them gains something else from having company */
-export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.2, 1.1, 1.5, 1.6], 20: [0.85, 1.15, 1.3, 1.35], 30: [2.1, 1.85, 1.45, 2.05], 40: [0.87, 0.85, 0.75, 2.7] };
+export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.2, 1.5, 1.5, 2.3], 20: [0.85, 1.15, 1.3, 1.25], 30: [2.1, 1.85, 1.45, 2.05], 40: [0.87, 1.1, 0.75, 2.2] };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
   const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead[Math.min(4, Math.max(1, players)) - 1]! * Math.min(1, (mission - 1) / (CROWD.whole - 1));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
