@@ -1,4 +1,4 @@
-{"game":"ricotin","version":"2bffb4c","seed":7,"steps":900,"setup":{"mode":"battle","people":2,"map":"Hedgerows","level":"normal","skip":120,"seats":["tiger germany","panzer4 usa","cromwell germany","churchill usa"],"builds":{"0":{"second":"launcher","thrower":2},"1":{"second":"launcher","thrower":2},"2":{"second":"launcher","thrower":2},"3":{"second":"launcher","armour":true,"thrower":2}}},"inputs":[
+{"game":"ricotin","version":"5603bb2","seed":7,"steps":900,"setup":{"mode":"battle","people":2,"map":"Hedgerows","level":"normal","skip":120,"seats":["tiger germany","panzer4 usa","cromwell germany","churchill usa"],"builds":{"0":{"second":"launcher","thrower":2},"1":{"second":"launcher","thrower":2},"2":{"second":"launcher","thrower":2},"3":{"second":"launcher","armour":true,"thrower":2}}},"inputs":[
 [74,[1,0.83,-0.55,null,0,0]],
 [76,[0,-0.97,0.24,null,0,0]],
 [78,[1,0.79,-0.61,null,0,0]],

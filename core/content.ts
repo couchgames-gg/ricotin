@@ -34,7 +34,7 @@ export const COAT_OF: Record<Difficulty, Coat> = { easy: 'silver', medium: 'gold
 export const DIFFICULTIES = {
   easy: { endless: true, outForGood: false, /** How quick the bosses are with their weapons */ boss: 0.6, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -18, /** How much of CROWD counts */ crowd: 0.3, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },
   medium: { endless: false, outForGood: false, boss: 1, react: 0, ahead: 0, crowd: 1, fewer: 0 },
-  hardcore: { endless: false, outForGood: true, boss: 1.25, react: 0, ahead: 6, crowd: 1, fewer: 0 },
+  hardcore: { endless: false, outForGood: true, boss: 1.25, react: 0, ahead: 14, crowd: 1, fewer: 0 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
 /** What a frame says for lives without end */
@@ -553,15 +553,20 @@ export const WITS: readonly Wits[] = [
   { from: 26, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3, team: 1 },
   { from: 40, sight: true, react: 0.16, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14, out: 0.3, first: 0.2, team: 1 },
   { from: 64, sight: true, react: 0.16, dodge: 1, speed: 1.35, turret: 1.7, fire: 4.4, more: 8, search: 0.8, weave: 1.5, around: 0.65, call: 18, out: 0.3, first: 0.2, team: 1 },
+  { from: 90, sight: true, react: 0.16, dodge: 1, speed: 1.35, turret: 1.8, fire: 6.4, more: 12, search: 0.8, weave: 1.5, around: 0.65, call: 18, out: 0.3, first: 0.2, team: 1 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call', 'out', 'first', 'team'] as const;
-/** Several players are better than one: the enemies are so many missions ahead, by how many they are, all of that from mission `whole` on */
-export const CROWD = { ahead: [0, 16, 32, 40], whole: 14 } as const;
+/**
+ * Several players are better than one: the enemies are so many missions ahead, by how many they are, all of that from mission `whole` on.
+ * With tanks that are built up they cover each other better still: `late` on top, beginning after mission `from`, all of it at `by`.
+ */
+export const CROWD = { ahead: [0, 16, 32, 40], whole: 14, late: [0, 14, 28, 26], from: 19, by: 25 } as const;
 /** How quick the boss of a mission is with its weapons, for one person, two, three and four of them: each of them gains something else from having company */
-export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.2, 0.9, 1.3, 1.4], 20: [0.9, 0.9, 0.85, 0.85], 30: [1.3, 1.85, 1.4, 1.6], 40: [0.95, 0.85, 0.7, 2.4] };
+export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.2, 0.9, 1.3, 1.4], 20: [0.9, 0.9, 0.85, 0.85], 30: [1.3, 1.85, 1.4, 2.1], 40: [0.95, 0.85, 0.7, 2.4] };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
-  const at = mission + DIFFICULTIES[difficulty].ahead + DIFFICULTIES[difficulty].crowd * CROWD.ahead[Math.min(4, Math.max(1, players)) - 1]! * Math.min(1, (mission - 1) / (CROWD.whole - 1));
+  const many = Math.min(4, Math.max(1, players)) - 1;
+  const at = mission + DIFFICULTIES[difficulty].ahead + DIFFICULTIES[difficulty].crowd * (CROWD.ahead[many]! * Math.min(1, (mission - 1) / (CROWD.whole - 1)) + CROWD.late[many]! * Math.min(1, Math.max(0, (mission - CROWD.from) / (CROWD.by - CROWD.from))));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
   const boss = DIFFICULTIES[difficulty].boss * (CREWED[mission]?.[Math.min(4, Math.max(1, players)) - 1] ?? 1);
   if (!next) return { ...row, boss };

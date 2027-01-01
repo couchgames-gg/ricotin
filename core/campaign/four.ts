@@ -42,7 +42,7 @@ export const FOUR: readonly Mission[] = [
       .......#.#....#....Z..
       E......#......#.......
     `,
-    more: { two: 'M 1,8; h 6,4; e 1,0; D 8,0', three: 'G 13,0; m 3,1; M 5,14', four: 'D 3,12; E 5,0; E 11,14' },
+    more: { two: 'M 1,8; e 1,0; k 8,0', three: 'G 13,0; m 3,1; M 5,14', four: 'D 3,12; E 5,0; E 11,14' },
   },
   // 33. Stags hunt around a closed middle, and a mine opens a room inside.
   {
@@ -210,6 +210,6 @@ export const FOUR: readonly Mission[] = [
       ##....##......S.##..##
       ##....###...S#..##..##
     `,
-    more: { two: 'E 5,7; M 6,1', three: 'D 2,13; K 3,6', four: 'G 12,6' },
+    more: { two: 'E 5,7; M 6,1', three: 'D 2,13; K 3,6', four: 'M 12,6' },
   },
 ];
