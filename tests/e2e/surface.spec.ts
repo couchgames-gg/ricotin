@@ -215,10 +215,17 @@ test.describe('online', () => {
         if (people > 5) await lookAt(lobby.page(laptop), await lobby.frame(laptop), surfaces, what(`${page}, one device for ${people - 3}`), 'screen', SCREENS);
       };
       const { visit } = (lobby as unknown as { running: { evening: { visit: string } } }).running.evening, room = () => server.room(visit)!;
-      /** The room goes on with this game */
+      let onCard: { t: number } | null = null;
+      // It would be over before every device was looked at
+      const staying = setInterval(() => { if (onCard) onCard.t = 0; }, 200);
+      /** The room goes on with this game. Who sits where comes a moment later, as it can on any line: then a picture is drawn without it. */
       const show = (g: Game): void => {
-        const r = room() as unknown as { game: Game; stage: string; owners: string[]; world: unknown; dirty: boolean };
+        const r = room() as unknown as { game: Game; stage: string; owners: string[]; world: unknown; dirty: boolean; announce?: () => void };
+        r.announce = () => {};
+        setTimeout(() => { delete r.announce; }, 300);
         Object.assign(r, { game: g, stage: 'play', owners: kept(g, all.map((n) => lobby.idOf(n))).owners, world: null, dirty: true });
+        const core = g.mode === 'campaign' ? g.run : g.battle;
+        onCard = core.phase === 'card' ? core : null;
       };
       try {
         // Otherwise the laptop makes the steps of the game, and the room could not be changed here
@@ -244,6 +251,8 @@ test.describe('online', () => {
         show(battleAt('end', people));
         await both('end of a battle');
         show(campaignAt('card', Math.min(people, 4)));
+        // The third and the fourth play at the laptop, whoever else sits there looks on
+        await expect(lobby.game(laptop).locator('#layer .box.card .mt-yours')).toHaveText(all.slice(2, 4).map((name) => new RegExp(name)));
         await both('card of a campaign');
         show(campaignAt('pick', Math.min(people, 4)));
         await both('building in a campaign');
@@ -260,7 +269,7 @@ test.describe('online', () => {
         show(campaignAt('medals', Math.min(people, 4)));
         await both('the medals');
         lobby.check();
-      } finally { await lobby.close(); }
+      } finally { clearInterval(staying); await lobby.close(); }
     });
   }
 });
