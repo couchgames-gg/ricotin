@@ -42,7 +42,7 @@ export const THREE: readonly Mission[] = [
       .K....#........#......
       ......#.....S..#....K.
     `,
-    more: { two: 'H 5,6; k 3,0; r 5,14', three: 'M 21,0; R 17,7; n 0,1', four: 'E 4,12; h 5,9; h 0,9' },
+    more: { two: 'H 5,6; k 3,0; r 5,14; q 21,8; l 16,0', three: 'M 21,0; R 17,7; n 0,1', four: 'E 4,12; h 5,9; h 0,9' },
   },
   // 23. Three chambers in a row, each cube door opened by a mine on this side only.
   {
@@ -84,7 +84,7 @@ export const THREE: readonly Mission[] = [
       .######~~~~~.~~...###.
       .........r.......r.D..
     `,
-    more: { two: 'h 17,11; M 20,7; e 21,13', three: 'K 11,8; R 14,9; r 13,14', four: 'E 4,14; h 15,13; D 18,4' },
+    more: { two: 'h 17,11; M 20,7; e 21,13; q 16,9; q 18,7', three: 'K 11,8; R 14,9; r 13,14', four: 'E 4,14; h 15,13; D 18,4' },
   },
   // 25. Special: chains of mines everywhere; one good shot clears half the map, a bad one half the players.
   {
@@ -126,7 +126,7 @@ export const THREE: readonly Mission[] = [
       #####..########.....E.
       .......########.......
     `,
-    more: { two: 'h 19,10; M 15,4; M 10,7; K 14,7', three: 'G 17,10; r 21,10; e 19,5', four: 'E 15,14; H 12,7; h 18,8' },
+    more: { two: 'h 19,10; M 15,4; M 10,7; K 14,7; E 18,13; q 15,0; q 16,6', three: 'G 17,10; r 21,10; e 19,5', four: 'E 15,14; H 12,7; h 18,8' },
   },
   // 27. Three hornets shut in by cubes, and the players choose when to open which.
   {
@@ -147,7 +147,7 @@ export const THREE: readonly Mission[] = [
       #.......#.....#.....S.
       ###############.......
     `,
-    more: { two: 'G 7,9; h 6,2; M 3,8; h 4,1', three: 'P 1,8; M 3,5; D 9,1', four: 'H 5,9; k 14,1; h 1,11' },
+    more: { two: 'G 7,9; h 6,2; M 3,8; h 4,1; l 12,1; E 6,4', three: 'P 1,8; M 3,5; D 9,1', four: 'H 5,9; k 14,1; h 1,11' },
   },
   // 28. Lines of ink are windows where everybody sees everybody, and the ways around them are long.
   {
@@ -168,7 +168,7 @@ export const THREE: readonly Mission[] = [
       .......~...h..~.......
       ..............~....E..
     `,
-    more: { two: 'G 15,12; m 20,8; K 17,10; R 10,5', three: 'E 18,12; H 15,9; M 18,6', four: 'D 15,4; h 21,13; D 18,3' },
+    more: { two: 'G 15,12; m 20,8; K 17,10; R 10,5; q 17,8; q 12,9; m 4,13', three: 'E 18,12; H 15,9; M 18,6', four: 'D 15,4; h 21,13; D 18,3' },
   },
   // 29. The players start in the middle, with the posts on one side to clear first and the other after.
   {
@@ -189,7 +189,7 @@ export const THREE: readonly Mission[] = [
       ..M....########.......
       .......########...E...
     `,
-    more: { two: 'F 16,6; Q 17,7; Q 17,5; K 21,14; e 21,6', three: 'h 15,0; E 21,3; m 21,0', four: 'G 4,13; H 0,13; D 17,0' },
+    more: { two: 'F 16,6; Q 17,7; Q 17,5; K 21,14; e 21,6; m 21,12; q 16,14', three: 'h 15,0; E 21,3; m 21,0', four: 'G 4,13; H 0,13; D 17,0' },
   },
   // 30. The fortress sits among solid blocks at different distances, with every passage two tiles wide.
   {
