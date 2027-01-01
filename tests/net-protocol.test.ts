@@ -5,7 +5,7 @@ import { campaign, coreOf, fight, frameOf, step, worldOf, type Game } from '../a
 import { fresh, toBattle, toRun } from '../app/setup-model';
 import { buildAt } from '../core/upgrades';
 import { WAITING, WARNING, type Frame } from '../core/frame';
-import { MINE } from '../core/content';
+import { KINDS, MINE } from '../core/content';
 import { NOBODY, buildOf } from '../core/world';
 import { claim, groupOfAll, VISIT } from './net-harness';
 
@@ -47,7 +47,7 @@ describe('snapshots', () => {
     Object.assign(w.tanks[1]!, { kind: 'twin', hits: 0, down: 3.2 });
     const { sent, back } = trip(g);
     near(sent, back, 'frame');
-    expect(back).toMatchObject({ boxes: [[900, 5.5, 6.25]], bosses: [{ kind: 'giant', hits: 2, most: 4 }, { kind: 'twin', back: 4 }] });
+    expect(back).toMatchObject({ boxes: [[900, 5.5, 6.25]], bosses: [{ kind: 'giant', hits: 2, most: KINDS.giant.boss.hits + KINDS.giant.boss.crew }, { kind: 'twin', back: 4 }] });
     expect(back.tanks.slice(0, 3).map((t) => t[6])).toEqual([WARNING, WAITING, sent.tanks[2]![6]]);
     expect(back.armoured).toContain(0);
     expect(back.mines[back.mines.length - 1]![3]).toBe(2);

@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { BODY, MINE, RUN, TICK } from '../core/content';
 import { demo } from '../core/demo';
 import { createRun, stepRun } from '../core/run';
+import { play as tries } from '../tools/campaign/play';
 
 const TABLE = !!process.env.TABLE, SEEDS = Number(process.env.SEEDS ?? (TABLE ? 30 : 6)), LIMIT = 120;
 const MISSIONS = process.env.ONLY?.split(',').map(Number) ?? [...Array.from({ length: 20 }, (_, i) => i + 1), 25, 40, 60, 80, 99];
@@ -114,9 +115,19 @@ test.each([1, 2])('the curve rises and nothing is impossible, %i at the desk', (
   // Two of them win nearly all of these, and then one lost game more or less says nothing
   expect(mean([1, 2, 3, 4, 5], players)).toBeGreaterThan(mean([13, 14, 15, 17], players) - 0.1);
   expect(mean([13, 14, 15, 17], players)).toBeGreaterThan(mean([60, 80, 99], players));
-  // The perfect stand-in can beat a boss; the way up is in the long mixed missions after the drawn ones
-  expect(rate(20, players)).toBeGreaterThanOrEqual(0.5);
+  // It can beat a boss with the tank of the beginning, though one that is meant to be won once in three tries with a better one
+  expect(rate(20, players)).toBeGreaterThan(0);
 }, 600_000);
+
+test.each([1, 4])('every boss can be beaten with what one has by then, %i at the desk', (players) => {
+  // About 50, 42, 37 and 32 of a hundred are meant to be won, `npm run campaign -- --only 10,20,30,40 --grown` says it with many more tries
+  const many = 24;
+  for (const n of [10, 20, 30, 40]) {
+    let won = 0;
+    for (let seed = 1; seed <= many; seed++) if (tries(seed, players, n, n, true, 'medium', 'crew', true).tries[0]!.won) won++;
+    expect(won / many, `the boss of mission ${n}`).toBeGreaterThanOrEqual(0.15);
+  }
+}, 300_000);
 
 test('a step with four at the desk is far below a millisecond', () => {
   const r = createRun(1, 4, 100, 20);

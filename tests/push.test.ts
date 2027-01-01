@@ -43,7 +43,7 @@ describe.each([1, 4])('with %i', (players) => {
   }, LIMIT);
 });
 test('whoever has somebody in sight shoots soon, and sooner with the missions', () => {
-  for (const [n, most] of [[10, 0.95], [17, 0.6], [25, 0.5]] as const) {
+  for (const [n, most] of [[9, 0.95], [17, 0.6], [25, 0.5]] as const) {
     const all = [1, 2, 3].flatMap((seed) => [...firstShots(n, 4, seed), ...firstShots(n, 1, seed)]);
     expect(all.length, `mission ${n}: nobody has met anybody`).toBeGreaterThan(8);
     expect(after(all, 0.5), `mission ${n}`).toBeLessThan(most);

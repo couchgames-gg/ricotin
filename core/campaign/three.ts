@@ -210,6 +210,6 @@ export const THREE: readonly Mission[] = [
       ..S...................
       ....S.................
     `,
-    more: { two: 'H 16,1; m 21,5; K 12,6; H 9,4', three: 'E 18,7; R 12,3; K 12,8', four: 'G 17,9; h 19,0; D 21,10' },
+    more: { two: 'm 21,5; K 12,6', three: 'H 16,1; R 12,3', four: 'G 17,9' },
   },
 ];
