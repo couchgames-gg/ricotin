@@ -79,6 +79,8 @@ describe('snapshots', () => {
         const { sent, back } = trip(g);
         shells += sent.shells.length;
         // JSON drops keys that are undefined
+        // Nobody wants the turret anywhere: that is not sent, and means the same
+        if (sent.wanted?.every((v) => v === null)) delete sent.wanted;
         near(JSON.parse(JSON.stringify(sent)), JSON.parse(JSON.stringify(back)), 'frame');
       }
       expect(shells).toBeGreaterThan(0);
