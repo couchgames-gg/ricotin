@@ -23,7 +23,7 @@ const QUIET = 2;
 /** For every enemy with a gun of its own: for how long it had a free line to somebody until its first shot */
 export function firstShots(mission: number, players: number, seed: number, seconds = 30): Shot[] {
   const r = begin(mission, players, seed), since = new Map<number, number>(), out = new Map<number, Shot>(), early = new Set<number>();
-  const armed = (t: Tank): boolean => !['supply', 'toad', 'kite', 'rocketeer'].includes(t.kind!);
+  const armed = (t: Tank): boolean => !['supply', 'toad', 'kite', 'rocketeer', 'mole', 'cracker'].includes(t.kind!);
   for (let i = 0; i < seconds / TICK && r.phase === 'play'; i++) {
     stroll(r);
     for (const t of enemies(r)) if (armed(t) && !out.get(t.id)?.fired && people(r).some((p) => lineBetween(r.world.grid, t, p) === 'nothing' && !between(r, t, p))) {

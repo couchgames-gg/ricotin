@@ -58,7 +58,9 @@ export interface Hands { late: number; shaky: number; rest: number; stick?: Skil
  * settle: seconds on a new target before a shot; pause: seconds between bursts; lead: how much it aims ahead; bank: seconds without
  * a free shot until it tries walls; aside: seconds for which it stays away from where a shell came close.
  */
-export interface Skill { error: number; react: number; miss: number; minds: number; steer: number; ways: number; settle: number; pause: readonly [number, number]; lead: number; bank: number; aside: readonly [number, number] }
+export interface Skill { error: number; react: number; miss: number; minds: number; steer: number; ways: number; settle: number; pause: readonly [number, number]; lead: number; bank: number; aside: readonly [number, number];
+  /** What people have who play to win, all missing for the others, see PAIR. second: fires its rocket at people; rings: gets out of the ring of a grenade as if it was the only thing there is */
+  second?: boolean; rings?: boolean; /** Share of the shells right at it that it shoots at */ parry?: number }
 const SURE: Hands = { late: 0, shaky: 0.04, rest: 3 };
 /** Somebody who plays for an evening now and then. A guess that npm run campaign measures with, until enough people have played. */
 export const AVERAGE: Hands = { late: 0.4, shaky: 0.09, rest: 5 };
@@ -69,6 +71,13 @@ export const STICK: Hands = { late: 0.45, shaky: 0.13, rest: 0, stick: { error: 
  * measured with. Notices late what a machine would see at once, aims a little off, and has two hands like everybody.
  */
 export const CREW: Hands = { late: 0.28, shaky: 0.06, rest: 0, stick: { error: 0.06, react: 0.28, miss: 0.1, minds: 4, steer: 0.13, ways: 16, settle: 0.2, pause: [0.25, 0.6], lead: 0.75, bank: 0.6, aside: [0.5, 1] } };
+
+/**
+ * Two who play to win. They get to between mission 28 and 38 of the campaign as it was before the enemies worked together, as two
+ * people who have played since the beginning did at their second try: quicker and surer hands than CREW, missiles at people, out of
+ * every ring, and they shoot most shells out of the air that come right at them.
+ */
+export const PAIR: Hands = { ...CREW, stick: { ...CREW.stick!, error: 0.03, react: 0.2, miss: 0.03, minds: 6, steer: 0.09, settle: 0.1, pause: [0.1, 0.3], lead: 0.95, second: true, rings: true, parry: 0.9 } };
 
 /** Between two that are equally far away it would go back and forth for ever: after a minute, if all wait at their posts, only one of them counts */
 const undecided = (w: World, foes: Tank[]): Tank[] => (w.time > 60 && foes.every((f) => f.post) ? foes.slice().sort((a, b) => a.id - b.id).slice(0, 1) : foes);
@@ -406,6 +415,27 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     }
   }
 
+  if (skill.second && st.clear && st.target !== null && build.second === 'straight' && !me.rocketIn && !me.second && w.time - st.since >= skill.settle) {
+    const foe = foes.length ? foes.find((f) => f.id === st.target) : w.tanks.find((f) => f.id === st.target);
+    if (foe && foe.alive && between(w, me, foe) === 'nothing' && !(foe.kind && kindOf(foe.kind).shield && holds(foe, me))) {
+      const d = hypot(foe.x - me.x, foe.y - me.y), t = (d / STRAIGHT.speed) * skill.lead, a = Math.atan2(foe.y + foe.vy * t - me.y, foe.x + foe.vx * t - me.x) + st.error;
+      if (d > 2 && lands(w, me, a, 0) && !riskyShot(w, me, a)) { input.aim = a; input.fire = false; input.mine = true; }
+    }
+  }
+
+  if (skill.parry && me.cool <= 0 && !input.mine) {
+    const at = w.shells.find((s) => {
+      const eye = st.shells[s.id], from = w.tanks.find((o) => o.id === s.owner);
+      if (!eye || eye.ignored || w.time < eye.at || s.rocket || s.owner === me.id || (from && sideOf(from) === side)) return false;
+      const fast = s.vx * s.vx + s.vy * s.vy, when = ((me.x - s.x) * s.vx + (me.y - s.y) * s.vy) / fast;
+      return when > 0.12 && when < 0.9 && hypot(s.x + s.vx * when - me.x, s.y + s.vy * when - me.y) < BODY + 0.15 && ((s.id * 0.618) % 1) < skill.parry! && between(w, me, s) === 'nothing';
+    });
+    if (at) {
+      const t = hypot(at.x - me.x, at.y - me.y) / (build.shellSpeed + hypot(at.vx, at.vy)), a = Math.atan2(at.y + at.vy * t - me.y, at.x + at.vx * t - me.x) + st.error * 0.5;
+      if (!riskyShot(w, me, a)) { input.aim = a; input.fire = true; }
+    }
+  }
+
   // A shell that came close makes it stay behind cover for a moment and come out on the other side
   const close = w.shells.some((s) => {
     const from = w.tanks.find((o) => o.id === s.owner);
@@ -430,7 +460,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
   if (st.retreat) {
     if (w.time >= st.retreat.until) st.retreat = null;
     else if (hypot(me.x - st.retreat.x, me.y - st.retreat.y) < 0.7) {
-      if (openNow.length || escape) st.retreat = null;
+      if (openNow.length || escape || (skill.rings && (w.lobs ?? []).some((o) => o.of - o.t >= skill.react && hypot(o.x - me.x, o.y - me.y) < o.reach + 0.7))) st.retreat = null;
       else { input.mx = 0; input.my = 0; return; }
     }
   }
@@ -511,8 +541,14 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
       // One of the map only goes off if somebody touches or shoots it: past it, but not for long
       score -= m.owner === NOBODY && m.t === MINE.fuse ? 2.5 * wide + 9 * Math.max(0, 1 - d / 1.4) : (hot || m.falls ? 16 : 8) * wide;
     }
+    if (skill.rings) for (const o of w.lobs ?? []) {
+      if (o.of - o.t < skill.react) continue;
+      const now = hypot(o.x - me.x, o.y - me.y), edge = o.reach + BODY * 0.5 + 0.35;
+      if (now < edge) score += (hypot(o.x - x, o.y - y) - now) * 25;
+    }
     if (cube) score -= 7 * Math.max(0, cube.off - hypot(cube.x - x, cube.y - y));
     if (!blind) foes.forEach((f, k) => { score -= 3 * Math.max(0, 1 - hypot(f.x - x, f.y - y) / off[k]!); });
+    for (const f of foes) if (f.kind === 'cracker') score -= 14 * Math.max(0, 1 - hypot(f.x - x, f.y - y) / 3.2);
     for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - hypot(o.x - x, o.y - y) / 2);
     // Goes looking for them
     const there = stepsAt(x, y);

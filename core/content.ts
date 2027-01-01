@@ -32,9 +32,9 @@ export const COAT_OF: Record<Difficulty, Coat> = { easy: 'silver', medium: 'gold
 
 /** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
 export const DIFFICULTIES = {
-  easy: { endless: true, outForGood: false, /** How quick the bosses are with their weapons */ boss: 0.6, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -14, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },
-  medium: { endless: false, outForGood: false, boss: 1, react: 0, ahead: 0, fewer: 0 },
-  hardcore: { endless: false, outForGood: true, boss: 1.25, react: 0, ahead: 6, fewer: 0 },
+  easy: { endless: true, outForGood: false, /** How quick the bosses are with their weapons */ boss: 0.6, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -18, /** How much of CROWD counts */ crowd: 0.3, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },
+  medium: { endless: false, outForGood: false, boss: 1, react: 0, ahead: 0, crowd: 1, fewer: 0 },
+  hardcore: { endless: false, outForGood: true, boss: 1.25, react: 0, ahead: 14, crowd: 1, fewer: 0 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
 /** What a frame says for lives without end */
@@ -441,13 +441,23 @@ export const KINDS = {
     gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 4.4, burst: 1, gap: 0, dart: false },
     aim: { turn: 1.8, every: 0.4, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 9, push: 0.5, dodge: 0.4, mineEvery: 0 },
   },
+  mole: {
+    name: 'Mole', color: '#f08a24', paint: '#d9701a', speed: 2.5, turn: 7, mines: 3,
+    gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 9, burst: 1, gap: 0, dart: false },
+    aim: { turn: 2, every: 0.5, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 0, push: 1.4, dodge: 1, mineEvery: 2.4, steer: 0.12 },
+  },
+  cracker: {
+    name: 'Cracker', color: '#d8261c', paint: '#c2221a', speed: 3, turn: 8, mines: 0, size: 0.86,
+    gun: { speed: 4.6, bounces: 0, most: 0, cooldown: 9, burst: 1, gap: 0, dart: false },
+    aim: { turn: 3, every: 0.5, off: 0.1, lead: 0, walls: 0, bank: 0 }, mind: { range: 0, push: 1.5, dodge: 1, mineEvery: 0, steer: 0.12 },
+  },
 } satisfies Record<string, Kind>;
 export type KindId = keyof typeof KINDS;
 export const KIND_IDS = Object.keys(KINDS) as KindId[];
 /** The nine of the first campaign, from mild to nasty, which mixed missions choose from */
 export const MIXED = KIND_IDS.slice(0, KIND_IDS.indexOf('stag') + 1);
 /** Those that come after the last drawn mission, from mild to nasty */
-export const LATE: readonly KindId[] = ['trio', 'rocketeer', 'shield', 'prism', 'flea', 'toad', 'moth', 'kite', 'hornet', 'stag'];
+export const LATE: readonly KindId[] = ['trio', 'rocketeer', 'mole', 'shield', 'prism', 'cracker', 'flea', 'toad', 'moth', 'kite', 'hornet', 'stag'];
 /**
  * The guided missile of a kite, flown as bots do (rocket-bot.ts). recall: seconds for which it knows where it has seen somebody;
  * least: seconds of flight below which it is not fired, so that it can be seen, heard and shot down; wait: until the next one, shorter
@@ -460,6 +470,25 @@ export const KITE = { recall: 5, least: 1.1, wait: 7, look: 18 } as const;
  * whoever goes on driving is out of the ring. row: with `more` of WITS there are up to so many, each `apart` tiles further the way they drive.
  */
 export const TOAD = { recall: 2.5, least: 3, most: 14, time: 1.15, far: 0.05, reach: 1.25, row: 3, apart: 1.9 } as const;
+/**
+ * The mines of a mole. ahead: tiles of the way that it leaves between a mine and the people, sooner: share of their way to a place in which it has to be there; lasts: seconds that such a
+ * mine lies there. rush: tiles within which it drives right up to somebody it sees instead; drop: how close it comes; fuse: seconds
+ * that one has to get away from that one, which ticks from the start; away: seconds for which it makes off after that.
+ */
+export const MOLE = { ahead: 3, sooner: 0.7, lasts: 14, rush: 6.5, drop: 2, fuse: 1.5, away: 1.8 } as const;
+/**
+ * A cracker. near: tiles to somebody at which it stops and lights its fuse, fuse: seconds from then on, enough to drive out of reach, the
+ * radius of its blast. Whoever shoots it sets it off at once. hear: tiles at which its ticking begins to get faster.
+ */
+export const CRACKER = { near: 1.3, fuse: 0.75, reach: 1.5, hear: 9 } as const;
+/**
+ * How enemies work together, all of it times `team` of WITS. share: tiles that somebody counts as further away for each one who is after
+ * them already; busy: seconds after which one that has lost sight does not keep anybody busy any more; round: share of those that go
+ * around while somebody is kept busy; hold: seconds that one waits at a corner for the others, again: until it may do that again;
+ * close: tiles within which others are worth waiting for; empty: seconds of loading that are worth going back for, cover: so many tiles at most,
+ * back: how much it wants to.
+ */
+export const TEAM = { share: 3, busy: 0.6, round: [0.3, 0.75], hold: 2.2, again: 7, close: 9, empty: 0.6, cover: 3, back: 1.5 } as const;
 /** What the bosses do, see bosses.ts. Times in seconds. */
 export const BOSSES = {
   /** With every hit so much faster, quicker around and quicker with the gun. fan: from so many hits on shells side by side as well, spread over so many radians. broad: shells from each of its flanks, over so many radians. */
@@ -495,6 +524,7 @@ export const kindOf = (id: KindId): Kind => KINDS[id];
  * weave: how much it drives across the line to whoever it sees; around: share of those that take another way than the shortest;
  * call: tiles within which others at their posts wake up as well when one sees somebody; out: seconds after which the last one has
  * left its post on its own, from PUSH.out down; first: about how many seconds the first shot at somebody new takes.
+ * team: how well they work together, see TEAM, 0 to 1.
  * The rows are anchors: everything rises evenly from mission to mission between them, there is no level stretch. Those before mission
  * 1 are for easy, see DIFFICULTIES. Whatever came later is missing in runs saved before, they go on as they were.
  */
@@ -505,7 +535,7 @@ export interface Wits {
   dodge: number;
   speed: number;
   turret: number;
-  fire?: number; more?: number; search?: number; weave?: number; around?: number; call?: number; out?: number; first?: number;
+  fire?: number; more?: number; search?: number; weave?: number; around?: number; call?: number; out?: number; first?: number; team?: number;
   /** How quick the bosses are, by difficulty. Missing in runs saved before: as on medium */
   boss?: number;
 }
@@ -514,23 +544,29 @@ export const SEARCH = 12;
 /** From here on (`out` of WITS, or less) enemies leave their posts on their own, look for the people and push. near: tiles within which others go along; heard, seen: seconds for which a shot and a sight are worth going to; stuck: so long in one place until it goes somewhere else, for roam seconds; front: tiles ahead on its way that the gun points to; quiet: for so long at the beginning nobody shoots */
 export const PUSH = { out: 12, near: 4, heard: 6, seen: 4, stuck: 1, roam: 1.6, front: 4, quiet: 2 } as const;
 export const WITS: readonly Wits[] = [
-  { from: -14, sight: true, react: 1.4, dodge: 0, speed: 0.45, turret: 0.5, fire: 0.6, more: 0, search: 20, weave: 0, around: 0, call: 0, out: 60, first: 1.7 },
-  { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0, out: 40, first: 1.2 },
-  { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2, out: 12, first: 0.95 },
-  { from: 11, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85 },
-  { from: 18, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55 },
-  { from: 26, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4 },
-  { from: 35, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3 },
-  { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14, out: 0.3, first: 0.2 },
+  { from: -18, sight: true, react: 1.4, dodge: 0, speed: 0.45, turret: 0.5, fire: 0.6, more: 0, search: 20, weave: 0, around: 0, call: 0, out: 60, first: 1.7, team: 0 },
+  { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0, out: 40, first: 1.2, team: 0 },
+  { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2, out: 12, first: 0.95, team: 0.15 },
+  { from: 9, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85, team: 0.5 },
+  { from: 14, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55, team: 0.85 },
+  { from: 19, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4, team: 1 },
+  { from: 26, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3, team: 1 },
+  { from: 40, sight: true, react: 0.16, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14, out: 0.3, first: 0.2, team: 1 },
+  { from: 64, sight: true, react: 0.15, dodge: 1, speed: 1.35, turret: 1.7, fire: 4.4, more: 8, search: 0.8, weave: 1.5, around: 0.65, call: 18, out: 0.3, first: 0.2, team: 1 },
+  { from: 90, sight: true, react: 0.14, dodge: 1, speed: 1.37, turret: 1.8, fire: 6.4, more: 12, search: 0.7, weave: 1.5, around: 0.65, call: 18, out: 0.3, first: 0.2, team: 1 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call', 'out', 'first'] as const;
-/** Several players are better than one: the enemies are so many missions ahead, by how many they are, all of that from mission `whole` on */
-export const CROWD = { ahead: [0, 6.5, 14, 21], whole: 10 } as const;
+const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call', 'out', 'first', 'team'] as const;
+/**
+ * Several players are better than one: the enemies are so many missions ahead, by how many they are, all of that from mission `whole` on.
+ * With tanks that are built up they cover each other better still: `late` on top, beginning after mission `from`, all of it at `by`.
+ */
+export const CROWD = { ahead: [0, 16, 32, 40], whole: 14, late: [0, 14, 28, 26], from: 19, by: 25 } as const;
 /** How quick the boss of a mission is with its weapons, for one person, two, three and four of them: each of them gains something else from having company */
-export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.2, 1.5, 1.5, 2.3], 20: [0.85, 1.15, 1.3, 1.4], 30: [2.1, 1.85, 1.45, 2.7], 40: [0.87, 1.1, 0.75, 2.2] };
+export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.2, 0.9, 1.3, 1.4], 20: [0.9, 0.9, 0.85, 0.85], 30: [1.3, 1.85, 1.4, 2.1], 40: [0.95, 0.85, 0.7, 2.4] };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
-  const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead[Math.min(4, Math.max(1, players)) - 1]! * Math.min(1, (mission - 1) / (CROWD.whole - 1));
+  const many = Math.min(4, Math.max(1, players)) - 1;
+  const at = mission + DIFFICULTIES[difficulty].ahead + DIFFICULTIES[difficulty].crowd * (CROWD.ahead[many]! * Math.min(1, (mission - 1) / (CROWD.whole - 1)) + CROWD.late[many]! * Math.min(1, Math.max(0, (mission - CROWD.from) / (CROWD.by - CROWD.from))));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
   const boss = DIFFICULTIES[difficulty].boss * (CREWED[mission]?.[Math.min(4, Math.max(1, players)) - 1] ?? 1);
   if (!next) return { ...row, boss };

@@ -1,8 +1,8 @@
 /** How the enemies think. One mind for all of them, what makes them different is in content.ts. */
-import { BODY, MINE, PUSH, ROCKET, SEARCH, SHELL, TICK, type Kind, type Wits } from './content';
+import { BODY, MINE, PUSH, ROCKET, SEARCH, SHELL, TEAM, TICK, type Kind, type Wits } from './content';
 import { COLS, EMPTY, ROWS, SUGAR, cellAt, flow, fly, lineBetween, stopsShell, stopsTank, type Flying, type Grid } from './map';
 import { next, range } from './rng';
-import { NOBODY, angleDiff, buildOf, charges, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
+import { NOBODY, angleDiff, buildOf, charges, flying, muzzle, reachOf, rocketOf, sideOf, spared, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
 const FAR = 34;
 /** Directions of the sweep for shots over two walls, fine enough for a beetle across the desk */
@@ -175,6 +175,49 @@ function takeAim(w: World, t: Tank, k: Kind, closest: Tank | null, others: reado
   t.aim = plain + range(w, -0.7, 0.7);
 }
 
+/** The others of its side that are on their way */
+const mates = (w: World, t: Tank): Tank[] => w.tanks.filter((o) => o !== t && o.alive && !o.post && !o.arrives && !!o.kind && sideOf(o) === sideOf(t));
+const busy = (w: World, o: Tank): boolean => w.time - (o.kept ?? -9) < TEAM.busy;
+/** The closest one, but not the same one for everybody */
+function foeFor(w: World, t: Tank, list: readonly Tank[]): Tank {
+  const team = w.wits?.team ?? 0, away = (o: Tank): number => Math.hypot(o.x - t.x, o.y - t.y);
+  if (!team || list.length < 2) return list.reduce((a, b) => (away(b) < away(a) ? b : a));
+  const after = mates(w, t).filter((o) => busy(w, o)).map((o) => o.mark);
+  const far = (o: Tank): number => away(o) + team * (TEAM.share * after.filter((id) => id === o.id).length - (t.mark === o.id ? TEAM.share / 2 : 0));
+  return list.reduce((a, b) => (far(b) < far(a) ? b : a));
+}
+/** Somebody who cannot do much right now: steers a missile, has nothing in the barrel, or is the last one */
+function weak(w: World, foe: Tank): boolean {
+  const seats = w.tanks.filter((o) => sideOf(o) === sideOf(foe));
+  return !!rocketOf(w, foe.id) || flying(w, foe.id) >= buildOf(foe).magazine || (seats.length > 1 && seats.every((o) => o === foe || !o.alive));
+}
+/** What one knows the others around know as well */
+function tells(w: World, t: Tank, spot: Tank): void {
+  const team = w.wits?.team, reach = (w.wits?.call ?? 0) * (team ?? 0);
+  if (!team || (Math.round(w.time / TICK) + t.id * 7) % 30) return;
+  // A toad hears by itself, see foes.ts
+  for (const o of mates(w, t)) if (o.kind !== 'toad' && !busy(w, o) && Math.hypot(o.x - t.x, o.y - t.y) < reach) o.seen = { x: spot.x, y: spot.y, at: w.time };
+}
+/**
+ * At the last corner before somebody: it waits for those that are about to be there as well, and until it has loaded, and then they come
+ * out together. Not for long, and not twice in a row.
+ */
+function holds(w: World, t: Tank, goal: Goal): boolean {
+  const team = w.wits?.team;
+  if (!team || t.kind === 'supply' || w.time < (t.roams ?? 0)) return false;
+  if (t.held !== undefined && w.time - t.held > TEAM.again) delete t.held;
+  let at = Math.floor(t.y) * COLS + Math.floor(t.x);
+  for (let i = 0; i < 2; i++) at = [at - COLS, at + COLS, ...(at % COLS ? [at - 1] : []), ...(at % COLS < COLS - 1 ? [at + 1] : [])].find((n) => goal.steps[n] === goal.steps[at]! - 1) ?? at;
+  const next = { x: (at % COLS) + 0.5, y: Math.floor(at / COLS) + 0.5 }, away = (o: { x: number; y: number }, p: { x: number; y: number }): number => Math.hypot(o.x - p.x, o.y - p.y);
+  const foe = w.tanks.find((o) => o.alive && sideOf(o) !== sideOf(t) && away(o, next) < TEAM.close && lineBetween(w.grid, next, o) === 'nothing');
+  if (!foe || weak(w, foe)) return false;
+  const others = mates(w, t), loads = t.cool > TEAM.empty / 2 / team;
+  const comes = !others.some((o) => o.mark === foe.id && busy(w, o)) && others.some((o) => !busy(w, o) && o.held === undefined && away(o, foe) < TEAM.close * 1.3 && Math.hypot(o.vx, o.vy) > 0.3);
+  if (!loads && !comes) return false;
+  t.held ??= w.time;
+  return w.time - t.held < TEAM.hold * team;
+}
+
 interface Goal { steps: readonly number[]; range: number; wait: boolean }
 /** Tiles of the straight way that somebody who goes around keeps out of: from so many before the goal to so many */
 const NECK = [2, 6] as const;
@@ -184,10 +227,11 @@ const LONGER = { times: 2, more: 8 };
  * Steps to a place. Some of them come from the other side: they keep out of the last stretch of the shortest way and remember that for
  * as long as the place is about the same, or they would turn around as soon as the other way is the shorter one.
  */
-function stepsTo(t: Tank, ground: Grid, to: { x: number; y: number }, wits: Wits | undefined): readonly number[] {
+function stepsTo(t: Tank, ground: Grid, to: { x: number; y: number }, wits: Wits | undefined, kept = false): readonly number[] {
   const plain = flow(ground, [to]), here = Math.floor(t.y) * COLS + Math.floor(t.x), long = plain[here]!;
   // The same ones all the time, spread evenly over their numbers
-  if (!wits?.around || (t.id * 0.618 + 0.3) % 1 >= wits.around) return plain;
+  const [few, many] = TEAM.round, share = Math.max(wits?.around ?? 0, kept && wits?.team ? few + (many - few) * wits.team : 0);
+  if (!share || (t.id * 0.618 + 0.3) % 1 >= share) return plain;
   if (!t.round || Math.hypot(t.round.x - to.x, t.round.y - to.y) > 3) {
     if (long <= NECK[1]) return plain;
     const shut: number[] = [];
@@ -219,7 +263,7 @@ function roam(w: World, t: Tank, ground: Grid): Goal {
   return { steps: w.flow, range: 0, wait: false };
 }
 /** Mines that lie there are walls to whoever has another way */
-function around(w: World, t: Tank, ground: Grid): Grid {
+export function around(w: World, t: Tank, ground: Grid): Grid {
   const lying = w.mines.filter((m) => m.owner === NOBODY && m.t === MINE.fuse && (Math.floor(m.x) !== Math.floor(t.x) || Math.floor(m.y) !== Math.floor(t.y)));
   if (!lying.length) return ground;
   const out = ground.slice();
@@ -232,9 +276,10 @@ function chase(w: World, t: Tank, k: Kind, ground: Grid): Goal {
   const away = (p: { x: number; y: number }): number => Math.hypot(p.x - t.x, p.y - t.y), side = sideOf(t), foes = w.tanks.filter((o) => o.alive && sideOf(o) !== side);
   const known = [...(t.seen && w.time - t.seen.at < PUSH.seen ? [t.seen] : []), ...(w.heard && w.time - w.heard.at < PUSH.heard ? [w.heard] : [])].find((p) => away(p) > 1.5);
   const to = known ?? foes.reduce((a, b) => (away(b) < away(a) ? b : a)), here = Math.floor(t.y) * COLS + Math.floor(t.x);
-  const safe = around(w, t, ground);
-  let steps = stepsTo(t, safe, to, w.wits);
-  if (steps[here]! < 0 && safe !== ground) steps = stepsTo(t, ground, to, w.wits);
+  // While somebody is kept busy the others come from another side
+  const safe = around(w, t, ground), kept = !!w.wits?.team && mates(w, t).some((o) => busy(w, o) && o.mark !== undefined && foes.some((f) => f.id === o.mark && Math.hypot(f.x - to.x, f.y - to.y) < 4));
+  let steps = stepsTo(t, safe, to, w.wits, kept);
+  if (steps[here]! < 0 && safe !== ground) steps = stepsTo(t, ground, to, w.wits, kept);
   if (steps[here]! < 0) {
     steps = flow(freed(ground), [to]);
     breaks(w, t, steps);
@@ -290,11 +335,26 @@ interface Mood { ux: number; uy: number; weave: number; foe: Tank; others: reado
 function moodOf(w: World, t: Tank, visible: readonly Tank[]): Mood | undefined {
   const weave = w.wits?.weave;
   if (!weave || !visible.length) return undefined;
-  const foe = visible.reduce((a, b) => (Math.hypot(b.x - t.x, b.y - t.y) < Math.hypot(a.x - t.x, a.y - t.y) ? b : a)), d = Math.hypot(foe.x - t.x, foe.y - t.y) || 1, side = sideOf(t);
+  const foe = foeFor(w, t, visible), d = Math.hypot(foe.x - t.x, foe.y - t.y) || 1, side = sideOf(t);
   return {
     ux: (foe.x - t.x) / d, uy: (foe.y - t.y) / d, foe, weave: weave * (Math.sin(w.time * (1 + (t.id % 4) * 0.2) + t.id * 2.4) < 0 ? -1 : 1),
     others: w.tanks.filter((o) => o !== t && o.alive && !o.post && sideOf(o) === side && Math.hypot(o.x - foe.x, o.y - foe.y) < 9),
   };
+}
+
+/** With nothing in the barrel: to the closest place where whoever it sees does not see it, if it is there before it has loaded. Out again it comes by itself, see holds. */
+function cover(w: World, t: Tank, k: Kind, visible: readonly Tank[], ground: Grid, speed: number): Goal | null {
+  if (!w.wits?.team || !k.gun.most || t.burst > 0 || t.cool < TEAM.empty / w.wits.team || w.time < (t.roams ?? 0)) return null;
+  const own = flow(ground, [t]), c = Math.floor(t.x), r = Math.floor(t.y), most = Math.min(TEAM.cover, speed * t.cool + 0.5);
+  let best: { x: number; y: number } | null = null, least = most + 0.01;
+  for (let y = Math.max(0, r - TEAM.cover); y <= Math.min(ROWS - 1, r + TEAM.cover); y++)
+    for (let x = Math.max(0, c - TEAM.cover); x <= Math.min(COLS - 1, c + TEAM.cover); x++) {
+      const steps = own[y * COLS + x]!, spot = { x: x + 0.5, y: y + 0.5 };
+      if (steps < 1 || steps >= least || visible.some((o) => lineBetween(w.grid, spot, o) === 'nothing')) continue;
+      least = steps;
+      best = spot;
+    }
+  return best && { steps: flow(ground, [best]), range: 0, wait: false };
 }
 
 /** How good it is to walk this way */
@@ -325,6 +385,8 @@ function worth(w: World, t: Tank, k: Kind, a: number | null, goal: Goal, coming:
     if (m.blind && w.tanks.some((o) => o.id === mine.owner && sideOf(o) !== side)) continue;
     // One that lies there only goes off if somebody touches it: past it, or nobody would ever come out from behind a row of them
     if (mine.owner === NOBODY && mine.t === MINE.fuse && pushes(w)) { score -= 30 * Math.max(0, 1 - Math.min(Math.hypot(mine.x - x, mine.y - y), Math.hypot(mine.x - t.x - dx * 0.7, mine.y - t.y - dy * 0.7)) / 1.05); continue; }
+    // Past those that only wait for the others, but not for long
+    if (spared(w, t, mine)) { score -= 0.3 * Math.max(0, 1 - Math.hypot(mine.x - x, mine.y - y)); continue; }
     const blast = reachOf(mine);
     score -= 9 * wary * Math.max(0, 1 - Math.hypot(mine.x - x, mine.y - y) / (blast + 0.9));
     // Already inside the blast: every step away counts, more than anything else
@@ -388,7 +450,8 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   const turret = limited ? k.aim.turn * wits.turret : k.aim.turn;
   const visible = sight ? foes.filter((o) => lineBetween(w.grid, t, o) === 'nothing') : foes;
   if (sight && visible.length) {
-    const spot = closestOf(visible);
+    const spot = foeFor(w, t, visible);
+    if (wits.team) { t.mark = spot.id; tells(w, t, spot); }
     t.seen = { x: spot.x, y: spot.y, at: w.time };
     // Somebody new: how long it takes to shoot is the same for all, whatever it was doing
     if (wits.first && w.time - (t.kept ?? -9) > 0.6) {
@@ -404,7 +467,7 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
   }
   const fresh = !!wits?.first && t.met !== undefined && visible.length > 0 && w.time - t.met < wits.first + 0.3;
 
-  const aimTarget = mode === 'seen' ? (visible.length ? closestOf(visible) : null) : (visible.length ? closestOf(visible) : closestOf(foes));
+  const aimTarget = visible.length ? foeFor(w, t, visible) : mode === 'seen' ? null : closestOf(foes);
   const aimOthers = mode === 'seen' ? visible : (any ? foes : []);
   // Off a wall only at somebody it has seen not long ago, or a shot would come out of nowhere. One that waits for shots over two walls knows its corner.
   const blind = sight && !!wits.fire && !visible.length && (k.aim.walls === 2 ? w.time < RECALL : !t.seen || w.time - t.seen.at > RECALL);
@@ -439,8 +502,14 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
     if (wits && !coming) noticeThreats(w, t, k, wits);
     if ((t.steer -= TICK) <= 0) {
       t.steer = k.mind.steer ?? (k.mind.dodge >= 0.7 ? 0.12 : range(w, 0.25, 0.5));
-      const goal = wayFor(w, t, k, steps, ground ?? w.grid, sight, visible.length > 0 && w.time >= (t.roams ?? 0));
-      chooseWay(w, t, k, goal, coming ?? (wits ? noticedThreats(w, t, wits) : threats(w)), speed, ground, limited && t.kind !== 'supply' ? moodOf(w, t, visible) : undefined);
+      let goal = wayFor(w, t, k, steps, ground ?? w.grid, sight, visible.length > 0 && w.time >= (t.roams ?? 0));
+      if (sight && pushes(w) && !visible.length && !goal.wait && k.gun.most && holds(w, t, goal)) { goal.wait = true; if (t.been) t.been.at = w.time; }
+      // Now or never: right at whoever cannot do anything
+      const rush = sight && !!wits.team && visible.length > 0 && weak(w, foeFor(w, t, visible));
+      if (rush) goal.range = Math.min(goal.range, 2);
+      const hides = sight && !rush && t.kind !== 'supply' && visible.length > 0 ? cover(w, t, k, visible, ground ?? w.grid, speed) : null;
+      if (hides) goal = hides;
+      chooseWay(w, t, rush || hides ? { ...k, mind: { ...k.mind, push: k.mind.push * (1 + wits!.team!) + (hides ? TEAM.back * wits!.team! : 0) } } : k, goal, coming ?? (wits ? noticedThreats(w, t, wits) : threats(w)), speed, ground, limited && t.kind !== 'supply' && !rush && !hides ? moodOf(w, t, visible) : undefined);
       if (sight && pushes(w) && !goal.wait && (w.time < (t.roams ?? 0) || (t.go === null && !visible.length))) t.go = rail(t, goal.steps) ?? t.go;
       // That way is one of its own in a narrow place: back, or both of them push for ever
       if (sight && pushes(w) && w.time < (t.roams ?? 0) && t.go !== null && jammed(w, t, t.go)) t.go += Math.PI;
@@ -455,5 +524,21 @@ export function think(w: World, t: Tank, k: Kind, steps: readonly number[] = w.f
     // Leaves at once
     if (out.mine) t.steer = 0.05;
   }
+  return out;
+}
+
+/** For those with a plan of their own: along these steps, out of the way of what it notices, without a gun. range: how many of the steps it keeps away, large to flee. */
+export function headFor(w: World, t: Tank, k: Kind, steps: readonly number[], range: number): Input {
+  const out = still(), wits = w.wits, speed = k.speed * (wits?.speed ?? 1);
+  if (wits) noticeThreats(w, t, k, wits);
+  if (!t.been || Math.hypot(t.x - t.been.x, t.y - t.been.y) > 0.5) t.been = { x: t.x, y: t.y, at: w.time };
+  if (w.time - t.been.at > PUSH.stuck) { t.roams = w.time + PUSH.roam; t.been.at = w.time; t.steer = 0; }
+  if ((t.steer -= TICK) <= 0) {
+    t.steer = k.mind.steer ?? 0.2;
+    const roams = w.time < (t.roams ?? 0), goal = roams ? roam(w, t, around(w, t, w.grid)) : { steps, range, wait: false };
+    chooseWay(w, t, k, goal, wits ? noticedThreats(w, t, wits) : threats(w), speed);
+    if (roams || (t.go === null && range < 9)) t.go = rail(t, goal.steps) ?? t.go;
+  }
+  if (t.go !== null) { out.mx = Math.cos(t.go); out.my = Math.sin(t.go); t.horn = turnTo(t.horn, t.go, k.aim.turn * TICK); }
   return out;
 }
