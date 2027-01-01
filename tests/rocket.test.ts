@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { BUILD, ROCKET, TICK } from '../core/content';
+import { BUILD, GUIDED, ROCKET, TICK, UPGRADES, startOf, waitOf, type Build } from '../core/content';
 import type { Level } from '../core/levels';
 import { BOOK, COLS, ROWS, SUGAR } from '../core/map';
-import { createWorld, rocketOf, still, stepWorld, type Input, type World } from '../core/world';
+import { createWorld, explode, rocketOf, still, stepWorld, type Input, type World } from '../core/world';
 
 const level = (): Level => ({ grid: new Array<number>(COLS * ROWS).fill(0), start: { x: 5.5, y: 7.5 }, foes: [{ kind: 'tack', x: 18.5, y: 1.5 }] });
 /** Two tanks with rockets, facing right */
@@ -78,4 +78,22 @@ test('a shell shoots it down', () => {
   w.shells.push({ id: 1, owner: w.tanks[2]!.id, x: 10, y: 7.5, vx: -5, vy: 0, left: 0, dart: false });
   step(w, {}, 0.5);
   expect([w.rockets!.length, w.shells.length, w.blasts.length]).toEqual([0, 0, 0]);
+});
+
+test('in the campaign the guided missile is ready sooner and reaches further than in a battle, in runs saved before as well', () => {
+  const battle: Build = { ...BUILD, second: 'rocket' }, campaign: Build = { ...startOf('sherman'), second: 'rocket' };
+  expect([waitOf(battle), waitOf(campaign)]).toEqual([ROCKET.wait, GUIDED.wait]);
+  // The crew twice, and then no further
+  const once = UPGRADES.loader.up(campaign)!, twice = UPGRADES.loader.up(once)!;
+  expect(waitOf(once)).toBeLessThan(GUIDED.wait);
+  expect(waitOf(twice)).toBe(GUIDED.least);
+  expect(UPGRADES.loader.up(twice)).toBeNull();
+  for (const [build, blast] of [[battle, ROCKET.blast], [campaign, GUIDED.blast]] as const) {
+    const w = createWorld(level(), [0], [], 1, [build]);
+    w.rockets = [];
+    const me = w.tanks.find((t) => t.seat === 0)!;
+    explode(w, { id: 900, owner: me.id, x: 12, y: 7, angle: 0, t: 1 });
+    expect(w.blasts[0]!.reach).toBe(blast);
+    expect(me.rocketIn).toBe(waitOf(build));
+  }
 });

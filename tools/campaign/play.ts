@@ -1,5 +1,5 @@
 /** Plays the campaign with the stand-in players of core/demo.ts, for tools/campaign.mjs */
-import { BIG, BODY, MINE, RUN, TANKS, TICK, pickAfter, witsFor, type Difficulty, type KindId } from '../../core/content';
+import { BIG, BODY, MINE, RUN, TANKS, TICK, pickAfter, witsFor, type Difficulty, type KindId, type UpgradeId } from '../../core/content';
 import { AVERAGE, CREW, STICK, demo, type Hands } from '../../core/demo';
 import type { Level } from '../../core/levels';
 import { BOOK, COLS, EMPTY, ROWS } from '../../core/map';
@@ -26,12 +26,13 @@ function cause(r: Run, id: number, before: Run['world']['shells']): string {
   return gone ? who(gone.owner) : 'nothing';
 }
 
-/** The rocket rather than the launcher, so that the curve does not hang on how strong the launcher is at the moment */
-function choose(r: Run): void {
-  r.seats.forEach((_, s) => { const at = r.pick!.offers[s]!.indexOf('straight'); if (at >= 0) pick(r, s, at); botPick(r, s, true); });
+/** What everybody goes for as the second weapon. Missing: the rocket, so that the curve does not hang on how strong the launcher is at the moment */
+const SECOND: Record<string, readonly UpgradeId[]> = { rocket: ['straight'], guided: ['straight', 'rocket'], launcher: ['launcher', 'thrower'] };
+function choose(r: Run, second: string): void {
+  r.seats.forEach((_, s) => { const at = r.pick!.offers[s]!.findIndex((id) => SECOND[second]!.includes(id)); if (at >= 0) pick(r, s, at); botPick(r, s, true); });
 }
 /** What people have by this mission: all choices on the way there, and the one right before it */
-function grow(r: Run, first: number): void {
+function grow(r: Run, first: number, second: string): void {
   const who = r.seats.map(() => true);
   for (let n = 1; n < first - 1; n++) {
     const size = pickAfter(n);
@@ -39,17 +40,17 @@ function grow(r: Run, first: number): void {
     r.mission = n;
     r.pick = size === 'big' ? startBig(r, who, BIG[n / 10 - 1]!) : startSmall(r, who);
     r.phase = 'pick';
-    choose(r);
+    choose(r, second);
   }
   delete r.pick;
   Object.assign(r, { mission: first - 1, phase: 'clear', t: RUN.end });
 }
 
 /** grown: a single try with the improvements that one has by then. only: one mission with one try, otherwise a run until it is over or past the last one. hands: crew if missing */
-export function play(seed: number, players: number, first: number, last: number, only: boolean, difficulty: Difficulty, hands = 'crew', grown = false): Played {
+export function play(seed: number, players: number, first: number, last: number, only: boolean, difficulty: Difficulty, hands = 'crew', grown = false, second = 'rocket'): Played {
   const grip = HANDS[hands] ?? CREW;
   const r = createRun(seed * 7919 + first, players, 100, first, undefined, { difficulty }), tries: Try[] = [];
-  if (grown && first > 1) grow(r, first);
+  if (grown && first > 1) grow(r, first, second);
   let now: Try | null = null, end = first;
   while (!isOver(r)) {
     if (r.phase === 'play') {
@@ -57,7 +58,7 @@ export function play(seed: number, players: number, first: number, last: number,
       for (let s = 0; s < players; s++) demo(r, s, grip);
       now.seconds += TICK;
     }
-    if (r.phase === 'pick') choose(r);
+    if (r.phase === 'pick') choose(r, second);
     const shells = r.world.shells.map((s) => ({ ...s }));
     stepRun(r);
     for (const [name, , , id] of r.events) if (now && name === 'dead' && id >= 100) { const by = cause(r, id, shells); now.by[by] = (now.by[by] ?? 0) + 1; }
