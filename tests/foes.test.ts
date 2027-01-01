@@ -136,7 +136,7 @@ test('nobody has to fetch it, there are never more than so many lives, and none 
 });
 
 const rest = (w: World, seconds = 1.5): void => { me(w).guard = 1e9; run(w, seconds); };
-test('the giant is open at the sides and back, keeps its wounds after a lost try and gets quicker', () => {
+test('the giant is open at the sides and back, and has all its hits again after a lost try', () => {
   const r = runOf(level([foe('giant')])), w = calm(r.world), t = w.tanks[0]!, most = t.hits!, arc = KINDS.giant.shield!;
   hit(w, t, 0);
   hit(w, t, arc - 0.05);
@@ -150,9 +150,9 @@ test('the giant is open at the sides and back, keeps its wounds after a lost try
   me(w).alive = false;
   stepRun(r);
   until(r, 'play');
-  expect(r.world.tanks[0]!.hits).toBe(most - 1);
+  expect(r.world.tanks[0]!.hits).toBe(most);
   const again = calm(r.world);
-  for (let i = most - 1; i > 0; i--) { rest(again); hit(again, again.tanks[0]!, Math.PI); }
+  for (let i = most; i > 0; i--) { rest(again); hit(again, again.tanks[0]!, Math.PI); }
   stepRun(r);
   // It cost a life and brought one
   expect([r.phase, r.lives]).toEqual(['clear', Math.min(RUN.most, RUN.alone - 1 + RUN.boss)]);

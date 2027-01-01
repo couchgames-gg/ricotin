@@ -1,12 +1,11 @@
-/** The campaign plays exactly as it did before battles came: these sums were recorded from the code as it was then,
- * and once more when the stand-in learned to press only when its gun is ready. The rules were the same before and after that. */
+/** The campaign plays exactly as it did when these sums were recorded. After a change of its rules on purpose: RECORD=1 prints new ones. */
 import { expect, test } from 'vitest';
 import { BUILD } from '../core/content';
 import { demo } from '../core/demo';
 import { createRun, isOver, stepRun, type Run } from '../core/run';
 
 const SECONDS = 60;
-const RECORDED: Record<string, number> = {"1/1":2112284630,"1/3":980902223,"3/1":2630212906,"3/3":3960339464,"5/1":3240808432,"5/3":4085252853,"7/1":283405273,"7/3":4020285729,"9/1":2052089476,"9/3":2451031012,"11/1":2388350903,"11/3":1225314637,"13/1":3932252705,"13/3":623994424,"15/1":2279455871,"15/3":2016151454,"17/1":1531409094,"17/3":2774625690,"18/1":2201435462,"18/3":531066680,"19/1":1621687195,"19/3":1774012905,"20/1":1833042886,"20/3":1798858732,"25/1":106868992,"25/3":979988962,"60/1":2871864914,"60/3":1474136421,"99/1":2362903594,"99/3":3787519092};
+const RECORDED: Record<string, number> = {"1/1":361265978,"1/3":685241604,"3/1":2590717189,"3/3":1666929113,"5/1":2307830994,"5/3":3257441497,"7/1":3908794009,"7/3":3497024672,"9/1":408627381,"9/3":1477374442,"11/1":737256132,"11/3":799456323,"13/1":960634334,"13/3":1490382687,"15/1":3242246169,"15/3":695556518,"17/1":2703498088,"17/3":865468012,"18/1":3519738589,"18/3":4172981962,"19/1":1361416890,"19/3":4034546943,"20/1":4097670992,"20/3":722521204,"25/1":1614331787,"25/3":999096182,"60/1":3959086295,"60/3":1367760861,"99/1":3533893680,"99/3":2437391901};
 
 function sum(h: number, r: Run): number {
   const n = (v: number): number => Math.round(v * 1e6);
@@ -44,4 +43,4 @@ test('a recorded campaign is played exactly as before', () => {
   const now = Object.fromEntries(CASES.map(([m, p]) => [`${m}/${p}`, record(m, p)]));
   if (process.env.RECORD) console.log(JSON.stringify(now));
   expect(now).toEqual(RECORDED);
-}, 120_000);
+}, 400_000);

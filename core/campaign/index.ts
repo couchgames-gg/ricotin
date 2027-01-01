@@ -9,11 +9,14 @@
  *   ~          ink: stops tanks, shells fly over it
  *   o          a mine that lies there from the start. It belongs to nobody, goes off when it is shot or driven over (by
  *              anybody), never by itself. It reaches 2.1 tiles: cubes, tanks and other mines within that go with it.
- *   S          where a player starts. Four of them close together, the first in reading order is seat 1.
+ *   S Z        where players start, two camps of two: S for the first two, Z for the third and the fourth. The camps are in
+ *              different places, so that nobody stands in the way, and no enemy has a free line to either of them.
  *   t c b n r  tack (stands, slow), crank (plain), crumb (lays mines), needle (fast straight shots), trio (keeps shooting),
  *   p h m s    prism (stands, shots off two walls), hornet (quick and good), moth (is only seen when it shoots), stag (hunts)
  *   a k v      shield (holds everything from the front, not a mine), rocketeer (announces a rocket that blows cubes away),
  *              supply tank (no gun, flees, drops a box with a life)
+ *   f e d      flea (fast and light, comes in packs), kite (steers a missile around corners, it can be shot down), toad (no gun, lobs
+ *              grenades over walls at where one of its own has just seen somebody)
  *   T C B ...  the same letter in capitals keeps its post until it sees somebody or something goes off near it, see POST in
  *              core/content.ts. S is taken, a stag that waits is G.
  *   X          the boss of the chapter: the giant in one, the twins (two X) in two, the fortress in three, the general in four
@@ -46,13 +49,13 @@ export const CHAPTERS: readonly (readonly Mission[])[] = [ONE, TWO, THREE, FOUR]
 /** The boss of every chapter */
 export const BOSS_OF: readonly KindId[] = ['giant', 'twin', 'fort', 'general'];
 const GROUND: Record<string, number> = { '.': EMPTY, '#': BOOK, '+': SUGAR, '~': INK };
-const LETTERS: Record<string, KindId> = { t: 'tack', c: 'crank', b: 'crumb', n: 'needle', r: 'trio', p: 'prism', h: 'hornet', m: 'moth', s: 'stag', a: 'shield', k: 'rocketeer', v: 'supply' };
+const LETTERS: Record<string, KindId> = { t: 'tack', c: 'crank', b: 'crumb', n: 'needle', r: 'trio', p: 'prism', h: 'hornet', m: 'moth', s: 'stag', a: 'shield', k: 'rocketeer', v: 'supply', f: 'flea', e: 'kite', d: 'toad' };
 
 /** Which enemy a letter is, and whether it keeps its post. null: none */
 function foeOf(sign: string, chapter: number): Pick<Foe, 'kind' | 'post'> | null {
   if (sign === 'X') return { kind: BOSS_OF[chapter]! };
   if (sign === 'G') return { kind: 'stag', post: true };
-  const kind = sign === 'S' ? undefined : LETTERS[sign.toLowerCase()];
+  const kind = sign === 'S' || sign === 'Z' ? undefined : LETTERS[sign.toLowerCase()];
   return kind ? { kind, ...(sign !== sign.toLowerCase() && { post: true }) } : null;
 }
 /** The enemies of "c 18,3; T 12,10" */
@@ -68,18 +71,19 @@ function extra(list: string | undefined, chapter: number): Foe[] {
 export function parse(m: Mission, chapter: number, players: number): Level {
   const lines = m.map.trim().split('\n').map((l) => l.trim());
   if (lines.length !== ROWS) throw new Error(`${lines.length} lines instead of ${ROWS}`);
-  const grid: Grid = [], starts: Spot[] = [], foes: Foe[] = [], mines: Spot[] = [];
+  const grid: Grid = [], camps: Record<string, Spot[]> = { S: [], Z: [] }, foes: Foe[] = [], mines: Spot[] = [];
   lines.forEach((line, r) => {
     if (line.length !== COLS) throw new Error(`line ${r} has ${line.length} signs instead of ${COLS}`);
     Array.from(line).forEach((sign, c) => {
       const at = { x: c + 0.5, y: r + 0.5 }, foe = foeOf(sign, chapter);
       grid.push(GROUND[sign] ?? EMPTY);
       if (foe) { foes.push({ ...foe, ...at }); return; }
-      if (sign === 'S') { starts.push(at); return; }
+      if (camps[sign]) { camps[sign].push(at); return; }
       if (sign === 'o') { mines.push(at); return; }
       if (!(sign in GROUND)) throw new Error(`"${sign}" in line ${r}, column ${c}, means nothing`);
     });
   });
+  const starts = [...camps.S!, ...camps.Z!];
   if (starts.length !== 4) throw new Error(`${starts.length} starts instead of 4`);
   if (players > 1) foes.push(...extra(m.more?.two, chapter));
   if (players > 2) foes.push(...extra(m.more?.three, chapter));
