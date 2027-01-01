@@ -176,3 +176,22 @@ test('improvements: a choice is taken back with the left button, and it says who
     lobby.check();
   } finally { await lobby.close(); }
 });
+
+test('a click on ready counts although somebody else gets ready while the button is down', async ({ browser }) => {
+  const lobby = await open(browser, NAMES.slice(0, 3));
+  try {
+    await setup(lobby, 3);
+    const mouse = lobby.page().mouse, own = at(lobby, 'button[data-id="ready0"]'), box = (await own.boundingBox())!;
+    await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await settle(lobby);
+    await mouse.down();
+    await lobby.press('Ben', 'a');
+    await settle(lobby);
+    // The page waits for the button that is down, and says it after that
+    await expect(ready(lobby)).toHaveCount(0);
+    await mouse.up();
+    await expect(ready(lobby)).toHaveCount(2);
+    await expect(start(lobby)).toContainText('Waiting for Cat');
+    lobby.check();
+  } finally { await lobby.close(); }
+});
