@@ -70,6 +70,8 @@ export class Lens {
     pool('heavies', (i) => drawn(`rocket ${heavies[i]![0]}`, 'rocket', 0.9, matrix));
     pool('rockets', (i) => drawn(`missile ${frame.rockets![i]![0]}`, 'missile', 0.4, matrix));
     pool('grenades', (i) => drawn(`grenade ${frame.lobs![i]![0]}`, 'grenade', 0.3, matrix));
+    // Only those on their way up are in the pool, it says itself whose they are
+    pool('risers', (i) => drawn(`riser ${(this.parts.get('risers')!.userData.ids as number[])[i]!}`, 'riser', 0.6, matrix, true));
     this.landing(frame, out);
     pool('mines', (i) => drawn(`mine ${frame.mines[i]![0]}`, 'mine', 0.3, matrix, true));
     pool('sugar', () => { matrix.decompose(at, turn, size); return drawn(stackAt(at.x, at.z), 'stack', 0.9, matrix); });

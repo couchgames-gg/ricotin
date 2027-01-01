@@ -15,6 +15,7 @@ const MEANT = [
   ...row('suddenly-there', 'shell, rocket, missile', 'is fired', 'it comes out of the barrel behind a flash', NOW),
   ...row('suddenly-gone', 'shell, rocket, missile', 'hits', 'sparks and smoke take its place', { ...NOW, before: 0.3 }),
   ...row('suddenly-there', 'grenade, ring', 'is lobbed', 'it leaves its barrel behind smoke, and everybody sees at once where it comes down', NOW),
+  ...row('suddenly-there', 'riser', 'is lobbed', 'the rocket of a boss leaves its tube behind a flash, one tube after the other', { ...NOW, within: 0.45 }),
   ...row('suddenly-gone', 'grenade, ring', 'comes down', 'the blast takes its place', { ...NOW, before: 0.3 }),
   ...row('suddenly-there', 'sight', 'aims a grenade', 'the button of the launcher is down', NOW),
   ...row('suddenly-gone', 'sight', 'lets go', 'the grenade is on its way, and the ring of that takes its place', NOW),

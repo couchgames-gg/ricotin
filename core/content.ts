@@ -461,12 +461,13 @@ export const WITS: readonly Wits[] = [
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call', 'out', 'first'] as const;
 /** Several players are better than one: for each on top the enemies are so many missions ahead, all of that from mission `whole` on */
-export const CROWD = { ahead: 5.5, whole: 10, /** How quick bosses are with their weapons for somebody alone, and so much quicker for everybody from the third on */ alone: 0.65, boss: 0.2 };
+export const CROWD = { ahead: 5.5, whole: 10 };
+/** How quick the boss of a mission is with its weapons, for one person, two, three and four of them: each of them gains something else from having company */
+export const CREWED: Record<number, readonly [number, number, number, number]> = { 10: [0.42, 1, 1.2, 1.3], 20: [0.7, 0.9, 1.1, 0.85], 30: [1.8, 1.35, 1.35, 1.5], 40: [0.87, 0.85, 0.85, 2.35] };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {
   const at = mission + DIFFICULTIES[difficulty].ahead + CROWD.ahead * (Math.max(1, players) - 1) * Math.min(1, (mission - 1) / (CROWD.whole - 1));
   const i = WITS.reduce((last, row, k) => (at >= row.from ? k : last), 0), row = WITS[i]!, next = WITS[i + 1];
-  // With more people there is more to do for a boss as well
-  const boss = DIFFICULTIES[difficulty].boss * (players < 2 ? CROWD.alone : 1 + CROWD.boss * (players - 2));
+  const boss = DIFFICULTIES[difficulty].boss * (CREWED[mission]?.[Math.min(4, Math.max(1, players)) - 1] ?? 1);
   if (!next) return { ...row, boss };
   const t = Math.min(1, Math.max(0, (at - row.from) / (next.from - row.from)));
   const out = { ...row, boss, react: row.react === null || next.react === null ? null : lerp(row.react, next.react, t) };

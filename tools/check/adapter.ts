@@ -130,7 +130,7 @@ const subject: Subject<Said> = {
   plays: { battle, eight, missions, yard, hunt, fort, general, rockets, grenades, launchers, thrown, online, levers, turrets } as unknown as Record<string, Recording<Said>>,
   kinds: {
     picture: { back: 0.5 }, hull: TANK, turret: AIMS, barrel: AIMS, armour: ON_TANK, number: ON_TANK, shot: ON_TANK,
-    shell: SMALL, rocket: SMALL, missile: SMALL, grenade: SMALL, ring: SMALL, sight: SIGHT, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, top: AIMS, box: SMALL,
+    shell: SMALL, rocket: SMALL, missile: SMALL, grenade: SMALL, riser: SMALL, ring: SMALL, sight: SIGHT, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, top: AIMS, box: SMALL,
   },
   // One more small shape than fits in the pool of look/effects.ts, and the last ones are not drawn: tracers and aim
   counts: { sprites: 1119, calls: 150 },

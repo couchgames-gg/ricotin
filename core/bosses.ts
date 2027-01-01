@@ -122,7 +122,7 @@ function attacks(w: World, t: Tank, k: Kind, horn: number, out: Input, pause: nu
 const clear = (w: World, t: Tank, at: { x: number; y: number }, reach: number): boolean =>
   at.x > 0 && at.y > 0 && at.x < COLS && at.y < ROWS && !w.tanks.some((o) => o !== t && o.alive && sideOf(o) === sideOf(t) && Math.hypot(o.x - at.x, o.y - at.y) < reach + bodyOf(o) + 0.4);
 function rain(w: World, t: Tank, at: { x: number; y: number }, late: number): void {
-  if (clear(w, t, at, SKY.reach)) lob(w, t.id, at, { time: (SKY.time + late) / Math.min(1, pace(w)), reach: SKY.reach, above: true });
+  if (clear(w, t, at, SKY.reach)) lob(w, t.id, at, { time: (SKY.time + late) / Math.min(1, pace(w)), reach: SKY.reach, above: true, from: t });
 }
 /** What it does beside its gun: rockets that go up and come down on everybody, and mines that it throws. Whoever keeps moving is out of the rings in time. */
 function beside(w: World, t: Tank, phase: Phase | null | undefined, rate = 1): void {

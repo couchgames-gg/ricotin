@@ -22,6 +22,8 @@ const FLY = 0.37;
 const BITS = 700, EXTRA = 420, TRACKS = 4200, STAINS = 140, SHELLS = 128, MINES = 48, FIRES = 12, ROCKETS = 8, LOBS = 32, AIMS = 8;
 /** How high a grenade flies: at least, and more for every tile of its way, up to the highest; and from where it falls out of the sky */
 const ARCH = { least: 0.9, far: 0.2, most: 3, sky: 5 };
+/** A rocket of a boss that goes up before it comes down. time: seconds until it is out of the picture, high: tiles until then, lean: tiles towards its target, apart: seconds and tiles between the tubes, tubes: so many */
+const RISE = { time: 0.8, high: 15, lean: 3, apart: 0.07, wide: 0.24, tubes: 5 };
 /** The ring of a grenade that no player has fired */
 const FOE = '#ff2a10';
 /** How much larger than its model the rocket is drawn that nothing stops: almost a tile long, it is to be dodged */
@@ -230,6 +232,13 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
     mesh.visible = false;
   }
   const grenades = many(solid.grenade(), baked, LOBS, 'grenades');
+  // The rockets of a boss on their way up, one for each that comes down later
+  const risers = many(solid.straight(), baked, LOBS, 'risers');
+  risers.renderOrder = 5;
+  risers.receiveShadow = false;
+  risers.visible = false;
+  /** Which grenade each of them is, for tools/check */
+  const risen: number[] = risers.userData.ids = [];
   grenades.renderOrder = 5;
   grenades.receiveShadow = false;
   grenades.visible = false;
@@ -248,7 +257,7 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   const heaps = [chips, clods, wheels, links, hatches, turrets];
   const casting = [turrets.mesh, wheels.mesh, links.mesh];
   if (table) casting.push(clods.mesh);
-  group.add(marks.mesh, mines, ...heaps.map((h) => h.mesh), rings.mesh, bits.mesh, shells, darts, heavies, rockets, grenades);
+  group.add(marks.mesh, mines, ...heaps.map((h) => h.mesh), rings.mesh, bits.mesh, shells, darts, heavies, rockets, grenades, risers);
   let crew: Frame['crew'];
   /** A guided rocket in the air: the way it has come, two numbers each, for its wire */
   const wires = new Map<number, number[]>();
@@ -780,35 +789,57 @@ function create(style: Look, table: boolean, tankOf: (who: number) => TankId, ar
   }
 
   let whirled = 0;
+  /** One that leaves its boss, this many seconds ago. false: it is not there yet, or out of the picture */
+  function rise(into: InstancedMesh, at: number, id: number, ago: number, dt: number, fx: number, fz: number, tx: number, tz: number, color: Color, smoke: boolean): boolean {
+    const tube = id % RISE.tubes, late = tube * RISE.apart, u = (ago - late) / (RISE.time - RISE.apart * (RISE.tubes - 1));
+    if (u < 0 || u >= 1) return false;
+    const to = Math.atan2(tz - fz, tx - fx), side = (tube - (RISE.tubes - 1) / 2) * RISE.wide, x0 = fx - Math.sin(to) * side, z0 = fz + Math.cos(to) * side;
+    const lean = Math.min(RISE.lean, Math.hypot(tx - fx, tz - fz)) * u, way = u * (0.35 + 0.65 * u), x = x0 + Math.cos(to) * lean, y = 0.6 + RISE.high * way, z = z0 + Math.sin(to) * lean;
+    o.position.set(x, y, z); o.rotation.set(0, -to, 1.25, 'YXZ'); o.scale.setScalar(1.3 * Math.min(1, (1 - u) * 2.5));
+    o.updateMatrix();
+    into.setMatrixAt(at, o.matrix);
+    into.setColorAt(at, color);
+    if (ago - dt < late) {
+      flash(x0, 0.7, z0, 0.42, 0.14);
+      puffs(5, x0, z0, { speed: 1.5, life: 1, size: 0.2, colors: style.smoke, grow: 0.3, y: 0.5, up: 0.8, rise: 0.3, alpha: 0.85 });
+    }
+    if (smoke) { const p = bit(x, y - 0.3, z, 0.11, 0.6, style.smoke[0]!, PUFF); p.grow = 0.16; p.a = 0.6; p.angle = Math.random() * 6.283; }
+    return true;
+  }
   /** The grenades: high over everything, with their shadow on the paper, and the ring where they come down */
   function lobUp(m: Moment): void {
     const list = m.frame.lobs ?? [], colors = around.colors(), n = Math.min(LOBS, list.length);
     whirled += m.dt * (around.low() ? 14 : 28);
     const smoke = whirled >= 1;
     whirled %= 1;
+    let rising = 0;
     for (let i = 0; i < n; i++) {
       const [id, tx, tz, fx, fz, left, of, reach, owner, above] = list[i]!, before = m.prev.lobs?.find((p) => p[0] === id)?.[5] ?? left;
-      const rest = before + (left - before) * m.k, s = Math.min(1, Math.max(0, 1 - rest / of)), far = Math.hypot(tx - fx, tz - fz);
-      const x = fx + (tx - fx) * s, z = fz + (tz - fz) * s, top = Math.min(ARCH.most, ARCH.least + ARCH.far * far);
-      const y = above ? 0.1 + ARCH.sky * (1 - s * s) : FLY * (1 - s) + 0.1 * s + 4 * top * s * (1 - s);
+      const rest = before + (left - before) * m.k, s = Math.min(1, Math.max(0, 1 - rest / of)), far = Math.hypot(tx - fx, tz - fz), up = above && far > 0.01 ? Math.min(0.5, RISE.time / of) : 0, down = Math.max(0, (s - up) / (1 - up));
+      const x = above ? tx : fx + (tx - fx) * s, z = above ? tz : fz + (tz - fz) * s, top = Math.min(ARCH.most, ARCH.least + ARCH.far * far);
+      const y = above ? 0.1 + ARCH.sky * (1 - down * down) : FLY * (1 - s) + 0.1 * s + 4 * top * s * (1 - s);
       const color = paint(owner >= 100 ? colors[(owner - 100) % colors.length] ?? FOE : FOE);
       // Its nose follows the arc. One that falls from the sky looks down
       const climb = above ? -1.5 : Math.atan2(4 * top * (1 - 2 * s), Math.max(1, far));
-      o.position.set(x, y, z); o.rotation.set(0, -Math.atan2(tz - fz, tx - fx), climb, 'YXZ'); o.scale.setScalar((1.2 + y * 0.12) * Math.min(1, above ? s * 8 : 1));
+      o.position.set(x, y, z); o.rotation.set(0, -Math.atan2(tz - fz, tx - fx), climb, 'YXZ'); o.scale.setScalar((1.2 + y * 0.12) * Math.min(1, above ? Math.max(0.001, down * 8) : 1));
       o.updateMatrix();
       grenades.setMatrixAt(i, o.matrix);
       grenades.setColorAt(i, color);
+      if (up && rise(risers, rising, id, of - rest, m.dt, fx, fz, tx, tz, color, smoke)) risen[rising++] = id;
       // The shadow is wide and pale while it is high, and small and dark when it is down
       const low = 1 - Math.min(1, y / 4);
-      now(x, 0.014, z, 0.36 - low * 0.2, 0.36 - low * 0.2, 0, SOFT, shade, 0.25 + 0.45 * low, 0, FLAT);
+      if (!above || down > 0) now(x, 0.014, z, 0.36 - low * 0.2, 0.36 - low * 0.2, 0, SOFT, shade, 0.25 + 0.45 * low, 0, FLAT);
       // In the last moment the ring beats
       const beat = rest < 0.35 ? 0.8 + 0.2 * Math.cos(rest * 55) : 0.9;
       rings.set(i, tx, 0.02, tz, reach, reach, 0, landOf(s), color.r, color.g, color.b, beat, 0, FLAT);
-      if (!smoke || s <= 0) continue;
+      if (!smoke || s <= 0 || (above && !down)) continue;
       const p = bit(x, y, z, 0.04, 0.5, style.trail, PUFF);
       p.grow = 0.1; p.a = 0.45; p.angle = Math.random() * 6.283;
     }
     const aims = sights(m, n, colors);
+    risers.count = rising;
+    risers.visible = rising > 0;
+    if (rising) { risers.instanceMatrix.needsUpdate = true; risers.instanceColor!.needsUpdate = true; }
     grenades.count = n;
     rings.count = n + aims;
     grenades.visible = n > 0;

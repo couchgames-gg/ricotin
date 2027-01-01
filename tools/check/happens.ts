@@ -19,7 +19,7 @@ const flying = (f: Frame): Place[] => [
   ...(f.rockets ?? []).map(([id, x, y, angle]) => ({ id: `missile ${id}`, x, y, angle })),
 ];
 const lobbed = (f: Frame): string[] => (f.lobs ?? []).map((o) => `${o[0]}`);
-const both = (id: string): string[] => [`grenade ${id}`, `ring ${id}`];
+const both = (id: string): string[] => [`grenade ${id}`, `ring ${id}`, `riser ${id}`];
 const lying = (f: Frame): Place[] => f.mines.map(([id, x, y]) => ({ id: `mine ${id}`, x, y }));
 const only = (one: readonly Place[], other: readonly Place[]): Place[] => one.filter((a) => !other.some((b) => b.id === a.id));
 /** Those that are close to a place, or have come from there on a straight way */
