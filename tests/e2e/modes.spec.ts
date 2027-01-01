@@ -142,13 +142,14 @@ test('two devices choose at the same time, each on their own card', async ({ pag
   await tap(page, A);
   await expect.poll(async () => (await builds())[1]).not.toBe(before[1]);
   expect((await builds())[0]).toBe(before[0]);
-  // The last one is held, everybody goes on with it
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(900);
-  expect((await builds())[0]).toBe(before[0]);
-  await page.keyboard.down('Space');
+  // One press takes the last one as well. The bar runs, and it goes on by itself.
+  const phase = async () => (await battle(page))!.phase;
+  expect(await phase()).toBe('pick');
+  await page.keyboard.press('Space', { delay: 60 });
+  await expect(page.getByText('It goes on')).toBeVisible();
   await expect.poll(async () => (await builds())[0]).not.toBe(before[0]);
-  await page.keyboard.up('Space');
+  await expect.poll(phase).not.toBe('pick');
+  await expect(page.locator('.card.pick')).toHaveCount(0);
 });
 
 test('a controller alone, from the title to the end of a battle and back', async ({ page }) => {
