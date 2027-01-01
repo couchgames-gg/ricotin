@@ -5,6 +5,7 @@
  *   -- --only 7                   one mission (or 4,7,10), only tries
  *   -- --to 10                    up to this mission, 40 without it
  *   -- --only 10,20,30,40 --grown       single tries with the improvements that one has by then
+ *   -- --second launcher          what they go for after mission 10: rocket if missing, guided, launcher
  *   -- --difficulty easy
  *   -- --hands average             crew if missing: four of it got through the campaign of 2026 as easily as the real four
  *   -- --workers 3                so many at once, half of the machine if missing
@@ -18,14 +19,14 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 const outDir = fileURLToPath(new URL(`../dist-check/campaign${process.env.CAMPAIGN_DIR ?? ''}`, import.meta.url)), built = pathToFileURL(`${outDir}/play.js`).href;
 if (isMainThread) await main();
 else {
-  const { play, duel } = await import(built), { jobs, players, to, difficulty, hands, duels, grown } = workerData;
+  const { play, duel } = await import(built), { jobs, players, to, difficulty, hands, duels, grown, second } = workerData;
   if (duels) for (const [seed, kind] of jobs) parentPort.postMessage({ duel: kind, ...duel(kind, seed, hands) });
-  else for (const [seed, first, only] of jobs) parentPort.postMessage({ only, ...play(seed, players, first, to, only, difficulty, hands, grown && only) });
+  else for (const [seed, first, only] of jobs) parentPort.postMessage({ only, ...play(seed, players, first, to, only, difficulty, hands, grown && only, second) });
 }
 
 async function main() {
   const given = (name, other) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? other : process.argv[i + 1]; };
-  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', process.argv.includes('--duels') ? 200 : 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium'), hands = given('hands', 'crew'), duels = process.argv.includes('--duels'), grown = process.argv.includes('--grown');
+  const only = given('only', ''), players = Number(given('players', 2)), runs = Number(given('runs', process.argv.includes('--duels') ? 200 : 40)), to = Number(given('to', 40)), difficulty = given('difficulty', 'medium'), hands = given('hands', 'crew'), duels = process.argv.includes('--duels'), grown = process.argv.includes('--grown'), second = given('second', 'rocket');
   const workers = Number(given('workers', Math.floor(availableParallelism() / 2))), whole = process.argv.includes('--runs-only');
   // Whoever has made it nicer already must not take that back
   if (getPriority() < 10) setPriority(10);
@@ -57,7 +58,7 @@ async function main() {
   // Half of the machine at most
   const count = Math.max(1, Math.min(jobs.length, workers)), tries = new Map(missions.map((m) => [m, []])), ends = [];
   await Promise.all(Array.from({ length: count }, (_, i) => new Promise((done, failed) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), players, to, difficulty, hands, grown } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { jobs: jobs.filter((_, k) => k % count === i), players, to, difficulty, hands, grown, second } });
     w.on('message', (p) => { if (p.only) tries.get(p.tries[0].mission).push(p.tries[0]); else ends.push(p); });
     w.on('error', failed);
     w.on('exit', done);
