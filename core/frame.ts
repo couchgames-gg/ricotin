@@ -1,6 +1,7 @@
 /** What is needed to draw one moment. The page draws nothing else, whether the game runs in it or on a server. */
 import { ARENAS } from './arenas';
 import { closed, type Battle } from './battle';
+import { honours, isShown, type Honour } from './finale';
 import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, kindOf, waitOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
 import type { Crew, TeamId } from './roster';
 import { difficultyOf, foesLeft, type Phase, type Run } from './run';
@@ -70,6 +71,8 @@ export interface Frame {
   bosses?: BossFrame[];
   /** Only while phase is pick */
   pick?: PickFrame;
+  /** After the last drawn mission, once the lap is over: what everybody has done */
+  honours?: Honour[];
   /** Campaign only */
   difficulty?: Difficulty;
   /** Campaign, hardcore: seats that are out for the rest of the run */
@@ -206,7 +209,8 @@ export function takeFrame(r: Run): Frame {
     ...wanted(r.world, r.seats, () => false), ...loaded(r.world, r.seats.length),
     difficulty: r.difficulty ?? 'medium', out: r.seats.flatMap((s, i) => (s.out ? [i] : [])),
     ...(r.phase === 'pick' && r.pick && { pick: picking(r.pick, (r.pickTime ?? PICK.time) - r.t) }),
-    crew: r.seats.map((_, i): Crew => ({ tank: r.tanks?.[i] ?? 'sherman', team: null, bot: false })),
+    crew: r.seats.map((_, i): Crew => ({ tank: r.tanks?.[i] ?? 'sherman', team: null, bot: false, ...(r.coats?.[i] && { coat: r.coats[i]! }) })),
+    ...(r.phase === 'finale' && isShown(r.t) && { honours: honours(r) }),
     // The tank on the table counts: a run saved before may have another one than it would begin with today. While choosing, what has just been chosen.
     kit: r.seats.map((_, i) => kit((r.phase === 'pick' ? undefined : r.world.tanks.find((t) => t.seat === i)?.build) ?? buildAt(r, i))),
   };

@@ -2,7 +2,7 @@
  * What a device does in the menus. One leads: it goes over every button of the screen. The others move on their own card
  * only, so that everybody can choose at the same time.
  */
-import { isOver, coreOf } from './game';
+import { coreOf, isOver, rests } from './game';
 import { isDown, listen, type Device, type Direction } from './input';
 import { buttons, focus, justShown, layer } from './layer';
 import { steps } from './dom';
@@ -163,7 +163,8 @@ function join(d: Device, i: Press): boolean {
   const asks = d === desk || d === thumbs ? i.fire : i.ok || (i.fire && !inMenu());
   if (S.visit || !asks || S.seats.includes(d)) return false;
   if (S.screen === 'title' || S.screen === 'setup') return !S.asking && sit(d);
-  return !isOver(S.game) && claim(d);
+  // At the end of the campaign only in its pause: whoever has loaded the page again takes their tank back there
+  return !(S.screen === 'pause' ? isOver(S.game) : rests(S.game)) && claim(d);
 }
 
 /** From the setup, wherever the selection is */
@@ -184,7 +185,7 @@ function start(d: Device, still: Still): void {
     if (d === leader()) return beginSetup(d, still);
     return S.leaving.has(d.id) ? undefined : confirm(d, still);
   }
-  if (isOver(S.game)) return justShown() ? undefined : press(d, still);
+  if (rests(S.game)) return justShown() ? undefined : press(d, still);
   if (!S.visit) claim(d);
   togglePause();
 }

@@ -17,6 +17,7 @@
 import type { Setup } from '../app/setup-model';
 import { restore } from '../app/setup-model';
 import type { Mode } from '../app/game';
+import { COATS, type Coat } from '../core/content';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
 import type { Result } from '../sdk/contract';
 import type { Input } from '../core/world';
@@ -43,7 +44,7 @@ export type ToServer =
   | { t: 'seats'; seats: Claim[]; group: Group }
   | { t: 'group'; group: Group }
   /** In the setup: what a person at this device has picked for themselves */
-  | { t: 'choice'; person: string; tank: TankId; team?: TeamId }
+  | { t: 'choice'; person: string; tank: TankId; team?: TeamId; coat?: Coat }
   /** On the page before a game: a person at this device is ready, or takes that back */
   | { t: 'ready'; person: string; on: boolean }
   /** The leader only, as are pause, again, stop and resume, and start as long as somebody is not ready */
@@ -51,6 +52,8 @@ export type ToServer =
   | { t: 'start' }
   | { t: 'pause'; on: boolean }
   | { t: 'again' }
+  /** At the end of the campaign, see core/finale.ts. To stop there is the same as stop. */
+  | { t: 'after'; what: 'skip' | 'endless' }
   /** Back to the setup, the game is kept */
   | { t: 'stop' }
   | { t: 'resume'; mode: Mode }
@@ -136,9 +139,10 @@ const PARSE: Record<ToServer['t'], (v: Fields) => ToServer | null> = {
   },
   seats: (v) => { const h = parseHello(v); return h && { t: 'seats', ...h }; },
   choice: (v) => {
-    const { person, tank, team } = v;
+    const { person, tank, team, coat } = v;
     if (!isLike(person, ID) || !TANK_IDS.includes(tank as TankId) || (team !== undefined && !TEAM_IDS.includes(team as TeamId))) return null;
-    return { t: 'choice', person, tank: tank as TankId, ...(team !== undefined && { team: team as TeamId }) };
+    if (coat !== undefined && !COATS.includes(coat as Coat)) return null;
+    return { t: 'choice', person, tank: tank as TankId, ...(team !== undefined && { team: team as TeamId }), ...(coat !== undefined && { coat: coat as Coat }) };
   },
   ready: (v) => (isLike(v.person, ID) && typeof v.on === 'boolean' ? { t: 'ready', person: v.person, on: v.on } : null),
   group: (v) => { const g = group(v.group); return g && { t: 'group', group: g }; },
@@ -146,6 +150,7 @@ const PARSE: Record<ToServer['t'], (v: Fields) => ToServer | null> = {
   settings: (v) => (isMode(v.mode) && isObject(v.setup) ? { t: 'settings', mode: v.mode, setup: restore(v.setup), ...(v.open === true && { open: true }) } : null),
   start: () => ({ t: 'start' }),
   pause: (v) => (typeof v.on === 'boolean' ? { t: 'pause', on: v.on } : null),
+  after: (v) => (v.what === 'skip' || v.what === 'endless' ? { t: 'after', what: v.what } : null),
   again: () => ({ t: 'again' }),
   stop: () => ({ t: 'stop' }),
   resume: (v) => (isMode(v.mode) ? { t: 'resume', mode: v.mode } : null),

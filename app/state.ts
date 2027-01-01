@@ -61,6 +61,8 @@ export interface Actions {
   goOn(): void;
   /** In the pause: another way to have the shield, at once */
   shield(way: ShieldWay): void;
+  /** At the end of the campaign: the medals at once, or on without an end */
+  after(what: 'skip' | 'endless'): void;
   toggleSound(): void;
   toggleFps(): void;
   toggleDirect(): void;

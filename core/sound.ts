@@ -55,6 +55,7 @@ export class Sound {
   /** The most enemies this mission has had, to know when only a few are left */
   private most = 0;
   private mission = 0;
+  private phase = '';
 
   /** offline: renders into that instead of the loudspeaker, to listen to and to measure */
   constructor(private readonly offline?: BaseAudioContext) {}
@@ -260,6 +261,21 @@ export class Sound {
   /** Somebody is ready */
   tick(): void { if (!this.silent) this.pencil(); }
 
+  /** The campaign is won: a call of our own that climbs over the bass of the march, answered an octave higher, and a roll under it */
+  private fanfare(): void {
+    const call: [note: number, at: number, long: number][] = [[62, 0, 0.16], [62, 0.18, 0.1], [62, 0.29, 0.1], [66, 0.4, 0.3], [69, 0.72, 0.3], [74, 1.04, 0.7], [71, 1.8, 0.24], [74, 2.06, 0.24], [76, 2.32, 0.3], [78, 2.66, 1.5]];
+    for (const [n, at, long] of call) {
+      const f = note(n);
+      this.tone('sawtooth', f, f, long * 1.3, 0.085, at, this.mixer.sfx, 0.025);
+      this.tone('triangle', f, f, long * 1.4, 0.2, at, this.mixer.sfx, 0.02);
+      this.tone('triangle', f / 2, f / 2, long * 1.4, 0.13, at, this.mixer.sfx, 0.03);
+    }
+    for (const [n, at] of [[38, 0], [45, 0.72], [50, 1.04], [43, 1.8], [45, 2.32], [38, 2.66]] as const) this.pluck(n, 0.35, at, this.mixer.sfx, 0.7);
+    for (const n of [62, 66, 69]) this.tone('triangle', note(n), note(n), 1.9, 0.1, 2.66, this.mixer.sfx, 0.05);
+    for (let i = 0; i < 16; i++) this.burst(0.05, 0.05 + i * 0.006, 'bandpass', 3600, 3200, 1.8 + i * 0.054, this.mixer.sfx, 0.002, 0.9);
+    this.mixer.duck(0.8, 3.6);
+  }
+
   /** running: false while a pause shows the same moment again and again */
   play(f: Frame, running = true): void {
     if (this.silent) return;
@@ -269,6 +285,8 @@ export class Sound {
     this.rockets(flies ? f.rockets ?? [] : []);
     this.falling(flies ? f.lobs ?? [] : []);
     this.choices(f);
+    if (f.phase === 'finale' && this.phase !== 'finale' && this.phase) this.fanfare();
+    this.phase = f.phase;
     for (const [name, , , id, size] of f.events) {
       // A rocket that goes off sounds like neither a gun nor a mine
       let key: string = name, sound = this.effects[name];
@@ -294,7 +312,7 @@ export class Sound {
     if (this.silent) return;
     const c = this.ctx!, to = this.mixer.music;
     if (this.due < c.currentTime) this.due = c.currentTime + 0.05;
-    const tense = !!f && this.tense(f), fight = f?.phase === 'play', step = tense ? HURRY : STEP;
+    const tense = !!f && this.tense(f), fight = f?.phase === 'play' || f?.phase === 'finale', step = tense ? HURRY : STEP;
     for (; this.due < c.currentTime + 0.15; this.due += step, this.beat++) {
       const at = this.due - c.currentTime, i = this.beat % BAR, bar = Math.floor(this.beat / BAR) % CHORDS.length;
       // Four times through before it is all the same again: with the low voice, without it, with its middle part an octave up, with the roll

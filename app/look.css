@@ -2312,6 +2312,9 @@ body.steer .mt-tray .mt-felt .mt-btn.cur .mt-pin { display: block; }
 .mt-card-title { font: 900 44px/1.1 var(--title); color: var(--light); }
 
 /* Pause screen (like ricotin-c-pause) */
+.mt-pause-head { display: flex; flex-wrap: wrap; align-items: baseline; }
+.mt-tray .mt-felt .mt-pause-head h2 { margin-right: 18px; }
+.mt-pause-head .mt-pause-at { margin-top: 0; }
 .mt-pause-body { display: grid; grid-template-columns: 1fr; grid-gap: 24px; margin-top: 22px; align-items: start; }
 .mt-pause-body.has-scores { grid-template-columns: 290px 1fr; }
 .mt-pause-btns { display: flex; flex-direction: column; gap: 16px; }
@@ -2443,7 +2446,8 @@ body.couch .mt-say-plate { font-size: 8.5vh; padding: 2vh 7vh 1.6vh; }
   .mt-pause-body, .mt-pause-body.has-scores { grid-template-columns: 1fr; grid-gap: 12px; margin-top: 12px; }
   .mt-pause-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 10px; }
   .mt-pause-btns .mt-btn { justify-content: center; padding: 6px 10px; width: 100%; }
-  .mt-pause-scores { min-width: 0; gap: 6px; }
+  /* The buttons fill a phone, and the hits of everybody are on the plates above the table */
+  .mt-pause-scores, .box.pause .turn { display: none; }
   .mt-score-row { font-size: 16px; padding-bottom: 5px; gap: 8px; min-width: 0; }
   .mt-score-row b { font-size: 18px; }
   .mt-score-row span { font-size: 14px; flex: none; }
@@ -2462,6 +2466,8 @@ body.couch .mt-say-plate { font-size: 8.5vh; padding: 2vh 7vh 1.6vh; }
 }
 @media (max-width: 440px) {
   .mt-pause-btns { grid-template-columns: minmax(0, 1fr); }
+  .box.pause.table-ui .mt-pause-body { margin-top: 8px; }
+  .box.pause.table-ui .mt-tray .mt-felt .mt-felt-sub { font-size: 14px; line-height: 1.2; }
   .mt-end-pegs .mt-pegs .mt-hole { display: none; }
 }
 @media (max-height: 600px) and (min-width: 520px) {
@@ -2476,3 +2482,64 @@ body.couch .mt-say-plate { font-size: 8.5vh; padding: 2vh 7vh 1.6vh; }
 
 /* Upright the line at the top has several rows, and the card with a shield on it is higher: it goes below them */
 @media (max-width: 519px) and (orientation: portrait) { .box.card.table-ui > .mt-tray.with-shield { margin-top: 90px; } }
+
+/* The end of the campaign: first the lap, with the words at its edges, then the medals */
+.box.lap.table-ui { position: absolute; inset: 0; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; width: auto; max-width: none; max-height: none; padding: .6vh 16px 2vh; transform: none !important; background: none; border: 0; box-shadow: none; pointer-events: none; overflow: visible; }
+.mt-lap-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; text-shadow: none; }
+.mt-lap-title .mt-say-plate { font-size: 4.6vh; padding: 1.1vh 5vh .9vh; }
+.mt-lap-line { margin: 4px 0 4px 14px; padding: 4px 16px; font: 800 24px/1.2 var(--title); color: var(--light); background: rgba(28, 18, 10, .78); border-radius: 4px; }
+.mt-lap-skip { align-self: flex-end; pointer-events: auto; }
+.mt-honours { display: grid; grid-template-columns: repeat(2, minmax(300px, 1fr)); grid-gap: 16px 30px; margin-top: 16px; width: 100%; }
+.mt-honours.solo { grid-template-columns: minmax(300px, 1fr); }
+.box.end.table-ui .mt-honour p.seat { margin-top: 0; justify-content: flex-start; }
+.mt-honour { min-width: 0; }
+.mt-tray .mt-felt .mt-rim + .mt-end-title { margin-top: 10px; }
+.mt-tray .mt-felt .mt-rim.mt-all-won + .mt-end-title { margin-top: 22px; }
+.mt-tray .mt-felt .mt-medals { display: flex; flex-wrap: wrap; margin: 2px 0 0 -12px; }
+.mt-medal { display: inline-flex; align-items: center; margin: 8px 0 0 12px; font: 800 19px/1.1 var(--title); color: var(--brass-hi); }
+.mt-medal-disc { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; margin-right: 8px; border-radius: 50%; color: #3a230b; background: linear-gradient(135deg, #f8e2a0, #dbab45 55%, #a8781f); box-shadow: 0 0 0 2px #6d4a10, 0 3px 6px rgba(0, 0, 0, .45); }
+.mt-medal-disc .mt-icon { width: 24px; height: 24px; }
+.mt-tray .mt-felt .mt-honour-did { margin-top: 8px; font: 500 17px/1.25 var(--plain); color: #e2d4b7; }
+.mt-tray .mt-felt .mt-earned { display: flex; align-items: center; margin-top: 18px; font: 600 19px/1.3 var(--plain); color: var(--light); }
+.mt-earned .mt-coat { width: 34px; height: 34px; margin-right: 12px; }
+.mt-endless-line { font: 500 16px/1.2 var(--plain); margin-left: 12px; color: #3a230b; }
+.mt-coat { display: inline-block; flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #2b1a0c; background: linear-gradient(135deg, #7c8757, #4e5733); }
+.mt-coat.silver { background: linear-gradient(135deg, #ffffff, #aab4bd 50%, #6e7880); }
+.mt-coat.gold { background: linear-gradient(135deg, #fff0b0, #e0a526 50%, #94640f); }
+.mt-coat.night { background: linear-gradient(135deg, #8b97c4, #23283a 45%, #0c0f18); }
+.mt-coat-name { display: inline-flex; align-items: center; min-width: 0; white-space: nowrap; }
+.mt-coat-name .mt-coat { margin-right: 8px; }
+.mt-finish .mt-spin-val::after { padding-left: 34px; }
+.mt-finish.is-only .mt-spin-arrow { visibility: hidden; }
+@media (pointer: coarse), (max-width: 700px), (max-height: 600px) {
+  .mt-lap-line { font-size: 15px; }
+  .mt-lap-title .mt-say-plate { font-size: 20px; padding: 6px 26px 4px; }
+  .mt-honours, .mt-honours.solo { grid-template-columns: minmax(0, 1fr); grid-gap: 10px 16px; margin-top: 10px; }
+  .mt-medal { font-size: 15px; margin-top: 5px; }
+  .mt-medal-disc { width: 28px; height: 28px; margin-right: 6px; }
+  .mt-medal-disc .mt-icon { width: 18px; height: 18px; }
+  .mt-tray .mt-felt .mt-honour-did { font-size: 14px; margin-top: 5px; }
+  .mt-tray .mt-felt .mt-earned { font-size: 15px; margin-top: 12px; }
+  .mt-endless-line { display: none; }
+  /* In a hand there is room for the medals, and not for all the numbers behind them */
+  .mt-honours ~ .mt-earned { margin-top: 10px; }
+  .mt-tray .mt-felt .mt-honour-did, .box.table-ui > .mt-tray .mt-brass.mt-rim.mt-all-won { display: none; }
+  /* Whoever has no medal is there with name and hits, that is enough */
+  .mt-tray .mt-felt .mt-medals.none { display: none; }
+  .mt-tray .mt-felt .mt-rim.mt-all-won + .mt-end-title { margin-top: 0; }
+  /* How it goes on is the one decision here: it stays in sight, whatever is scrolled */
+  .mt-goes-on { position: sticky; bottom: 0; z-index: 1; flex-wrap: nowrap; padding: 6px 0 8px; margin-bottom: -8px; background: #1f3a31; }
+  .mt-goes-on .mt-btn { flex: 1 1 0; min-width: 0; }
+  .mt-lap-skip .mt-btn { min-height: 44px; height: auto; font-size: 18px; padding: 6px 16px; }
+}
+@media (max-height: 600px) and (min-width: 660px) { .mt-honours { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 420px) {
+  .mt-honours { grid-gap: 3px 16px; margin-top: 4px; }
+  .mt-honours .mt-score-row { padding-bottom: 2px; }
+  .mt-medal { margin-top: 3px; }
+  .mt-medal-disc { width: 24px; height: 24px; }
+  .mt-tray .mt-felt .mt-honours ~ .mt-earned { margin-top: 5px; font-size: 14px; line-height: 1.2; }
+  .mt-earned .mt-coat { width: 24px; height: 24px; }
+  .box.end.is-medals > .mt-tray .mt-felt { padding-top: 6px; }
+  .mt-goes-on { margin-top: 4px; padding-top: 4px; }
+}

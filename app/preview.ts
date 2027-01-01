@@ -3,7 +3,7 @@
  * part an improvement changes and paints it red. All cards share one WebGL renderer that is copied to each 2D canvas.
  * Without WebGL the cards stay empty. three.js is only loaded when needed.
  */
-import { UPGRADES, type UpgradeId } from '../core/content';
+import { COATS, UPGRADES, type Coat, type UpgradeId } from '../core/content';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
 import type { PoseAngle } from '../look/parts';
 
@@ -14,6 +14,8 @@ export interface Shown {
   color: string;
   upgrade: UpgradeId | null;
   seat: string;
+  /** Earned with the campaign, see app/coats.ts */
+  coat: Coat | null;
 }
 
 const W = 320, H = 190, LARGE_W = 640, LARGE_H = 380, TURN_MS = 350;
@@ -27,6 +29,7 @@ function read(canvas: HTMLCanvasElement, index: number): Shown {
     tank: TANK_IDS.find((id) => id === canvas.dataset.tank) ?? 'sherman',
     team: TEAM_IDS.find((id) => id === canvas.dataset.team) ?? null,
     upgrade: canvas.dataset.upgrade && canvas.dataset.upgrade in UPGRADES ? (canvas.dataset.upgrade as UpgradeId) : null,
+    coat: COATS.find((c) => c === canvas.dataset.coat) ?? null,
     seat: canvas.dataset.seat ?? String(index),
   };
 }
@@ -35,7 +38,7 @@ function cards(layer: HTMLElement, selector: string): Shown[] {
   return Array.from(layer.querySelectorAll<HTMLCanvasElement>(selector), read);
 }
 
-export interface CardOptions { upgrade?: UpgradeId | null; seat?: number; pick?: boolean; large?: boolean }
+export interface CardOptions { upgrade?: UpgradeId | null; seat?: number; pick?: boolean; large?: boolean; coat?: Coat | null }
 
 export function card(tank: TankId, team: TeamId | null, color: string, options: CardOptions = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -47,6 +50,7 @@ export function card(tank: TankId, team: TeamId | null, color: string, options: 
     ...(team && { team }),
     ...(options.upgrade && { upgrade: options.upgrade }),
     ...(options.seat !== undefined && { seat: String(options.seat) }),
+    ...(options.coat && { coat: options.coat }),
     ...(options.pick && { pick: '1' }),
   });
   return c;
@@ -85,11 +89,11 @@ async function models(): Promise<Renderer> {
 
   type Dressed = ReturnType<typeof dress>;
   const dresses = new Map<string, Dressed>();
-  const dressOf = (tank: TankId, team: TeamId | null, seated: boolean): Dressed => {
-    const key = `${tank}|${team ?? ''}|${seated ? 1 : 0}`;
+  const dressOf = (tank: TankId, team: TeamId | null, seated: boolean, coat: Coat | null = null): Dressed => {
+    const key = `${tank}|${team ?? ''}|${seated ? 1 : 0}|${coat ?? ''}`;
     let made = dresses.get(key);
     if (!made) {
-      made = dress(tank, 'table', seated ? '#ffffff' : null, team);
+      made = dress(tank, 'table', seated ? '#ffffff' : null, team, coat ?? undefined);
       for (const slot of SLOTS) parts.lightable(made.materials[slot]);
       dresses.set(key, made);
     }
@@ -205,7 +209,7 @@ async function models(): Promise<Renderer> {
         camera.updateProjectionMatrix();
       }
       const rig = rigOf(s.tank);
-      const painted = dressOf(s.tank, s.team, true), plain = dressOf(s.tank, null, false);
+      const painted = dressOf(s.tank, s.team, true, s.coat), plain = dressOf(s.tank, null, false);
       const paintUniforms = painted.materials.paint.userData.uniforms as { uSeat: { value: { set(c: string): void } }; uSeated: { value: number } };
       paintUniforms.uSeat.value.set(s.color);
       paintUniforms.uSeated.value = 1;

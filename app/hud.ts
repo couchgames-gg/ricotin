@@ -2,11 +2,12 @@
  * The signs during a mission and battle: brass round/mission plates, dark-wood score pegboard, wooden player tags with
  * colour number tabs, hits and live second-weapon status, striped closing notice banner, crowd bar and spectator bar.
  */
-import { ENDLESS } from '../core/content';
+import { ENDLESS, RUN } from '../core/content';
+import { endlessAt } from '../core/finale';
 import { kitOf, loadedOf } from '../core/frame';
 import { warning } from '../look/plain';
 import { TEAM_IDS } from '../core/roster';
-import { isOver } from './game';
+import { rests } from './game';
 import { compact } from './layer';
 import { flag, h } from './dom';
 import { icon } from './icons';
@@ -119,7 +120,7 @@ function drawRow(s: State, all: readonly Chip[]): void {
 
 /** Who has no tank is told why, for as long as it is like that */
 function drawWatch(s: State, on: boolean): void {
-  const text = !on || s.screen !== 'play' || isOver(s.game) || s.frame.pick ? '' : watchText(s);
+  const text = !on || s.screen !== 'play' || rests(s.game) || s.frame.pick ? '' : watchText(s);
   if (watch.textContent !== text) watch.textContent = text;
   if (watch.hidden === !!text) watch.hidden = !text;
 }
@@ -134,9 +135,9 @@ export function drawHud(s: State): void {
   tickClock(s);
   // During improvement selection the pick screen shows round, score and clock on the map table itself
   const picking = s.screen === 'play' && s.frame.phase === 'pick' && !!s.frame.pick;
-  const on = !picking && (s.screen === 'play' || s.screen === 'pause'), f = s.frame, b = f.battle;
+  const on = !picking && s.frame.phase !== 'finale' && (s.screen === 'play' || s.screen === 'pause'), f = s.frame, b = f.battle;
   const lives = f.difficulty === 'hardcore' ? null : f.lives === ENDLESS ? t.endless : String(f.lives);
-  const numbers: [string, string][] = !on || b ? [] : [[t.mission, String(f.mission)], ...(lives === null ? [] : [[t.lives, lives] as [string, string]]), [t.left, String(f.foes)]];
+  const numbers: [string, string][] = !on || b ? [] : [endlessAt(f.mission) ? [t.endlessRun, String(endlessAt(f.mission))] : [t.mission, `${f.mission}/${RUN.fixed}`], ...(lives === null ? [] : [[t.lives, lives] as [string, string]]), [t.left, String(f.foes)]];
   const closing = on && b ? warning(f) : 0;
   const note = closing ? t.closing(Math.ceil(closing)) : on && b && b.close > 0 && f.phase === 'play' ? t.closed : '';
   const teams = on && b ? b.teams : [];

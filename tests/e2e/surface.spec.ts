@@ -142,6 +142,17 @@ for (const language of LANGUAGES) for (const people of [4, 5, 8]) {
       await show(campaignAt('end', people));
       await box(lobby, 'end');
       await look(lobby, surfaces, what('end of a campaign'));
+      // It only lasts seconds, so it is not looked at in every size
+      await show(campaignAt('lap', people));
+      await press(lobby, 'go');
+      await box(lobby, 'lap');
+      await lookAt(lobby.page('screen'), await lobby.frame('screen'), surfaces, what('the last lap'), 'screen', LAPTOPS.slice(0, 1));
+      await show(campaignAt('medals', people));
+      await press(lobby, 'go');
+      await expect(lobby.game().locator('.mt-honour')).toHaveCount(people);
+      await look(lobby, surfaces, what('the medals'));
+      await press(lobby, 'endless');
+      await box(lobby, 'card');
     });
   });
 }
@@ -238,6 +249,8 @@ test.describe('online', () => {
         await lobby.game(host).locator('button[data-id="go"]').tap();
         show(campaignAt('end', Math.min(people, 4)));
         await both('end of a campaign');
+        show(campaignAt('medals', Math.min(people, 4)));
+        await both('the medals');
         lobby.check();
       } finally { await lobby.close(); }
     });
