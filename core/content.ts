@@ -64,13 +64,17 @@ export interface Build {
   rocketTurn: number; rocketWait: number;
   /** Campaign only, all missing without the improvement. charge: tiles that blasts reach further; loader: share of the wait for a rocket; */
   charge?: number; loader?: number;
-  /** Which of the stages in LAUNCHER its launcher has, from 0. Missing: that of battles */
+  /** Which of the stages in LAUNCHER its launcher has, from 0. Missing: a tank of battles, with BATTLE_LAUNCHER and ROCKET as they are there */
   thrower?: number;
   /** quiet: share of its sight in which a post notices this tank. breaker: shells blow the cubes away that they hit. */
   quiet?: number; breaker?: boolean;
 }
 /** A rocket that whoever fired it steers, standing still meanwhile. wait: from one to the next, least: no improvement makes it shorter. size: what has to touch; blast: who and which cubes it takes along */
 export const ROCKET = { speed: 7, turn: 4.5, wait: 12, least: 7, life: 3, size: 0.12, blast: 0.8 };
+/** The same of a tank in the campaign: what moves there is hit less often */
+export const GUIDED = { wait: 8, least: 5, blast: 1 };
+/** Which of the two a tank has. Not kept in the build, so that runs saved before have it as well. */
+export const guidedOf = (b: Build | undefined): typeof GUIDED => (b?.thrower === undefined ? { wait: b?.rocketWait ?? ROCKET.wait, least: ROCKET.least, blast: ROCKET.blast } : GUIDED);
 /**
  * How bots fly the guided missile, so that it can be seen where it goes. leg: seconds of one arc of the course. turning, changing: what
  * a tight arc and a change of arc cost when a course is chosen. look: steps between two thoughts about a launch. least: seconds of
@@ -101,11 +105,14 @@ export const STRAIGHT = { speed: 9, wait: 8, least: 5, size: 0.12, blast: 0.8, h
  * throws, rate: how much faster the ring gets on its way, see throwOf().
  */
 export const GRENADE = { reach: 0.75, time: 0.65, far: 0.06, longest: 6, least: 1.6, early: 0.2, full: 1.4, rate: 2.634 };
-/** The stages of the launcher. most: tiles it throws, reach: of its blast, wait: seconds from one to the next. A campaign begins with the first, battles have the second. */
-export const LAUNCHER: readonly { most: number; reach: number; wait: number }[] = [
-  { most: 7, reach: 0.75, wait: 16 }, { most: 11, reach: 0.9, wait: 12 }, { most: 15, reach: 1.05, wait: 10 },
+interface Launcher { most: number; reach: number; wait: number }
+/** The stages of the launcher in the campaign. most: tiles it throws, reach: of its blast, wait: seconds from one to the next. */
+export const LAUNCHER: readonly Launcher[] = [
+  { most: 10, reach: 0.95, wait: 13 }, { most: 15, reach: 1.15, wait: 10 }, { most: 22, reach: 1.35, wait: 8 },
 ];
-export const launcherOf = (b: Build): (typeof LAUNCHER)[number] => LAUNCHER[b.thrower ?? 1]!;
+/** And the one of battles, which stays as it is */
+export const BATTLE_LAUNCHER: Launcher = { most: 11, reach: 0.9, wait: 12 };
+export const launcherOf = (b: Build): Launcher => (b.thrower === undefined ? BATTLE_LAUNCHER : LAUNCHER[b.thrower]!);
 const SWELL = Math.exp(GRENADE.rate * (GRENADE.full - GRENADE.early)) - 1;
 /** How far a grenade goes after the button was held for so many seconds: slowly first, then faster and faster, and after GRENADE.full no further */
 export const throwOf = (held: number, most: number): number =>
@@ -212,7 +219,7 @@ const ONLY_CAMPAIGN = {
     return waitOf(next) < waitOf(b) ? next : null;
   } },
   // All of a stage at once: the launcher has neither charges nor a crew
-  thrower: { taste: 1, up: (b: Build): Build | null => (b.second !== 'launcher' || (b.thrower ?? 1) >= LAUNCHER.length - 1 ? null : { ...b, thrower: (b.thrower ?? 1) + 1 }) },
+  thrower: { taste: 1, up: (b: Build): Build | null => (b.second !== 'launcher' || (b.thrower ?? 0) >= LAUNCHER.length - 1 ? null : { ...b, thrower: (b.thrower ?? 0) + 1 }) },
   quiet: { taste: 0.6, up: (b: Build): Build | null => ((b.quiet ?? 1) <= 0.5 ? null : { ...b, quiet: Math.round((b.quiet ?? 1) * 70) / 100 }) },
   breaker: { taste: 1, up: (b: Build): Build | null => (b.breaker ? null : { ...b, breaker: true }) },
   light: { taste: 1, up: (b: Build): Build | null => ({ ...b, speed: b.speed + 0.7, turn: b.turn + 3 }) },
@@ -229,7 +236,7 @@ export const BIG: readonly (readonly [UpgradeId, UpgradeId])[] = [['straight', '
 /** Those that put another weapon in the place of what the second button did before */
 export const WEAPONS: readonly UpgradeId[] = ['rocket', 'straight', 'launcher'];
 const WAITS: Record<Exclude<Build['second'], 'mine'>, (b: Build) => readonly [wait: number, least: number]> = {
-  rocket: (b) => [b.rocketWait, ROCKET.least], straight: () => [STRAIGHT.wait, STRAIGHT.least], launcher: (b) => [launcherOf(b).wait, launcherOf(b).wait],
+  rocket: (b) => [guidedOf(b).wait, guidedOf(b).least], straight: () => [STRAIGHT.wait, STRAIGHT.least], launcher: (b) => [launcherOf(b).wait, launcherOf(b).wait],
 };
 /** Seconds from one use of the second weapon to the next, 0 for mines */
 export function waitOf(b: Build): number {
