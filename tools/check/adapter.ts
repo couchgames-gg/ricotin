@@ -27,6 +27,7 @@ import launchers from '../../tests/plays/launchers.json';
 import thrown from '../../tests/plays/thrown.json';
 import missions from '../../tests/plays/missions.json';
 import online from '../../tests/plays/online.json';
+import parts from '../../tests/plays/parts.json';
 import rockets from '../../tests/plays/rockets.json';
 import sappers from '../../tests/plays/sappers.json';
 import { EXCEPTIONS } from './fine';
@@ -129,13 +130,14 @@ const SIGHT: Limits = { jump: 3, jumpTurn: 360 };
 
 const subject: Subject<Said> = {
   name: 'ricotin', step: 1000 * TICK, begin,
-  plays: { battle, eight, missions, yard, hunt, fort, general, finale, rockets, grenades, launchers, thrown, online, levers, turrets, sappers } as unknown as Record<string, Recording<Said>>,
+  plays: { battle, eight, missions, yard, hunt, fort, general, finale, rockets, grenades, launchers, thrown, online, levers, turrets, parts, sappers } as unknown as Record<string, Recording<Said>>,
   kinds: {
     picture: { back: 0.5 }, hull: TANK, turret: AIMS, barrel: AIMS, armour: ON_TANK, number: ON_TANK, shot: ON_TANK,
     shell: SMALL, rocket: SMALL, missile: SMALL, grenade: SMALL, riser: SMALL, ring: SMALL, sight: SIGHT, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, top: AIMS, box: SMALL, flag: {}, paper: {},
   },
   // One more small shape than fits in the pool of look/effects.ts, and the last ones are not drawn: tracers and aim
-  counts: { sprites: 1119, calls: 150 },
+  // Up to four people in the campaign, each with a tank built up in a way of its own: about 20 draw calls for a whole one
+  counts: { sprites: 1119, calls: 150, built: 80 },
   exceptions: EXCEPTIONS,
 };
 export default subject;

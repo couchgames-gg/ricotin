@@ -1,10 +1,10 @@
 /** Says what has happened between two frames, and to which things in the picture: whatever is there or gone because of it is no mistake */
 import type { Happened } from 'couchgames-sdk/check';
 import { MINE } from '../../core/content';
-import { WAITING, WARNING, type Frame } from '../../core/frame';
+import { WAITING, WARNING, aimed, type Frame } from '../../core/frame';
 import { stopsShell } from '../../core/map';
 import { warning } from '../../look/plain';
-import { foePart, partsOf, stackAt } from './lens';
+import { foePart, partsOf, sightOf, stackAt } from './lens';
 
 interface Place { id: string; x: number; y: number; /** Which way it flies */ angle?: number }
 /** Tiles between an event and what it is about: a shell hits the edge of a tank, and the event is in its middle */
@@ -80,7 +80,7 @@ export class Happens {
     }).map(([id, , , , dart]) => `${dart ? 'rocket' : 'shell'} ${id}`));
     say('is lobbed', lobbed(f).filter((id) => !lobbed(was).includes(id)).flatMap(both));
     say('comes down', lobbed(was).filter((id) => !lobbed(f).includes(id)).flatMap(both));
-    const aims = (of: Frame): string[] => (of.aiming ?? []).map((o) => `sight ${o[0]}`);
+    const aims = (of: Frame): string[] => aimed(of).map(([id,,,,, nth]) => sightOf(id, nth));
     say('aims a grenade', aims(f).filter((id) => !aims(was).includes(id)));
     say('lets go', aims(was).filter((id) => !aims(f).includes(id)));
     for (const b of this.blasts) say('is in a blast', around(this.ended, b.x, b.y, b.far));

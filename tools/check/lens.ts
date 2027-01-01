@@ -21,12 +21,15 @@ function drawn(id: string, kind: string, large: number, from: Matrix4, scale = f
   from.decompose(at, turn, size);
   return { id, kind, at: at.toArray(), size: scale ? large * size.x : large, turn: turn.toArray() };
 }
+const same = (a: readonly number[], b: readonly number[]): boolean => a.every((v, k) => v === b[k]);
 const FOE = ['shield', 'post', 'sign', 'line', 'top'];
 export const foePart = (part: 'shield' | 'post' | 'sign' | 'line' | 'top', tank: number): string => `${part} ${tank}`;
 /** Plates that a shield can have, one behind the other */
 const LAYERS = 3;
 const plate = (tank: number, layer: number): string => `armour ${tank}${layer > 1 ? ` plate ${layer}` : ''}`;
 export const partsOf = (tank: number): string[] => [...PARTS.map(([, part]) => `${part} ${tank}`), ...Array.from({ length: LAYERS }, (_, i) => plate(tank, i + 1)), `number ${tank}`, ...FOE.map((part) => `${part} ${tank}`), ...Array.from({ length: 8 }, (_, i) => `shot ${i} of ${tank}`)];
+/** A launcher that throws several at once has a sight for each */
+export const sightOf = (tank: number, nth?: number): string => `sight ${tank}${nth ? `-${nth}` : ''}`;
 export const stackAt = (x: number, y: number): string => `stack ${Math.floor(x)},${Math.floor(y)}`;
 
 export class Lens {
@@ -80,7 +83,9 @@ export class Lens {
     pool('sugar', () => { matrix.decompose(at, turn, size); return drawn(stackAt(at.x, at.z), 'stack', 0.9, matrix); });
     for (const [name, [kind, large]] of Object.entries(PIECES)) {
       const mesh = this.parts.get(name) as InstancedMesh;
-      for (let i = 0; i < mesh.count; i++) out.push(this.piece(name, i, mesh, kind, large));
+      const left = mesh.userData.left as Float32Array;
+      // What has shrunk away to make room is not in the picture any more
+      for (let i = 0; i < mesh.count; i++) if (left[i]! > 0) out.push(this.piece(name, i, mesh, kind, large * left[i]!, left[i]! < 1));
     }
     this.marks(frame, pool);
     this.foes(frame, pool);
@@ -90,18 +95,19 @@ export class Lens {
     const papers = this.parts.get('papers') as InstancedMesh | undefined;
     if (papers?.visible) for (let i = 0; i < papers.count; i++) { papers.getMatrixAt(i, matrix); if (matrix.determinant()) out.push(drawn(`paper ${i}`, 'paper', 0.2, matrix)); }
     const sprites = (this.parts.get('bits') as Mesh<InstancedBufferGeometry>).geometry.instanceCount;
-    let calls = 0;
-    scene.traverseVisible((o) => { if ('isMesh' in o && (!(o instanceof InstancedMesh) || o.count)) calls++; });
-    this.counts = { sprites, calls };
+    // Every tank that is built up is a model of its own, so those count by themselves
+    let calls = 0, built = 0;
+    scene.traverseVisible((o) => { if ('isMesh' in o && (!(o instanceof InstancedMesh) || o.count)) { if (o.userData.built) built++; else calls++; } });
+    this.counts = { sprites, calls, built };
     return out;
   }
 
   /** One that lies still does so until something else is thrown from its place: there may be hundreds, and they are looked at once */
-  private piece(name: string, i: number, mesh: InstancedMesh, kind: string, large: number): Thing {
+  private piece(name: string, i: number, mesh: InstancedMesh, kind: string, large: number, shrinks: boolean): Thing {
     const id = `${name} ${i}.${this.lives.get(name)![i]!}`, was = this.pieces.get(id);
-    if (was?.lies) return was.thing;
+    if (was?.lies && !shrinks) return was.thing;
     mesh.getMatrixAt(i, matrix);
-    const thing = drawn(id, kind, large, matrix), lies = !!was && thing.at.every((v, k) => v === was.thing.at[k]);
+    const thing = drawn(id, kind, large, matrix), lies = !!was && !shrinks && same(thing.at, was.thing.at) && same(thing.turn as readonly number[], was.thing.turn as readonly number[]);
     if (lies) this.landed.push(id);
     this.pieces.set(id, { thing, lies });
     return thing;
@@ -114,7 +120,7 @@ export class Lens {
     const data = (geometry.getAttribute('at') as InterleavedBufferAttribute).data.array;
     // After them those that are still aimed
     const down = frame.lobs ?? [];
-    const sights = aimed(frame).map(([id,,,,, nth]) => `sight ${id}${nth ? `-${nth}` : ''}`);
+    const sights = aimed(frame).map(([id,,,,, nth]) => sightOf(id, nth));
     for (let i = 0; i < geometry.instanceCount; i++) out.push({ ...(i < down.length ? { id: `ring ${down[i]![0]}`, kind: 'ring' } : { id: sights[i - down.length]!, kind: 'sight' }), at: [data[i * STRIDE]!, data[i * STRIDE + 1]!, data[i * STRIDE + 2]!], size: data[i * STRIDE + 3]! });
   }
 
@@ -166,10 +172,8 @@ export class Lens {
       const own = all.filter((t) => kind(t).name === name && frame.armoured?.includes(t[0]));
       pool(`shield-${name}`, (i) => drawn(`shield ${own[i]![0]}`, 'shield', 0.9, matrix));
     }
-    for (const [kind, { name, flown }] of Object.entries(TOPS)) {
-      const own = all.filter((t) => KIND_IDS[t[1]] === kind && !(flown && frame.steering?.includes(t[0])));
-      pool(name, (i) => drawn(`top ${own[i]![0]}`, 'top', 0.5, matrix));
-    }
+    // Each pool says itself whose they are: one that flies is not on its rail, and the next one comes a little later
+    for (const { name } of Object.values(TOPS)) pool(name, (i) => drawn(foePart('top', (this.parts.get(name)!.userData.ids as number[])[i]!), 'top', 0.5, matrix, true));
     const waiting = all.filter((t) => t[6] & WAITING), warning = all.filter((t) => t[6] & WARNING), pointed = warning.filter((t) => points(KIND_IDS[t[1]]!));
     pool('waiting', (i) => drawn(`post ${waiting[i]![0]}`, 'post', 0.9, matrix));
     pool('warning', (i) => drawn(`sign ${warning[i]![0]}`, 'sign', 0.9, matrix));

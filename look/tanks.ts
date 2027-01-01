@@ -246,12 +246,13 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
       group.add(mesh);
       return mesh;
     }
-    function batch(name: string, geometry: BufferGeometry, material: Material, casts: boolean): Batch {
+    function batch(name: string, geometry: BufferGeometry, material: Material, casts: boolean, built = false): Batch {
       let b = batches.get(name);
       if (!b) {
         batches.set(name, (b = { mesh: fill(new InstancedMesh(geometry, material, 8), name), used: 0 }));
         b.mesh.receiveShadow = material !== under;
         b.mesh.userData.casts = casts;
+        b.mesh.userData.built = built;
         if (material === under) b.mesh.renderOrder = 1;
       }
       return b;
@@ -282,7 +283,7 @@ export function createTanks(look: LookId, parts: TankParts): MakePart {
           const casts = !far || (whole && s === 'paint');
           // Running gear carries no sign: it is shared whatever the seat and the flag
           const flag = seat === null ? null : team, own = part === 'hull' || part === 'turretpart' || part === 'gunpart' ? paint : undefined;
-          placed.push({ batch: batch(`${model}${level}-${part}-${s}${seat ?? ''}${flag ?? ''}${own ?? ''}`, g, dressOf(tank, seat, flag, own)[s], casts), node: at, local });
+          placed.push({ batch: batch(`${model}${level}-${part}-${s}${seat ?? ''}${flag ?? ''}${own ?? ''}`, g, dressOf(tank, seat, flag, own)[s], casts, !!builtKey(built)), node: at, local });
         }
       };
       const root = node('tank-' + p.id, rig);

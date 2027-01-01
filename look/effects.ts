@@ -99,6 +99,8 @@ interface Junk {
 }
 interface Fire { x: number; z: number; age: number; life: number; next: number }
 
+/** The pieces that are next to make room for new ones shrink away before: what part of all, and in how many seconds */
+const LEAVE = { part: 1 / 8, time: 0.5 };
 /** Seconds in which a piece that has landed tips over until it lies flat */
 const SETTLE = 0.2;
 /** The same way round, by the shorter way to upright: -PI to PI */
@@ -120,29 +122,43 @@ function many(geometry: BufferGeometry, material: Material, room: number, name: 
 class Heap {
   private readonly all: Junk[];
   private next = 0;
+  private cap = 0;
+  /** How much is left of each, 1 to 0 */
+  private readonly left: Float32Array;
   private readonly o = new Object3D();
   constructor(readonly mesh: InstancedMesh, private readonly cells: () => Grid) {
     this.all = Array.from({ length: mesh.instanceMatrix.count }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, sx: 0, sy: 0, sz: 0, w: 1, h: 1, d: 1, lies: 0, settles: 0, rests: true }));
+    this.left = mesh.userData.left = new Float32Array(this.all.length).fill(1);
   }
   clear(): void { this.mesh.count = 0; this.next = 0; }
   /** lies: how high its middle is when it lies flat */
   throw(cap: number, x: number, y: number, z: number, speed: number, up: number, w: number, h: number, d: number, lies: number, color: Color): void {
     if (this.next >= cap) this.next = 0;
+    this.cap = cap;
     const i = this.next++, j = this.all[i]!, a = Math.random() * 6.283, v = speed * (0.35 + Math.random() * 0.65), spin = (): number => (Math.random() - 0.5) * 20;
     j.x = x; j.y = y; j.z = z; j.vx = Math.cos(a) * v; j.vz = Math.sin(a) * v; j.vy = up * (0.6 + Math.random() * 0.4);
     j.rx = spin(); j.ry = spin(); j.rz = spin(); j.sx = spin(); j.sy = spin(); j.sz = spin();
-    j.w = w; j.h = h; j.d = d; j.lies = lies; j.settles = 0; j.rests = false;
+    j.w = w; j.h = h; j.d = d; j.lies = lies; j.settles = 0; j.rests = false; this.left[i] = 1;
     this.mesh.count = Math.max(this.mesh.count, i + 1);
     this.mesh.setColorAt(i, color);
     this.mesh.instanceColor!.needsUpdate = true;
     this.place(i, j);
   }
   private place(i: number, j: Junk): void {
-    const o = this.o;
-    o.position.set(j.x, j.y, j.z); o.rotation.set(j.rx, j.ry, j.rz); o.scale.set(j.w, j.h, j.d);
+    const o = this.o, left = this.left[i]!;
+    o.position.set(j.x, j.y, j.z); o.rotation.set(j.rx, j.ry, j.rz); o.scale.set(j.w * left, j.h * left, j.d * left);
     o.updateMatrix();
     this.mesh.setMatrixAt(i, o.matrix);
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  /** The oldest ones, whose places are needed next */
+  private leave(dt: number): void {
+    for (let k = Math.ceil(this.cap * LEAVE.part); k-- > 0;) {
+      const i = (this.next + k) % this.cap;
+      if (i >= this.mesh.count || !this.left[i]) continue;
+      this.left[i] = Math.max(0, this.left[i]! - dt / LEAVE.time);
+      this.place(i, this.all[i]!);
+    }
   }
   /** Tips over to where it lies flat */
   private settle(i: number, j: Junk, dt: number): void {
@@ -153,6 +169,7 @@ class Heap {
   }
   update(dt: number): void {
     if (dt <= 0) return;
+    this.leave(dt);
     const grid = this.cells();
     for (let i = 0; i < this.mesh.count; i++) {
       const j = this.all[i]!;

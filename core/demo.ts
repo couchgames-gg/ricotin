@@ -211,8 +211,8 @@ function stickPaths(w: World, me: Tank, st: StickState, skill: Skill): number[][
 
 /** What somebody with a launcher has in mind: where, how far off the hand is in seconds, and until when it tries */
 const tosses = new WeakMap<Tank, { x: number; y: number; late: number; until: number }>();
-/** The grenades of a stand-in: at somebody it cannot shoot at, or who stands, with the button held for as long as it needs */
-function throws(w: World, me: Tank, input: Run['seats'][number]['input'], hands: Hands): void {
+/** The grenades of a stand-in: at somebody it cannot shoot at, or who stands, with the button held for as long as it needs. True while the turret is needed for it. */
+function throws(w: World, me: Tank, input: Run['seats'][number]['input'], hands: Hands): boolean {
   const beat = Math.round(w.time / TICK) + me.seat * 5, { most, reach, apart = 0 } = launcherOf(buildOf(me));
   input.held = false;
   let o = tosses.get(me);
@@ -225,23 +225,33 @@ function throws(w: World, me: Tank, input: Run['seats'][number]['input'], hands:
     // Not a new number every time: chance never touches the state of the run
     if (foe) tosses.set(me, (o = { x: foe.x + foe.vx * 0.6, y: foe.y + foe.vy * 0.6, late: Math.sin(beat * 7.13) * hands.shaky * 0.8, until: w.time + 1 }));
   }
-  if (!o) return;
+  if (!o) return false;
   const far = Math.hypot(o.x - me.x, o.y - me.y), a = Math.atan2(o.y - me.y, o.x - me.x);
   if (me.hold !== undefined) {
     input.aim = a;
     input.held = me.hold < holdFor(far, most) + o.late;
     if (!input.held) tosses.delete(me);
-    return;
+    return true;
   }
-  if (me.rocketIn || w.time > o.until) { tosses.delete(me); return; }
+  if (me.rocketIn || w.time > o.until) { tosses.delete(me); return false; }
   input.aim = a;
   if (Math.abs(angleDiff(a, me.horn)) < 0.1) input.mine = input.held = true;
+  return true;
 }
 
 export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
   if (!me || !input) return;
-  if (buildOf(me).second === 'launcher') throws(w, me, input, hands);
+  const busy = buildOf(me).second === 'launcher' && throws(w, me, input, hands), { aim, mine } = input;
+  drives(r, seat, hands);
+  // Nobody points at two things: the gun waits until the grenade is on its way
+  if (busy) { input.aim = aim; input.fire = false; input.mine = mine; }
+}
+
+/** Everything but the grenades */
+function drives(r: Run, seat: number, hands: Hands): void {
+  const w = r.world, me = w.tanks.find((t) => t.seat === seat && t.alive), input = r.seats[seat]?.input;
+  if (!me || !input) return;
   if (hands.stick) { stick(w, me, input, seat, hands.stick); return; }
   const build = buildOf(me), side = sideOf(me);
   const foes = w.tanks.filter((t) => sideOf(t) !== side && t.alive).sort((a, b) => hypot(a.x - me.x, a.y - me.y) - hypot(b.x - me.x, b.y - me.y));

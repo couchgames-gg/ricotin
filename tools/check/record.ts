@@ -1,4 +1,4 @@
-/** Makes tests/plays/ anew, `node tools/check.mjs --record`: only needed when the inputs or the state have another form */
+/** Makes tests/plays/ anew, `node tools/check.mjs --record`, or only some with their names after it: only needed when the inputs or the state have another form */
 import { record, type Recording } from 'couchgames-sdk/check';
 import type { Game } from '../../app/game';
 import { closed, teamsUp } from '../../core/battle';
@@ -46,9 +46,10 @@ const PLAYS: Record<string, { seed: number; steps: number; setup: Setup }> = {
   levers: { seed: 5, steps: 500, setup: { mode: 'battle', people: 0, map: 'Orchard', level: 'normal', skip: 150, shield: 'tank', seats: ['sherman germany', 'cromwell usa', 'tiger germany', 'panzer3 usa'] } },
   turrets: { seed: 5, steps: 500, setup: { mode: 'battle', people: 0, map: 'Orchard', level: 'normal', skip: 150, shield: 'turret', seats: ['sherman germany', 'cromwell usa', 'tiger germany', 'panzer3 usa'] } },
 };
-export async function recorded(version: string): Promise<Record<string, Recording<Said>>> {
+export async function recorded(version: string, only: readonly string[] = []): Promise<Record<string, Recording<Said>>> {
   const out: Record<string, Recording<Said>> = {};
   for (const [name, play] of Object.entries(PLAYS)) {
+    if (only.length && !only.includes(name)) continue;
     const says = people(play.setup.mode === 'campaign' ? 0 : play.setup.people);
     out[name] = await record(subject, { ...play, version, input: (step, p) => (play.setup.people && play.setup.mode !== 'campaign' ? says(step, p.state()) : undefined) });
   }
