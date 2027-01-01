@@ -1,4 +1,6 @@
 /** Every visible text. t follows the language, which a lobby can set after the page has started. */
+import { RUN, type Coat } from '../core/content';
+import { endlessAt, type Medal } from '../core/finale';
 import type { BotLevel, Difficulty, KindId, PartId, Rating, SealId, StepId, UpgradeId } from '../core/content';
 import type { TankId, TeamId } from '../core/roster';
 import type { ShieldWay } from '../core/shield';
@@ -12,12 +14,17 @@ type Named = [name: string, line: string];
 /** Real names, the same in every language */
 export const TANK_NAMES: Record<TankId, string> = { sherman: 'Sherman', t34: 'T-34', tiger: 'Tiger', panzer3: 'Panzer III', panzer4: 'Panzer IV', panther: 'Panther', churchill: 'Churchill', cromwell: 'Cromwell', kv1: 'KV-1' };
 
+/** Where somebody is in a run: the missions have an end, and what comes after them is counted on its own */
+const inEnglish = (n: number): string => (endlessAt(n) ? `endless ${endlessAt(n)}` : `mission ${n} of ${RUN.fixed}`);
+const inGerman = (n: number): string => (endlessAt(n) ? `Endlos ${endlessAt(n)}` : `Mission ${n} von ${RUN.fixed}`);
+const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1);
+
 const en = {
   claim: 'Miniature tanks on a strategy table. One hit is enough.',
   join: (ok: string) => `Click here, or press the lower button (${ok}) on a controller, to take a seat`,
   seats: (n: number) => (n === 1 ? '1 player' : `${n} players`),
   campaign: 'Campaign', campaignLine: 'Together against the computer', battle: 'Battle', battleLine: 'Teams against each other, with bots',
-  start: 'Start', hold: 'hold', again: 'New run', rematch: 'Again', change: 'Change', resume: (n: number) => `Go on: mission ${n}`, resumeBattle: (n: number) => `Go on: battle, round ${n}`,
+  start: 'Start', hold: 'hold', again: 'New run', rematch: 'Again', change: 'Change', resume: (n: number) => `Go on: ${inEnglish(n)}`, resumeBattle: (n: number) => `Go on: battle, round ${n}`,
   difficulty: 'Difficulty',
   shield: 'Shield',
   /** core/shield.ts */
@@ -70,7 +77,7 @@ const en = {
   winner: (team: string) => `${team} wins`, wonEnough: 'You have won',
   goneBattle: (n: number) => `The battle in round ${n} will be gone.`,
   freeBattle: (n: number, ok: string) => `${n === 1 ? 'A bot steers one tank' : `Bots steer ${n} tanks`}. Click, press Space, or press the lower button (${ok}) on a controller to take one back.`,
-  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts', 'Pinwheel', 'River', 'Serpentine', 'Edge of town', 'Colonnade', 'Strongroom', 'Staircase', 'Lakes', 'Zipper', 'Billiards', 'Timber yard', 'Two halls'], best: (n: number) => `Best: mission ${n}`,
+  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts', 'Pinwheel', 'River', 'Serpentine', 'Edge of town', 'Colonnade', 'Strongroom', 'Staircase', 'Lakes', 'Zipper', 'Billiards', 'Timber yard', 'Two halls'], best: (n: number) => `Best: ${inEnglish(n)}`,
   how: 'Drive with WASD, aim with the mouse or the arrow keys. Shoot: left click, Space or J. Second weapon (mine, rocket, guided missile or grenade): right click, Alt, V or K. Hold it to throw a grenade further.',
   howFull: 'Fullscreen: F.',
   howPhone: 'Phone: drive with the left stick, aim with the right one. Fire shoots, Extra is the second weapon. Hold it to throw a grenade further.',
@@ -88,9 +95,17 @@ const en = {
     'The outer wall', 'The moth', 'The ring road', 'The mined bridge', 'The arsenal', 'The hunt', 'The courtyard', 'The last gate', 'The bodyguard', 'The General',
   ],
   bosses: { giant: 'The Colossus', twin: 'The Brothers', fort: 'The Fortress', general: 'The General' } as Partial<Record<KindId, string>>, bossBack: (s: number) => `back in ${s} s`, bossOpen: 'open',
+  missionAt: (n: number) => capital(inEnglish(n)), endlessRun: 'Endless', endlessLine: 'On with maps that never end',
+  /** The end of the campaign, core/finale.ts */
+  finale: {
+    all: `All ${RUN.fixed} missions are won`, skip: 'Skip', far: (n: number) => `Longest shot ${n} tiles`, saved: (n: number) => (n === 1 ? 'saved all once' : `saved all ${n} times`), lost: (n: number) => (n === 1 ? 'hit once' : `hit ${n} times`),
+    there: 'All the way', earned: (coat: Coat) => `Your tanks have earned a finish: ${en.coats[coat].toLowerCase()}. Turn it on and off on the page of the tanks.`,
+    medals: { kills: 'Most hits', far: 'Longest shot', saved: 'Saved everybody', blasts: 'Master of blasts', steady: 'Hardest to hit' } as Record<Medal, string>,
+  },
+  finish: 'Finish', ownPaint: 'Own paint', coats: { silver: 'Silver', gold: 'Gold', night: 'Night' } as Record<Coat, string>,
   mission: 'Mission', foes: (n: number) => (n === 1 ? '1 enemy' : `${n} enemies`), lives: 'Lives', left: 'Enemies', kills: 'Hits',
-  clear: 'Cleared', down: 'Knocked out', won: 'The table is yours', over: 'Run over', overAt: (n: number) => `You got to mission ${n}.`,
-  sure: 'Start over?', gone: (n: number) => `The run at mission ${n} will be gone.`, leaveSeat: 'Give up your seat?', stay: 'Stay', standUp: 'Give it up', keep: 'Keep it', restart: 'Start over',
+  clear: 'Cleared', down: 'Knocked out', won: 'The table is yours', over: 'Run over', overAt: (n: number) => (endlessAt(n) ? `All ${RUN.fixed} missions, and on to ${inEnglish(n)}` : `You got to ${inEnglish(n)}.`),
+  sure: 'Start over?', gone: (n: number) => `The run at ${inEnglish(n)} will be gone.`, leaveSeat: 'Give up your seat?', stay: 'Stay', standUp: 'Give it up', keep: 'Keep it', restart: 'Start over',
   lost: 'A controller is gone.', free: (n: number, ok: string) => `${n === 1 ? 'One tank has' : `${n} tanks have`} nobody. Click, press Space, or press the lower button (${ok}) on a controller to take one, or go on without.`,
   touch: { fire: 'Fire', detonate: 'Blow up', grenade: 'Grenade' },
   keys: { space: 'Space', left: 'Mouse L', right: 'Mouse R', alt: 'Alt', enter: 'Enter', esc: 'Esc' },
@@ -99,7 +114,7 @@ const en = {
   localHost: (on: boolean): string => `Local host: ${on ? 'on' : 'off'}`,
   hostMe: 'Host', hostLan: 'LAN', hostRelay: 'Relay', hostServer: 'Server',
   pause: 'Pause', go: 'Go on', quit: 'To the title', sound: (on: boolean) => `Sound: ${on ? 'on' : 'off'}`,
-  upToFour: 'The campaign is for up to four.', keptAt: (n: number) => `Mission ${n} waits until there are at most four of you.`, playBattle: 'Play a battle',
+  upToFour: 'The campaign is for up to four.', keptAt: (n: number) => `${capital(inEnglish(n))} waits until there are at most four of you.`, playBattle: 'Play a battle',
   looksOn: (who: string) => `Looking on: ${who}. The campaign is for up to four, the next battle is for everybody.`,
   noCrew: 'Nobody with a tank is there. The game waits.',
   /** As in public/couchgame.json */
@@ -157,7 +172,7 @@ const de: typeof en = {
   join: (ok) => `Hier klicken oder am Controller den unteren Knopf (${ok}) drücken, um mitzuspielen`,
   seats: (n) => (n === 1 ? '1 Person' : `${n} Personen`),
   campaign: 'Kampagne', campaignLine: 'Gemeinsam gegen den Computer', battle: 'Gefecht', battleLine: 'Team gegen Team, mit Bots',
-  start: 'Los', hold: 'halten', again: 'Neuer Lauf', rematch: 'Nochmal', change: 'Ändern', resume: (n) => `Weiter: Mission ${n}`, resumeBattle: (n) => `Weiter: Gefecht, Runde ${n}`,
+  start: 'Los', hold: 'halten', again: 'Neuer Lauf', rematch: 'Nochmal', change: 'Ändern', resume: (n) => `Weiter: ${inGerman(n)}`, resumeBattle: (n) => `Weiter: Gefecht, Runde ${n}`,
   difficulty: 'Stufe',
   shield: 'Schild',
   shields: {
@@ -207,7 +222,7 @@ const de: typeof en = {
   winner: (team) => `${team} gewinnt`, wonEnough: 'Du hast gewonnen',
   goneBattle: (n) => `Das Gefecht in Runde ${n} geht verloren.`,
   freeBattle: (n, ok) => `${n === 1 ? 'Ein Bot steuert einen Panzer' : `Bots steuern ${n} Panzer`}. Klicken, Leertaste oder am Controller der untere Knopf (${ok}), um einen zurückzuholen.`,
-  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts', 'Pinwheel', 'River', 'Serpentine', 'Edge of town', 'Colonnade', 'Strongroom', 'Staircase', 'Lakes', 'Zipper', 'Billiards', 'Timber yard', 'Two halls'], best: (n) => `Rekord: Mission ${n}`,
+  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts', 'Pinwheel', 'River', 'Serpentine', 'Edge of town', 'Colonnade', 'Strongroom', 'Staircase', 'Lakes', 'Zipper', 'Billiards', 'Timber yard', 'Two halls'], best: (n) => `Rekord: ${inGerman(n)}`,
   how: 'Fahren mit WASD, zielen mit der Maus oder den Pfeiltasten. Schießen: Linksklick, Leertaste oder J. Zweite Waffe (Mine, Rakete, Lenkrakete oder Granate): Rechtsklick, Alt, V oder K. Länger halten wirft die Granate weiter.',
   howFull: 'Vollbild: F.',
   howPhone: 'Handy: Fahren mit dem linken Stick, zielen mit dem rechten. Feuer schießt, Extra ist die zweite Waffe. Länger halten wirft die Granate weiter.',
@@ -224,9 +239,16 @@ const de: typeof en = {
     'Die Außenmauer', 'Nachtfalter', 'Die Ringstraße', 'Die Minenbrücke', 'Das Arsenal', 'Die Jagd', 'Der Innenhof', 'Das letzte Tor', 'Die Leibwache', 'Der General',
   ],
   bosses: { giant: 'Der Koloss', twin: 'Die Brüder', fort: 'Die Festung', general: 'Der General' }, bossBack: (s) => `zurück in ${s} s`, bossOpen: 'offen',
+  missionAt: inGerman, endlessRun: 'Endlos', endlessLine: 'Weiter mit Karten ohne Ende',
+  finale: {
+    all: `Alle ${RUN.fixed} Missionen sind gewonnen`, skip: 'Überspringen', far: (n) => `Weitester Treffer ${n} Felder`, saved: (n) => `${n === 1 ? 'einmal' : `${n}-mal`} alle gerettet`, lost: (n) => `${n === 1 ? 'einmal' : `${n}-mal`} getroffen`,
+    there: 'Bis zum Ende dabei', earned: (coat) => `Eure Panzer haben sich eine Lackierung verdient: ${de.coats[coat]}. An und aus geht sie auf der Seite mit den Panzern.`,
+    medals: { kills: 'Meiste Treffer', far: 'Weitester Treffer', saved: 'Alle gerettet', blasts: 'Sprengmeister', steady: 'Kaum zu treffen' },
+  },
+  finish: 'Lackierung', ownPaint: 'Eigene Farbe', coats: { silver: 'Silber', gold: 'Gold', night: 'Nacht' },
   mission: 'Mission', foes: (n) => (n === 1 ? '1 Gegner' : `${n} Gegner`), lives: 'Leben', left: 'Gegner', kills: 'Treffer',
-  clear: 'Geschafft', down: 'Abgeschossen', won: 'Der Tisch gehört dir', over: 'Vorbei', overAt: (n) => `Du bist bis Mission ${n} gekommen.`,
-  sure: 'Neu anfangen?', gone: (n) => `Der Lauf bei Mission ${n} geht verloren.`, leaveSeat: 'Platz aufgeben?', stay: 'Bleiben', standUp: 'Aufgeben', keep: 'Behalten', restart: 'Neu anfangen',
+  clear: 'Geschafft', down: 'Abgeschossen', won: 'Der Tisch gehört dir', over: 'Vorbei', overAt: (n) => (endlessAt(n) ? `Alle ${RUN.fixed} Missionen, und weiter bis ${inGerman(n)}` : `Du bist bis ${inGerman(n)} gekommen.`),
+  sure: 'Neu anfangen?', gone: (n) => `Der Lauf bei ${inGerman(n)} geht verloren.`, leaveSeat: 'Platz aufgeben?', stay: 'Bleiben', standUp: 'Aufgeben', keep: 'Behalten', restart: 'Neu anfangen',
   lost: 'Ein Controller ist weg.', free: (n, ok) => `${n === 1 ? 'Ein Panzer ist' : `${n} Panzer sind`} unbesetzt. Klicken, Leertaste oder am Controller der untere Knopf (${ok}), um einen zu übernehmen, oder ohne weiterspielen.`,
   touch: { fire: 'Feuer', detonate: 'Zünden', grenade: 'Granate' },
   keys: { space: 'Leertaste', left: 'Maus L', right: 'Maus R', alt: 'Alt', enter: 'Enter', esc: 'Esc' },
@@ -235,7 +257,7 @@ const de: typeof en = {
   localHost: (on) => `Lokaler Host: ${on ? 'an' : 'aus'}`,
   hostMe: 'Host', hostLan: 'LAN', hostRelay: 'Relay', hostServer: 'Server',
   pause: 'Pause', go: 'Weiter', quit: 'Zum Titel', sound: (on) => `Ton: ${on ? 'an' : 'aus'}`,
-  upToFour: 'Die Kampagne ist für höchstens vier.', keptAt: (n) => `Mission ${n} wartet, bis ihr höchstens vier seid.`, playBattle: 'Gefecht spielen',
+  upToFour: 'Die Kampagne ist für höchstens vier.', keptAt: (n) => `${inGerman(n)} wartet, bis ihr höchstens vier seid.`, playBattle: 'Gefecht spielen',
   looksOn: (who) => `Gerade nicht dabei: ${who}. Die Kampagne ist für höchstens vier, das nächste Gefecht für alle.`,
   noCrew: 'Niemand mit einem Panzer ist da. Das Spiel wartet.',
   phone: { fire: 'Feuer', extra: 'Extra' },

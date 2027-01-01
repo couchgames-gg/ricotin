@@ -8,7 +8,7 @@ import type { Build } from '../core/content';
 import type { Event, EventName } from '../core/world';
 import { Reader, Writer } from './wire';
 
-export type Slow = Pick<Frame, 'phase' | 'mission' | 'last' | 'lives' | 'foes' | 'grid' | 'crew' | 'kit' | 'difficulty' | 'out' | 'boxes' | 'bosses' | 'shield'> & {
+export type Slow = Pick<Frame, 'phase' | 'mission' | 'last' | 'lives' | 'foes' | 'grid' | 'crew' | 'kit' | 'difficulty' | 'out' | 'boxes' | 'bosses' | 'shield' | 'honours'> & {
   battle?: Omit<BattleFrame, 'left' | 'close'>;
   pick?: Omit<PickFrame, 'time'>;
   /** By seat: what its tank is built to, for the prediction */
@@ -47,8 +47,8 @@ export interface Fast {
 export interface Snapshot extends Fast { ack: number; events: Event[] }
 
 export function slowOf(f: Frame, builds: Build[], kills: number[] = []): Slow {
-  const { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, boxes, bosses, battle, pick, shield } = f;
-  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds, kills, ...(boxes && { boxes }), ...(bosses && { bosses }), ...(shield && { shield }) };
+  const { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, boxes, bosses, battle, pick, shield, honours } = f;
+  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds, kills, ...(boxes && { boxes }), ...(bosses && { bosses }), ...(shield && { shield }), ...(honours && { honours }) };
   if (battle) { const { left: _left, close: _close, ...rest } = battle; out_.battle = rest; }
   if (pick) { const { time: _time, ...rest } = pick; out_.pick = rest; }
   return out_;

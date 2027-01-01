@@ -8,11 +8,12 @@ import './look.css';
 import './build.css';
 import { TICK } from '../core/content';
 import { demo } from '../core/demo';
+import { award } from './coats';
 import { connect, type Lobby } from '../sdk/connect';
 import { hooks } from './dom';
 import { kitOf, loadedOf, minesLeft } from '../core/frame';
 import { blind } from '../scene/blind';
-import { coreOf, frameOf, inputOf, isOver, step, worldOf } from './game';
+import { coreOf, frameOf, inputOf, isOver, rests, step, worldOf } from './game';
 import { Pad, connectedPads, type Device } from './input';
 import { drawFps } from './fps';
 import { drawBoss } from './boss';
@@ -26,12 +27,13 @@ import { buildKey, buildScreen, forgetBuilding, isBuilding } from './build';
 import { forgetShelves, pickKey, pickScreen, updateThreads } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
 import { clearShowcase, showcase, turntable } from './preview';
-import { askScreen, cardScreen, endScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
+import { askScreen, cardScreen, endScreen, lapScreen, medalScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
 import {
   S, act, admit, atScreen, awake, bot, covered, demoGame, desk, enterAlone, enterVisit, freeSeats, handOver, inGame, inMenu, keep, leader,
   padAt, pads, report, retake, sound, thumbs, togglePause, touch, unplugged,
 } from './session';
 import { setupKey, setupScreen } from './setup';
+import type { State } from './state';
 import { store } from './store';
 import { t } from './texts';
 import { keepSounding } from './sounding';
@@ -66,6 +68,7 @@ function playing(): void {
     }
     case 'clear': return say('clear', f.battle?.taker ? t.roundTo(t.teams[f.battle.taker]) : t.clear);
     case 'down': return say('down', f.battle ? t.draw : t.down);
+    case 'finale': return f.honours ? show(`end medals ${S.visit?.revision} ${S.online?.key()}`, () => medalScreen(S, act)) : show(`lap ${S.online?.key()}`, () => lapScreen(S, act));
     case 'won':
     case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()}`, () => endScreen(S, act));
     default: return show('', () => []);
@@ -92,7 +95,7 @@ const SCREENS = {
  */
 function drawWay(): void {
   // The controls for the fingers have a pause button of their own
-  const on = !!S.visit && S.screen === 'play' && !isOver(S.game) && !(S.online && thumbs.active && !S.online.looksOn);
+  const on = !!S.visit && S.screen === 'play' && !rests(S.game) && !(S.online && thumbs.active && !S.online.looksOn);
   if (way.hidden === on) way.hidden = !on;
   if (on && way.textContent !== t.menu) way.textContent = t.menu;
 }
@@ -154,7 +157,7 @@ function readDevices(): void {
 
 /** The controls for the fingers, over a running game only */
 function drawThumbs(): void {
-  const seat = S.online ? S.online.touchSeat() : S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !isOver(S.game) && !covered && !S.online?.looksOn;
+  const seat = S.online ? S.online.touchSeat() : S.seats.indexOf(thumbs), on = S.screen === 'play' && !S.frame.pick && !rests(S.game) && !covered && !S.online?.looksOn;
   const flying = S.frame.rockets?.some((r) => r[4] === seat);
   const own = Math.max(0, seat);
   thumbs.show(on, flying ? 'detonate' : kitOf(S.frame, own).second ?? 'mine', flying ? { state: '' } : readiness(own));
@@ -174,7 +177,7 @@ function soundReady(): void {
 
 // ---- time
 
-let last = performance.now(), behind = 0, kept = last;
+let last = performance.now(), behind = 0, kept = last, awarded: State['game'] | null = null;
 
 /** One step of the game behind the menus or of the one that is played */
 function tick(): void {
@@ -194,6 +197,8 @@ function tick(): void {
   }
   if (!over) touch();
   sound.play(S.frame);
+  // The medals are out, now or before the page was loaded again: this device keeps what its tanks have earned
+  if (S.frame.honours && awarded !== g && !bot) { awarded = g; award(S.frame, S.frame.honours.map((x) => x.seat)); }
   // One shot each: a player's tank that is gone has been hit
   for (const [name, , , id] of S.frame.events) if (name === 'dead' && id >= 100) S.seats[id - 100]?.rumble(0.7, 160);
   if (g.mode === 'campaign' && g.run.phase === 'clear' && g.run.mission > (store.get<number>('best') ?? 0) && !bot) store.set('best', g.run.mission);
@@ -219,7 +224,7 @@ function loop(now: number): void {
   S.online?.send();
   S.online?.update();
   const picking = S.screen === 'play' && S.frame.phase === 'pick' && !!S.frame.pick;
-  document.body.classList.toggle('play', S.screen === 'play' && !S.frame.pick && !isOver(S.game));
+  document.body.classList.toggle('play', S.screen === 'play' && !S.frame.pick && !rests(S.game));
   document.body.classList.toggle('pick', picking);
   document.body.classList.toggle('setup', S.screen === 'setup');
   document.body.classList.toggle('mouse', desk.mouseAims);
@@ -227,7 +232,7 @@ function loop(now: number): void {
   // Several at one device look at it from further away, unless it is in a hand
   if (S.online) document.body.classList.toggle('couch', S.visit!.lobby.seats.length > 1 && !compact.matches);
   // On a phone a menu lies over the line at the top, which would shine through
-  document.body.classList.toggle('boxed', S.screen === 'pause' || (S.screen === 'play' && (!!S.frame.pick || isOver(S.game))));
+  document.body.classList.toggle('boxed', S.screen === 'pause' || (S.screen === 'play' && (!!S.frame.pick || isOver(S.game) || !!S.frame.honours)));
   const wall = S.online?.wall();
   if (wall) show(wall.key, wall.content);
   else SCREENS[S.screen]();

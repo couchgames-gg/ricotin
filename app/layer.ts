@@ -45,7 +45,7 @@ export const focus = new Focus(buttons, { wrap: true });
 
 let shown = '', screen = '', shownAt = 0, fresh = false;
 /** Those that come by themselves, in the middle of shooting: nobody skips one by going on with it */
-const BY_ITSELF = ['pick', 'end'];
+const BY_ITSELF = ['pick', 'end', 'lap'];
 /** A screen has just come up: fire keys and A wait, so that a shot that was meant for an enemy does not press anything */
 export const justShown = (): boolean => performance.now() - shownAt < (BY_ITSELF.includes(screen) ? 800 : 500);
 hooks.settled = () => !justShown();
@@ -89,6 +89,7 @@ export function show(key: string, content: () => HTMLElement[]): void {
   box.classList.toggle('is-many', (screen === 'pick' || screen === 'setup') && !!box.querySelector('.cards.many'));
   box.classList.toggle('is-build', !!box.querySelector('.cards.build:not(.one)'));
   box.classList.toggle('building', !!box.querySelector('.cards.build'));
+  box.classList.toggle('is-medals', !!box.querySelector('.mt-honours'));
   if (!old) layer.replaceChildren(box);
   size(box);
   if (screen === 'pick') updateThreads(box);

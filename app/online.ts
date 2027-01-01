@@ -9,8 +9,9 @@ import { ownAddress, webSocketConnect } from '../net/socket';
 import { VERSION } from '../net/version';
 import type { ShieldWay } from '../core/shield';
 import { still, type Input } from '../core/world';
+import { award, dressUp } from './coats';
 import { button, h } from './dom';
-import { isOver, type Game, type Mode } from './game';
+import { isOver, rests, type Game, type Mode } from './game';
 import { forgetPresses, type Device } from './input';
 import { forgetScreen, justShown, warn } from './layer';
 import type { Visit } from './lobby';
@@ -18,7 +19,7 @@ import { standIn } from './online-model';
 import { feltTray, initLook } from './parts';
 import { paint, pushFrame, stage, toPage } from './picture';
 import { allReady } from './ready';
-import { BATTLE_SEATS, follow, problem, seatsOf, restore, tankOf, teamOf } from './setup-model';
+import { BATTLE_SEATS, coatOf, follow, problem, seatsOf, restore, tankOf, teamOf } from './setup-model';
 import { colorOf, type State } from './state';
 import { store } from './store';
 import { t } from './texts';
@@ -145,6 +146,7 @@ export class Online {
     this.sortSetup();
     this.seeded = true;
     this.s.mode = mode;
+    dressUp(this.s.setup, mode, this.cards());
     this.s.asking = false;
     this.settings(true);
     forgetPresses();
@@ -175,6 +177,7 @@ export class Online {
     else this.settings(false);
     forgetPresses();
   }
+  after(what: 'skip' | 'endless'): void { if (this.leads) this.client.after(what); }
   goOn(): void {
     this.menu = false;
     if (this.paused && this.leads) this.client.pause(false);
@@ -182,7 +185,7 @@ export class Online {
   }
   togglePause(): void {
     if (this.s.screen === 'pause') return this.goOn();
-    if (this.s.screen !== 'play' || isOver(this.s.game)) return;
+    if (this.s.screen !== 'play' || rests(this.s.game)) return;
     if (this.leads) this.client.pause(true);
     else this.menu = true;
     forgetPresses();
@@ -196,7 +199,7 @@ export class Online {
       return;
     }
     v.people.forEach((p, nth) => {
-      if (this.local(p.id)) this.client.choose(p.id, tankOf(s.setup, s.mode, nth), s.mode === 'battle' ? teamOf(s.setup, nth) : undefined);
+      if (this.local(p.id)) this.client.choose(p.id, tankOf(s.setup, s.mode, nth), s.mode === 'battle' ? teamOf(s.setup, nth) : undefined, coatOf(s.setup, nth));
     });
   }
   /** In the pause: the room takes nothing else out of it then */
@@ -256,10 +259,13 @@ export class Online {
     this.mark();
   }
 
+  /** Places in the group of those who are at this device */
+  private cards(): number[] { return this.v.people.flatMap((p, nth) => (this.local(p.id) ? [nth] : [])); }
+
   private follow(): void {
     const room = this.client.room;
     if (!room) return;
-    const { s } = this;
+    const { s } = this, opens = room.stage === 'setup' && room.open && !(this.news?.stage === 'setup' && this.news.open);
     if (room.stage !== this.news?.stage) this.menu = false;
     if (room.stage !== 'setup') s.asking = false;
     this.news = room;
@@ -272,6 +278,8 @@ export class Online {
       battle: room.keptAt.battle ? { battle: { round: room.keptAt.battle } } : null,
     } as unknown as State['old'];
     this.seat();
+    // Whoever leads has done it with opening it
+    if (opens && !this.leads && dressUp(s.setup, room.mode, this.cards())) this.changed();
   }
 
   /** Only the people of this device have a device here */
@@ -294,6 +302,8 @@ export class Online {
       s.game = standIn(table);
       paint(s);
     }
+    // The tanks that are played here have won
+    if (frame.honours && !s.frame.honours) award(frame, this.client.seats.map((x) => x.seat));
     s.frame = frame;
     // Another table: nothing of the game behind the menus stays on it
     if (begins) {
@@ -331,7 +341,7 @@ export class Online {
 
   /** A sign above every tank that is played here */
   private mark(): void {
-    const { s } = this, on = s.screen === 'play' && !s.frame.pick && !isOver(s.game) && !!stage;
+    const { s } = this, on = s.screen === 'play' && !s.frame.pick && !rests(s.game) && !!stage;
     const own = on ? this.client.seats.flatMap(({ seat }) => {
       const tank = s.frame.tanks.find((x) => x[1] === -1 - seat);
       return tank ? [{ seat, x: tank[2], y: tank[3] }] : [];

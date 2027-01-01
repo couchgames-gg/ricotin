@@ -7,7 +7,8 @@ import type { Game } from '../../app/game';
 import { fresh, toBattle, toRun, type BotSetup, type Setup } from '../../app/setup-model';
 import type { Saved } from '../../app/store';
 import type { Battle } from '../../core/battle';
-import { TANKS, built, type Parts, type UpgradeId } from '../../core/content';
+import { FINALE, RUN, TANKS, built, type Parts, type UpgradeId } from '../../core/content';
+import { beginFinale } from '../../core/finale';
 import { startBuilding } from '../../core/upgrades';
 import { TANK_IDS, TEAM_IDS } from '../../core/roster';
 import type { Run } from '../../core/run';
@@ -50,12 +51,12 @@ export function battleAt(moment: Moment, people: number): Game {
   if (moment === 'end') b.winner = b.teams[2]!;
   return { mode: 'battle', battle: b };
 }
-export function campaignAt(moment: Moment, people: number): Game {
+export function campaignAt(moment: Moment | 'lap' | 'medals', people: number): Game {
   const r: Run = toRun(1, people, { ...setupFor(people), difficulty: 'medium' }, 20);
   // The twins are the widest bar of a boss there is, with one of them down
   r.lives = 12;
   r.seats.forEach((s, i) => { s.kills = 128 - i; });
-  const phase = { card: 'card', play: 'play', pick: 'pick', clear: 'clear', end: 'over' } as const;
+  const phase = { card: 'card', play: 'play', pick: 'pick', clear: 'clear', end: 'over', lap: 'finale', medals: 'finale' } as const;
   r.phase = phase[moment];
   const twin = r.world.tanks.find((t) => t.kind === 'twin');
   if (twin) twin.down = 9;
@@ -66,6 +67,12 @@ export function campaignAt(moment: Moment, people: number): Game {
     for (const t of r.world.tanks) if (!t.kind) { t.build = r.builds[t.seat]!; t.rocketIn = 5.5; }
   }
   if (moment === 'pick') building(r, people);
+  if (moment === 'lap' || moment === 'medals') {
+    Object.assign(r, { mission: RUN.fixed, phase: 'finale', t: moment === 'lap' ? 0 : FINALE.show + 9 });
+    // One has all the medals there are
+    r.deeds = r.seats.map((_, i) => ({ far: 19 - i, saved: 15 - i, blasts: 28 - i, lost: 10 + i }));
+    beginFinale(r);
+  }
   return { mode: 'campaign', run: r };
 }
 /** Tanks that are built up differently, so that every kind of row is there: nothing of the second weapon yet, both of its ways, what waits for a boss and what is complete */

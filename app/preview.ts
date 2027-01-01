@@ -3,7 +3,7 @@
  * part an improvement changes and paints it red. All cards share one WebGL renderer that is copied to each 2D canvas.
  * Without WebGL the cards stay empty. three.js is only loaded when needed.
  */
-import { LAST_STAGE, PARTS, UPGRADES, type PartId, type Parts } from '../core/content';
+import { COATS, LAST_STAGE, PARTS, UPGRADES, type Coat, type PartId, type Parts } from '../core/content';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
 import type { Lit, PoseAngle } from '../look/parts';
 
@@ -16,6 +16,8 @@ export interface Shown {
   seat: string;
   /** How far it is built up, as builtOf() reads it, '' for a tank as it is */
   built: string;
+  /** Earned with the campaign, see app/coats.ts */
+  coat: Coat | null;
 }
 
 const W = 320, H = 190, LARGE_W = 640, LARGE_H = 380, TURN_MS = 350, /** So long what has just been built on is red before it is in its metal */ FLASH_MS = 650;
@@ -37,6 +39,7 @@ function read(canvas: HTMLCanvasElement, index: number): Shown {
     tank: TANK_IDS.find((id) => id === canvas.dataset.tank) ?? 'sherman',
     team: TEAM_IDS.find((id) => id === canvas.dataset.team) ?? null,
     upgrade: canvas.dataset.upgrade && (canvas.dataset.upgrade in UPGRADES || isPart(canvas.dataset.upgrade)) ? (canvas.dataset.upgrade as Lit) : null,
+    coat: COATS.find((c) => c === canvas.dataset.coat) ?? null,
     seat: canvas.dataset.seat ?? String(index),
     built: canvas.dataset.built ?? '',
   };
@@ -46,7 +49,7 @@ function cards(layer: HTMLElement, selector: string): Shown[] {
   return Array.from(layer.querySelectorAll<HTMLCanvasElement>(selector), read);
 }
 
-export interface CardOptions { upgrade?: Lit | null; seat?: number | string; pick?: boolean; large?: boolean; built?: Parts }
+export interface CardOptions { upgrade?: Lit | null; seat?: number | string; pick?: boolean; large?: boolean; built?: Parts; coat?: Coat | null }
 
 export function card(tank: TankId, team: TeamId | null, color: string, options: CardOptions = {}): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -58,6 +61,7 @@ export function card(tank: TankId, team: TeamId | null, color: string, options: 
     ...(team && { team }),
     ...(options.upgrade && { upgrade: options.upgrade }),
     ...(options.seat !== undefined && { seat: String(options.seat) }),
+    ...(options.coat && { coat: options.coat }),
     ...(options.pick && { pick: '1' }),
     ...(options.built && { built: textOf(options.built) }),
   });
@@ -97,11 +101,11 @@ async function models(): Promise<Renderer> {
 
   type Dressed = ReturnType<typeof dress>;
   const dresses = new Map<string, Dressed>();
-  const dressOf = (tank: TankId, team: TeamId | null, seated: boolean): Dressed => {
-    const key = `${tank}|${team ?? ''}|${seated ? 1 : 0}`;
+  const dressOf = (tank: TankId, team: TeamId | null, seated: boolean, coat: Coat | null = null): Dressed => {
+    const key = `${tank}|${team ?? ''}|${seated ? 1 : 0}|${coat ?? ''}`;
     let made = dresses.get(key);
     if (!made) {
-      made = dress(tank, 'table', seated ? '#ffffff' : null, team);
+      made = dress(tank, 'table', seated ? '#ffffff' : null, team, coat ?? undefined);
       for (const slot of SLOTS) parts.lightable(made.materials[slot]);
       dresses.set(key, made);
     }
@@ -227,7 +231,7 @@ async function models(): Promise<Renderer> {
         camera.updateProjectionMatrix();
       }
       const rig = rigOf(s.tank, s.built);
-      const painted = dressOf(s.tank, s.team, true), plain = dressOf(s.tank, null, false);
+      const painted = dressOf(s.tank, s.team, true, s.coat), plain = dressOf(s.tank, null, false);
       for (const slot of ['paint', 'seat'] as const) {
         const own = painted.materials[slot].userData.uniforms as { uSeat: { value: { set(c: string): void } }; uSeated: { value: number } };
         own.uSeat.value.set(s.color);

@@ -25,6 +25,8 @@ export interface Setup {
   shield?: NewWay;
   /** Campaign: the first one */
   mission?: number;
+  /** Campaign: that one is won, and nobody had to play it */
+  won?: boolean;
   /** Campaign: one of DRAWINGS instead of that mission */
   drawing?: keyof typeof DRAWINGS;
   /** Campaign: how far the tanks of the people have been built */
@@ -93,7 +95,13 @@ function drawn(r: Run, people: number, { map, chapter, mission }: { map: string;
   return r;
 }
 
-export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, shield, mission, drawing, parts, lobs }: Setup): Game {
+/** Nothing of an enemy is left, as if it had been shot just now */
+function emptied(r: Run): Run {
+  r.phase = 'play';
+  for (const t of r.world.tanks) if (t.seat < 0) t.alive = false;
+  return r;
+}
+export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, shield, mission, won, drawing, parts, lobs }: Setup): Game {
   const all = seats.map((s) => s.split(' ') as [TankId, TeamId]);
   if (drawing) return campaign(drawn(createRun(seed, people, 100, 1, all.map(([tank]) => tank), { difficulty: 'medium' }), people, DRAWINGS[drawing]));
   if (mode === 'campaign') {
@@ -102,7 +110,7 @@ export function freshGame(seed: number, { mode, people, seats, map, level, build
       r.builds = parts.map((p, i) => built(all[i]![0], p));
       r.world = { ...createWorld(r.level, parts.map((_, i) => i), [], r.rng, r.builds as Build[]), ...(r.world.boxes && { boxes: r.world.boxes }), ...(r.world.wits && { wits: r.world.wits }) };
     }
-    return campaign(r);
+    return campaign(won ? emptied(r) : r);
   }
   const battle = createBattle(seed, {
     seats: all.map(([tank, team], i) => ({ tank, team, bot: i >= people, level, build: { ...TANKS[tank], ...builds?.[i] } })),

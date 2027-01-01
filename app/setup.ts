@@ -3,17 +3,18 @@
  * rating pegboards, mini-map selector and dashed free-seat slot for 1 to 8 tanks.
  */
 import { ARENAS, arena } from '../core/arenas';
-import { BOT_LEVELS, DIFFICULTIES, RATINGS, TANKS, ratingsOf, type Difficulty } from '../core/content';
+import { BOT_LEVELS, COATS, DIFFICULTIES, RATINGS, TANKS, ratingsOf, type Coat, type Difficulty } from '../core/content';
 import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
 import { SHIELD_WAYS, type ShieldWay } from '../core/shield';
+import { choose, coatsOf, dressUp, hasCoats } from './coats';
 import { button, flag, h, hooks, lock, steps, type Child } from './dom';
 import { held, holdKey, type Sign } from './hold';
 import { icon, shieldIcon } from './icons';
 import { brass, feltTray, initLook, keyCap, noticeBanner, pennant, pin, ratingBoard } from './parts';
 import { card } from './preview';
 import { isReady, waiting, waitsFor, wouldBegin } from './ready';
-import { BATTLE_SEATS, CHOICES, WINS, botsOf, problem, tankOf, teamOf, type BotSetup, type Choice, type Setup } from './setup-model';
+import { BATTLE_SEATS, CHOICES, WINS, botsOf, coatOf, problem, tankOf, teamOf, type BotSetup, type Choice, type Setup } from './setup-model';
 import { colorOf, type Actions, type State } from './state';
 import { TANK_NAMES, t } from './texts';
 
@@ -76,11 +77,18 @@ function personCard(s: State, seat: number, lead: number, act: Actions, sign: Si
     act.changed();
   };
   const name = s.visit?.people[seat]?.name ?? t.player(seat + 1);
-  const tankSpin = mtSpin(`tank${seat}`, '', (by) => set(battle ? s.setup.battleTanks : s.setup.tanks, seat, cycle(TANK_IDS, id, by), () => 'sherman'),
+  const coat = coatOf(s.setup, seat), coats: (Coat | null)[] = [null, ...coatsOf(id)];
+  const tankSpin = mtSpin(`tank${seat}`, '', (by) => {
+    const into = battle ? s.setup.battleTanks : s.setup.tanks, next = cycle(TANK_IDS, id, by);
+    for (let i = 0; i < seat; i++) into[i] ??= 'sherman';
+    into[seat] = next;
+    dressUp(s.setup, s.mode, [seat]);
+    act.changed();
+  },
     [brass('mt-tank-plate', h('strong', '', TANK_NAMES[id]))], { own: seat, css: 'mt-plinth-spin', pinColor: color });
   const stage = h('div', 'mt-setup-stage',
     h('header', 'mt-setup-head', pennant(seat, name, color)),
-    h('div', 'model', card(id, team, color)),
+    h('div', 'model', card(id, team, color, { coat })),
     tankSpin);
   const ready = isReady(s, seat), row = button(`ready${seat}`, () => act.ready(seat, !isReady(s, seat)), 'mt-tile mt-spin mt-be-ready',
     h('span', 'mt-ready-mark', h('span', 'by-keys', keyCap(sign.lower ? icon('lower') : null, sign.text)), icon('tick')), h('strong', '', t.ready), pin(color));
@@ -90,6 +98,9 @@ function personCard(s: State, seat: number, lead: number, act: Actions, sign: Si
     stage,
     team ? mtSpin(`team${seat}`, '', (by) => set(s.setup.teams, seat, cycle(TEAM_IDS, team, by), (i) => teamOf(s.setup, i)),
       [flag(team), h('strong', '', t.teams[team])], { own: seat, pinColor: color }) : null,
+    // Only once there is something to choose at this device, and then on every card
+    hasCoats() ? mtSpin(`coat${seat}`, t.finish, (by) => { choose(s.setup, seat, id, cycle(coats, coat, by)); act.changed(); },
+      [h('span', 'mt-coat-name', h('i', `mt-coat ${coat ?? 'own'}`), h('strong', '', coat ? t.coats[coat] : t.ownPaint))], { own: seat, css: coats.length > 1 ? 'mt-tile mt-spin mt-finish' : 'mt-tile mt-spin mt-finish is-only', pinColor: color, all: [t.ownPaint, ...COATS.map((c) => t.coats[c])] }) : null,
     row,
     ratingsOfTank(id));
   // What is taken does not change any more, until it is taken back

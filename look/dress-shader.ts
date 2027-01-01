@@ -32,6 +32,7 @@ uniform vec3 uBase;
 uniform vec3 uCamoA;
 uniform vec3 uCamoB;
 uniform float uCamo;
+uniform float uCoat;
 uniform vec2 uCover;
 uniform vec3 uSeat;
 uniform float uSeated;
@@ -187,6 +188,8 @@ const KINDS: Record<Kind, string> = {
         dMix(chip * 0.85, dLinear(vec3(0.16, 0.11, 0.08)), 0.6, 0.15);
       }
     }
+    /* Plated: it mirrors the room, and only the wash in the corners stays matt */
+    if (uCoat > 0.5) { dMetal = 0.9 - 0.5 * deep; dRough = 0.26 + 0.3 * deep + (fine.g - 0.5) * 0.1; }
   `,
   steel: /* glsl */`
     dSurface *= 0.75 + 0.5 * fine.r;

@@ -4,7 +4,7 @@
  */
 import { ARENAS, TEAM_MOST } from '../core/arenas';
 import { BATTLE_LIMITS, createBattle, deckOf, type Battle } from '../core/battle';
-import { BOT_LEVELS, DIFFICULTIES, type BotLevel, type Difficulty } from '../core/content';
+import { BOT_LEVELS, COATS, DIFFICULTIES, type BotLevel, type Coat, type Difficulty } from '../core/content';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
 import { SHIELD_WAYS, type NewWay, type ShieldWay } from '../core/shield';
 import { createRun, type Run } from '../core/run';
@@ -22,6 +22,8 @@ export interface Setup {
   tanks: TankId[];
   battleTanks: TankId[];
   teams: TeamId[];
+  /** By seat, for both modes: what the tank is coated in, null for its own paint */
+  coats?: (Coat | null)[];
   /** Whose those are, by seat: the person in a visit, otherwise the device. See follow(). */
   who?: string[];
   /** null: as many as make the sides even */
@@ -47,6 +49,7 @@ export function restore(v: unknown): Setup {
   return {
     difficulty: one(s.difficulty, Object.keys(DIFFICULTIES) as Difficulty[], 'medium'),
     tanks: list(s.tanks, TANK_IDS), battleTanks: list(s.battleTanks, TANK_IDS), teams: list(s.teams, TEAM_IDS), bots,
+    ...(Array.isArray(s.coats) && { coats: s.coats.slice(0, BATTLE_SEATS).map((c): Coat | null => one<Coat | null>(c, COATS, null)) }),
     ...(Array.isArray(s.who) && { who: s.who.slice(0, BATTLE_SEATS).map((id) => (typeof id === 'string' && /^[\w-]{1,40}$/.test(id) ? id : '')) }),
     wins: one(s.wins, WINS, base.wins),
     map: Number.isInteger(s.map) && ARENAS[s.map as number] ? (s.map as number) : -1,
@@ -56,6 +59,7 @@ export function restore(v: unknown): Setup {
 }
 
 export const tankOf = (s: Setup, mode: 'campaign' | 'battle', seat: number): TankId => (mode === 'campaign' ? s.tanks : s.battleTanks)[seat] ?? 'sherman';
+export const coatOf = (s: Setup, seat: number): Coat | null => s.coats?.[seat] ?? null;
 /** People go to the two first teams in turns */
 export const teamOf = (s: Setup, seat: number): TeamId => s.teams[seat] ?? TEAM_IDS[seat % 2]!;
 
@@ -76,6 +80,7 @@ export function follow(s: Setup, ids: readonly string[]): Setup {
   return {
     ...s, who: ids.slice(), tanks: sorted(s.tanks, (i) => tankOf(s, 'campaign', i), tank), battleTanks: sorted(s.battleTanks, (i) => tankOf(s, 'battle', i), tank),
     teams: sorted(s.teams, (i) => teamOf(s, i), (i) => TEAM_IDS[i % 2]!),
+    ...(s.coats && { coats: sorted(s.coats, (i) => coatOf(s, i), () => null) }),
   };
 }
 
@@ -113,14 +118,14 @@ export function problem(s: Setup, people: number): 'teams' | 'seats' | 'large' |
 
 export function toRun(seed: number, people: number, s: Setup, first = 1): Run {
   const tanks = Array.from({ length: people }, (_, i) => tankOf(s, 'campaign', i));
-  return createRun(seed, people, 100, first, tanks, { difficulty: s.difficulty, ...shieldOf(s) });
+  return createRun(seed, people, 100, first, tanks, { difficulty: s.difficulty, ...shieldOf(s), ...(s.coats?.some(Boolean) && { coats: Array.from({ length: people }, (_, i) => coatOf(s, i)) }) });
 }
 
 /** The people have the first seats, the bots follow. roll: a number from 0 to 1, for tanks by chance. deck: what the battle before has left of the maps. */
 export function toBattle(seed: number, people: number, s: Setup, roll: () => number = Math.random, deck?: unknown): Battle {
   return createBattle(seed, {
     seats: [
-      ...Array.from({ length: people }, (_, i) => ({ tank: tankOf(s, 'battle', i), team: teamOf(s, i), bot: false })),
+      ...Array.from({ length: people }, (_, i) => ({ tank: tankOf(s, 'battle', i), team: teamOf(s, i), bot: false, ...(coatOf(s, i) && { coat: coatOf(s, i)! }) })),
       ...botsOf(s, people).map((b) => ({ tank: b.tank === 'random' ? TANK_IDS[Math.floor(roll() * TANK_IDS.length)]! : b.tank, team: b.team, bot: true, level: b.level })),
     ],
     wins: s.wins, friendly: s.friendly, ...(s.map >= 0 ? { map: s.map } : { deck: deckOf(deck) }), ...shieldOf(s),

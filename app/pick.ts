@@ -151,7 +151,7 @@ function dress(box: HTMLElement, seat: number, { shelf, locked }: Column, here: 
 function column(s: State, seat: number, cursor: number, act: Actions, solo: boolean, many: boolean, here: boolean): HTMLElement {
   const col = columnOf(s, seat, cursor, here), { shelf, left, taken, locked } = col, { tank, team, color } = shelf;
   const initial: UpgradeId | null = (left ? shelf.offers[shelf.at] : taken[taken.length - 1]) ?? null;
-  const preview = card(tank, team, color, { upgrade: initial, seat, pick: true, large: solo });
+  const preview = card(tank, team, color, { upgrade: initial, seat, pick: true, large: solo, coat: s.frame.crew?.[seat]?.coat ?? null });
   const lookAt = (id: UpgradeId | null, slot: number | null): void => {
     if (id) preview.dataset.upgrade = id;
     else delete preview.dataset.upgrade;
@@ -251,7 +251,7 @@ export function topOf(s: State, title: string): HTMLElement {
   const b = s.frame.battle, missionTitle = t.missions[s.frame.mission - 1];
   const rimText = b
     ? (b.taker ? t.roundWin(b.round, t.teams[b.taker]) : t.roundDraw(b.round))
-    : (missionTitle ? `${t.mission} ${s.frame.mission}: ${missionTitle}` : `${t.mission} ${s.frame.mission}`);
+    : (missionTitle ? `${t.missionAt(s.frame.mission)}: ${missionTitle}` : t.missionAt(s.frame.mission));
   const headline = h('header', 'mt-headline',
     h('h1', '', title),
     h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s), t.waits(88))));

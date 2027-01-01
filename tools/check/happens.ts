@@ -71,6 +71,8 @@ export class Happens {
         default:
       }
     }
+    // Paper falls with the salute at the end of the campaign, one piece after the other, from far above the table
+    if (f.phase === 'finale' && f.events.some(([name]) => name === 'shot')) say('salutes', Array.from({ length: 240 }, (_, i) => `paper ${i}`));
     // The picture turns it in one step, and only a wall does that
     say('bounces', f.shells.filter(([id, x, y, angle]) => {
       const old = was.shells.find((s) => s[0] === id);
@@ -102,4 +104,4 @@ export class Happens {
   }
 }
 /** Another table, or the same one set up again: nothing is where it was */
-export const another = (was: Frame, f: Frame): boolean => f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card');
+export const another = (was: Frame, f: Frame): boolean => f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card') || (f.phase === 'finale' && was.phase !== 'finale');

@@ -90,7 +90,7 @@ function column(s: State, seat: number, cursor: number, act: Actions, select: (s
   // Whoever has left and come back may begin with another tank
   const took = turn.taken[turn.taken.length - 1], last = took && parts[partOf(took)] ? took : undefined, wants = turn.left ? turn.offers[turn.at] : undefined;
   const seen: Seen | null = wants ? { id: wants, from: parts, taken: false } : last ? { id: last, from: without(parts, last), taken: true } : null;
-  const model = card(tank, team, color, { upgrade: seen ? partOf(seen.id) : null, seat, pick: true, large: solo, built: wants ? further(parts, wants) : parts });
+  const model = card(tank, team, color, { upgrade: seen ? partOf(seen.id) : null, seat, pick: true, large: solo, built: wants ? further(parts, wants) : parts, coat: s.frame.crew?.[seat]?.coat ?? null });
 
   const back = turn.taken.length && !turn.locked ? (): void => act.unchoose(seat) : null;
   // A device that moves by itself is not led by a mouse that somebody has bumped into
@@ -141,7 +141,7 @@ function column(s: State, seat: number, cursor: number, act: Actions, select: (s
 function other(s: State, seat: number, here: boolean): HTMLElement {
   const { tank, team, color, name, parts } = shelves.get(seat)!, ready = here && !s.frame.pick!.left[seat];
   const e = h('div', `mt-other${here ? '' : ' gone'}`,
-    h('div', 'model', card(tank, team, color, { seat, pick: true, built: parts })),
+    h('div', 'model', card(tank, team, color, { seat, pick: true, built: parts, coat: s.frame.crew?.[seat]?.coat ?? null })),
     h('div', 'mt-other-copy', h('em', '', name),
       h('span', 'mt-five', ...(['tracks', 'gun', 'loader', parts.way ?? 'rockets', 'hull'] as const).map((id) => h('i', `m${parts[partOf(id)]}`, icon(stepIcon(id, Math.max(0, parts[partOf(id)] - 1)))))),
     ready ? icon('tick', 'mt-other-ready') : null));

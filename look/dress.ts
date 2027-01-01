@@ -4,6 +4,7 @@
  * kit: a plastic model painted with care. diorama: the same one weathered, in a landscape.
  */
 import { Color, FrontSide, MeshStandardMaterial, Vector2, Vector4, type Material, type Texture } from 'three';
+import type { Coat } from '../core/content';
 import { decalTexture, noiseTexture, roomTexture } from './dress-textures';
 import { patch, SURFACES, type Kind } from './dress-shader';
 import { SCALE } from './shapes';
@@ -44,6 +45,8 @@ const CAMO: Partial<Record<TankId, Camo>> = {
   // Where the whitewash has worn off, the green shows
   kv1: { a: '#4c5c38', b: '#4c5c38', over: [0.76, 1], table: true, kit: false },
 };
+/** What is earned by winning the campaign: plated instead of painted. Night is a black that shines like lacquer. */
+const COATED: Record<Coat, string> = { silver: '#c9d0d6', gold: '#e0a526', night: '#23283a' };
 const PLAIN: Record<Exclude<Slot, 'paint' | 'decal'>, string> = {
   steel: '#4a423a', rubber: '#22201e', wood: '#80603a', cloth: '#77704c', dark: '#171511',
   bronze: '#9c4c22', silver: '#b4b9be', titanium: '#2f4674', seat: '#8a8472',
@@ -104,9 +107,10 @@ export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team
   const sheet = 'decal-' + id + '-' + team, camo = CAMO[id];
   const noise = borrow('noise', noiseTexture), room = borrow('room', roomTexture), decals = borrow(sheet, () => decalTexture(id, team));
   const marks = MARKS[id], worn = look === 'diorama' ? 1 : 0, gaming = look === 'table' ? 1 : 0;
+  const coat = COATED[own as Coat] as string | undefined;
   const make = (slot: Slot): Material => {
-    const kind = kindOf(slot), color = slot === 'paint' ? own ?? (gaming ? GAMING : PAINT)[id] : slot === 'decal' ? '#ffffff' : PLAIN[slot];
-    const m = new MeshStandardMaterial({ envMap: room, envMapIntensity: MIRROR[kind] * (worn ? 1 : 1.15), side: FrontSide });
+    const kind = kindOf(slot), color = slot === 'paint' ? coat ?? own ?? (gaming ? GAMING : PAINT)[id] : slot === 'decal' ? '#ffffff' : PLAIN[slot];
+    const m = new MeshStandardMaterial({ envMap: room, envMapIntensity: coat && slot === 'paint' ? 1.5 : MIRROR[kind] * (worn ? 1 : 1.15), side: FrontSide });
     // The vertex colours are masks, so they are read by the shader and never multiplied in
     m.defines = { STANDARD: '', USE_UV: '' };
     if (kind === 'decal') Object.assign(m, { map: decals, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -118,6 +122,7 @@ export const dress: Dress = (id: TankId, look: LookId, seat: string | null, team
       uCamoA: { value: new Color(camo?.a ?? '#000000') },
       uCamoB: { value: new Color(camo?.b ?? '#000000') },
       uCamo: { value: !own && camo && (gaming ? camo.table : camo.kit) ? 1 : 0 },
+      uCoat: { value: coat ? 1 : 0 },
       uCover: { value: new Vector2(...(camo?.over ?? [1, 1])) },
       uSeat: { value: new Color(seat ?? '#000000') },
       uSeated: { value: seat === null ? 0 : 1 },
