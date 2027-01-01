@@ -309,7 +309,7 @@ export const ARENAS: readonly Plan[] = [
 .C...#..#....#..#...D.
 .....#..........#.....` },
   // A room in the middle with two doors that are open and two that have to be blown up.
-  { name: 'Strongroom', three: '10,13 3,1 17,1', map: `
+  { name: 'Strongroom', three: '17,12 10,1 4,13', map: `
 .....#..........#.....
 .A...#..........#...B.
 .....#..........#.....
@@ -449,7 +449,13 @@ const cell = ({ x, y }: Spot): number => Math.floor(y) * COLS + Math.floor(x);
 const alike = (grid: Grid, way: (s: Spot) => Spot): boolean => grid.every((g, i) => g === grid[cell(way({ x: (i % COLS) + 0.5, y: Math.floor(i / COLS) + 0.5 }))]);
 const middle = ({ x, y }: Spot): Spot => ({ x, y });
 
+const made: Arena[] = [];
+/** The field is a new one every time, a round blows holes into it */
 export function arena(index: number): Arena {
+  const a = (made[index] ??= build(index));
+  return { ...a, grid: a.grid.slice() };
+}
+function build(index: number): Arena {
   const plan = ARENAS[index]!, signs = plan.map.trim().split('\n').join('');
   const grid = Array.from(signs, (s) => SIGNS[s] ?? EMPTY), ways = [TURN, SIDE, OVER].filter((way) => alike(grid, way));
   const at = new Map<Place, Spot>(), starts: Record<Place, Spot[]> = {}, two: Place[][] = [];

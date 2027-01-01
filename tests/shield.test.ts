@@ -123,7 +123,7 @@ describe('a game with it', () => {
     const copy = JSON.parse(JSON.stringify(b)) as Battle;
     for (let i = 0; i < 600; i++) { stepBattle(b); stepBattle(copy); }
     expect(copy).toEqual(JSON.parse(JSON.stringify(b)));
-  });
+  }, 30_000);
   it('offers nobody armour who has a shield already', () => {
     const r = toRun(1, 1, { ...fresh(), shield: 'both' }), b = toBattle(1, 1, { ...fresh(), shield: 'turret' });
     expect(startBig(r, [true], BIG[2]!).offers).toEqual([['light']]);

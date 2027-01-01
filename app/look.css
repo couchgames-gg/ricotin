@@ -2465,6 +2465,9 @@ body.couch .mt-say-plate { font-size: 8.5vh; padding: 2vh 7vh 1.6vh; }
   .mt-end-pegs .mt-pegs .mt-hole { display: none; }
 }
 @media (max-height: 600px) and (min-width: 520px) {
+  /* Little room next to the words, and none for a question mark */
+  .mt-mini-map.unknown { display: none; }
+  .mt-mini-map { width: 36px; height: 25px; }
   .mt-mode-row { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-height: 600px) and (min-width: 660px) {

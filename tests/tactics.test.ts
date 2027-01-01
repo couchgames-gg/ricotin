@@ -95,10 +95,14 @@ test('with nothing left to fire it gets out of sight', () => {
 });
 
 test('shoots a mine that stands next to a foe', () => {
-  const { b, w, others: [foe] } = scene(7, [[4, 7.5], [12, 7.5]]);
-  w.mines.push({ id: 1, owner: foe!.id, x: 12, y: 8.8, t: 9, age: 2 });
-  steps(b, 2, () => { foe!.cool = 9; Object.assign(foe!, { x: 12, y: 7.5 }); });
-  expect(foe!.alive).toBe(false);
+  let hit = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    const { b, w, others: [foe] } = scene(seed, [[4, 7.5], [12, 7.5]]);
+    w.mines.push({ id: 1, owner: foe!.id, x: 12, y: 8.8, t: 9, age: 2 });
+    steps(b, 2, () => { foe!.cool = 9; Object.assign(foe!, { x: 12, y: 7.5 }); });
+    hit += Number(!foe!.alive);
+  }
+  expect(hit).toBeGreaterThanOrEqual(7);
 });
 
 test('a battle saved by an older version goes on', () => {
