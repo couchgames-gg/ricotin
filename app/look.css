@@ -149,6 +149,10 @@ body.pick, body.setup { background: var(--map); }
   opacity: 1;
 }
 
+/* The line around what cannot be pressed takes no room, or a button gets larger in the moment it cannot be pressed any more */
+.mt-btn.off, .table-ui button.mt-btn.off:disabled { border: 0; }
+.mt-btn.off::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 3px dashed var(--soft); border-radius: inherit; }
+.mt-btn.waits .mt-hold { visibility: hidden; }
 .mt-btn {
   display: inline-flex;
   align-items: center;
@@ -187,7 +191,6 @@ body.pick, body.setup { background: var(--map); }
   background-color: transparent;
   background-image: none;
   box-shadow: none;
-  border: 3px dashed var(--soft);
   color: var(--soft);
 }
 
@@ -227,6 +230,9 @@ body.pick, body.setup { background: var(--map); }
 .mt-rim::after { right: 8px; width: 10px; height: 10px; margin-top: -5px; }
 .mt-watch { height: 56px; font-size: 34px; font-weight: 900; padding: 4px 34px 1px; }
 .mt-watch .mt-icon { width: 30px; height: 30px; margin: -3px 9px 0 0; }
+/* As wide as the widest time, so that nothing beside it moves with the seconds */
+.mt-watch .clock { display: inline-grid; justify-items: end; }
+.mt-watch .clock::after { content: attr(data-widest); height: 0; overflow: hidden; visibility: hidden; }
 .mt-ready { height: 42px; font-size: 23px; padding: 3px 30px 1px; }
 .mt-ready .mt-icon { width: 22px; height: 22px; margin: -2px 7px 0 0; }
 
@@ -406,10 +412,10 @@ body.pick, body.setup { background: var(--map); }
 .mt-hold .mt-key .mt-icon, .mt-free-join .mt-key .mt-icon { width: 1.05em; height: 1.05em; }
 /* In the setup the key stands below the word: next to it the button is so wide that the whole page gets smaller */
 @media (min-width: 701px) and (min-height: 601px) {
-  .box.setup.table-ui:not(.is-many) .mt-main[data-hold] { flex-direction: column; gap: 3px; height: 70px; padding: 2px 24px 0; }
-  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold { margin: 0; gap: 6px; }
-  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold b { font-size: 19px; padding-top: 0; }
-  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold .mt-key { min-width: 28px; height: 24px; padding-top: 0; font-size: 18px; }
+  .box.setup.table-ui .mt-main[data-hold], .box.setup.table-ui .mt-main.waits { flex-direction: column; gap: 3px; height: 78px; padding: 2px 14px 0; }
+  .box.setup.table-ui .mt-main .mt-hold { margin: 0; gap: 6px; }
+  .box.setup.table-ui .mt-main .mt-hold b { font-size: 19px; padding-top: 0; }
+  .box.setup.table-ui .mt-main .mt-hold .mt-key { min-width: 84px; height: 26px; padding-top: 0; font-size: 20.5px; }
 }
 
 /* ---- Player status tag & notice banner */
@@ -539,7 +545,6 @@ body.pick, body.setup { background: var(--map); }
     5px 18px 12px rgba(44, 24, 8, .45);
 }
 .mt-offer.at {
-  transform: translateY(-3px);
   box-shadow:
     0 0 0 1.5px var(--ink) inset,
     0 0 0 6px var(--seat, var(--ink)) inset,
@@ -642,6 +647,18 @@ body.pick, body.setup { background: var(--map); }
 .box.pick.table-ui .mt-pegs.dense b { font-size: 24px; margin: 2px 6px 0 5px; }
 .box.pick.table-ui .mt-pegs.dense .mt-hole { width: 9px; height: 9px; margin-right: 3px; }
 
+/* What is selected has a ring, a pin and a longer shadow. It does not move: nothing on this page does. */
+.box.pick.table-ui .mt-tile.at { transform: none; }
+/* An offer that was not taken: its outline, in exactly its size */
+.box.pick.table-ui .cards .mt-tile.ghost.ghost.ghost { background: none; box-shadow: none; pointer-events: none; }
+.mt-tile.ghost > * { visibility: hidden; }
+.box.pick.table-ui .mt-tile.ghost > .mt-empty { visibility: visible; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.mt-tile.no-values .mt-change { visibility: hidden; }
+.card.pick.gone .mt-stage, .card.pick.gone .mt-big-who { opacity: .45; }
+/* The key for the last choice: in the free half of the line above the headline, over nothing and without a size for the page */
+.mt-top { position: relative; }
+.mt-last { position: absolute; right: 0; top: 0; height: 38px; display: flex; align-items: center; }
+
 /* 2 to 4 players: columns inside the wooden rails of the map, like ricotin-c2-pick */
 .box.pick.table-ui .cards {
   display: grid;
@@ -685,6 +702,9 @@ body.pick, body.setup { background: var(--map); }
 .mt-offers { display: flex; flex-direction: column; gap: 20px; }
 .mt-more {
   margin: -6px 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font: 700 20px/1.1 var(--title);
   color: var(--ink);
 }
@@ -746,6 +766,9 @@ body.pick, body.setup { background: var(--map); }
   .box.pick.table-ui.is-many { padding: 4px 8px 12px; }
   .box.pick.table-ui.is-many .mt-top { flex-direction: row; align-items: center; gap: 10px; margin-bottom: 8px; width: 100%; }
   .box.pick.table-ui.is-many .mt-top .mt-rim { margin-bottom: 0; height: 38px; font-size: 22px; padding: 3px 26px 1px; flex: none; }
+  /* Everything stands in one line here, and who has won the round is known by then */
+  .box.pick.table-ui.is-many .mt-top.last .mt-rim { visibility: hidden; }
+  .box.pick.table-ui.is-many .mt-last { left: 0; right: auto; height: 100%; }
   .box.pick.table-ui.is-many .mt-headline { gap: 10px; flex: 1; min-width: 0; }
   .box.pick.table-ui.is-many .mt-headline h1 { font-size: 29px; }
   .box.pick.table-ui.is-many .mt-headline .mt-meta { gap: 10px; }
@@ -796,7 +819,6 @@ body.pick, body.setup { background: var(--map); }
     box-shadow: 0 2px 0 rgba(255, 250, 230, .75) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 4px 12px 9px rgba(44, 24, 8, .45);
   }
   .box.pick.table-ui .cards.many .mt-offer.at {
-    transform: translateY(-3px);
     box-shadow: 0 0 0 1px var(--ink) inset, 0 0 0 4.5px var(--seat, var(--ink)) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 8px 18px 12px rgba(44, 24, 8, .5);
   }
   .box.pick.table-ui .cards.many .mt-offer > .mt-icon { position: absolute; left: 9px; top: 10px; width: 30px; height: 30px; color: var(--dark); }
@@ -835,6 +857,9 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .mt-threads { display: none; }
   .box.pick.table-ui .mt-top { margin-bottom: 8px; }
   .box.pick.table-ui .mt-top .mt-rim { display: none; }
+  @media not all and (pointer: coarse) { body:not(.touch) .box.pick.table-ui .mt-top.last h1 { visibility: hidden; } }
+  .box.pick.table-ui .mt-top.waits h1 { visibility: hidden; }
+  .box.pick.table-ui .mt-last { left: 4px; right: auto; }
   .box.pick.table-ui .mt-headline { flex-wrap: wrap; gap: 6px 10px; }
   .box.pick.table-ui .mt-headline h1 {
     flex: 0 1 auto;
@@ -851,6 +876,8 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .mt-pegs .mt-team { padding: 0 6px; }
   .box.pick.table-ui .mt-pegs b { font-size: 20px; margin: 2px 6px 0; }
   .box.pick.table-ui .mt-pegs canvas.flag { width: 22px; height: 15px; }
+  /* Four teams with seven wins are wider than a phone, the numbers say the same */
+  @media (max-width: 499px) { .box.pick.table-ui .mt-pegs.dense { padding: 0 2px; } .box.pick.table-ui .mt-pegs.dense .mt-team { padding: 0 3px; } .box.pick.table-ui .mt-pegs.dense .mt-hole { display: none; } .box.pick.table-ui .mt-headline .mt-watch { padding-left: 24px; padding-right: 24px; } }
   .box.pick.table-ui .mt-hole { width: 10px; height: 10px; margin-right: 4px; }
   .box.pick.table-ui .mt-watch { height: 34px; font-size: 20px; padding: 2px 22px 0; }
   .box.pick.table-ui .mt-watch .mt-icon { width: 18px; height: 18px; margin-right: 5px; }
@@ -906,9 +933,11 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
     box-shadow: 0 2px 0 rgba(255, 250, 230, .75) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 4px 12px 8px rgba(44, 24, 8, .45);
   }
   .box.pick.table-ui .mt-offer.at, .box.pick.table-ui .cards.solo .mt-offer.at {
-    transform: translateY(-3px);
     box-shadow: 0 0 0 1px var(--ink) inset, 0 0 0 4.5px var(--seat, var(--ink)) inset, 0 6px 0 var(--front), 0 8px 0 var(--low), 8px 18px 12px rgba(44, 24, 8, .48);
   }
+  /* Whoever chooses twice is offered others the second time: room for the longest text from the start */
+  .box.pick.table-ui .twice .mt-offer, .box.pick.table-ui .cards.solo .twice .mt-offer { min-height: 98px; }
+  @media (max-width: 499px) { .box.pick.table-ui .cards.many .twice .mt-offer { min-height: 128px; } }
   .box.pick.table-ui .mt-offer-body, .box.pick.table-ui .cards.solo .mt-offer-body { gap: 10px; }
   .box.pick.table-ui .mt-offer-body > .mt-icon, .box.pick.table-ui .cards.solo .mt-offer-body > .mt-icon { width: 32px; height: 32px; }
   .box.pick.table-ui .mt-offer strong, .box.pick.table-ui .cards.solo .mt-offer strong { font-size: 17.5px; padding-right: 22px; }
@@ -953,11 +982,12 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 196px; height: 116px; }
   .box.pick.table-ui .mt-offers, .box.pick.table-ui .cards.solo .mt-offers {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-gap: 12px;
     align-items: stretch;
   }
-  .box.pick.table-ui .mt-offer, .box.pick.table-ui .cards.solo .mt-offer {
+  .box.pick.table-ui .mt-offers .mt-more { grid-column: 1 / -1; margin: 0; }
+  .box.pick.table-ui .mt-offers .mt-offer, .box.pick.table-ui .cards.solo .mt-offers .mt-offer {
     height: auto;
     min-height: 236px;
     padding: 12px 12px 10px;
@@ -999,15 +1029,17 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .cards.solo .mt-stage .model canvas.tank { width: 76px; height: 45px; }
   .box.pick.table-ui .mt-offers, .box.pick.table-ui .cards.solo .mt-offers {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-gap: 8px;
     align-items: stretch;
   }
-  .box.pick.table-ui .mt-offer, .box.pick.table-ui .cards.solo .mt-offer {
+  .box.pick.table-ui .mt-offers .mt-more { grid-column: 1 / -1; margin: 0; }
+  .box.pick.table-ui .mt-offers .mt-offer, .box.pick.table-ui .cards.solo .mt-offers .mt-offer {
     height: auto;
     min-height: 148px;
     padding: 6px 8px 6px 9px;
   }
+  .box.pick.table-ui .twice .mt-offers .mt-offer, .box.pick.table-ui .cards.solo .twice .mt-offers .mt-offer { min-height: 156px; }
   .box.pick.table-ui .mt-offer-body, .box.pick.table-ui .cards.solo .mt-offer-body {
     flex-direction: column;
     align-items: flex-start;
@@ -1058,6 +1090,12 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   margin-bottom: 12px;
 }
 .mt-setup-top h1 { font-size: 50px; }
+/* The hint and what is wrong are in the same place, and only one of them is seen */
+.mt-hint-spot { display: grid; align-items: center; justify-items: end; min-width: 0; }
+.mt-hint-spot > * { grid-area: 1 / 1; }
+.mt-hint-spot > .mt-notice:not(.wrong), .mt-hint-spot.is-wrong > :not(.wrong) { visibility: hidden; }
+.mt-hint-spot > .mt-notice { height: 46px; font-size: 22px; }
+.mt-hint-spot > .mt-notice[data-widest]::after { content: attr(data-widest); }
 .mt-hint-wrap { display: flex; align-items: center; }
 .mt-hint-bar {
   display: inline-flex;
@@ -1073,7 +1111,7 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   font: 700 20px/1.1 var(--plain);
   white-space: nowrap;
 }
-.mt-hint-bar .mt-key { min-width: 34px; height: 32px; font-size: 18px; padding: 1px 8px 0; }
+.mt-hint-bar .mt-key { min-width: 34px; height: 32px; font-size: 21px; padding: 1px 8px 0; }
 .mt-hint-bar .mt-key .mt-icon { width: 18px; height: 18px; }
 body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { display: none; }
 
@@ -1121,7 +1159,7 @@ body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { displa
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
+  height: 45px;
   padding: 2px 12px 0;
   font: 700 19px/1 var(--title);
   white-space: nowrap;
@@ -1143,6 +1181,7 @@ body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { displa
 }
 .mt-setup-stage .model canvas.tank { width: 256px; height: 152px; }
 .box.setup.table-ui .cards.five .mt-setup-stage .model canvas.tank { width: 236px; height: 140px; }
+.box.setup.table-ui .cards.five .mt-unknown { height: 100px; }
 .mt-unknown {
   width: 152px;
   height: 112px;
@@ -1236,6 +1275,9 @@ body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { displa
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.mt-spin-val[data-widest] { display: inline-grid; }
+.mt-spin-val[data-widest]::after, .mt-rule-note[data-widest]::after { content: attr(data-widest); height: 0; overflow: hidden; visibility: hidden; white-space: pre; }
+.mt-spin-val[data-widest]::after { font-weight: 900; }
 .mt-spin-val strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mt-spin-val canvas.flag { width: 28px; height: 19px; margin: -2px 0 0; border-color: #1b0a04; flex: none; }
 .table-ui button:disabled .mt-spin-arrow { visibility: hidden; }
@@ -1287,6 +1329,42 @@ body.steer .table-ui .mt-btn.mt-main.cur {
 }
 .box.setup.table-ui .mt-board .mt-hole { width: 13px; height: 13px; margin-right: 5px; }
 
+/* What is selected does not move: nothing on this page does */
+body .box.setup.table-ui .mt-tile.cur, body .box.setup.table-ui .mt-tile.theirs { transform: none; }
+
+/* ---- Ready: a tile on everybody's own card, which becomes a brass plate with a tick. The arrows of the card are gone then. */
+.mt-be-ready { justify-content: center; gap: 10px; }
+.mt-ready-mark { display: inline-grid; align-items: center; justify-items: end; }
+.mt-ready-mark > * { grid-area: 1 / 1; }
+.mt-ready-mark > .mt-icon { width: 24px; height: 24px; visibility: hidden; }
+.mt-ready-mark .mt-key { min-width: 30px; height: 28px; padding: 1px 7px 0; font-size: 20px; gap: 5px; }
+.mt-ready-mark .mt-key .mt-icon { width: 1.05em; height: 1.05em; }
+.table-ui .is-ready .mt-tile.mt-be-ready {
+  background-color: var(--brass);
+  background-image: linear-gradient(#f3d27e, #dbab45);
+  box-shadow: 0 2px 0 #fdeebd inset, 0 7px 0 #a8781f, 0 9px 0 #6d4a10, 5px 15px 10px rgba(44, 24, 8, .45);
+}
+.is-ready .mt-ready-mark > .by-keys { visibility: hidden; }
+.is-ready .mt-ready-mark > .mt-icon { visibility: visible; }
+body.steer .table-ui .is-ready .mt-tile.mt-be-ready.cur { box-shadow: 0 0 0 1.5px var(--ink) inset, 0 0 0 5px var(--seat, var(--ink)) inset, 0 7px 0 #a8781f, 0 9px 0 #6d4a10, 5px 15px 10px rgba(44, 24, 8, .5); }
+/* What has been taken lies still: no arrows, and no shadow that says it can be pressed */
+.box.setup.table-ui .is-ready .mt-spin:not(.mt-be-ready) { box-shadow: none; background: none; }
+
+/* The button that begins, and whom it waits for, one over the other */
+@media (min-width: 701px) and (min-height: 601px) { .box.setup.table-ui .mt-setup-go .mt-main { min-width: 318px; } }
+.mt-start { display: inline-grid; align-items: center; justify-items: center; }
+.mt-start > * { grid-area: 1 / 1; }
+.mt-start [aria-hidden] { visibility: hidden; }
+.mt-start-waits { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 290px; height: 42px; font-size: 20.5px; line-height: 1.02; }
+.mt-start-who { white-space: normal; text-align: center; max-height: 2.1em; overflow: hidden; }
+.mt-start-waits small { display: none; font: 600 14px/1.1 var(--plain); }
+body.touch .mt-start-waits small { display: block; }
+.mt-anyway { display: none; font: 600 20.5px/1 var(--plain); padding-top: 2px; }
+.is-waiting .mt-anyway { display: inline; }
+.mt-btn.mt-main.is-waiting { background-image: none; background-color: #e5c987; }
+.mt-btn.mt-main.is-waiting.off { background-color: transparent; }
+.mt-waits { margin-right: 14px; font: 700 21px/1 var(--title); white-space: nowrap; color: var(--ink); }
+
 /* Dashed free-seat / add-bot card (matches ricotin-c2-setup column 5) */
 .mt-free-card {
   display: flex;
@@ -1324,7 +1402,10 @@ body.steer .table-ui .mt-btn.mt-main.cur {
 .mt-free-join .mt-key { min-width: 34px; height: 32px; font-size: 18px; padding: 1px 8px 0; }
 body.touch .mt-free-join.by-keys { display: none; }
 /* ---- Give up the seat? In the place of what is on the card */
-.mt-leave-card { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.box.setup.table-ui .mt-setup-card.mt-leaving { display: grid; }
+.mt-leaving > * { grid-area: 1 / 1; min-width: 0; }
+.mt-below { visibility: hidden; display: flex; flex-direction: column; }
+.mt-leave-card { z-index: 7; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .mt-leave-card .mt-btn { width: 100%; }
 .mt-leave-ask { font: 700 24px/1.15 var(--title); color: var(--ink); text-align: center; }
 .mt-add-btn {
@@ -1376,8 +1457,8 @@ body.touch .mt-free-join.by-keys { display: none; }
   color: var(--dark);
 }
 .mt-rule-note {
-  display: inline-flex;
-  align-items: center;
+  display: inline-grid;
+  align-content: center;
   min-height: 54px;
   padding: 8px 16px;
   border-radius: var(--r-board);
@@ -1391,7 +1472,7 @@ body.touch .mt-free-join.by-keys { display: none; }
 .table-ui .mt-shield { width: 50px; height: 50px; margin: -3px 0; flex: none; }
 .mt-shield-words { display: block; min-width: 0; text-align: left; white-space: normal; }
 .mt-shield-words strong { display: block; font: 700 21px/1.1 var(--title); }
-.mt-shield-words em { display: block; margin-top: 1px; font: 500 18px/1.15 var(--plain); }
+.mt-shield-words em { display: block; margin-top: 1px; font: 500 20px/1.1 var(--plain); }
 .mt-spin-val .mt-shield-words em { color: var(--soft); }
 .mt-shield-spin .mt-spin-val { justify-content: flex-start; }
 .mt-shield-line { --under: #2c4a38; --shield: #8fc4ff; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; color: var(--light); }
@@ -1402,16 +1483,14 @@ body.touch .mt-free-join.by-keys { display: none; }
 .mt-pause-btns .mt-shield-spin { width: 100%; height: auto; min-height: 58px; padding: 8px 10px 6px; }
 /* Whoever is playing knows what it is */
 .mt-pause-btns .mt-shield-words em { display: none; }
+/* Another device that leads has another word on its key: Enter, Start, Menu, Options */
+.mt-setup-go .mt-main .mt-hold .mt-key { min-width: 84px; }
 .mt-setup-go {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-top: 0;
   flex: none;
-}
-.box.setup.table-ui .mt-notice.wrong {
-  margin: 14px auto 0;
-  align-self: center;
 }
 .box.setup.table-ui .mt-tray { max-width: 680px; }
 .box.setup.table-ui .mt-tray h1 { color: var(--light); font-size: 40px; margin-bottom: 10px; }
@@ -1451,7 +1530,7 @@ body.touch .mt-free-join.by-keys { display: none; }
   .box.setup.table-ui .cards.many .mt-remove { height: 45px; font-size: 19.5px; padding: 2px 10px 0; }
   .box.setup.table-ui .cards.many .mt-setup-stage .model { padding-top: 0; }
   .box.setup.table-ui .cards.many .mt-setup-stage .model canvas.tank { width: 76px; height: 45px; }
-  .box.setup.table-ui .cards.many .mt-unknown { width: 74px; height: 48px; margin: 2px 0; font-size: 30px; }
+  .box.setup.table-ui .cards.many .mt-unknown { width: 74px; height: 45px; margin: 0; font-size: 30px; }
   .box.setup.table-ui .cards.many .mt-plinth-spin { grid-column: 1 / -1; height: 46px; padding: 0 6px; }
   .box.setup.table-ui .cards.many .mt-tank-plate { height: 34px; font-size: 20px; padding: 2px 22px 0; }
   .box.setup.table-ui .cards.many .mt-spin { height: 45px; margin-top: 8px; font-size: 20px; padding: 2px 8px 0; }
@@ -1470,6 +1549,7 @@ body.touch .mt-free-join.by-keys { display: none; }
   .is-many .mt-shield-words strong, .is-many .mt-shield-words em { display: inline; margin-right: 10px; }
   .is-many .mt-shield-words em { font-size: 20px; }
   .box.setup.table-ui.is-many .mt-btn { height: 50px; font-size: 23px; padding: 3px 22px 0; }
+  .box.setup.table-ui.is-many .mt-setup-go .mt-main { height: 78px; padding: 2px 14px 0; }
 } }
 
 /* Phones & compact viewports for setup */
@@ -1539,7 +1619,7 @@ body.touch .mt-free-join.by-keys { display: none; }
   .box.setup.table-ui .mt-setup-stage .model { padding-top: 0; }
   .box.setup.table-ui .mt-setup-stage .model canvas.tank,
   .box.setup.table-ui .cards.five .mt-setup-stage .model canvas.tank { width: 86px; height: 51px; }
-  .box.setup.table-ui .mt-unknown { width: 76px; height: 48px; margin: 0; font-size: 28px; }
+  .box.setup.table-ui .mt-unknown, .box.setup.table-ui .cards.five .mt-unknown { width: 86px; height: 51px; margin: 0; font-size: 28px; }
   .box.setup.table-ui .mt-plinth-spin { grid-column: 1 / -1; min-height: 44px; height: auto; padding: 3px 6px; }
   .box.setup.table-ui .mt-tank-plate { height: 32px; font-size: 17px; padding: 2px 20px 0; }
   .box.setup.table-ui .mt-spin { min-height: 44px; height: auto; margin-top: 6px; padding: 4px 8px; font-size: 16px; }
@@ -1568,16 +1648,20 @@ body.touch .mt-free-join.by-keys { display: none; }
     margin-top: 10px;
   }
   .box.setup.table-ui .mt-rule-spin { width: 100%; min-width: 0; min-height: 44px; height: auto; padding: 4px 10px; font-size: 16px; }
-  .box.setup.table-ui .mt-rule-note { min-height: 0; font-size: 14px; padding: 6px 10px; }
+  /* Room for two lines, whatever it says */
+  .box.setup.table-ui .mt-rule-note { min-height: 47px; font-size: 14px; padding: 6px 10px; }
+  .mt-rule-note[data-widest]::after { display: none; }
+  .mt-hint-spot { justify-items: start; }
+  .mt-hint-spot > .mt-notice { width: 100%; }
   .table-ui .mt-shield { width: 40px; height: 40px; }
-  .box.setup.table-ui .rules .mt-shield-spin { flex: none; width: 100%; min-height: 56px; padding: 8px 10px; }
+  .box.setup.table-ui .rules .mt-shield-spin { flex: none; width: 100%; min-height: 84px; padding: 8px 10px; }
   .mt-shield-words strong { font-size: 16px; }
   .mt-shield-words em { font-size: 14px; }
   .mt-pause-btns .mt-shield-spin { min-height: 44px; font-size: 16px; padding: 4px 10px; }
   .mt-pause-btns .mt-shield-spin small { display: none; }
   .mt-pause-btns .mt-shield { width: 34px; height: 34px; }
   .mt-shield-line { margin-top: 6px; }
-  .box.setup.table-ui .mt-notice.wrong { height: auto; min-height: 44px; padding: 6px 14px 6px 0; font-size: 16px; white-space: normal; width: 100%; }
+  .box.setup.table-ui .mt-notice { height: auto; min-height: 44px; padding: 6px 14px 6px 0; font-size: 16px; white-space: normal; width: 100%; }
   .box.setup.table-ui .mt-bar { width: 32px; margin-right: 12px; }
   .box.setup.table-ui .row.go.mt-setup-go {
     position: -webkit-sticky;
@@ -1593,8 +1677,14 @@ body.touch .mt-free-join.by-keys { display: none; }
     background-image: var(--grain-dark);
     box-shadow: 0 -2px 10px rgba(20, 10, 4, .45);
   }
-  .box.setup.table-ui .row.go.mt-setup-go .mt-rule-note { flex: 1 0 100%; justify-content: center; text-align: center; }
-  .box.setup.table-ui .row.go.mt-setup-go .mt-btn { min-height: 44px; height: 44px; font-size: 18px; padding: 2px 14px 0; flex: 1 1 120px; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-btn { min-height: 44px; height: 44px; font-size: 18px; padding: 2px 12px 0; flex: 0 1 auto; min-width: 0; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main { flex: 1 1 0; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main .mt-hold { margin-left: 8px; gap: 5px; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main .mt-hold b { font-size: 16px; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main .mt-hold .mt-key { min-width: 62px; height: 24px; padding: 1px 5px 0; font-size: 15px; }
+  .is-waiting .mt-anyway { display: none; }
+  .mt-start { flex: 0 1 auto; min-width: 0; }
+  .mt-start-waits { width: auto; font-size: 15px; }
   .box.setup.table-ui .mt-tray { padding: 14px; }
   .box.setup.table-ui .mt-tray .mt-felt { padding: 16px 18px; }
   .box.setup.table-ui .mt-tray h1 { font-size: 26px; }
@@ -1618,7 +1708,8 @@ body.touch .mt-free-join.by-keys { display: none; }
     flex-direction: row;
     flex-wrap: wrap;
   }
-  .box.setup.table-ui .mt-rule-spin { flex: 1 1 240px; }
+  .box.setup.table-ui .mt-rule-spin, .box.setup.table-ui .mt-rule-note { flex: 1 1 240px; margin: 0; }
+  .box.setup.table-ui .rules .mt-shield-spin { min-height: 67px; }
 }
 @media (max-height: 600px) and (min-width: 720px) {
   .box.setup.table-ui .mt-setup-stage { grid-template-columns: 1fr auto; }
@@ -1714,7 +1805,6 @@ body.couch .mt-boss-tag { height: 3vh; font-size: 1.9vh; padding: .2vh 2.2vh 0; 
   justify-content: space-between;
   gap: 12px;
 }
-.mt-big-card.at { transform: translateY(-4px); }
 .mt-big-model {
   display: flex;
   justify-content: center;

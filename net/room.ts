@@ -6,12 +6,12 @@
 import { NONE_KNOWN, newInputs, type Data, type Game as NetGame, type Known, type Out, type Rules } from 'couchgames-sdk/net';
 import { BATTLE, TICK } from '../core/content';
 import { changeShield } from '../core/shield';
-import { buildAt, pick } from '../core/upgrades';
+import { buildAt, pick, unpick } from '../core/upgrades';
 import { still, type Event, type Input, type World } from '../core/world';
 import {
   campaign, coreOf, fight, frameOf, isOver, joinBattle, roundEnds, steerByBot, step, worldOf, type Game, type Mode,
 } from '../app/game';
-import { fresh, problem, restore, seatsOf, tankOf, teamOf, toBattle, toRun, type Setup } from '../app/setup-model';
+import { follow, fresh, problem, restore, seatsOf, tankOf, teamOf, toBattle, toRun, type Setup } from '../app/setup-model';
 import { battleResult, manned, newMatch, reached, regroup, resultOf, sweep, type Member } from '../app/visit';
 import type { Result } from '../sdk/contract';
 import { digestOf } from './digest';
@@ -63,6 +63,8 @@ interface SavedRoom {
   setup: Setup;
   owners: string[];
   open: boolean;
+  /** Missing in a room of before */
+  ready?: string[];
   keys: [string, string][];
   group: Group;
   gone: [string, number][];
@@ -109,6 +111,8 @@ export class Room implements NetGame {
   owners: string[] = [];
   /** In the setup: the leader is on the setup page */
   private open = false;
+  /** Who is ready on that page */
+  private ready = new Set<string>();
 
   private readonly devices = new Map<number, Device>();
   /** Person id -> SHA-256 digest of their secret lobby key, never the raw key */
@@ -211,7 +215,7 @@ export class Room implements NetGame {
 
   save(): Uint8Array {
     const saved: SavedRoom = {
-      v: 1, stage: this.stage, mode: this.mode, setup: this.setup, owners: this.owners, open: this.open,
+      v: 1, stage: this.stage, mode: this.mode, setup: this.setup, owners: this.owners, open: this.open, ready: Array.from(this.ready),
       keys: Array.from(this.keys), group: this.group, gone: Array.from(this.gone), kept: this.kept, game: this.game,
       match: this.match, reported: this.reported, played: this.played, sides: this.sides, result: this.result,
       tick: this.tickCount, epoch: this.epoch, idleTicks: this.idleTicks,
@@ -254,6 +258,7 @@ export class Room implements NetGame {
     this.setup = restore(s.setup);
     this.owners = s.owners;
     this.open = s.open;
+    this.ready = new Set(Array.isArray(s.ready) ? s.ready.filter((id) => group.people.some((p) => p.id === id)) : []);
     this.keys.clear();
     for (const [k, v] of s.keys) this.keys.set(k, v);
     this.group = group;
@@ -330,6 +335,8 @@ export class Room implements NetGame {
     if (!trusted(from) && Array.from(this.devices.values()).some(knows)) return;
     const here = new Set(Array.from(before).filter((id) => this.present(id)));
     this.group = group;
+    this.setup = follow(this.setup, this.ids());
+    for (const id of Array.from(this.ready)) if (!after.has(id)) this.ready.delete(id);
     for (const id of Array.from(this.gone.keys())) if (!after.has(id)) this.gone.delete(id);
     if (this.game && !isOver(this.game)) this.reseat(this.game, here);
     this.dirty = true;
@@ -372,7 +379,14 @@ export class Room implements NetGame {
       }
       case 'group': this.regroup(message.group, d); break;
       case 'pick': this.choose(d, message.seat, message.index); break;
+      case 'unpick': if (this.steers(d, message.seat)) unpick(coreOf(this.game!), message.seat); break;
       case 'choice': this.prefer(d, message); break;
+      case 'ready':
+        if (this.stage !== 'setup' || !this.open || !d.people.includes(message.person)) return;
+        if (message.on) this.ready.add(message.person); else this.ready.delete(message.person);
+        break;
+      // When nobody is waited for, anybody begins
+      case 'start': if (this.stage === 'setup' && (d.people.includes(this.leader()) || this.allReady())) this.start(d, this.mode); break;
       default: {
         if (!d.people.includes(this.leader())) return;
         this.lead(d, message);
@@ -383,12 +397,20 @@ export class Room implements NetGame {
   }
 
   private choose(d: Device, seat: number, index: number): void {
+    if (this.steers(d, seat)) pick(coreOf(this.game!), seat, index);
+  }
+  /** A seat of somebody at this device, in a game that goes on */
+  private steers(d: Device, seat: number): boolean {
     const owner = this.owners[seat];
-    if (!this.game || this.stage !== 'play' || !owner || !d.people.includes(owner)) return;
-    pick(coreOf(this.game), seat, index);
+    return !!this.game && this.stage === 'play' && !!owner && d.people.includes(owner);
+  }
+  /** Everybody who can press something is ready, and somebody is */
+  private allReady(): boolean {
+    const here = this.group.people.slice(0, PEOPLE).filter((p) => this.reachable(p.id));
+    return this.open && here.length > 0 && here.every((p) => this.ready.has(p.id));
   }
 
-  /** The tank and team of a person go where the setup has them: by their place in the group */
+  /** The tank and team of a person go where the setup has them: by their place in the group, which follow() keeps in order */
   private prefer(d: Device, { person, tank, team }: Extract<ToServer, { t: 'choice' }>): void {
     const nth = this.group.people.slice(0, PEOPLE).findIndex((p) => p.id === person);
     if (this.stage !== 'setup' || nth < 0 || !d.people.includes(person)) return;
@@ -398,7 +420,7 @@ export class Room implements NetGame {
     this.setup = { ...s, [key]: set(s[key], tank, () => 'sherman'), ...(team && { teams: set(s.teams, team, (i) => teamOf(s, i)) }) };
   }
 
-  private lead(d: Device, m: Extract<ToServer, { t: 'settings' | 'start' | 'pause' | 'again' | 'stop' | 'resume' }>): void {
+  private lead(d: Device, m: Extract<ToServer, { t: 'settings' | 'pause' | 'again' | 'stop' | 'resume' }>): void {
     switch (m.t) {
       case 'settings':
         // In a pause the way to have the shield can be changed, and only that
@@ -410,9 +432,10 @@ export class Room implements NetGame {
         if (this.stage !== 'setup') return;
         this.mode = m.mode;
         this.setup = this.withChoices(m.setup, d);
+        // Whoever comes to the page again is not ready yet
+        if (!m.open || !this.open) this.ready.clear();
         this.open = !!m.open;
         return;
-      case 'start': if (this.stage === 'setup') this.start(d, this.mode); return;
       case 'again': if (this.game && isOver(this.game)) this.start(d, this.game.mode); return;
       case 'pause':
         if (!this.game || isOver(this.game) || this.stage === 'setup') return;
@@ -425,9 +448,11 @@ export class Room implements NetGame {
     }
   }
 
+  private ids(): string[] { return this.group.people.slice(0, PEOPLE).map((p) => p.id); }
   /** Everybody chooses their own tank and team: what the leader sends does not change those of other devices */
   private withChoices(next: Setup, leading: Device): Setup {
-    const out: Setup = { ...next, tanks: next.tanks.slice(), battleTanks: next.battleTanks.slice(), teams: next.teams.slice() };
+    // Its page may know the group in another order
+    const mine = follow(next, this.ids()), out: Setup = { ...mine, tanks: mine.tanks.slice(), battleTanks: mine.battleTanks.slice(), teams: mine.teams.slice() };
     this.group.people.slice(0, PEOPLE).forEach(({ id }, nth) => {
       if (leading.people.includes(id)) return;
       const keep = <T>(into: T[], from: readonly T[], fill: (i: number) => T): void => {
@@ -471,6 +496,7 @@ export class Room implements NetGame {
   private begin(): void {
     this.stage = 'play';
     this.open = false;
+    this.ready.clear();
     this.result = null;
     this.world = null;
     this.dirty = true;
@@ -585,7 +611,7 @@ export class Room implements NetGame {
     return {
       stage: this.stage, mode: this.mode, setup: this.setup, leader: this.leader(),
       people: this.group.people.map(({ id }) => ({ id, here: this.reachable(id) })),
-      owners: this.owners, kept: { campaign: !!this.kept.campaign, battle: !!this.kept.battle }, open: this.open,
+      owners: this.owners, kept: { campaign: !!this.kept.campaign, battle: !!this.kept.battle }, open: this.open, ready: Array.from(this.ready),
       keptAt: { campaign: this.kept.campaign ? this.missionOf(this.kept.campaign.game) : 0, battle: this.kept.battle ? this.missionOf(this.kept.battle.game) : 0 },
     };
   }

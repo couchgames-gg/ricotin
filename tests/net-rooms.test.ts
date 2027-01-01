@@ -145,6 +145,64 @@ describe('a room', () => {
     expect(net.until(() => run(net).mission === 4, 20_000)).toBe(true);
   });
 
+  it('takes a choice back as long as the other one is still choosing', () => {
+    const { net, a, b } = two('battle', BOTS);
+    const g = battle(net);
+    g.phase = 'pick'; g.t = 0; g.pickTime = 60;
+    g.pick = { offers: g.seats.map((_, i) => (i < 2 ? ['drive', 'armour'] : [])), left: g.seats.map((_, i) => (i < 2 ? 1 : 0)), taken: g.seats.map(() => []), size: g.seats.map(() => 3) };
+    const was = JSON.stringify(g.seats[0]!.build);
+    a.client.pick(0, 1);
+    net.run(200);
+    expect(battle(net).pick).toMatchObject({ left: [0, 1, 0, 0], taken: [['armour'], [], [], []] });
+    b.client.unpick(0);
+    net.run(200);
+    expect(battle(net).pick!.taken[0]).toEqual(['armour']);
+    a.client.unpick(0);
+    a.client.unpick(0);
+    net.run(200);
+    expect(battle(net).pick).toMatchObject({ left: [1, 1, 0, 0], taken: [[], [], [], []] });
+    expect(battle(net).pick!.offers[0]).toEqual(['drive', 'armour']);
+    expect(JSON.stringify(battle(net).seats[0]!.build)).toBe(was);
+  });
+
+  it('knows who is ready, and lets anybody begin once all are', () => {
+    const net = new Net(), group = groupOfAll(['p1', 'p2', 'p3']);
+    const [a, b, c] = ['p1', 'p2', 'p3'].map((p) => net.join([p], group)) as [Line, Line, Line];
+    net.run(50);
+    a.client.settings('battle', { ...fresh(), battleTanks: ['tiger', 't34', 'panther'], teams: ['germany', 'france', 'usa'] }, true);
+    net.run(50);
+    b.client.choose('p2', 'churchill', 'france');
+    c.client.choose('p3', 'panther', 'usa');
+    b.client.ready('p2', true);
+    b.client.ready('p3', true);
+    net.run(50);
+    expect(a.client.room?.ready).toEqual(['p2']);
+    b.client.start();
+    net.run(50);
+    expect(room(net).stage).toBe('setup');
+    // The first one leaves: the others keep their tank, their team and being ready, also in a room that moves
+    const two = groupOfAll(['p2', 'p3'], 2);
+    a.client.close();
+    b.client.group(two, claim('p2'));
+    c.client.group(two, claim('p3'));
+    net.run(100);
+    const r = room(net), moved = new Room({ send: () => undefined, backlog: () => 0 } as never, { seed: () => 1 });
+    moved.load(r.save());
+    for (const x of [r, moved]) {
+      expect(x.setup.battleTanks.slice(0, 2)).toEqual(['churchill', 'panther']);
+      expect(x.setup.teams.slice(0, 2)).toEqual(['france', 'usa']);
+      expect(x.news().ready).toEqual(['p2']);
+    }
+    c.client.ready('p3', true);
+    net.run(50);
+    // p2 leads now
+    c.client.start();
+    net.run(100);
+    expect(r.game?.mode).toBe('battle');
+    expect(battle(net).seats.slice(0, 2).map((s) => [s.crew.tank, s.crew.team])).toEqual([['churchill', 'france'], ['panther', 'usa']]);
+    expect(r.news().ready).toEqual([]);
+  });
+
   it('pauses for the leader, and stands still when nobody is there', () => {
     const { net, a, b } = two();
     net.run(5000);

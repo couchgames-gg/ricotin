@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TANKS } from '../core/content';
 import { UPGRADES } from '../core/content';
-import { botsOf, fresh, problem, restore, toBattle, toRun } from '../app/setup-model';
+import { botsOf, follow, fresh, problem, restore, toBattle, toRun } from '../app/setup-model';
 import { valuesOf } from '../app/values';
 
 describe('setting up', () => {
@@ -26,6 +26,25 @@ describe('setting up', () => {
     expect(s).toMatchObject({ difficulty: 'medium', wins: 3, map: -1, bots: [{ tank: 'random', team: 'usa', level: 'normal' }], tanks: ['sherman'] });
     expect(restore(null)).toEqual(fresh());
   });
+});
+
+describe('tanks and teams belong to people', () => {
+  const s = follow({ ...fresh(), tanks: ['tiger', 't34'], battleTanks: ['tiger', 't34', 'panther'], teams: ['usa', 'usa', 'france', 'britain'] }, ['a', 'b', 'c']);
+  it('takes what was there by place for people who are all new', () => {
+    expect(s).toMatchObject({ who: ['a', 'b', 'c'], tanks: ['tiger', 't34'], teams: ['usa', 'usa', 'france', 'britain'] });
+    expect(follow(s, ['x', 'y']).battleTanks).toEqual(s.battleTanks);
+    expect(follow(s, ['a', 'b', 'c'])).toBe(s);
+  });
+  it('leaves everybody theirs when the first one goes, or the order is another one', () => {
+    expect(follow(s, ['b', 'c'])).toMatchObject({ tanks: ['t34', 'sherman'], battleTanks: ['t34', 'panther', 'sherman'], teams: ['usa', 'france', 'germany', 'britain'] });
+    expect(follow(s, ['c', 'a', 'b'])).toMatchObject({ battleTanks: ['panther', 'tiger', 't34'], teams: ['france', 'usa', 'usa', 'britain'] });
+  });
+  it('keeps a team that nobody has chosen, and gives somebody new none of somebody else', () => {
+    const plain = follow(follow({ ...fresh(), teams: ['germany'] }, ['a', 'b']), ['b', 'd']);
+    expect(plain.teams[0]).toBe('usa');
+    expect(follow(s, ['d', 'b', 'c'])).toMatchObject({ battleTanks: ['sherman', 't34', 'panther'] });
+  });
+  it('is remembered', () => { expect(restore(JSON.parse(JSON.stringify(s)))).toEqual(s); expect(restore({ who: [1, 'a', '<b>'] }).who).toEqual(['', 'a', '']); });
 });
 
 describe('what an improvement changes', () => {

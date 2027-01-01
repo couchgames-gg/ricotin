@@ -78,7 +78,7 @@ describe('snapshots', () => {
 describe('what a device sends', () => {
   it('takes what our page sends', () => {
     expect(toServer(JSON.stringify(hello))).toEqual(hello);
-    for (const m of [{ t: 'start' }, { t: 'again' }, { t: 'stop' }, { t: 'pause', on: true }, { t: 'pick', seat: 0, index: 2 }, { t: 'resume', mode: 'battle' }, { t: 'choice', person: 'p1', tank: 'tiger', team: 'usa' }, { t: 'group', group: groupOfAll(['p1']) }])
+    for (const m of [{ t: 'start' }, { t: 'again' }, { t: 'stop' }, { t: 'pause', on: true }, { t: 'pick', seat: 0, index: 2 }, { t: 'unpick', seat: 1 }, { t: 'ready', person: 'p1', on: true }, { t: 'resume', mode: 'battle' }, { t: 'choice', person: 'p1', tank: 'tiger', team: 'usa' }, { t: 'group', group: groupOfAll(['p1']) }])
       expect(toServer(JSON.stringify(m))).toEqual(m);
     const settings = toServer(JSON.stringify({ t: 'settings', mode: 'battle', setup: { wins: 99, map: 'constructor', tanks: ['nope'], extra: 1 } }));
     expect(settings).toEqual({ t: 'settings', mode: 'battle', setup: { ...fresh(), tanks: ['sherman'] } });
@@ -86,7 +86,7 @@ describe('what a device sends', () => {
 
   it('drops everything that is wrong', () => {
     const wrong: unknown[] = [
-      null, 1, 'x', [], {}, { t: 'nothing' }, { t: 'constructor' }, { t: '__proto__' }, { t: 'pick', seat: -1, index: 0 }, { t: 'pick', seat: 0.5, index: 0 }, { t: 'pick', seat: 0, index: 1e9 }, { t: 'pause', on: 'yes' },
+      null, 1, 'x', [], {}, { t: 'nothing' }, { t: 'constructor' }, { t: '__proto__' }, { t: 'pick', seat: -1, index: 0 }, { t: 'unpick', seat: 8 }, { t: 'ready', person: 'p1' }, { t: 'ready', person: '', on: true }, { t: 'pick', seat: 0.5, index: 0 }, { t: 'pick', seat: 0, index: 1e9 }, { t: 'pause', on: 'yes' },
       { ...hello, visit: 'short' }, { ...hello, seats: [] }, { ...hello, seats: claim('p1', 'p1') }, { ...hello, seats: claim('p9') }, { ...hello, seats: [{ person: 'p1', key: 'x' }] },
       { ...hello, seats: claim('p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9') }, { ...hello, group: { revision: -1, host: 'p1', people: [] } }, { ...hello, group: { revision: 1, host: 'p1', people: Array.from({ length: 17 }, (_, i) => ({ id: `a${i}`, here: true })) } },
       { ...hello, group: { revision: 1, host: 'p1', people: [{ id: 'p1', here: true }, { id: 'p1', here: true }] } }, { t: 'resume', mode: 'x' }, { t: 'settings', mode: 'battle', setup: 3 },

@@ -39,6 +39,8 @@ export interface State {
   steering: boolean;
   /** Where the devices other than the one that leads are on their own card, by device id */
   cursors: Map<string, number>;
+  /** In the setup: who is ready, see ready.ts */
+  ready: Set<string>;
   /** In the setup: who is asked whether they really want to give up their seat, by device id */
   leaving: Set<string>;
   /** The browser cannot show the picture */
@@ -68,6 +70,10 @@ export interface Actions {
   /** Back to the lobby, in a visit */
   leave(): void;
   choose(seat: number, index: number): void;
+  /** Takes the last improvement back, as long as others are still choosing */
+  unchoose(seat: number): void;
+  /** In the setup: this card is ready, or not any more */
+  ready(seat: number, on: boolean): void;
 }
 
 /** The colour of a seat: that of the lobby where one of its people sits */

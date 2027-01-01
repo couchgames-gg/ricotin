@@ -44,7 +44,9 @@ export type ToServer =
   | { t: 'group'; group: Group }
   /** In the setup: what a person at this device has picked for themselves */
   | { t: 'choice'; person: string; tank: TankId; team?: TeamId }
-  /** The leader only, as are start, pause, again, stop and resume */
+  /** On the page before a game: a person at this device is ready, or takes that back */
+  | { t: 'ready'; person: string; on: boolean }
+  /** The leader only, as are pause, again, stop and resume, and start as long as somebody is not ready */
   | { t: 'settings'; mode: Mode; setup: Setup; open?: boolean }
   | { t: 'start' }
   | { t: 'pause'; on: boolean }
@@ -52,7 +54,9 @@ export type ToServer =
   /** Back to the setup, the game is kept */
   | { t: 'stop' }
   | { t: 'resume'; mode: Mode }
-  | { t: 'pick'; seat: number; index: number };
+  | { t: 'pick'; seat: number; index: number }
+  /** Takes the last choice back */
+  | { t: 'unpick'; seat: number };
 
 /** full: no room for you. key: somebody else has this seat. moved: another page of yours has taken it. */
 export type No = 'full' | 'key' | 'moved' | 'version' | 'broken';
@@ -75,6 +79,8 @@ export interface RoomNews {
   keptAt: Record<Mode, number>;
   /** In the stage setup: the leader is on the setup page, otherwise on the title */
   open: boolean;
+  /** Who is ready on that page */
+  ready: string[];
 }
 export type ToDevice =
   | ({ t: 'room' } & RoomNews)
@@ -134,6 +140,7 @@ const PARSE: Record<ToServer['t'], (v: Fields) => ToServer | null> = {
     if (!isLike(person, ID) || !TANK_IDS.includes(tank as TankId) || (team !== undefined && !TEAM_IDS.includes(team as TeamId))) return null;
     return { t: 'choice', person, tank: tank as TankId, ...(team !== undefined && { team: team as TeamId }) };
   },
+  ready: (v) => (isLike(v.person, ID) && typeof v.on === 'boolean' ? { t: 'ready', person: v.person, on: v.on } : null),
   group: (v) => { const g = group(v.group); return g && { t: 'group', group: g }; },
   // restore() keeps only what the game knows
   settings: (v) => (isMode(v.mode) && isObject(v.setup) ? { t: 'settings', mode: v.mode, setup: restore(v.setup), ...(v.open === true && { open: true }) } : null),
@@ -143,6 +150,7 @@ const PARSE: Record<ToServer['t'], (v: Fields) => ToServer | null> = {
   stop: () => ({ t: 'stop' }),
   resume: (v) => (isMode(v.mode) ? { t: 'resume', mode: v.mode } : null),
   pick: (v) => (isWhole(v.seat, 0, 7) && isWhole(v.index, 0, 15) ? { t: 'pick', seat: v.seat, index: v.index } : null),
+  unpick: (v) => (isWhole(v.seat, 0, 7) ? { t: 'unpick', seat: v.seat } : null),
 };
 
 export function toServer(text: string): ToServer | null {

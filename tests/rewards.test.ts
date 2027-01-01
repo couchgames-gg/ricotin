@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { createBattle, stepBattle, type Battle } from '../core/battle';
 import { PICK, REWARDS, type RewardId } from '../core/content';
 import { takeBattleFrame } from '../core/frame';
-import { pick } from '../core/upgrades';
+import { pick, unpick } from '../core/upgrades';
 
 const make = (reward: RewardId): Battle => createBattle(1, { reward, wins: 5, seats: [{ tank: 'sherman', team: 'germany', bot: false }, { tank: 'tiger', team: 'usa', bot: false }] });
 /** The first seat takes the round */
@@ -23,6 +23,25 @@ test.each([['even', [1, 1]], ['winners', [2, 1]], ['choice', [1, 1]], ['losers',
   for (const seat of [0, 1]) while (pick(b, seat, 0));
   expect(takeBattleFrame(b).pick!.taken.map((t) => t.length)).toEqual(left);
   expect(!!b.loan).toBe(reward === 'loan');
+});
+test('a choice can be taken back: everything is as before, and the same choice offers the same again', () => {
+  const b = won(make('winners')), was = JSON.stringify([b.seats[0]!.build, b.pick!.offers, b.pick!.left]);
+  const now = (): string => JSON.stringify([b.seats[0]!.build, b.pick!.offers, b.pick!.left]);
+  expect(unpick(b, 0)).toBe(false);
+  pick(b, 0, 1);
+  const second = now();
+  pick(b, 0, 0);
+  expect(b.pick!.left[0]).toBe(0);
+  expect(unpick(b, 0)).toBe(true);
+  expect(now()).toBe(second);
+  expect(unpick(b, 0)).toBe(true);
+  expect(now()).toBe(was);
+  expect(unpick(b, 0)).toBe(false);
+  pick(b, 0, 1);
+  expect(now()).toBe(second);
+  pick(b, 0, 0); pick(b, 1, 0);
+  while (b.phase === 'pick') stepBattle(b);
+  expect(unpick(b, 0)).toBe(false);
 });
 test('without rewards the next round starts at once', () => {
   expect(won(make('none')).round).toBe(2);

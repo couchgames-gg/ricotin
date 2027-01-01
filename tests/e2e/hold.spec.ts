@@ -33,11 +33,11 @@ test('a controller: neither two quick presses nor one that goes on begins, a new
   await expect(start(page)).toBeVisible();
   await page.waitForTimeout(LONG_ENOUGH);
   await down(page, A, false);
-  await expect(start(page).locator('.mt-hold')).toHaveText('Starthold');
+  await expect(start(page).locator('.mt-hold')).toHaveText('Ahold');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ricotin-setup.png` });
   for (let i = 0; i < 2; i++) await tap(page, START);
   // On the button itself as well, wherever it is
-  await tap(page, DOWN);
+  for (let i = 0; i < 2; i++) await tap(page, DOWN);
   for (let i = 0; i < 4 && !(await start(page).evaluate((b) => b.classList.contains('cur'))); i++) await tap(page, RIGHT);
   await expect(start(page)).toHaveClass(/\bcur\b/);
   for (let i = 0; i < 2; i++) await tap(page, A);

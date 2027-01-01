@@ -219,8 +219,8 @@ test('two devices reach the menu, only the leader starts, and each drives their 
   await expect(bruno.game().getByText(/Ada chooses/)).toBeVisible();
   await expect(bruno.button('campaign')).toHaveCount(0);
   await ada.button('campaign').click();
-  await expect(bruno.game().getByText(/Ada starts/)).toBeVisible();
-  await expect(bruno.button('start')).toHaveCount(0);
+  await expect(bruno.button('start')).toContainText('Waiting for Ada and Bruno');
+  await expect(bruno.button('start')).toBeDisabled();
   expect((await bruno.room())!.stage).toBe('setup');
   // Which way to have the shield is up to her, and he is told before it begins
   await expect(bruno.button('shield')).toBeDisabled();
