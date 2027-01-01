@@ -42,6 +42,8 @@ export class Stage3D {
   private gap = 1000 / 60;
   private last = 0;
   private shake = 0;
+  /** One blast after the other shakes less and less, or the picture would not come to rest in a barrage. 0: rested */
+  private tired = 0;
   private view: View | null = null;
   private viewKey = '';
   private size = '';
@@ -53,7 +55,7 @@ export class Stage3D {
     const around: Around = {
       colors: () => this.colors,
       aims: () => this.aims,
-      shake: (seconds) => { this.shake = Math.max(this.shake, seconds); },
+      shake: (seconds) => { this.shake = Math.max(this.shake, seconds * (1 - this.tired)); this.tired = Math.min(0.95, this.tired + seconds * 2); },
       low: () => this.pace.level >= NO_SHADOWS,
     };
     const tankOf = (who: number): TankId => (who < 0 ? this.crew[-1 - who]?.tank ?? 'sherman' : TANK_OF[KIND_IDS[who]!]);
@@ -114,7 +116,7 @@ export class Stage3D {
   push(f: Frame, now: number): void {
     // A new mission has a clean table, and so has every try. Only in a battle nobody has won it goes on with what lies there
     const was = this.next, other = !!was && (f.mission !== was.mission || (f.phase === 'card' && was.phase !== 'card' && (was.phase !== 'down' || !f.battle)));
-    if (other) this.shake = 0;
+    if (other) this.shake = this.tired = 0;
     this.crew = f.crew ?? [];
     const wait = now - this.at;
     if (wait > 0 && wait < 250) this.gap = lerp(this.gap, Math.max(16, wait), 0.15);
@@ -173,6 +175,7 @@ export class Stage3D {
     if (this.pace.feed(held ? 0 : since, held || f.phase !== 'play')) this.cheaper(this.pace.level);
     this.resize(view);
     this.shake = Math.max(0, this.shake - dt);
+    this.tired = Math.max(0, this.tired - dt * 0.6);
     const jolt = held ? 0 : this.shake * (view.focal / view.distance) * 0.35;
     applyView(this.camera, view, (Math.random() - 0.5) * jolt, (Math.random() - 0.5) * jolt);
     const moment = { frame: f, prev, k, dt, time, poses: this.poses(f, prev, k) };

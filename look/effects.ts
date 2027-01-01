@@ -30,7 +30,7 @@ const HEAVY = 1.5;
 const BEND = 0.4, BENDS = 64;
 /** Strokes of grease pencil on the map, two for a cross, and places where a shell has just bounced */
 const CROSSES = 64, BOUNCES = 16;
-const CHIPS = 300, CLODS = 140, WHEELS = 80, LINKS = 80, HATCHES = 32, TURRETS = 16;
+const CHIPS = 560, CLODS = 140, WHEELS = 80, LINKS = 80, HATCHES = 32, TURRETS = 16;
 /** Way between two prints of a track, and seconds they stay */
 const PRINT = 0.11, FADE = 18;
 
