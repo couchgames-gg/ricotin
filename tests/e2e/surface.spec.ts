@@ -39,6 +39,8 @@ async function look(lobby: TestLobby, surfaces: Surfaces, what: string, who = 's
 async function lookAt(page: Page, frame: Page | Frame, surfaces: Surfaces, what: string, as: Seen, sizes: readonly (readonly [number, number])[]): Promise<void> {
   for (const [width, height] of process.env.SHOTS_3D ? sizes.slice(0, 1) : sizes) {
     await page.setViewportSize({ width, height });
+    // As it is once its buttons count, before that they are pale
+    await expect(frame.locator('#layer [data-late][aria-disabled]')).toHaveCount(0);
     await frame.evaluate(async () => {
       const w = window as Holding, real = (w.real = window.requestAnimationFrame);
       const pictures = (n: number) => new Promise<void>((done) => { const next = (): void => { if (n--) real(next); else done(); }; next(); });

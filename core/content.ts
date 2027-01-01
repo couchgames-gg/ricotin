@@ -29,8 +29,8 @@ export type Difficulty = keyof typeof DIFFICULTIES;
 /** What a frame says for lives without end */
 export const ENDLESS = -1;
 
-/** A choice between improvements. time: seconds until whoever has not chosen gets the first; linger: seconds the choices stay to be seen */
-export const PICK = { offers: 3, time: 20, linger: 0.8 };
+/** A choice between improvements. time: seconds until whoever has not chosen gets the first; linger: seconds from the last choice of all until it goes on, in which it can still be taken back */
+export const PICK = { offers: 3, time: 20, linger: 1 };
 /** In the campaign: a small improvement after missions 3, 6 and 9 of a chapter, a big one after the boss of the first three */
 export const pickAfter = (mission: number): 'small' | 'big' | null => {
   if (mission % 10 === 0) return mission <= 30 ? 'big' : null;

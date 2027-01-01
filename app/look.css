@@ -399,6 +399,14 @@ body.pick, body.setup { background: var(--map); }
 }
 .mt-key .mt-icon { width: 20px; height: 20px; }
 
+/* ---- A page that has come by itself: its buttons count a moment later, and until then they are pale. Nothing moves. */
+.mt-tile[data-late][aria-disabled]:not([data-hold]) { opacity: .55; }
+/* ---- Everybody has chosen an improvement: it goes on once the bar is full */
+.mt-goes-on { display: flex; align-items: center; gap: 10px; font: 700 21px/1 var(--title); color: var(--ink); white-space: nowrap; }
+.mt-goes-on i { width: 96px; height: 14px; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 2px var(--ink); }
+.mt-goes-on u { display: block; height: 100%; background: #b98730; transform-origin: 0 50%; animation: mt-goes-on 1s linear both; }
+@keyframes mt-goes-on { from { transform: scaleX(0); } }
+
 /* ---- A button that is held: darker brass fills it from the left, inside of the line around a selected one */
 .mt-tile[data-hold] { isolation: isolate; }
 .mt-fill { position: absolute; z-index: -1; top: 6px; right: 6px; bottom: 6px; left: 6px; border-radius: 4px; overflow: hidden; pointer-events: none; }
@@ -655,7 +663,7 @@ body.pick, body.setup { background: var(--map); }
 .box.pick.table-ui .mt-tile.ghost > .mt-empty { visibility: visible; position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .mt-tile.no-values .mt-change { visibility: hidden; }
 .card.pick.gone .mt-stage, .card.pick.gone .mt-big-who { opacity: .45; }
-/* The key for the last choice: in the free half of the line above the headline, over nothing and without a size for the page */
+/* Whom it waits for, or that it goes on: in the free half of the line above the headline, over nothing and without a size for the page */
 .mt-top { position: relative; }
 .mt-last { position: absolute; right: 0; top: 0; height: 38px; display: flex; align-items: center; }
 
@@ -857,8 +865,7 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   .box.pick.table-ui .mt-threads { display: none; }
   .box.pick.table-ui .mt-top { margin-bottom: 8px; }
   .box.pick.table-ui .mt-top .mt-rim { display: none; }
-  @media not all and (pointer: coarse) { body:not(.touch) .box.pick.table-ui .mt-top.last h1 { visibility: hidden; } }
-  .box.pick.table-ui .mt-top.waits h1 { visibility: hidden; }
+  .box.pick.table-ui .mt-top.last h1 { visibility: hidden; }
   .box.pick.table-ui .mt-last { left: 4px; right: auto; }
   .box.pick.table-ui .mt-headline { flex-wrap: wrap; gap: 6px 10px; }
   .box.pick.table-ui .mt-headline h1 {

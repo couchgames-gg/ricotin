@@ -7,10 +7,12 @@ import { withShield } from './shield';
 
 /** By seat: what is offered now, how many choices are still to make, what has been taken this time, how many are offered */
 export interface Picking { offers: UpgradeId[][]; left: number[]; taken: UpgradeId[][]; size: number[]; /** Campaign: one of two big ones, the other one is gone */ big?: boolean;
-  /** By seat, what was before each of its choices, so that the last one can be taken back as long as others are still choosing */
+  /** By seat, what was before each of its choices, so that the last one can be taken back until it goes on */
   before?: Before[][];
   /** By seat and by what it has taken: what was offered then, so that taking a choice back is no new draw */
-  then?: Record<string, UpgradeId[]>[] }
+  then?: Record<string, UpgradeId[]>[];
+  /** Seconds of the phase at which the last choice of all was made. Gone again once somebody takes theirs back. */
+  since?: number }
 interface Before { build: Build; offers: UpgradeId[]; left: number }
 
 export const raised = (b: Build, id: UpgradeId): Build => UPGRADES[id].up(b) ?? b;
@@ -75,14 +77,17 @@ export function unpick(game: Run | Battle, seat: number): boolean {
   if (!('teams' in game) && !p.big) game.had?.[seat]?.pop();
   p.offers[seat] = was.offers;
   p.left[seat] = was.left;
+  delete p.since;
   return true;
 }
 
-/** Whoever is away or slow gets the first of each. true: everybody has chosen and it has been seen */
+/** Whoever is away or slow gets the first of each. true: everybody has chosen, and nobody has taken it back for a moment */
 export function picked(game: Run | Battle, t: number, limit: number): boolean {
   const p = game.pick!;
   if (t >= limit) p.left.forEach((_, seat) => { while (pick(game, seat, 0)); });
-  return p.left.every((n) => !n) && t >= Math.min(PICK.linger, limit);
+  if (p.left.some((n) => n)) return false;
+  p.since ??= t;
+  return t >= limit || t - p.since >= PICK.linger;
 }
 
 /** With some sense: what it likes best, with a little chance so that not every bot drives the same */

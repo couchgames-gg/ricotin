@@ -15,7 +15,7 @@ const ready = (lobby: TestLobby) => at(lobby, '.mt-setup-card.is-ready');
 const start = (lobby: TestLobby) => at(lobby, 'button[data-id="start"]');
 const tank = (lobby: TestLobby, seat: number) => at(lobby, `.mt-setup-card[data-seat="${seat}"] .mt-tank-plate`).textContent();
 /** Longer than a page needs to take a press */
-const settle = (lobby: TestLobby) => lobby.page().waitForTimeout(600);
+const settle = (lobby: TestLobby) => lobby.page().waitForTimeout(950);
 
 async function setup(lobby: TestLobby, people: number, mode = 'campaign'): Promise<void> {
   await (await lobby.frame()).evaluate((s) => localStorage.setItem('ricotin.setup', JSON.stringify(s)), setupFor(people, 0));
@@ -171,7 +171,14 @@ test('improvements: a choice is taken back with the left button, and it says who
     await expect(at(lobby, 'button.offer')).toHaveCount(8);
     for (const name of ['Ben', 'Ada', 'Cat']) await lobby.press(name, 'a');
     await expect(at(lobby, '.mt-waits')).toHaveText('Waiting for Dan');
-    lobby.hold('Dan', { buttons: ['a'] });
+    // One press, a bar, and until it is full the last choice can be taken back
+    await lobby.press('Dan', 'a');
+    await expect(at(lobby, '.mt-goes-on')).toBeVisible();
+    await lobby.press('Dan', 'b');
+    await expect(at(lobby, '.mt-waits')).toHaveText('Waiting for Dan');
+    await lobby.page().waitForTimeout(1500);
+    await expect(at(lobby, '.taken')).toHaveCount(3);
+    await lobby.press('Dan', 'a');
     await expect(at(lobby, '.box.pick')).toHaveCount(0);
     lobby.check();
   } finally { await lobby.close(); }

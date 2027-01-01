@@ -44,7 +44,7 @@ const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', sta
 /** Whose buttons the texts name: one that has joined, otherwise one that is plugged in */
 const labels = (): Device['labels'] => (S.seats.find((x): x is Pad => x instanceof Pad) ?? pads.values().next().value)?.labels ?? XBOX;
 
-/** On what is held: the button of whoever leads, the key as long as there is no controller */
+/** On the button that begins: that of whoever leads, the key as long as there is no controller */
 const sign = (): Sign => {
   const lead = leader(), has = lead && lead !== thumbs ? lead.labels : pads.size ? labels() : desk.labels;
   return { text: has.ok, lower: !!has.placed };
@@ -64,15 +64,15 @@ function playing(): void {
     case 'clear': return say('clear', f.battle?.taker ? t.roundTo(t.teams[f.battle.taker]) : t.clear);
     case 'down': return say('down', f.battle ? t.draw : t.down);
     case 'won':
-    case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()} ${sign().text}`, () => endScreen(S, act, sign()));
+    case 'over': return show(`end ${S.visit?.revision} ${S.online?.key()}`, () => endScreen(S, act));
     default: return show('', () => []);
   }
 }
 
 const SCREENS = {
-  title: () => show(`title ${titleKey(S, labels())} ${sign().text}`, () => titleScreen(S, act, labels(), sign())),
+  title: () => show(`title ${titleKey(S, labels())}`, () => titleScreen(S, act, labels())),
   setup: () => {
-    if (S.asking) return show(`ask ${S.mode} ${sign().text}`, () => askScreen(S, act, sign()));
+    if (S.asking) return show(`ask ${S.mode}`, () => askScreen(S, act));
     const lead = leader(), at = lead ? Math.max(0, S.seats.indexOf(lead)) : S.online?.ownCard() ?? 0;
     show(`setup ${setupKey(S)} ${at} ${labels().ok} ${sign().text}`, () => setupScreen(S, act, labels().ok, at, sign()));
   },
