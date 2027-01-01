@@ -1,4 +1,4 @@
-{"game":"ricotin","version":"54abd4f","seed":2,"steps":900,"setup":{"mode":"battle","people":2,"map":"Citadel","level":"hard","skip":120,"seats":["tiger germany","panzer4 usa","cromwell germany","churchill usa","sherman germany","kv1 usa"],"builds":{"0":{"second":"rocket","armour":true,"rocketWait":2},"1":{"second":"straight","armour":true},"2":{"second":"rocket","armour":true,"rocketWait":2},"3":{"second":"straight","magazine":8},"4":{"second":"straight"},"5":{"second":"rocket","armour":true}}},"inputs":[
+{"game":"ricotin","version":"95cb266","seed":2,"steps":900,"setup":{"mode":"battle","people":2,"map":"Citadel","level":"hard","skip":120,"seats":["tiger germany","panzer4 usa","cromwell germany","churchill usa","sherman germany","kv1 usa"],"builds":{"0":{"second":"rocket","armour":true,"rocketWait":2},"1":{"second":"straight","armour":true},"2":{"second":"rocket","armour":true,"rocketWait":2},"3":{"second":"straight","magazine":8},"4":{"second":"straight"},"5":{"second":"rocket","armour":true}}},"inputs":[
 [74,[1,0.55,-0.83,null,0,0]],
 [76,[0,-0.97,0.24,null,0,0]],
 [78,[1,0.8,-0.6,null,0,0]],

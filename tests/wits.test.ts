@@ -1,6 +1,6 @@
 /** What campaign enemies know and can do (WITS): sight, shell notice delay and dodge roll, wall shots, last-seen pursuit and scaling */
 import { expect, test } from 'vitest';
-import { DIFFICULTIES, SEARCH, TANKS, TICK, WITS, witsFor, type KindId, type Wits } from '../core/content';
+import { CREWED, DIFFICULTIES, SEARCH, TANKS, TICK, WITS, witsFor, type KindId, type Wits } from '../core/content';
 import type { Foe, Level } from '../core/levels';
 import { BOOK, COLS, EMPTY, INK, ROWS, SUGAR } from '../core/map';
 import { createRun, stepRun, type Run } from '../core/run';
@@ -268,7 +268,7 @@ test('every mission is harder than the one before, on hard far ahead and on easy
     }
   expect(witsFor(1)).toMatchObject(WITS.find((row) => row.from === 1)!);
   expect(witsFor(11, 'hardcore')).toEqual({ ...witsFor(11 + DIFFICULTIES.hardcore.ahead), boss: witsFor(1, 'hardcore').boss });
-  expect(witsFor(20, 'easy')).toEqual({ ...witsFor(20 + DIFFICULTIES.easy.ahead), boss: witsFor(1, 'easy').boss });
+  expect(witsFor(20, 'easy')).toEqual({ ...witsFor(20 + DIFFICULTIES.easy.ahead), boss: DIFFICULTIES.easy.boss * CREWED[20]![0] });
   // Four together are better than one, though not in the first mission
   expect(witsFor(1, 'medium', 4)).toEqual({ ...witsFor(1), boss: witsFor(1, 'medium', 4).boss });
   expect(witsFor(1, 'easy').boss!).toBeLessThan(witsFor(1).boss!);
