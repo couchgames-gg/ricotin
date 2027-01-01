@@ -1,10 +1,9 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { TANKS, type UpgradeId } from '../core/content';
+import { TANKS, type Build } from '../core/content';
 import { takeBattleFrame, takeFrame, type Frame } from '../core/frame';
 import { createBattle, stepBattle } from '../core/battle';
 import { createRun, stepRun } from '../core/run';
 import { Sound } from '../core/sound';
-import { raised } from '../core/upgrades';
 
 /** As much of Web Audio as the sound needs. It counts the sources that never end by themselves: loops, and tones without a stop. */
 class Line {
@@ -41,13 +40,13 @@ function listen() {
 }
 vi.stubGlobal('window', {});
 afterAll(() => { vi.unstubAllGlobals(); });
-const weapons: UpgradeId[] = ['rocket', 'straight'];
+const weapons = ['rocket', 'straight'] as const, armed = (second: Build['second']): Build => ({ ...TANKS.sherman, second });
 
 describe('what goes on by itself', () => {
   it.each(weapons)('ends with the mission while a rocket is in the air, and stays silent while improvements are chosen (%s)', (weapon) => {
     // Mission 3 is followed by a choice
     const r = createRun(1, 1, 100, 3), { play, going } = listen(), seen = new Set<string>();
-    r.world.tanks.find((t) => t.seat === 0)!.build = raised(TANKS.sherman, weapon);
+    r.world.tanks.find((t) => t.seat === 0)!.build = armed(weapon);
     while (r.phase !== 'play') stepRun(r);
     for (let i = 0; i < 3; i++) { r.seats[0]!.input.mine = i === 0; stepRun(r); play(takeFrame(r)); }
     if (weapon === 'rocket') { expect(r.world.rockets).toHaveLength(1); expect(going()).toBeGreaterThan(0); }
@@ -66,7 +65,7 @@ describe('what goes on by itself', () => {
 
   it('ends with a round and with the whole battle', () => {
     for (const wins of [1, 2]) {
-      const b = createBattle(1, { wins, seats: (['usa', 'france'] as const).map((team) => ({ tank: 'sherman', team, bot: false, build: raised(TANKS.sherman, 'rocket') })) }), { play, going } = listen();
+      const b = createBattle(1, { wins, seats: (['usa', 'france'] as const).map((team) => ({ tank: 'sherman', team, bot: false, build: armed('rocket') })) }), { play, going } = listen();
       while (b.phase !== 'play') stepBattle(b);
       b.seats[0]!.input.mine = true;
       stepBattle(b);
