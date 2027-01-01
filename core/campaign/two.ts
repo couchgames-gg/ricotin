@@ -21,7 +21,7 @@ export const TWO: readonly Mission[] = [
       ##########.....#...###
       ##########.....#...Z.Z
     `,
-    more: { two: 'R 11,3; N 12,0; b 17,0', three: 'R 11,5; B 10,14; n 17,2', four: 'N 13,12; R 20,7; B 13,4; b 19,4' },
+    more: { two: 'R 11,3; N 12,0; b 17,0; P 17,4', three: 'R 11,5; B 10,14; n 17,2', four: 'N 13,12; R 20,7; B 13,4; b 19,4' },
   },
   // 12. A shield waits in the upper street, and a side way leads behind him.
   {
@@ -42,7 +42,7 @@ export const TWO: readonly Mission[] = [
       ########..S...########
       ########....S.########
     `,
-    more: { two: 'n 2,7; N 10,0; r 6,7; N 3,9', three: 'A 6,4; b 2,0; r 0,3', four: 'K 8,0; N 10,6; A 2,5; R 4,6; K 0,0' },
+    more: { two: 'n 2,7; N 10,0; r 6,7; N 3,9; q 5,1', three: 'A 6,4; b 2,0; r 0,3', four: 'K 8,0; N 10,6; A 2,5; R 4,6; K 0,0' },
   },
   // 13. A row of lying mines: the first shot opens door after door of cubes.
   {
@@ -63,7 +63,7 @@ export const TWO: readonly Mission[] = [
       ...Z.#...#n..#...#....
       .....#...#...#...#....
     `,
-    more: { two: 'R 15,5; N 10,9; N 18,14; b 19,0', three: 'F 14,11; F 14,13; R 10,1; n 16,1', four: 'R 21,3; K 21,0; B 18,10; r 18,5' },
+    more: { two: 'R 15,5; N 10,9; N 18,14; b 19,0; q 12,2; R 12,9', three: 'F 14,11; F 14,13; R 10,1; n 16,1', four: 'R 21,3; K 21,0; B 18,10; r 18,5' },
   },
   // 14. Four alleys lead to a square with a prism, stalls of cubes are cover until something goes off.
   {
@@ -84,7 +84,7 @@ export const TWO: readonly Mission[] = [
       .....+++....++..#####.
       ...S...............Z..
     `,
-    more: { two: 'K 4,0; R 9,0; q 6,5', three: 'P 8,9', four: 'R 11,12; A 14,8; r 10,3' },
+    more: { two: 'K 4,0; R 9,0; q 6,5; R 21,5; R 15,3', three: 'P 8,9', four: 'R 11,12; A 14,8; r 10,3' },
   },
   // 15. Special: two supply tanks flee through a ring of streets, with guards at the corners.
   {
@@ -147,7 +147,7 @@ export const TWO: readonly Mission[] = [
       ####.....#######.D.###
       ####.S...#######...###
     `,
-    more: { two: 'H 21,10; Q 18,6', three: 'D 21,3; h 18,8; A 13,9', four: 'F 16,11; F 17,10; F 16,9; R 19,4' },
+    more: { two: 'H 21,10; Q 18,6; H 21,8', three: 'D 21,3; h 18,8; A 13,9', four: 'F 16,11; F 17,10; F 16,9; R 19,4' },
   },
   // 18. Ink runs through the middle with two narrow bridges, and shots come across the water.
   {
@@ -189,7 +189,7 @@ export const TWO: readonly Mission[] = [
       Z....#..F..#.....#####
       .....#.Q...#.....#####
     `,
-    more: { two: 'D 4,2; R 16,14', three: 'M 10,12; h 8,9', four: 'F 7,5; F 6,2; F 7,3' },
+    more: { two: 'D 4,2; R 16,14; H 14,14; q 10,10', three: 'M 10,12; h 8,9', four: 'F 7,5; F 6,2; F 7,3' },
   },
   // 20. The twins: blocks break their line of fire, those in the middle only as long as nothing comes down on them, and there is room to separate the two.
   {
