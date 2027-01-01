@@ -21,7 +21,7 @@ export const FOUR: readonly Mission[] = [
       ##.........##.....S.##
       ##.......M.##...S.....
     `,
-    more: { two: 'H 12,7; s 2,14; H 0,4; D 0,1; P 6,0; M 4,0', three: 'M 8,5; D 6,4; r 4,8; K 2,3', four: 'E 2,5; h 12,1; K 4,2; e 0,10; G 6,6' },
+    more: { two: 'H 12,7; s 2,14; H 0,4; D 0,1; P 6,0', three: 'M 8,5; D 6,4; r 4,8', four: 'E 2,5; h 12,1; K 4,2; e 0,10' },
   },
   // 32. Many small pillars, and a moth between them that is only seen when it shoots.
   {
@@ -42,7 +42,7 @@ export const FOUR: readonly Mission[] = [
       .......#.#....#....Z..
       E......#......#.......
     `,
-    more: { two: 'M 1,8; h 6,4; e 1,0; D 8,0; s 0,5', three: 'G 13,0; m 3,1; M 5,14; h 5,8', four: 'D 3,12; E 5,0; E 11,14; D 3,14' },
+    more: { two: 'M 1,8; h 6,4; e 1,0; D 8,0', three: 'G 13,0; m 3,1; M 5,14', four: 'D 3,12; E 5,0; E 11,14' },
   },
   // 33. Stags hunt around a closed middle, and a mine opens a room inside.
   {
@@ -63,7 +63,7 @@ export const FOUR: readonly Mission[] = [
       ######################
       ######################
     `,
-    more: { two: 'M 11,5; h 8,3; G 5,12', three: 'G 15,9; K 11,9; s 9,5', four: 'E 11,7; h 13,5' },
+    more: { two: 'M 11,5; h 8,3', three: 'G 15,9; K 11,9', four: 'E 11,7; h 13,5' },
   },
   // 34. One bridge over the ink, full of mines, with a shield on the other side and a long detour around.
   {
@@ -84,7 +84,7 @@ export const FOUR: readonly Mission[] = [
       ...................###
       .Z.Z##....s...........
     `,
-    more: { two: 'G 20,11; h 16,7; K 16,13; A 7,8; e 18,1', three: 'D 7,2; h 21,9; H 19,7; s 18,12', four: 'E 18,3; G 12,13; D 14,14; m 16,5' },
+    more: { two: 'G 20,11; h 16,7; K 16,13; A 7,8', three: 'D 7,2; h 21,9; H 19,7', four: 'E 18,3; G 12,13; D 14,14' },
   },
   // 35. Special: cubes and mines piled up with rocketeers between them, so everything can go up at once.
   {
@@ -105,7 +105,7 @@ export const FOUR: readonly Mission[] = [
       ..E....#..##.M#.......
       .......#......#......Z
     `,
-    more: { two: 's 8,8; H 15,9; E 6,14; K 20,2; D 13,9', three: 'K 10,11; E 20,0; s 13,2; H 6,9', four: 'D 8,10; h 13,0; m 8,14; E 6,11' },
+    more: { two: 's 8,8; H 15,9; E 6,14; K 20,2', three: 'K 10,11; E 20,0; s 13,2', four: 'D 8,10; h 13,0; m 8,14' },
   },
   // 36. Four stags at their posts, woken one after the other, with many loops to shake them off.
   {
@@ -126,7 +126,7 @@ export const FOUR: readonly Mission[] = [
       ...........#........G~
       S..........#...h...~~~
     `,
-    more: { two: 's 13,13; h 3,4; H 18,11; m 21,9; E 0,0', three: 'K 5,0; E 18,14; D 20,11; G 6,8', four: 'H 8,10; s 12,10; h 9,5; M 0,2' },
+    more: { two: 's 13,13; h 3,4; H 18,11; m 21,9', three: 'K 5,0; E 18,14; D 20,11', four: 'H 8,10; s 12,10; h 9,5' },
   },
   // 37. A prism and a trio rule the courtyard, while the rooms around it are the way in.
   {
@@ -147,7 +147,7 @@ export const FOUR: readonly Mission[] = [
       ...##..##......##.....
       ........S.S....##.....
     `,
-    more: { two: 'G 3,8; h 3,2; H 0,13; s 16,0; D 6,6', three: 'E 13,1; D 0,7; m 3,5; G 12,6', four: 'H 18,0; e 14,5' },
+    more: { two: 'G 3,8; h 3,2; H 0,13; s 16,0', three: 'E 13,1; D 0,7; m 3,5', four: 'H 18,0; e 14,5' },
   },
   // 38. Two gates one behind the other, guns in front and rocketeers behind, with a supply tank inside.
   {
@@ -168,7 +168,7 @@ export const FOUR: readonly Mission[] = [
       .S.....#....A.#......M
       ...S...#......#.......
     `,
-    more: { two: 'K 17,6; s 16,1; m 18,13; G 9,4; K 12,7', three: 'D 18,0; H 20,11; E 15,8; A 15,6', four: 'E 12,0; G 17,9; D 9,12; s 13,5' },
+    more: { two: 'K 17,6; s 16,1; m 18,13; G 9,4', three: 'D 18,0; H 20,11; E 15,8', four: 'E 12,0; G 17,9; D 9,12' },
   },
   // 39. A bodyguard of nearly every kind, each in a section of its own, with the strongest last.
   {
@@ -189,7 +189,7 @@ export const FOUR: readonly Mission[] = [
       ...#.#..#..#...#.#..#.
       ..S..#.....#.....#....
     `,
-    more: { two: 'H 19,0; s 16,14; s 16,11; E 7,6; D 19,12', three: 'G 13,2; M 21,12; K 18,2; A 18,8', four: 'E 21,8; h 21,14; H 20,3; m 16,5' },
+    more: { two: 'H 19,0; s 16,14; s 16,11; E 7,6', three: 'G 13,2; M 21,12; K 18,2', four: 'E 21,8; h 21,14; H 20,3' },
   },
   // 40. The general: inside a ring of solid blocks with two gates and two cube doors, behind a second line of blocks, three sections from the start and every passage two tiles wide.
   {
@@ -210,6 +210,6 @@ export const FOUR: readonly Mission[] = [
       ##....##......S.##..##
       ##....###...S#..##..##
     `,
-    more: { two: 'G 3,4; D 2,13; s 0,7; M 6,1; e 7,6', three: 'K 3,6; h 5,3; D 8,2; e 4,1', four: 'E 12,0; G 12,6; H 2,2; s 3,9' },
+    more: { two: 'G 3,4; D 2,13; s 0,7; M 6,1', three: 'K 3,6; h 5,3; D 8,2', four: 'E 12,0; G 12,6; H 2,2' },
   },
 ];

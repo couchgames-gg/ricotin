@@ -1,5 +1,5 @@
 /** The enemies that came with the drawn maps: those at their posts, the shield, the rocketeer and the supply tank. Numbers are in content.ts. */
-import { BOSSES, KITE, LYING, MUZZLE, POST, ROCKET, TICK, TOAD, type Kind, type KindId } from './content';
+import { BOSSES, KITE, LYING, MUZZLE, POST, PUSH, ROCKET, TICK, TOAD, type Kind, type KindId } from './content';
 import { SUGAR, cellAt, lineBetween } from './map';
 import { thinkFort, thinkGeneral, thinkGiant, thinkTwin } from './bosses';
 import { think } from './mind';
@@ -23,17 +23,27 @@ export function watching(w: World, t: Tank): boolean {
     if (w.wits?.sight) t.woke = w.time;
     return false;
   }
-  const heard = w.blasts.some((b) => far(b, t) < POST.hear);
+  const due = leaves(w, t);
+  const heard = due || w.blasts.some((b) => far(b, t) < POST.hear);
   // Not in every step, and not all of them at once
   const looks = (Math.round(w.time / TICK) + t.id) % 6 === 0;
   if (!heard && !(looks && playersOf(w).some((p) => far(p, t) < POST.sight * (buildOf(p).quiet ?? 1) && between(w, t, p) === 'nothing'))) return true;
   delete t.post;
   if (w.wits?.sight) t.woke = w.time;
-  t.cool = Math.max(t.cool, POST.wake);
+  t.cool = Math.max(t.cool, Math.min(POST.wake, w.wits?.first ?? POST.wake));
   t.look = 0;
   w.events.push(['wake', t.x, t.y, t.id]);
   calls(w, t);
+  // Two or three go together
+  if (due) for (const o of w.tanks) if (o.alive && o.post && o.seat < 0 && far(o, t) < PUSH.near) { delete o.post; o.woke = w.time; }
   return false;
+}
+/** Nobody waits for ever: one group after the other goes out on its own, and sooner once a player has been heard shooting */
+function leaves(w: World, t: Tank): boolean {
+  const out = w.wits?.out;
+  if (out === undefined || out > PUSH.out) return false;
+  const turn = (t.id * 0.618) % 1;
+  return w.time >= Math.min(out * (0.5 + 0.5 * turn), w.loud === undefined ? Infinity : w.loud + 0.5 + out * 0.3 * turn);
 }
 /** Whoever has noticed somebody calls the others around, further and further with the missions. A pack always goes together. */
 function calls(w: World, t: Tank): void {
@@ -56,11 +66,13 @@ export function faceFoe(w: World, t: Tank, i: Input, k: Kind): { speed: number; 
   const sight = !!w.wits?.sight && !k.boss;
   const open = sight ? playersOf(w).filter((p) => between(w, t, p) === 'nothing') : [];
   const foe = sight ? open.reduce<Tank | null>((a, b) => (a && far(a, t) <= far(b, t) ? a : b), null) : closestTo(w, t);
-  const sees = !!foe && (sight || between(w, t, foe) !== 'wall');
+  const sees = !!foe && w.time >= (t.roams ?? 0) && (sight || between(w, t, foe) !== 'wall');
   const way = Math.hypot(i.mx, i.my) > 0.1 ? Math.atan2(i.my, i.mx) : t.hull;
   const hurt = t.kind === 'giant' ? k.boss!.hits - (t.hits ?? 0) : 0, { faster, around } = BOSSES.giant;
   const base = w.wits && !k.boss ? k.speed * w.wits.speed : k.speed;
-  return { speed: base + Math.max(0, hurt) * faster, turn: k.turn + Math.max(0, hurt) * around, to: foe && sees ? Math.atan2(foe.y - t.y, foe.x - t.x) : way };
+  // On its way it turns like anybody else, slow is only how it follows somebody with its plate
+  const quick = sight && !sees ? 2.5 : 0;
+  return { speed: base + Math.max(0, hurt) * faster, turn: quick + k.turn + Math.max(0, hurt) * around, to: foe && sees ? Math.atan2(foe.y - t.y, foe.x - t.x) : way };
 }
 
 /** Its rocket is the straight one of the players, only slower */
@@ -120,7 +132,8 @@ function thinkKite(w: World, t: Tank, k: Kind): Input {
   if (flies) {
     const { aim, mine } = flying(w, t, 'normal', []);
     t.shown = 0.5;
-    if (mine) explode(w, flies);
+    // Not among its own, as long as it may still get past them
+    if (mine && !w.tanks.some((o) => o !== t && o.alive && sideOf(o) === sideOf(t) && far(o, flies) < ROCKET.blast + 0.5)) explode(w, flies);
     else steer(flies, { ...still(), aim }, ROCKET.turn);
     return still();
   }
@@ -131,7 +144,7 @@ function thinkKite(w: World, t: Tank, k: Kind): Input {
     return still();
   }
   const out = think(w, t, k), knows = t.seen && w.time - t.seen.at < KITE.recall;
-  if (t.rocketIn || !knows || w.time < 2 || (Math.round(w.time / TICK) + t.id * 5) % KITE.look) return out;
+  if (t.rocketIn || !knows || w.time < PUSH.quiet || (Math.round(w.time / TICK) + t.id * 5) % KITE.look) return out;
   // Along the gun, or a little aside of it: it has time to turn while it is announced
   const horn = t.horn;
   for (const aside of [0, 0.6, -0.6, 1.2, -1.2]) {
@@ -163,7 +176,7 @@ function thinkToad(w: World, t: Tank, k: Kind): Input {
     const spot = targetOf(w, t);
     if (!spot) return out;
     t.horn = turnTo(t.horn, Math.atan2(spot.y - t.y, spot.x - t.x), k.aim.turn * (w.wits?.turret ?? 1) * TICK);
-    if (t.cool > 0 || w.time < 2) return out;
+    if (t.cool > 0 || w.time < PUSH.quiet) return out;
     t.wind = k.wind!;
     w.events.push(['warn', t.x, t.y, t.id]);
     return still();

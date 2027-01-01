@@ -98,3 +98,27 @@ test('a phone as a controller, in the frame of a lobby', async ({ browser }) => 
     lobby.check();
   } finally { await lobby.close(); }
 });
+
+test('a click counts although the page says something else by the time the button is let go', async ({ browser }) => {
+  const lobby = await openLobby(browser, { game: `http://localhost:${PORT}/?blind&seed=1`, shared: 'en', language: 'en', people: [{ name: 'Ada', input: 'controller' }] });
+  try {
+    const campaign = lobby.game().locator('#layer button[data-id="campaign"]'), mouse = lobby.page().mouse;
+    // Marks the button that is there now: one that was made anew has no mark
+    const mark = () => campaign.evaluate((b) => { b.dataset.mark = 'yes'; }), marked = () => campaign.evaluate((b) => b.dataset.mark);
+    await expect(campaign).toBeVisible();
+    const box = (await campaign.boundingBox())!;
+    await mark();
+    await mouse.move(box.x + 30, box.y + 20);
+    // The mouse is what counts now, and the page names its buttons
+    await expect.poll(marked).toBeUndefined();
+    await mark();
+    await mouse.down();
+    // The phone again, in the middle of the click
+    await lobby.press('Ada', 'right');
+    await lobby.page().waitForTimeout(300);
+    expect(await marked()).toBe('yes');
+    await mouse.up();
+    await expect(lobby.game().locator('#layer button[data-id="start"]')).toBeVisible({ timeout: 5000 });
+    lobby.check();
+  } finally { await lobby.close(); }
+});
