@@ -95,12 +95,21 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 ## Structure
 
 - `core/`: the game without any dependencies. `world.ts` one map, `mind.ts` the enemies, `foes.ts` and `bosses.ts` the special ones, `run.ts` missions and lives, `campaign/` the drawn maps, `levels.ts` what is made of them and the old plans, `content.ts` all balancing, `battle.ts`, `bot.ts`, `tactics.ts` and `arenas.ts` the battles, `roster.ts` which tanks and teams there are, `frame.ts` what is needed to draw one moment, `demo.ts` a player for the title and tests. `sound.ts` plays it; there are no picture or sound files.
-- `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the page needs as well (no three.js), `setting-table*.ts` the strategy table, `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts of the models, and `parts.html` shows all parts of the map-table menus in every state (`?lang=de` or `?lang=en`).
+- `look/`: the models and textures, made in code: `shape*.ts` and `dress*.ts` the tanks, `tanks.ts` and `marks.ts` what moves them and what is around the players, `flags.ts` the flags of the teams, `closing.ts` the closing field, `plain.ts` what the page needs as well (no three.js), `setting-table*.ts` the strategy table, `land.ts` which country its paper map shows (below), `effects*.ts` shells, mines and what stays on the map. `setting-kit*.ts` is a second look that only `look.html` shows. With `npm run dev`, `look.html?view=show&tank=tiger` shows single parts of the models, and `parts.html` shows all parts of the map-table menus in every state (`?lang=de` or `?lang=en`).
 - `scene/`: the picture: `make.ts` makes it, `stage.ts` puts the parts of `look/` together with three.js (the only dependency of the game, loaded when it is needed), `camera.ts` is the fixed view, `blind.ts` no picture, for the tests. `core/draw.ts` is the picture of the former game and no longer used.
 - `app/`: the page. `main.ts` is what runs in every picture, `session.ts` the course of things (start, keep, go on, seats, the visit), `menus.ts` what devices do in the menus, `screens.ts`, `setup.ts`, `pick.ts` and `hud.ts` what is shown, `setup-model.ts`, `game.ts`, `values.ts`, `store.ts` and `visit.ts` what can be tested without a browser; texts in `texts.ts`.
 - `tests/`: unit tests; `tests/plays/` recorded games; `tests/saves/` runs saved by older versions, they have to go on; `tests/e2e/` browser tests.
 - `tools/campaign/`: measures the campaign, see above.
 - `tools/check/`: looks at the picture without drawing it, see above.
+
+## The paper maps
+
+Every mission and every map of a battle has a paper map of its own on the table. `look/land.ts` says what is on it, only from the number of the mission or the name of the map and from its walls and its ink, so everybody online and every kept game sees the same one. Cubes do not count, they can be gone when somebody comes in.
+
+- **A chapter is a region** (`regionOf()` in `look/plain.ts`): farmland, river country, mountains in winter, a port. Endless missions go through them again. Which region a map of a battle has stands in `ARENA_REGION`. Colour is not all that tells them apart: fields have straight edges, the river country has arms and reeds, the mountains lines of height, the port its blocks.
+- **It fits what stands there:** roads take the passages, a lake lies around the ink, houses stand at the blocks, the land rises below them.
+- **It is only paper.** Water one can drive across is paler than a lake around ink and has no hard shore. `tests/e2e/land.spec.ts` draws all 64 maps and measures how far tanks, shells, mines and rings are from the ground, also for somebody who mixes up red and green. Colours are in `PAPER` in `look/setting-table-map.ts`: after a change of them, that test decides.
+- **No pause:** the next map is drawn piece by piece while the page between two missions is up (`look/setting-table-sheets.ts`), and a new try has the same one. Only the next map of a battle and endless missions cannot be known before: those are drawn at once when their card comes up.
 
 ## In the Couchgames lobby
 

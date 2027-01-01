@@ -4,6 +4,7 @@ import {
   Matrix4, Mesh, Object3D, RepeatWrapping, SRGBColorSpace, Vector3, type Material, type Texture,
 } from 'three';
 import { COLS, ROWS, SUGAR } from '../core/map';
+import type { Frame } from '../core/frame';
 import type { Around, Part } from '../scene/parts';
 
 /** 0 to 1, always the same for the same numbers */
@@ -216,6 +217,10 @@ export interface Field {
   /** Only sugar is gone */
   remove(grid: string): void;
   low(low: boolean): void;
+  /** Every frame, before anything is built */
+  push?(frame: Frame): void;
+  /** Every picture */
+  update?(): void;
 }
 /** Is there less sugar than before, and nothing else different? */
 function onlyGone(was: string, now: string): boolean {
@@ -231,6 +236,7 @@ export function fieldPart(around: Around, make: (group: Group, kept: Kept) => Fi
   return {
     group,
     push(frame, clean) {
+      field.push?.(frame);
       const next = frame.grid;
       if (!clean && next === grid) return;
       if (!clean && onlyGone(grid, next)) field.remove(next);
@@ -238,6 +244,7 @@ export function fieldPart(around: Around, make: (group: Group, kept: Kept) => Fi
       grid = next;
     },
     update() {
+      field.update?.();
       if (around.low() === low) return;
       low = !low;
       field.low(low);
