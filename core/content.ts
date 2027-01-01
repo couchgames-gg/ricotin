@@ -305,9 +305,9 @@ export const KINDS = {
     aim: { turn: 2.2, every: 0.3, off: 0.14, lead: 0.2, walls: 1, bank: 0 }, mind: { range: 4, push: 1, dodge: 0.4, mineEvery: 0 },
   },
   prism: {
-    name: 'Prism', color: '#2fb3a5', speed: 0, turn: 0, mines: 0,
+    name: 'Prism', color: '#2fb3a5', speed: 1.3, turn: 4, mines: 0,
     gun: { speed: 6.5, bounces: 2, most: 2, cooldown: 2.8, burst: 1, gap: 0, dart: true },
-    aim: { turn: 1.6, every: 0.25, off: 0.12, lead: 0.3, walls: 2, bank: 30 }, mind: { range: 0, push: 0, dodge: 0, mineEvery: 0 },
+    aim: { turn: 1.6, every: 0.25, off: 0.12, lead: 0.3, walls: 2, bank: 30 }, mind: { range: 6, push: 0.7, dodge: 0.3, mineEvery: 0 },
   },
   hornet: {
     name: 'Hornet', color: '#d9b310', speed: 2.4, turn: 7, mines: 2,
@@ -326,12 +326,12 @@ export const KINDS = {
   },
   // New in the campaign of forty maps. What makes them special is in foes.ts and bosses.ts.
   shield: {
-    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 0.9, turn: 0.5, mines: 0, shield: 0.75,
+    name: 'Shield', color: '#5f7f8f', paint: '#5d7f96', speed: 1.1, turn: 0.5, mines: 0, shield: 0.75,
     gun: { speed: 4, bounces: 1, most: 2, cooldown: 2.8, burst: 1, gap: 0, dart: false },
     aim: { turn: 1.2, every: 0.6, off: 0.2, lead: 0.1, walls: 0, bank: 0 }, mind: { range: 4, push: 0.9, dodge: 0, mineEvery: 0 },
   },
   rocketeer: {
-    name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 0.5, turn: 2, mines: 0, wind: 1.4,
+    name: 'Rocketeer', color: '#b5553b', paint: '#b06a3c', speed: 1.2, turn: 2, mines: 0, wind: 1.4,
     gun: { speed: 5.5, bounces: 0, most: 1, cooldown: 4.5, burst: 1, gap: 0, dart: true },
     aim: { turn: 1.4, every: 0.38, off: 0.13, lead: 0.25, walls: 0, bank: 0 }, mind: { range: 9, push: 0.4, dodge: 0.3, mineEvery: 0 },
   },
@@ -414,7 +414,8 @@ export const kindOf = (id: KindId): Kind => KINDS[id];
  * to dodge, multiplied with the kind's own; speed and turret: shares of the kind's numbers; fire: how much quicker it is ready to
  * shoot again; more: shells on top that it may have on the table at once; search: seconds without seeing anybody until it goes looking;
  * weave: how much it drives across the line to whoever it sees; around: share of those that take another way than the shortest;
- * call: tiles within which others at their posts wake up as well when one sees somebody.
+ * call: tiles within which others at their posts wake up as well when one sees somebody; out: seconds after which the last one has
+ * left its post on its own, from PUSH.out down; first: about how many seconds the first shot at somebody new takes.
  * The rows are anchors: everything rises evenly from mission to mission between them, there is no level stretch. Those before mission
  * 1 are for easy, see DIFFICULTIES. Whatever came later is missing in runs saved before, they go on as they were.
  */
@@ -425,22 +426,24 @@ export interface Wits {
   dodge: number;
   speed: number;
   turret: number;
-  fire?: number; more?: number; search?: number; weave?: number; around?: number; call?: number;
+  fire?: number; more?: number; search?: number; weave?: number; around?: number; call?: number; out?: number; first?: number;
 }
 /** Seconds without seeing any player until an enemy goes looking, if WITS does not say so */
 export const SEARCH = 12;
+/** From here on (`out` of WITS, or less) enemies leave their posts on their own, look for the people and push. near: tiles within which others go along; heard, seen: seconds for which a shot and a sight are worth going to; stuck: so long in one place until it goes somewhere else, for roam seconds; front: tiles ahead on its way that the gun points to; quiet: for so long at the beginning nobody shoots */
+export const PUSH = { out: 12, near: 4, heard: 6, seen: 4, stuck: 1, roam: 1.6, front: 4, quiet: 2 } as const;
 export const WITS: readonly Wits[] = [
-  { from: -14, sight: true, react: 1.4, dodge: 0, speed: 0.45, turret: 0.5, fire: 0.6, more: 0, search: 20, weave: 0, around: 0, call: 0 },
-  { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0 },
-  { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2 },
-  { from: 13, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5 },
-  { from: 25, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6 },
-  { from: 35, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7 },
-  { from: 46, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5 },
-  { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14 },
+  { from: -14, sight: true, react: 1.4, dodge: 0, speed: 0.45, turret: 0.5, fire: 0.6, more: 0, search: 20, weave: 0, around: 0, call: 0, out: 60, first: 1.7 },
+  { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0, out: 40, first: 1.2 },
+  { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2, out: 12, first: 0.95 },
+  { from: 13, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85 },
+  { from: 25, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55 },
+  { from: 35, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4 },
+  { from: 46, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3 },
+  { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14, out: 0.3, first: 0.2 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call'] as const;
+const RISING = ['dodge', 'speed', 'turret', 'fire', 'more', 'search', 'weave', 'around', 'call', 'out', 'first'] as const;
 /** Several players are better than one: for each on top the enemies are so many missions ahead, all of that from mission `whole` on */
 export const CROWD = { ahead: 5.5, whole: 10 };
 export const witsFor = (mission: number, difficulty: Difficulty = 'medium', players = 1): Wits => {

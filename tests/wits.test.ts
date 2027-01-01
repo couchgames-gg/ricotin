@@ -77,8 +77,9 @@ test('shots off walls belong to the kind: tack never, trio off one wall, prism o
     foe(w).seen = { x: 6.5, y: 5.5, at: 5 };
     return w;
   };
-  // Never at somebody it has not seen
+  // Never at somebody it has not seen, as long as it stays where it is
   const unseen = setup('trio', 11);
+  unseen.wits = { ...unseen.wits!, out: 60, search: 60 };
   delete foe(unseen).seen;
   expect(shotsOf(step(unseen, 6))).toBe(0);
   expect(shotsOf(step(setup('prism', 1), 6))).toBeGreaterThan(0);

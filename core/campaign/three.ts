@@ -21,7 +21,7 @@ export const THREE: readonly Mission[] = [
       ............##........
       .........h............
     `,
-    more: { two: 'R 4,9; D 0,14; N 14,2', three: 'r 17,3; E 21,6; n 6,12; H 18,1; e 11,6', four: 'H 7,14; M 0,9; N 21,0; r 18,5' },
+    more: { two: 'R 4,9; D 0,14', three: 'r 17,3; E 21,6; n 6,12; H 18,1', four: 'H 7,14; M 0,9; N 21,0' },
   },
   // 22. The near cover is cubes and a rocketeer takes it away; only the solid walls farther back hold.
   {
@@ -42,7 +42,7 @@ export const THREE: readonly Mission[] = [
       .K....#........#......
       ......#.....S..#....K.
     `,
-    more: { two: 'H 5,6; k 3,0; r 5,14; D 0,11', three: 'M 21,0; R 17,7; n 0,1; K 21,4', four: 'E 4,12; h 5,9; h 0,9; R 21,9' },
+    more: { two: 'H 5,6; k 3,0; r 5,14', three: 'M 21,0; R 17,7; n 0,1', four: 'E 4,12; h 5,9; h 0,9' },
   },
   // 23. Three chambers in a row, each cube door opened by a mine on this side only.
   {
@@ -63,7 +63,7 @@ export const THREE: readonly Mission[] = [
       ######....#....#......
       ######Z.Z.#....#......
     `,
-    more: { two: 'D 7,0; h 19,5; K 8,5; H 13,8', three: 'M 12,0; F 21,8; F 19,9; r 13,4; K 17,14', four: 'E 16,0; R 19,7; h 16,6; R 11,6' },
+    more: { two: 'D 7,0; h 19,5; K 8,5', three: 'M 12,0; F 21,8; F 19,9; r 13,4', four: 'E 16,0; R 19,7; h 16,6' },
   },
   // 24. Ink islands divide the straight lane, while the outer way is long.
   {
@@ -84,7 +84,7 @@ export const THREE: readonly Mission[] = [
       .######~~~~~.~~...###.
       .........r.......r.D..
     `,
-    more: { two: 'h 17,11; M 20,7; e 21,13; M 21,1', three: 'K 11,8; R 14,9; r 13,14; H 15,11', four: 'E 4,14; h 15,13; D 18,4; N 6,14' },
+    more: { two: 'h 17,11; M 20,7; e 21,13', three: 'K 11,8; R 14,9; r 13,14', four: 'E 4,14; h 15,13; D 18,4' },
   },
   // 25. Special: chains of mines everywhere; one good shot clears half the map, a bad one half the players.
   {
@@ -105,7 +105,7 @@ export const THREE: readonly Mission[] = [
       ....##.#.r............
       Z.Z....#..............
     `,
-    more: { two: 'E 21,4; h 12,2; h 14,14; M 18,13; r 17,6', three: 'P 21,9; R 15,2; D 21,2; n 12,12', four: 'H 14,12; D 10,0; H 11,10; m 14,0' },
+    more: { two: 'E 21,4; h 12,2; h 14,14; M 18,13', three: 'P 21,9; R 15,2; D 21,2', four: 'H 14,12; D 10,0; H 11,10' },
   },
   // 26. Two rooms joined by a waist of two tiles with a trio behind it, and cube tunnels at the sides.
   {
@@ -126,7 +126,7 @@ export const THREE: readonly Mission[] = [
       #####..########.....E.
       .......########.......
     `,
-    more: { two: 'h 19,10; M 15,4; M 10,7; K 14,7; G 18,14', three: 'G 17,10; r 21,10; e 19,5; R 16,6', four: 'E 15,14; H 12,7; h 18,8; D 16,2' },
+    more: { two: 'h 19,10; M 15,4; M 10,7; K 14,7', three: 'G 17,10; r 21,10; e 19,5', four: 'E 15,14; H 12,7; h 18,8' },
   },
   // 27. Three hornets shut in by cubes, and the players choose when to open which.
   {
@@ -147,7 +147,7 @@ export const THREE: readonly Mission[] = [
       #.......#.....#.....S.
       ###############.......
     `,
-    more: { two: 'G 7,9; h 6,2; M 3,8; h 4,1; E 11,3', three: 'P 1,8; M 3,5; D 9,1; M 6,4', four: 'H 5,9; k 14,1; h 1,11; E 11,1' },
+    more: { two: 'G 7,9; h 6,2; M 3,8; h 4,1', three: 'P 1,8; M 3,5; D 9,1', four: 'H 5,9; k 14,1; h 1,11' },
   },
   // 28. Lines of ink are windows where everybody sees everybody, and the ways around them are long.
   {
@@ -168,7 +168,7 @@ export const THREE: readonly Mission[] = [
       .......~...h..~.......
       ..............~....E..
     `,
-    more: { two: 'G 15,12; m 20,8; K 17,10; R 10,5; e 17,14', three: 'E 18,12; H 15,9; M 18,6; h 9,13', four: 'D 15,4; h 21,13; D 18,3; K 13,10' },
+    more: { two: 'G 15,12; m 20,8; K 17,10; R 10,5', three: 'E 18,12; H 15,9; M 18,6', four: 'D 15,4; h 21,13; D 18,3' },
   },
   // 29. The players start in the middle, with the posts on one side to clear first and the other after.
   {
@@ -189,7 +189,7 @@ export const THREE: readonly Mission[] = [
       ..M....########.......
       .......########...E...
     `,
-    more: { two: 'F 16,6; F 17,7; F 17,5; K 21,14; e 21,6; G 16,12', three: 'h 15,0; E 21,3; m 21,0; H 15,14', four: 'G 4,13; H 0,13; D 17,0; K 17,3' },
+    more: { two: 'F 16,6; F 17,7; F 17,5; K 21,14; e 21,6', three: 'h 15,0; E 21,3; m 21,0', four: 'G 4,13; H 0,13; D 17,0' },
   },
   // 30. The fortress sits among solid blocks at different distances, with every passage two tiles wide.
   {
@@ -210,6 +210,6 @@ export const THREE: readonly Mission[] = [
       ..S...................
       ....S.................
     `,
-    more: { two: 'H 16,1; m 21,5; K 12,6; H 9,4; D 20,8', three: 'E 18,7; R 12,3; K 12,8; h 15,10', four: 'G 17,9; h 19,0; D 21,10; K 10,6' },
+    more: { two: 'H 16,1; m 21,5; K 12,6; H 9,4', three: 'E 18,7; R 12,3; K 12,8', four: 'G 17,9; h 19,0; D 21,10' },
   },
 ];

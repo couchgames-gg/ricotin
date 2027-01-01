@@ -1111,7 +1111,7 @@ body.no-preview .box.setup.table-ui .model canvas.tank { display: none; }
   font: 700 20px/1.1 var(--plain);
   white-space: nowrap;
 }
-.mt-hint-bar .mt-key { min-width: 34px; height: 32px; font-size: 18px; padding: 1px 8px 0; }
+.mt-hint-bar .mt-key { min-width: 34px; height: 32px; font-size: 21px; padding: 1px 8px 0; }
 .mt-hint-bar .mt-key .mt-icon { width: 18px; height: 18px; }
 body.touch .mt-hint-bar.by-keys, body:not(.touch) .mt-hint-bar.by-touch { display: none; }
 
