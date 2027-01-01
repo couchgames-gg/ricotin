@@ -17,7 +17,7 @@ import { formatPair, valuesOf, type ValueLabels } from './values';
 
 const NS = 'http://www.w3.org/2000/svg';
 const valueLabels = (): ValueLabels => ({
-  second: { mine: t.mines, rocket: t.guided, straight: t.rocket },
+  second: { mine: t.mines, rocket: t.guided, straight: t.rocket, launcher: t.launcher },
   front: t.front,
   yes: t.yes,
   no: t.no,

@@ -5,6 +5,7 @@
  */
 import { NONE_KNOWN, newInputs, type Data, type Game as NetGame, type Known, type Out, type Rules } from 'couchgames-sdk/net';
 import { BATTLE, TICK } from '../core/content';
+import { changeShield } from '../core/shield';
 import { buildAt, pick } from '../core/upgrades';
 import { still, type Event, type Input, type World } from '../core/world';
 import {
@@ -400,6 +401,12 @@ export class Room implements NetGame {
   private lead(d: Device, m: Extract<ToServer, { t: 'settings' | 'start' | 'pause' | 'again' | 'stop' | 'resume' }>): void {
     switch (m.t) {
       case 'settings':
+        // In a pause the way to have the shield can be changed, and only that
+        if (this.stage === 'pause' && this.game) {
+          this.setup = { ...this.setup, shield: m.setup.shield };
+          changeShield(coreOf(this.game), m.setup.shield);
+          this.dirty = true;
+        }
         if (this.stage !== 'setup') return;
         this.mode = m.mode;
         this.setup = this.withChoices(m.setup, d);
@@ -540,7 +547,7 @@ export class Room implements NetGame {
       if (!s || !owner || !d.people.includes(owner) || d.silent > SILENT) continue;
       const p = m && presses.get(seat);
       // Only while it counts, otherwise the click that closes a card is the first shot
-      s.input = { mx: input.mx, my: input.my, aim: input.aim ?? s.input.aim, fire: playing && !!p?.fire, mine: playing && !!p?.mine } satisfies Input;
+      s.input = { mx: input.mx, my: input.my, aim: input.aim ?? s.input.aim, fire: playing && !!p?.fire, mine: playing && !!p?.mine, ...(playing && input.held && { held: true }) } satisfies Input;
     }
   }
 

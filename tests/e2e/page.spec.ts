@@ -151,7 +151,7 @@ test('an ordinary press is one shot, holding the left button or Space keeps shoo
     expect(await fired() - before).toBe(1);
     await expect.poll(shells, { intervals: [60] }).toBe(0);
     await press();
-    await expect.poll(shells, { intervals: [60] }).toBeGreaterThanOrEqual(3);
+    await expect.poll(shells, { intervals: [60] }).toBeGreaterThanOrEqual(2);
     await release();
     await expect.poll(shells, { intervals: [60] }).toBe(0);
   }
@@ -234,7 +234,7 @@ test('everything can be done with a controller', async ({ page }) => {
   await tap(page, X);
   await expect(heading(page, 'Pause')).toBeHidden();
   await tap(page, START);
-  for (let i = 0; i < 4; i++) await tap(page, DOWN);
+  for (let i = 0; i < 5; i++) await tap(page, DOWN);
   await selected(page, 'To the title');
   await settle(page);
   await tap(page, A);

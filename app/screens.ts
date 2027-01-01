@@ -4,11 +4,12 @@
  */
 import { ENDLESS, sealFor } from '../core/content';
 import { button, flag, h, lock } from './dom';
-import type { Mode } from './game';
+import { isOver, type Mode } from './game';
 import type { Device } from './input';
 import { held, type Sign } from './hold';
 import { PLAY_WITH_OTHERS, offersOthers } from './online-model';
 import { brass, feltTray, initLook, noticeBanner, onSeat, pegs, pin } from './parts';
+import { shieldLine, shieldSpin } from './setup';
 import { colorOf, isFull, type Actions, type State } from './state';
 import { store } from './store';
 import { names, t } from './texts';
@@ -111,34 +112,40 @@ export function askScreen(s: State, act: Actions, sign: Sign): HTMLElement[] {
 const yours = (s: State): HTMLElement[] => (s.online?.client.seats ?? []).map(({ seat }) =>
   h('p', 'seat mt-seat-line mt-yours', seatDot(colorOf(s, seat), seat), h('span', '', t.online.yours(label(s, seat)))));
 
+/** It changes how one drives: everybody sees it before it begins */
+const shield = (s: State): HTMLElement[] => (s.frame.shield ? [shieldLine(s.frame.shield)] : []);
+
 export function cardScreen(s: State): HTMLElement[] {
   initLook();
+  const tray = cardTray(s);
+  if (s.frame.shield) tray.classList.add('with-shield');
+  return [tray];
+}
+function cardTray(s: State): HTMLElement {
   const f = s.frame, b = f.battle;
   if (b) {
-    return [
-      feltTray(
-        brass('mt-rim', t.round(b.round)),
-        h('h2', 'mt-card-title', t.maps[t.mapIds.indexOf(b.map)] ?? b.map),
-        p('mt-felt-sub', t.firstTo(b.need)),
-        ...yours(s),
-        turn(),
-      ),
-    ];
+    return feltTray(
+      brass('mt-rim', t.round(b.round)),
+      h('h2', 'mt-card-title', t.maps[t.mapIds.indexOf(b.map)] ?? b.map),
+      p('mt-felt-sub', t.firstTo(b.need)),
+      ...shield(s),
+      ...yours(s),
+      turn(),
+    );
   }
   const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
   const title = t.missions[f.mission - 1];
-  return [
-    feltTray(
-      h('h2', 'mt-brass mt-rim', `${t.mission} ${f.mission}`),
-      ...(title ? [p('mt-card-title title', title)] : []),
-      p('mt-felt-sub', lives ? `${t.foes(f.foes)} — ${lives}` : t.foes(f.foes)),
-      ...yours(s),
-      turn(),
-    ),
-  ];
+  return feltTray(
+    h('h2', 'mt-brass mt-rim', `${t.mission} ${f.mission}`),
+    ...(title ? [p('mt-card-title title', title)] : []),
+    p('mt-felt-sub', lives ? `${t.foes(f.foes)} — ${lives}` : t.foes(f.foes)),
+    ...shield(s),
+    ...yours(s),
+    turn(),
+  );
 }
 
-export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, s.visit?.revision, isFull(), ok, s.fps]);
+export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, s.visit?.revision, isFull(), ok, s.fps, s.frame.shield]);
 /** In a campaign with more than four: who is not in it, and why */
 const looksOn = (s: State): HTMLElement[] => {
   const who = s.visit ? watching(s.visit.people, s.owners) : [];
@@ -179,11 +186,13 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
     button('fps', act.toggleFps, 'mt-tile mt-btn', t.showFps(s.fps)),
     ...(s.online ? [button('direct', act.toggleDirect, 'mt-tile mt-btn', t.localHost(s.online.client.directAllowed))] : []),
     ...(s.visit ? [] : full(act)),
+    ...(decides(s) && !isOver(s.game) ? [shieldSpin(s.frame.shield ?? 'front', act.shield)] : []),
     ...(decides(s) ? [button('quit', act.toTitle, 'mt-tile mt-btn', t.quit)] : []),
     ...wayOut(s, act),
   ];
   const notes = [
     ...meaning(s),
+    ...(decides(s) ? [] : shield(s)),
     ...(v && s.game.mode === 'campaign' ? looksOn(s) : []),
     ...(s.lost ? [p('mt-felt-sub', !v ? t.lost : v.here().size ? t.noCrew : t.nobody)] : []),
     ...(free ? [p('mt-felt-sub', s.game.mode === 'battle' ? t.freeBattle(free, ok) : t.free(free, ok))] : []),

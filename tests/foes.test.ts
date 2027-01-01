@@ -250,7 +250,7 @@ test('after a boss there is one of two, the other one never comes again', () => 
   expect(takeFrame(r).pick).toMatchObject({ offers: [BIG[0], BIG[0]], big: true });
   pick(r, 0, 1);
   pick(r, 1, 0);
-  expect(r.builds!.map((b) => b!.second)).toEqual(['rocket', 'straight']);
+  expect(r.builds!.map((b) => b!.second)).toEqual(['launcher', 'straight']);
   until(r, 'card');
   expect([r.mission, isOver(r), r.had]).toEqual([11, false, undefined]);
 });

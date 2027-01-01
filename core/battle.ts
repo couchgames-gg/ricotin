@@ -6,6 +6,7 @@ import { COLS, ROWS, flow } from './map';
 import { next } from './rng';
 import { TEAM_IDS, type Crew, type TeamId } from './roster';
 import { stepSeats, type Phase } from './run';
+import { bear, withShield, type NewWay } from './shield';
 import { botPick, open as raisable, picked, raised, startPicking, type Picking } from './upgrades';
 import { buildOf, destroy, fit, sideOf, still, tank, type Event, type Input, type World } from './world';
 
@@ -23,6 +24,8 @@ export interface BattleSetup {
   reward?: RewardId;
   /** Seconds to choose */
   pickTime?: number;
+  /** See shield.ts */
+  shield?: NewWay;
 }
 export interface BattleSeat { crew: Crew; level: BotLevel; build: Build; /** Foes destroyed in the whole match */ kills: number; /** In this round */ now: number; input: Input; press: number }
 export interface Battle {
@@ -53,6 +56,8 @@ export interface Battle {
   winner: TeamId | null;
   /** What closed() said when the round was decided. It stays like that until the next one is set up. */
   shut?: number;
+  /** Another way to have the shield, see shield.ts */
+  shield?: NewWay;
   events: Event[];
 }
 
@@ -81,6 +86,7 @@ function open(b: Battle): void {
     return { ...fit(tank(100 + i, i, null, at.x, at.y, corner % 2 ? Math.PI : 0), build), side };
   });
   b.world = { rng: Math.floor(next(b) * 4294967296), time: 0, nextId: 1000, grid, tanks, shells: [], mines: [], blasts: [], flow: [], kills: [], events: [], friendly: b.friendly };
+  if (b.shield) bear(b.world, b.shield);
   b.ways = [];
   b.middle = flow(grid, [-1.5, -0.5, 0.5, 1.5].flatMap((x) => [-1, 0, 1].map((y) => ({ x: COLS / 2 + x, y: ROWS / 2 + y }))));
   b.taker = null;
@@ -91,7 +97,7 @@ function open(b: Battle): void {
 /** One improvement that everybody of the team can still take */
 function lend(b: Battle, team: TeamId): void {
   const builds = b.seats.filter((s) => s.crew.team === team).map((s) => s.build);
-  const [first = [], ...rest] = builds.map((x) => raisable(x));
+  const [first = [], ...rest] = builds.map((x) => raisable(withShield(x, b.shield)));
   // A rocket in the place of another one is no gift
   const miners = builds.every((x) => x.second === 'mine');
   const common = first.filter((id) => rest.every((ids) => ids.includes(id)) && (miners || !WEAPONS.includes(id)));
@@ -123,7 +129,7 @@ export function createBattle(seed: number, setup: BattleSetup): Battle {
     seats: setup.seats.map((s) => ({ crew: { tank: s.tank, team: s.team, bot: s.bot }, level: s.level ?? 'normal', build: { ...(s.build ?? TANKS[s.tank]) }, kills: 0, now: 0, input: still(), press: 0 })),
     teams, wins: teams.map(() => 0), need: setup.wins ?? BATTLE.wins, friendly: setup.friendly ?? true,
     reward: setup.reward ?? 'even', pickTime: setup.pickTime ?? PICK.time,
-    round: 0, phase: 'card', t: 0, map: setup.map ?? 0, turn: 0, world: undefined as unknown as World, ways: [], middle: [], taker: null, winner: null, events: [],
+    round: 0, phase: 'card', t: 0, map: setup.map ?? 0, turn: 0, world: undefined as unknown as World, ways: [], middle: [], taker: null, winner: null, events: [], ...(setup.shield && { shield: setup.shield }),
   };
   if (setup.map === undefined) b.map = Math.floor(next(b) * ARENAS.length);
   if (!ARENAS[b.map]) throw new Error('there is no such map');

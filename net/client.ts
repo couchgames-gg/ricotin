@@ -5,7 +5,7 @@
  */
 import { Inputs, type Net, type NetError, type OpenOptions, type SessionEvents } from 'couchgames-sdk/net';
 import { TICK } from '../core/content';
-import type { Frame } from '../core/frame';
+import type { AimFrame, Frame } from '../core/frame';
 import { angleDiff, still, type Event, type Input, type World } from '../core/world';
 import type { Mode } from '../app/game';
 import type { Setup } from '../app/setup-model';
@@ -46,11 +46,11 @@ const SNAP = 1;
 const PENDING = 90;
 
 /** off: what is left of the last corrections. before: what was shown one step ago, null if there is no way from there. */
-interface Own { world: World | null; off: { x: number; y: number; hull: number; horn: number }; before: Predicted | null }
+interface Own { world: World | null; off: { x: number; y: number; hull: number; horn: number }; before: Predicted | null; /** The ring of its launcher as it was shown last */ aim?: AimFrame }
 /** The own tank as it is shown after the last step: the prediction, and what is left of the last corrections */
 const shown = (world: World, { off }: Own): Predicted => {
   const p = predicted(world);
-  return { x: p.x + off.x, y: p.y + off.y, hull: p.hull + off.hull, horn: p.horn + off.horn, rocket: p.rocket };
+  return { x: p.x + off.x, y: p.y + off.y, hull: p.hull + off.hull, horn: p.horn + off.horn, rocket: p.rocket, aim: p.aim && [p.aim[0], p.aim[1] + off.x, p.aim[2] + off.y, p.aim[3], p.aim[4]] };
 };
 /** On the way from one step to the next, part: 0 to 1 */
 function between(from: Predicted, to: Predicted, part: number): Predicted {
@@ -59,6 +59,7 @@ function between(from: Predicted, to: Predicted, part: number): Predicted {
   return {
     x: mix(from.x, to.x), y: mix(from.y, to.y), hull: turn(from.hull, to.hull), horn: turn(from.horn, to.horn),
     rocket: now && was?.id === now.id ? { id: now.id, x: mix(was.x, now.x), y: mix(was.y, now.y), angle: turn(was.angle, now.angle), left: mix(was.left, now.left) } : now,
+    aim: from.aim && to.aim ? [to.aim[0], mix(from.aim[1], to.aim[1]), mix(from.aim[2], to.aim[2]), to.aim[3], mix(from.aim[4], to.aim[4])] : to.aim,
   };
 }
 interface Sent { seq: number; at: number; seats: SeatInput[]; moving: boolean }
@@ -178,6 +179,11 @@ export class GameClient {
         tank[5] = p.horn;
         const rocket = running && p.rocket && view.rockets.find((r) => r[0] === p.rocket!.id);
         if (rocket) { rocket[1] = p.rocket!.x; rocket[2] = p.rocket!.y; rocket[3] = p.rocket!.angle; rocket[5] = p.rocket!.left; }
+        // Let go, the ring stays where it was until the grenade is there
+        const theirs = view.aiming.some((x) => x[0] === tank[0]), ring = p.aim ?? (theirs ? own.aim : undefined);
+        own.aim = ring;
+        view.aiming = view.aiming.filter((x) => x[0] !== tank[0]);
+        if (ring) view.aiming.push(ring);
       }
     }
     const events = this.events;
@@ -223,7 +229,7 @@ export class GameClient {
       const own = this.own.get(seat) ?? { world: null, off: { x: 0, y: 0, hull: 0, horn: 0 }, before: null };
       this.own.set(seat, own);
       const before: Predicted | null = own.world && predicted(own.world), build = slow.builds[seat];
-      own.world = build ? predictionOf(s, slow.grid, seat, build) : null;
+      own.world = build ? predictionOf(s, slow.grid, seat, build, slow.shield) : null;
       if (!own.world) continue;
       if (slow.phase === 'play' && this.room?.stage === 'play') for (const p of this.pending) {
         const i = p.seats.find((x) => x.seat === seat);

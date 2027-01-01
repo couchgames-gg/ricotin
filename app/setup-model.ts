@@ -6,6 +6,7 @@ import { ARENAS, TEAM_MOST } from '../core/arenas';
 import { BATTLE_LIMITS, createBattle, type Battle } from '../core/battle';
 import { BOT_LEVELS, DIFFICULTIES, type BotLevel, type Difficulty } from '../core/content';
 import { TANK_IDS, TEAM_IDS, type TankId, type TeamId } from '../core/roster';
+import { SHIELD_WAYS, type NewWay, type ShieldWay } from '../core/shield';
 import { createRun, type Run } from '../core/run';
 
 export const CAMPAIGN_SEATS = 4, BATTLE_SEATS = BATTLE_LIMITS.seats[1];
@@ -27,9 +28,11 @@ export interface Setup {
   /** Index into ARENAS, -1 by chance */
   map: number;
   friendly: boolean;
+  /** For both modes, see core/shield.ts */
+  shield: ShieldWay;
 }
 
-export const fresh = (): Setup => ({ difficulty: 'medium', tanks: [], battleTanks: [], teams: [], bots: null, wins: 3, map: -1, friendly: true });
+export const fresh = (): Setup => ({ difficulty: 'medium', tanks: [], battleTanks: [], teams: [], bots: null, wins: 3, map: -1, friendly: true, shield: 'front' });
 
 const one = <T>(v: unknown, of: readonly T[], otherwise: T): T => (of.includes(v as T) ? (v as T) : otherwise);
 /** Whatever was stored, nothing in it that the game does not know comes through */
@@ -45,6 +48,7 @@ export function restore(v: unknown): Setup {
     wins: one(s.wins, WINS, base.wins),
     map: Number.isInteger(s.map) && ARENAS[s.map as number] ? (s.map as number) : -1,
     friendly: s.friendly !== false,
+    shield: one(s.shield, SHIELD_WAYS, 'front'),
   };
 }
 
@@ -73,6 +77,8 @@ export function botsOf(s: Setup, people: number): BotSetup[] {
   return out;
 }
 
+const shieldOf = ({ shield }: Setup): { shield?: NewWay } => (shield === 'front' ? {} : { shield });
+
 /** Why a battle cannot start, null if it can */
 export function problem(s: Setup, people: number): 'teams' | 'seats' | 'large' | null {
   const teams = [...Array.from({ length: people }, (_, i) => teamOf(s, i)), ...botsOf(s, people).map((b) => b.team)];
@@ -84,7 +90,7 @@ export function problem(s: Setup, people: number): 'teams' | 'seats' | 'large' |
 
 export function toRun(seed: number, people: number, s: Setup, first = 1): Run {
   const tanks = Array.from({ length: people }, (_, i) => tankOf(s, 'campaign', i));
-  return createRun(seed, people, 100, first, tanks, { difficulty: s.difficulty });
+  return createRun(seed, people, 100, first, tanks, { difficulty: s.difficulty, ...shieldOf(s) });
 }
 
 /** The people have the first seats, the bots follow. roll: a number from 0 to 1, for tanks by chance. */
@@ -94,6 +100,6 @@ export function toBattle(seed: number, people: number, s: Setup, roll: () => num
       ...Array.from({ length: people }, (_, i) => ({ tank: tankOf(s, 'battle', i), team: teamOf(s, i), bot: false })),
       ...botsOf(s, people).map((b) => ({ tank: b.tank === 'random' ? TANK_IDS[Math.floor(roll() * TANK_IDS.length)]! : b.tank, team: b.team, bot: true, level: b.level })),
     ],
-    wins: s.wins, friendly: s.friendly, ...(s.map >= 0 && { map: s.map }),
+    wins: s.wins, friendly: s.friendly, ...(s.map >= 0 && { map: s.map }), ...shieldOf(s),
   });
 }

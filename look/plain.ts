@@ -8,6 +8,10 @@ export const placeAngle = (i: number, n: number): number => -Math.PI / 2 + ((i +
 export const UPRIGHT: readonly (readonly [x: number, y: number])[] = [
   [0, -0.21], [0.075, -0.09], [0.075, 0.07], [0.155, 0.17], [0.155, 0.2], [0.05, 0.18], [-0.05, 0.18], [-0.155, 0.2], [-0.155, 0.17], [-0.075, 0.07], [-0.075, -0.09]];
 
+/** The grenade of the launcher, upright: an egg with its neck and the lever beside it */
+export const EGG: readonly (readonly [x: number, y: number])[] = [
+  [-0.05, -0.2], [0.11, -0.2], [0.2, 0], [0.16, 0.02], [0.09, -0.14], [0.05, -0.14], [0.05, -0.08], [0.11, -0.03], [0.14, 0.06], [0.1, 0.16], [0, 0.21], [-0.1, 0.16], [-0.14, 0.06], [-0.11, -0.03], [-0.05, -0.08]];
+
 /** The guided missile from above, nose along +x, in tiles */
 export const MISSILE: readonly (readonly [x: number, y: number])[] = [
   [0.2, 0], [0.12, 0.055], [0.02, 0.055], [-0.07, 0.15], [-0.13, 0.15], [-0.1, 0.055], [-0.19, 0.075], [-0.19, -0.075], [-0.1, -0.055], [-0.13, -0.15], [-0.07, -0.15], [0.02, -0.055], [0.12, -0.055]];

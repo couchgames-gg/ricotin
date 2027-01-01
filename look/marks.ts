@@ -5,9 +5,13 @@
 import { BufferAttribute, type BufferGeometry, CircleGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARMOUR_FRONT } from '../core/content';
+import { halfOf, platesOf, turnedTo, type ShieldWay } from '../core/shield';
 import { kitOf, loadedOf, MAGAZINE_FADE, minesLeft, shotsLeft, type Frame } from '../core/frame';
 import type { Pose } from '../scene/parts';
-import { isDark, LOAD, MISSILE, placeAngle, UPRIGHT } from './plain';
+import { EGG, isDark, LOAD, MISSILE, placeAngle, UPRIGHT } from './plain';
+
+/** What has a sign of its own beside a tank, instead of mines */
+type Loaded = 'rocket' | 'straight' | 'launcher';
 
 /** How far the ring is from the middle of the tank, beyond its gun */
 export const MID = 0.75;
@@ -64,30 +68,32 @@ function buildSign(used: boolean): BufferGeometry {
   return join([outline(1.22, 0, 0), outline(1, 1, 0.0005), ...(used ? [outline(0.62, 0, 0.001)] : [])]);
 }
 
-/** The straight rocket, see UPRIGHT: ready in the colour of the player, otherwise hollow */
-function buildUpright(used: boolean): BufferGeometry {
+/** The straight rocket or the grenade, see UPRIGHT and EGG: ready in the colour of the player, otherwise hollow */
+function buildUpright(points: typeof UPRIGHT, used: boolean): BufferGeometry {
   const outline = (grow: number, shade: number, y: number): BufferGeometry => {
     const shape = new Shape();
     // A shape lies with its y away from the camera once it is turned flat
-    UPRIGHT.forEach(([x, z], i) => (i ? shape.lineTo(x * grow, -z * grow) : shape.moveTo(x * grow, -z * grow)));
+    points.forEach(([x, z], i) => (i ? shape.lineTo(x * grow, -z * grow) : shape.moveTo(x * grow, -z * grow)));
     shape.closePath();
     return tint(new ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y, 0), shade);
   };
   return join([outline(1.22, 0, 0), outline(1, 1, 0.0005), ...(used ? [outline(0.58, 0, 0.001)] : [])]);
 }
 
+const SIGNS: Record<Loaded, (used: boolean) => BufferGeometry> = { rocket: buildSign, straight: (used) => buildUpright(UPRIGHT, used), launcher: (used) => buildUpright(EGG, used) };
+
 /** The sign inside the round one, nose away from the camera. ready: black on the filled disc, otherwise a dim outline */
-function buildInside(second: 'rocket' | 'straight', ready: boolean): BufferGeometry {
-  const g = second === 'rocket' ? buildSign(!ready).rotateY(Math.PI / 2) : buildUpright(!ready);
+function buildInside(second: Loaded, ready: boolean): BufferGeometry {
+  const g = second === 'rocket' ? buildSign(!ready).rotateY(Math.PI / 2) : SIGNS[second](!ready);
   const colors = g.getAttribute('color') as BufferAttribute;
   for (let i = 0; i < colors.array.length; i++) colors.array[i] = colors.array[i]! * (ready ? 0 : 0.8);
   return g.scale(1.15, 1, 1.15).translate(0, 0.002, 0);
 }
 /** Loading or in flight: a dark disc with a dim track around it */
-const buildWaiting = (second: 'rocket' | 'straight'): BufferGeometry =>
+const buildWaiting = (second: Loaded): BufferGeometry =>
   join([disc(LOAD.r + 0.035, 0, 0), disc(LOAD.r, 0.16, 0.0005), disc(LOAD.r - LOAD.band, 0, 0.001), buildInside(second, false)]);
 /** Ready: the whole disc in the colour of the player */
-const buildReady = (second: 'rocket' | 'straight'): BufferGeometry => join([disc(LOAD.r + 0.035, 0, 0), disc(LOAD.r, 1, 0.0005), buildInside(second, true)]);
+const buildReady = (second: Loaded): BufferGeometry => join([disc(LOAD.r + 0.035, 0, 0), disc(LOAD.r, 1, 0.0005), buildInside(second, true)]);
 const circle = (from: number, to: number): BufferGeometry => tint(new RingGeometry(from, to, 32).rotateX(-Math.PI / 2), 1);
 /** One step of the ring that fills, the first one clockwise from the top */
 const STEPS = 24;
@@ -128,9 +134,9 @@ const buildBadge = (n: number): BufferGeometry => join([disc(BADGE, 0, 0), disc(
 const buildDisc = (): BufferGeometry => join([disc(BADGE * 1.08, 0, 0), disc(BADGE * 0.96, 1, 0.0005)]);
 
 /** What is remembered about the marks of one tank, to flash what changes */
-export interface Marked { shots: number; mines: number; flash: Float32Array; armoured: boolean; /** Seconds the plate still flies, and which way the hull looked */ broke: number; hull: number; idle: number; /** Seconds the rocket that has just become ready still flashes */ ready: number }
+export interface Marked { shots: number; mines: number; flash: Float32Array; armoured: boolean; /** Seconds the plate still flies, which way it was turned, and what kind it is */ broke: number; turned: number; way: ShieldWay; idle: number; /** Seconds the rocket that has just become ready still flashes */ ready: number }
 const FLASHES = 16;
-export const marked = (): Marked => ({ shots: -1, mines: -1, flash: new Float32Array(FLASHES + MOST_MINES), armoured: false, broke: 0, hull: 0, idle: 0, ready: 0 });
+export const marked = (): Marked => ({ shots: -1, mines: -1, flash: new Float32Array(FLASHES + MOST_MINES), armoured: false, broke: 0, turned: 0, way: 'front', idle: 0, ready: 0 });
 
 export function createMarks(group: Group) {
   const full = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
@@ -165,35 +171,36 @@ export function createMarks(group: Group) {
   };
   const flashing = (v: Marked, i: number, dt: number): number => Math.min(1, (v.flash[i] = Math.max(0, v.flash[i]! - dt)) / MAGAZINE_FADE);
 
-  /** The plate before the hull turns with it. Once it has taken its hit it breaks in two and is gone. */
-  function armour(v: Marked, p: Pose, held: boolean, bot: boolean, dt: number): void {
-    if (v.armoured && !held) v.broke = BREAK;
+  /** The plate turns with the hull, or with the turret, see core/shield.ts. Once it has taken its hit it breaks in two and is gone, and with two of them both do. */
+  function armour(v: Marked, p: Pose, held: boolean, way: ShieldWay, bot: boolean, dt: number): void {
+    if (v.armoured && !held && v.way === way) v.broke = BREAK;
+    if (v.way !== way) { v.way = way; if (!held) v.broke = 0; }
     if (held) v.broke = 0;
     v.armoured = held;
-    const material = bot ? faint : full, q = bot ? '-quiet' : '';
+    const material = bot ? faint : full, q = bot ? '-quiet' : '', half = halfOf(way), plates = platesOf(way), kind = way === 'both' ? '-both' : '';
     if (held) {
-      v.hull = p.hull;
-      spot.makeRotationY(-p.hull).setPosition(p.x, 0.02, p.z);
-      put(many('armour' + q, () => buildPlate(-ARMOUR_FRONT, ARMOUR_FRONT), SEATS, material), STEEL);
+      v.turned = turnedTo(way, p.hull, p.horn);
+      spot.makeRotationY(-v.turned).setPosition(p.x, 0.02, p.z);
+      put(many('armour' + kind + q, () => join(plates.map((a) => buildPlate(a - half, a + half))), SEATS, material), STEEL);
       return;
     }
     if (v.broke <= 0) return;
     const gone = 1 - v.broke / BREAK;
     v.broke -= dt;
-    for (const side of [-1, 1]) {
+    for (const plate of plates) for (const side of [-1, 1]) {
       // RingGeometry turns the other way from the rules: a positive angle of its own lies on the left of the hull
-      const middle = v.hull - side * ARMOUR_FRONT / 2, out = gone * 0.4, left = 1 - gone * gone;
+      const turned = v.turned + plate, middle = turned - side * half / 2, out = gone * 0.4, left = 1 - gone * gone;
       const x = p.x + Math.cos(middle) * (PLATE + out), z = p.z + Math.sin(middle) * (PLATE + out);
-      spot.makeRotationY(-v.hull - side * gone * 1.4).scale(size.set(left, 1, left));
+      spot.makeRotationY(-turned - side * gone * 1.4).scale(size.set(left, 1, left));
       // Turned about the middle of the half, not about that of the tank
-      const own = side * ARMOUR_FRONT / 2, back = new Vector3(Math.cos(own) * PLATE, 0, -Math.sin(own) * PLATE).applyMatrix4(spot);
+      const own = side * half / 2, back = new Vector3(Math.cos(own) * PLATE, 0, -Math.sin(own) * PLATE).applyMatrix4(spot);
       spot.setPosition(x - back.x, 0.02, z - back.z);
-      put(many('armour-half' + side + q, () => buildPlate(side < 0 ? -ARMOUR_FRONT : 0, side < 0 ? 0 : ARMOUR_FRONT), SEATS, material), shade.copy(STEEL).lerp(WHITE, 1 - gone));
+      put(many('armour-half' + side + kind + q, () => buildPlate(side < 0 ? -half : 0, side < 0 ? 0 : half), SEATS * plates.length, material), shade.copy(STEEL).lerp(WHITE, 1 - gone));
     }
   }
 
   /** The round sign of a person's rocket: filling while it loads, filled and rimmed once ready, with a short flash */
-  function sign(v: Marked, p: Pose, color: Color, second: 'rocket' | 'straight', loaded: number, dt: number): void {
+  function sign(v: Marked, p: Pose, color: Color, second: Loaded, loaded: number, dt: number): void {
     const now = v.ready > 0 ? Math.abs(Math.sin((v.ready / LOAD.flash) * Math.PI * 3)) : 0, grown = 1 + now * 0.35;
     const at = (s: number): Matrix4 => spot.makeScale(s, 1, s).setPosition(p.x, 0.017, p.z + LOAD.z);
     at(grown);
@@ -221,7 +228,7 @@ export function createMarks(group: Group) {
     add(v: Marked, p: Pose, color: Color, frame: Frame, dt: number): void {
       const seat = -1 - p.who, load = kitOf(frame, seat), bot = !!frame.crew?.[seat]?.bot;
       const material = bot ? faint : full, q = bot ? '-quiet' : '', second = load.second ?? 'mine', rocket = second !== 'mine';
-      const small = { mine: buildMine, rocket: buildSign, straight: buildUpright }[second];
+      const small = { mine: buildMine, ...SIGNS }[second];
       let shots = load.shots, left = load.mines;
       for (const t of frame.tanks) if (t[0] === p.id) { shots = shotsLeft(t); left = minesLeft(t); }
       changed(v, 0, v.shots, shots, dt);
@@ -250,7 +257,7 @@ export function createMarks(group: Group) {
         const name = 'mines' + (rocket ? '-' + second : '') + (ready ? '' : '-used') + q;
         put(many(name, () => small(!ready), SEATS * MOST_MINES, material), shade.lerp(WHITE, now));
       }
-      armour(v, p, !!frame.armoured?.includes(p.id), bot, dt);
+      armour(v, p, !!frame.armoured?.includes(p.id), frame.shield ?? 'front', bot, dt);
       if (frame.steering?.includes(p.id)) {
         v.idle += dt;
         // It breathes slowly and does not turn: nothing is going on here

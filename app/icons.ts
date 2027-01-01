@@ -3,7 +3,8 @@
  * Arrows, ticks and weapons are always drawn here, never typed as symbols.
  */
 import type { UpgradeId } from '../core/content';
-import { MISSILE, UPRIGHT } from '../look/plain';
+import { halfOf, platesOf, type ShieldWay } from '../core/shield';
+import { EGG, MISSILE, UPRIGHT } from '../look/plain';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -67,6 +68,12 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
     ['circle', { cx: 24, cy: 24, r: 5, fill: 'var(--under, #efd8ab)' }],
   ],
   straight: [polySpec(UPRIGHT, 100, 24, 24)],
+  // Over the wall and down behind it
+  launcher: [
+    polySpec(EGG, 62, 34, 32),
+    path('M6 27C8 5 30 1 34 14', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
+    full('M14 26h8v18h-8z'),
+  ],
   rocket: [
     polySpec(MISSILE_UP, 88, 31, 17, 45),
     path('M21 29C12 36 20 42 8 43', { fill: 'none', stroke: 'currentColor', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-dasharray': '1 6' }),
@@ -114,12 +121,31 @@ const ICONS: Record<UpgradeId | 'arrow' | 'tick' | 'cross' | 'plus' | 'on' | 'ba
 
 export type IconId = keyof typeof ICONS;
 
-export function icon(name: IconId, css = ''): SVGSVGElement {
+/** A tank from above that drives up, and where its shield is: from the same numbers as the rule. Dashed: only as an improvement. */
+function shieldOf(way: ShieldWay): ElSpec[] {
+  const turret = way === 'turret' ? 50 : 0, x = 24, y = 25, r = 20;
+  const at = (a: number): string => `${(x + Math.sin(a) * r).toFixed(1)} ${(y - Math.cos(a) * r).toFixed(1)}`;
+  const plates = platesOf(way).map((a): ElSpec => path(`M${at(a - halfOf(way))}A${r} ${r} 0 0 1 ${at(a + halfOf(way))}`, {
+    fill: 'none', stroke: 'var(--shield, #1d62a8)', 'stroke-width': 5.5, ...(way === 'front' && { 'stroke-dasharray': '5 3.5' }), ...(turret && { transform: `rotate(${turret} ${x} ${y})` }),
+  }));
+  return [
+    full('M13 15h5v22h-5zM30 15h5v22h-5z'),
+    path('M18 17h12v18H18z', { fill: 'currentColor', opacity: 0.55 }),
+    path('M22.4 10h3.2v10h-3.2zM24 19.5a6 6 0 1 0 .01 0z', { fill: 'currentColor', stroke: 'var(--under, #efd8ab)', 'stroke-width': 1.2, ...(turret && { transform: `rotate(${turret} ${x} ${y})` }) }),
+    ...plates,
+    // Left and right turn it
+    ...(way === 'tank' ? [path('M9 27c-1 7 2 12 7 15M39 27c1 7-2 12-7 15', { fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6 }), full('M9 21l-4.5 7.5h9zM39 21l-4.5 7.5h9z')] : []),
+  ];
+}
+export const shieldIcon = (way: ShieldWay): SVGSVGElement => drawn(shieldOf(way), 'mt-shield', '2 1 44 46');
+
+export const icon = (name: IconId, css = ''): SVGSVGElement => drawn(ICONS[name], css);
+function drawn(specs: readonly ElSpec[], css: string, view = '0 0 48 48'): SVGSVGElement {
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('viewBox', view);
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', css ? `mt-icon ${css}` : 'mt-icon');
-  for (const [tag, attrs] of ICONS[name]) {
+  for (const [tag, attrs] of specs) {
     const el = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
     svg.append(el);

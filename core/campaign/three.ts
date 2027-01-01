@@ -21,7 +21,7 @@ export const THREE: readonly Mission[] = [
       ............##........
       .........h............
     `,
-    more: { two: 'R 4,9; D 0,14; N 14,2; r 17,3', three: 'E 21,6; n 6,12; H 18,1; e 11,6', four: 'H 7,14; M 0,9; N 21,0; r 18,5' },
+    more: { two: 'R 4,9; D 0,14; N 14,2', three: 'r 17,3; E 21,6; n 6,12; H 18,1; e 11,6', four: 'H 7,14; M 0,9; N 21,0; r 18,5' },
   },
   // 22. The near cover is cubes and a rocketeer takes it away; only the solid walls farther back hold.
   {

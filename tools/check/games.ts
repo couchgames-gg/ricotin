@@ -10,8 +10,8 @@ import { frameOf, inputOf, step, type Game } from '../../app/game';
 import type { GameClient } from '../../net/client';
 import { groupOfAll, Net, VISIT } from '../../tests/net-harness';
 
-/** What somebody holds from now on, and presses now: the seat, the way, the aim (null: as it was), the gun and the second weapon */
-export type Said = readonly [seat: number, mx: number, my: number, aim: number | null, fire: 0 | 1, second: 0 | 1];
+/** What somebody holds from now on, and presses now: the seat, the way, the aim (null: as it was), the gun and the second weapon (1: pressed, 2: still down) */
+export type Said = readonly [seat: number, mx: number, my: number, aim: number | null, fire: 0 | 1, second: 0 | 1 | 2];
 export interface Way {
   input(said: Said): void;
   step(): void;
@@ -27,7 +27,7 @@ export class Here implements Way {
   constructor(seed: number, private readonly setup: Setup) { this.game = freshGame(seed, setup); }
   input([seat, mx, my, aim, fire, second]: Said): void {
     const to = inputOf(this.game, seat)!;
-    Object.assign(to, { mx, my, aim, fire: to.fire || !!fire, mine: to.mine || !!second });
+    Object.assign(to, { mx, my, aim, fire: to.fire || !!fire, mine: to.mine || second === 1, held: second > 0 });
   }
   step(): void { this.frame(); }
   frames(seconds: number): [Frame, number][] {
@@ -71,7 +71,7 @@ export class Online implements Way {
   }
   private get room() { return this.net.rooms.room(VISIT)!; }
   get game(): Game { return this.room.game!; }
-  input([seat, mx, my, aim, fire, second]: Said): void { this.devices[seat]!.input(seat, { ...still(), mx, my, aim, fire: !!fire, mine: !!second }); }
+  input([seat, mx, my, aim, fire, second]: Said): void { this.devices[seat]!.input(seat, { ...still(), mx, my, aim, fire: !!fire, mine: second === 1, held: second > 0 }); }
   step(): void { this.frames(TICK); }
   /** Online there is a frame for every picture, see show() in app/online.ts */
   frames(seconds: number): [Frame, number][] {

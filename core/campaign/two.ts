@@ -84,7 +84,7 @@ export const TWO: readonly Mission[] = [
       .....+++....++..#####.
       ...S...............Z..
     `,
-    more: { two: 'K 4,0; R 9,0', three: 'P 8,9; n 6,5', four: 'R 11,12; A 14,8; r 10,3' },
+    more: { two: 'K 4,0; R 9,0; n 6,5', three: 'P 8,9', four: 'R 11,12; A 14,8; r 10,3' },
   },
   // 15. Special: two supply tanks flee through a ring of streets, with guards at the corners.
   {
@@ -105,7 +105,7 @@ export const TWO: readonly Mission[] = [
       ######################
       ######################
     `,
-    more: { two: 'N 7,2; R 12,2; B 18,7', three: 'F 16,6; F 18,5', four: 'K 21,7; r 17,9; H 19,9' },
+    more: { two: 'N 7,2; R 12,2; B 18,7; r 17,9', three: 'F 16,6; F 18,5', four: 'K 21,7; H 19,9' },
   },
   // 16. A maze whose dead ends hold mines, a needle looks down the longest street and a hornet waits in a room.
   {
@@ -168,7 +168,7 @@ export const TWO: readonly Mission[] = [
       Z.Z...##.h..###......R
       ......................
     `,
-    more: { two: 'D 20,9; r 15,10; h 17,14; D 21,1', three: 'H 13,0; R 13,14; n 18,12; R 10,0', four: 'K 15,6; N 15,2; h 15,12; D 21,11' },
+    more: { two: 'D 20,9; r 15,10; h 17,14; D 21,1; n 18,12', three: 'H 13,0; R 13,14; R 10,0', four: 'K 15,6; N 15,2; h 15,12; D 21,11' },
   },
   // 19. Everybody in a room of their own at their post, so whoever makes noise wakes the neighbours.
   {

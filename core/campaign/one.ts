@@ -209,6 +209,6 @@ export const ONE: readonly Mission[] = [
       ....Z.Z...............
       ......................
     `,
-    more: { two: 'R 10,8; R 20,3', three: 'R 14,1', four: 'N 21,10; R 9,0' },
+    more: { two: 'R 10,8; R 20,3', three: 'R 14,1', four: 'N 21,10' },
   },
 ];

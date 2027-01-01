@@ -2,13 +2,17 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, GRENADE, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, type Build, type Kind, type KindId, type Wits } from './content';
+import { AT_ONCE, BODY, BOX, BUILD, GRENADE, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
+import { levers, shieldHolds, turning, type NewWay } from './shield';
 import { EMPTY, SUGAR, COLS, ROWS, cellAt, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
 
-/** mine: the second button, a mine or a rocket after the build. While a guided one flies, aim (else mx, my) steers it. */
-export interface Input { mx: number; my: number; /** null: the horn stays as it is */ aim: number | null; fire: boolean; mine: boolean }
+/**
+ * mine: the second button is pressed, a mine, a rocket or a grenade after the build. held: it is still down, for a grenade that goes the
+ * further the longer. While a guided missile flies, aim (else mx, my) steers it.
+ */
+export interface Input { mx: number; my: number; /** null: the horn stays as it is */ aim: number | null; fire: boolean; mine: boolean; held?: boolean }
 export const still = (): Input => ({ mx: 0, my: 0, aim: null, fire: false, mine: false });
 
 export interface Tank {
@@ -28,8 +32,10 @@ export interface Tank {
   build?: Build;
   /** Armour not used up, and the moment after it was, in which nothing else gets through */
   armoured?: boolean; guard?: number;
-  /** Rockets only: seconds until the next can go, and whether the button was down in the step before */
+  /** Rockets and the launcher only: seconds until the next can go, and whether the button was down in the step before */
   rocketIn?: number; second?: boolean;
+  /** Launcher only: seconds the button has been held for the next grenade. Missing: it does not aim one. */
+  hold?: number;
   /** Campaign only, see foes.ts and bosses.ts. size: against a tank of a player; post: waits until it sees somebody; arrives: seconds until it wakes up */
   size?: number; post?: boolean; arrives?: number;
   /** wind: seconds until the attack that it announces; plan: which one, and what is left of it */
@@ -45,7 +51,7 @@ export interface Tank {
 }
 /** t: seconds of flight left */
 export interface Rocket { id: number; owner: number; x: number; y: number; angle: number; t: number }
-export interface Shell extends Flying { id: number; owner: number; left: number; dart: boolean; /** World time it was fired */ born?: number; /** A straight rocket: does not bounce and goes off on what it touches */ rocket?: boolean; /** Blows the cubes away that it hits */ breaks?: boolean }
+export interface Shell extends Flying { id: number; owner: number; left: number; dart: boolean; /** World time it was fired */ born?: number; /** A straight rocket: does not bounce, goes off on what it touches, and no shell and no blast stops it */ rocket?: boolean; /** Blows the cubes away that it hits */ breaks?: boolean }
 /** One of NOBODY's lies there until it is shot or driven over: its time only runs from then on */
 export interface Mine { id: number; owner: number; x: number; y: number; t: number; age: number; /** Whose shell has set it off: the kill is theirs */ by?: number; /** Radius of its blast, MINE.blast if missing */ reach?: number }
 /**
@@ -93,6 +99,8 @@ export interface World {
   given?: number[];
   /** Campaign: seconds since any player did anything */
   idle?: number;
+  /** Another way to have the shield, for everybody at a seat, see shield.ts */
+  shield?: NewWay;
 }
 export const rocketOf = (w: World, owner: number): Rocket | undefined => w.rockets?.find((r) => r.owner === owner);
 
@@ -160,6 +168,14 @@ function drive(w: World, t: Tank, i: Input, speed: number, turn: number): void {
     t.x += Math.cos(t.hull) * go;
     t.y += Math.sin(t.hull) * go;
   }
+  settle(w, t, ox, oy);
+}
+/** Steered like a tank, see shield.ts */
+function roll(w: World, t: Tank, i: Input, b: Build): void {
+  const ox = t.x, oy = t.y, { go, turn } = levers(i.mx, i.my);
+  t.hull += turn * turning(b) * TICK;
+  t.x += Math.cos(t.hull) * go * b.speed * TICK;
+  t.y += Math.sin(t.hull) * go * b.speed * TICK;
   settle(w, t, ox, oy);
 }
 /** One that shows its shield: the hull turns to the foe, and the tank only drives along the hull */
@@ -232,14 +248,16 @@ export const holds = (t: Tank, from: { x: number; y: number }): boolean => {
   const shield = t.kind ? kindOf(t.kind).shield : undefined;
   return !!shield && !t.open && Math.abs(angleDiff(Math.atan2(from.y - t.y, from.x - t.x), t.hull)) <= shield;
 };
-type Hit = 'shell' | 'blast' | 'mine';
-/** Through a shield only a mine gets. true: this hit is dealt with */
+/** above: a grenade */
+type Hit = 'shell' | 'blast' | 'mine' | 'above';
+/** Through a shield only a mine and a grenade get. true: this hit is dealt with */
 function sturdy(w: World, t: Tank, by: number, from: { x: number; y: number }, hit: Hit): boolean {
-  if (hit !== 'mine' && holds(t, from)) {
+  const strong = hit === 'mine' || hit === 'above';
+  if (!strong && holds(t, from)) {
     delete t.post;
     return true;
   }
-  return t.hits !== undefined && bossHit(w, t, by, hit === 'mine');
+  return t.hits !== undefined && bossHit(w, t, by, strong);
 }
 
 /** A hit by a shell or a blast */
@@ -248,11 +266,11 @@ function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, h
   const said = w.events.length;
   if ((t.guard ?? 0) > 0 || (t.kind && sturdy(w, t, by, from, hit))) {
     // Whoever shoots at one that it does nothing to sees that
-    if (t.kind && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
+    if ((t.kind || w.shield) && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
     return;
   }
-  const ahead = Math.abs(angleDiff(Math.atan2(from.y - t.y, from.x - t.x), t.hull)) <= ARMOUR_FRONT;
-  if (!t.armoured || !ahead) { destroy(w, t, by); return; }
+  // What comes from above goes past every plate, whichever way the table has its shields
+  if (!t.armoured || hit === 'above' || !shieldHolds(w, t, from)) { destroy(w, t, by); return; }
   t.armoured = false;
   t.guard = MINE.lasts + TICK;
   w.events.push(['bounce', t.x, t.y, t.id]);
@@ -273,7 +291,7 @@ function loose(w: World, t: Tank): void {
   const at = muzzle(w.grid, t, t.horn);
   if (!at) return;
   w.shells.push({ id: w.nextId++, owner: t.id, ...at, vx: Math.cos(t.horn) * STRAIGHT.speed, vy: Math.sin(t.horn) * STRAIGHT.speed, left: 0, dart: true, born: w.time, rocket: true });
-  t.rocketIn = STRAIGHT.wait * (buildOf(t).loader ?? 1);
+  t.rocketIn = waitOf(buildOf(t));
   t.cool = Math.max(t.cool, STRAIGHT.hold);
   t.shown = 0.5;
   w.events.push(['rocket', at.x, at.y, t.id]);
@@ -283,7 +301,7 @@ function loose(w: World, t: Tank): void {
 function drop(w: World, r: Rocket): void {
   w.rockets = w.rockets!.filter((o) => o !== r);
   const t = w.tanks.find((o) => o.id === r.owner);
-  if (t) t.rocketIn = t.kind ? KITE.wait / (w.wits?.fire ?? 1) : buildOf(t).rocketWait * (buildOf(t).loader ?? 1);
+  if (t) t.rocketIn = t.kind ? KITE.wait / (w.wits?.fire ?? 1) : waitOf(buildOf(t));
 }
 /** How far a rocket of this tank reaches when it goes off */
 const charge = (w: World, owner: number, blast: number): number => blast + (w.tanks.find((t) => t.id === owner)?.build?.charge ?? 0);
@@ -311,7 +329,7 @@ function stepRockets(w: World): void {
     if (r.t <= 0 || stopsShell(w.grid, r.x + dx * (go + ROCKET.size), r.y + dy * (go + ROCKET.size))) { explode(w, r); continue; }
     r.x += dx * go; r.y += dy * go;
     const shell = w.shells.find((s) => Math.hypot(s.x - r.x, s.y - r.y) < ROCKET.size + SHELL * 2);
-    if (shell) { w.shells = w.shells.filter((s) => s !== shell); shotDown(w, r); continue; }
+    if (shell) { w.shells = w.shells.filter((s) => s !== shell || s.rocket); shotDown(w, r); continue; }
     const hit = w.tanks.find((t) => t.alive && Math.hypot(t.x - r.x, t.y - r.y) < bodyOf(t) + ROCKET.size && !spares(w, t, r.owner));
     if (hit) { strike(w, hit, r.owner, r); explode(w, r); continue; }
     const mine = w.mines.find((m) => Math.hypot(m.x - r.x, m.y - r.y) < 0.32);
@@ -401,12 +419,13 @@ function stepShells(w: World): void {
     const mine = w.mines.find((m) => Math.hypot(m.x - s.x, m.y - s.y) < 0.32 && !(m.owner === s.owner && m.age < 0.5));
     if (mine) { gone.add(s); mine.t = 0; mine.by = s.owner; }
   }
-  // Two that meet cancel each other out
+  // Two that meet cancel each other out. A rocket flies on, whatever meets it.
   w.shells.forEach((a, i) => w.shells.slice(i + 1).forEach((b) => {
     if (gone.has(a) || gone.has(b) || Math.hypot(a.x - b.x, a.y - b.y) > SHELL * 2.6) return;
     // Its own shells and its own rocket pass each other: the rocket overtakes what was fired just before it
-    if (a.owner === b.owner && (a.rocket || b.rocket)) return;
-    gone.add(a).add(b);
+    if ((a.rocket && b.rocket) || (a.owner === b.owner && (a.rocket || b.rocket))) return;
+    if (!a.rocket) gone.add(a);
+    if (!b.rocket) gone.add(b);
     w.events.push(['puff', (a.x + b.x) / 2, (a.y + b.y) / 2, -1]);
   }));
   if (gone.size) w.shells = w.shells.filter((s) => !gone.has(s));
@@ -430,10 +449,10 @@ function stepMines(w: World): void {
   for (const b of w.blasts) {
     b.t -= TICK;
     const within = (o: { x: number; y: number }, more = 0) => Math.hypot(o.x - b.x, o.y - b.y) < reachOf(b) + more;
-    const hit = reachOf(b) < LYING.rocket && !b.over ? 'blast' : 'mine';
+    const hit = b.over ? 'above' : reachOf(b) < LYING.rocket ? 'blast' : 'mine';
     for (const t of w.tanks) if (t.alive && within(t, bodyOf(t) * 0.5) && !spares(w, t, b.owner)) strike(w, t, b.owner, b, hit);
     for (const m of w.mines) if (within(m)) m.t = Math.min(m.t, 0.05);
-    w.shells = w.shells.filter((s) => !within(s));
+    w.shells = w.shells.filter((s) => s.rocket || !within(s));
     for (const r of w.rockets ?? []) if (within(r)) shotDown(w, r);
     for (let i = 0; i < COLS * ROWS; i++) {
       const x = (i % COLS) + 0.5, y = Math.floor(i / COLS) + 0.5;
@@ -446,7 +465,8 @@ function stepMines(w: World): void {
 function command(w: World, t: Tank, i: Input): void {
   const b = buildOf(t);
   if (i.aim !== null) t.horn = b.turret >= AT_ONCE ? i.aim : turnTo(t.horn, i.aim, b.turret * TICK);
-  drive(w, t, i, b.speed, b.turn);
+  if (w.shield === 'tank') roll(w, t, i, b);
+  else drive(w, t, i, b.speed, b.turn);
   act(w, t, i);
 }
 
@@ -468,6 +488,31 @@ function rocketeer(w: World, t: Tank, i: Input, b: Build): void {
   launch(w, t);
 }
 
+/** Where a grenade of this tank would come down if the button were let go now: along its gun, over everything, but never off the table */
+export function landing(t: Tank): { x: number; y: number } {
+  const dx = Math.cos(t.horn), dy = Math.sin(t.horn), room = (at: number, d: number, size: number): number => (Math.abs(d) < 1e-6 ? Infinity : ((d > 0 ? size - EDGE : EDGE) - at) / d);
+  const far = Math.max(0, Math.min(throwOf(t.hold ?? 0), room(t.x, dx, COLS), room(t.y, dy, ROWS)));
+  return { x: t.x + dx * far, y: t.y + dy * far };
+}
+/** So far from the border a grenade comes down at least */
+const EDGE = 0.3;
+export const reachOfLauncher = (t: Tank): number => GRENADE.reach + (buildOf(t).charge ?? 0);
+/** A tank with a launcher drives and shoots like any other. Its grenade goes when the button is let go, and only a fresh press begins to aim. */
+function grenadier(w: World, t: Tank, i: Input): void {
+  const pressed = i.mine && !t.second;
+  t.second = i.mine;
+  if (t.rocketIn) t.rocketIn = Math.max(0, t.rocketIn - TICK);
+  command(w, t, i);
+  if (pressed && !t.rocketIn && t.hold === undefined) t.hold = 0;
+  if (t.hold === undefined) return;
+  if (i.held) { t.hold += TICK; return; }
+  lob(w, t.id, landing(t), { reach: reachOfLauncher(t) });
+  delete t.hold;
+  t.rocketIn = waitOf(buildOf(t));
+  t.shown = 0.5;
+}
+const SECONDS: Record<Exclude<Build['second'], 'mine'>, (w: World, t: Tank, i: Input, b: Build) => void> = { rocket: rocketeer, straight: rocketeer, launcher: grenadier };
+
 /** inputs: by seat */
 export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): void {
   w.time += TICK;
@@ -482,7 +527,7 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
     if (t.guard) t.guard = Math.max(0, t.guard - TICK);
     if (!t.kind) {
       const i = inputs[t.seat] ?? still();
-      if (t.build && t.build.second !== 'mine') { rocketeer(w, t, i, t.build); continue; }
+      if (t.build && t.build.second !== 'mine') { SECONDS[t.build.second](w, t, i, t.build); continue; }
       command(w, t, i);
       continue;
     }
@@ -506,7 +551,7 @@ export function stepWorld(w: World, inputs: readonly (Input | undefined)[]): voi
  */
 function impatient(w: World, inputs: readonly (Input | undefined)[]): void {
   const players = w.tanks.filter((t) => t.seat >= 0), here = players.filter((t) => t.alive);
-  const busy = here.some((t) => { const i = inputs[t.seat]; return i && (i.fire || i.mine || Math.hypot(i.mx, i.my) > 0.1); });
+  const busy = here.some((t) => { const i = inputs[t.seat]; return i && (i.fire || i.mine || i.held || Math.hypot(i.mx, i.my) > 0.1); });
   w.idle = busy ? 0 : (w.idle ?? 0) + TICK;
   if (w.idle < POST.patience) return;
   for (const t of w.tanks) delete t.post;

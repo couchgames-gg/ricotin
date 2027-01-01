@@ -7,6 +7,7 @@ import type { RoomNews } from '../net/protocol';
 import type { Slow } from '../net/snapshot';
 import { ownAddress, webSocketConnect } from '../net/socket';
 import { VERSION } from '../net/version';
+import type { ShieldWay } from '../core/shield';
 import { still, type Input } from '../core/world';
 import { button, h } from './dom';
 import { isOver, type Game, type Mode } from './game';
@@ -190,6 +191,13 @@ export class Online {
       if (this.local(p.id)) this.client.choose(p.id, tankOf(s.setup, s.mode, nth), s.mode === 'battle' ? teamOf(s.setup, nth) : undefined);
     });
   }
+  /** In the pause: the room takes nothing else out of it then */
+  shield(way: ShieldWay): void {
+    if (!this.leads || !this.paused) return;
+    const setup = { ...this.s.setup, shield: way };
+    store.set('setup', setup);
+    this.client.settings(this.s.game.mode, setup);
+  }
   choose(seat: number, index: number): void {
     if (!justShown() && this.s.screen === 'play') this.client.pick(seat, index);
   }
@@ -215,7 +223,7 @@ export class Online {
     const playing = this.s.screen === 'play' && !this.hooks.covered();
     for (const { seat } of this.client.seats) {
       const i = this.inputFor(seat);
-      if (!playing) Object.assign(i, { mx: 0, my: 0, fire: false, mine: false });
+      if (!playing) Object.assign(i, { mx: 0, my: 0, fire: false, mine: false, held: false });
       this.client.input(seat, { ...i });
       i.fire = i.mine = false;
     }

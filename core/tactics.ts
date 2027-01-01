@@ -6,7 +6,9 @@
 import { BODY, MINE, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, type Profile } from './content';
 import { COLS, ROWS, collide, fly, stopsShell, stopsTank } from './map';
 import { mirrored, type Threat } from './mind';
+import { tossing, type Toss } from './launcher-bot';
 import { next, range } from './rng';
+import { holdsAt, levers, leversTo, shieldHolds, turnedTo, turning } from './shield';
 import { angleDiff, buildOf, charges, flying, laid, muzzle, reachOf, sideOf, spares, still, turnTo, type Input, type Tank, type World } from './world';
 
 /** Memory of a bot. vx, vy: what it takes the speed of its target for. goal: tile it wants to be at. move: way it dodges. */
@@ -15,7 +17,7 @@ export interface Tactics {
   aim: number; off: number | null; aimIn: number; sure: number; since: number;
   goal: number; planIn: number; way: number[];
   go: number | null; goIn: number; seen: number;
-  swing: number; mineIn: number; quiet: number; cornered: boolean; /** How far off the way it first took to get out of the way */ slip?: number;
+  swing: number; mineIn: number; quiet: number; cornered: boolean; /** How far off the way it first took to get out of the way */ slip?: number; /** The grenade it has in mind */ toss?: Toss;
 }
 
 /** Seconds between two points of a path that is played through, and how many of them */
@@ -36,7 +38,7 @@ const CLOSE = BODY + SHELL + 0.08;
 interface Point { x: number; y: number }
 /** Where something will be, one point every DT seconds. blast: it goes off at the last point */
 interface Path { x: number[]; y: number[]; blast: number }
-interface Danger { path: Path; owner: number; id: string; eta: number; /** As it takes it to fly */ seen: Threat }
+interface Danger { path: Path; owner: number; id: string; eta: number; /** As it takes it to fly */ seen: Threat; /** No shell stops it */ hard?: boolean }
 
 /** Near enough to a normal spread, from two even ones */
 const wobble = (w: World): number => next(w) + next(w) - 1;
@@ -82,7 +84,7 @@ function meets(path: Path, x: readonly number[], y: readonly number[], near = CL
 /** Shells and rockets it has noticed by now. A new one takes a moment, one from behind or off a wall longer. */
 function notice(w: World, t: Tank, p: Profile): Danger[] {
   const eyes = (t.eyes ??= {}), there = new Set<string>(), out: Danger[] = [];
-  const look = (id: string, o: { x: number; y: number; owner: number }, angle: number, speed: number, bounced: boolean, bounces: number, blast: number): void => {
+  const look = (id: string, o: { x: number; y: number; owner: number }, angle: number, speed: number, bounced: boolean, bounces: number, blast: number, hard = false): void => {
     there.add(id);
     let known = eyes[id];
     if (!known) {
@@ -99,12 +101,12 @@ function notice(w: World, t: Tank, p: Profile): Danger[] {
     // The longer it is watched, the better it is judged
     const a = angle + known[1] * (known[2] ? 1 : Math.max(0, 1 - (w.time - known[0]) / 0.4));
     const seen = { x: o.x, y: o.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, owner: o.owner };
-    out.push({ path: pathOf(w, seen.x, seen.y, seen.vx, seen.vy, bounces, blast), owner: o.owner, id, eta: 0, seen });
+    out.push({ path: pathOf(w, seen.x, seen.y, seen.vx, seen.vy, bounces, blast), owner: o.owner, id, eta: 0, seen, hard });
   };
   for (const s of w.shells) {
     const of = w.tanks.find((o) => o.id === s.owner);
     const bounced = !s.rocket && s.left < (of ? buildOf(of).bounces : 1);
-    look(`${s.id}/${s.left}`, s, Math.atan2(s.vy, s.vx), Math.hypot(s.vx, s.vy), bounced, s.left, s.rocket ? STRAIGHT.blast : 0);
+    look(`${s.id}/${s.left}`, s, Math.atan2(s.vy, s.vx), Math.hypot(s.vx, s.vy), bounced, s.left, s.rocket ? STRAIGHT.blast : 0, s.rocket);
   }
   for (const r of w.rockets ?? []) if (r.owner !== t.id) look(`r${r.id}`, r, r.angle, ROCKET.speed, false, 0, ROCKET.blast);
   for (const id in eyes) if (!there.has(id)) delete eyes[id];
@@ -114,21 +116,25 @@ function notice(w: World, t: Tank, p: Profile): Danger[] {
 /** What it has noticed in the air, for whoever steers the missile */
 export const noticed = (w: World, t: Tank, p: Profile): Threat[] => notice(w, t, p).map((d) => d.seen);
 
-/** Where this tank gets to in the next second if it heads that way, turning its hull like the world does */
-function drivePath(w: World, t: Tank, to: number | null): { x: number[]; y: number[] } {
-  const b = buildOf(t), x = [t.x], y = [t.y];
+/** Where this tank gets to in the next second if it heads that way, turning its hull like the world does. face: see leversTo() */
+function drivePath(w: World, t: Tank, to: number | null, face: number | null = null): { x: number[]; y: number[]; hull: number[] } {
+  const b = buildOf(t), x = [t.x], y = [t.y], hulls = [t.hull];
   let px = t.x, py = t.y, hull = t.hull;
   for (let i = 0; i < STEPS; i++) {
-    if (to !== null) {
+    if (w.shield === 'tank') {
+      const i = leversTo(hull, to, face), { go, turn } = levers(i.mx, i.my);
+      hull += turn * turning(b) * DT;
+      [px, py] = collide(w.grid, px + Math.cos(hull) * go * b.speed * DT, py + Math.sin(hull) * go * b.speed * DT, BODY);
+    } else if (to !== null) {
       let want = to, sign = 1;
       if (Math.abs(angleDiff(want, hull)) > Math.PI / 2 + 0.05) { want += Math.PI; sign = -1; }
       hull = turnTo(hull, want, b.turn * DT);
       const off = Math.abs(angleDiff(want, hull)), go = off > 0.8 ? 0 : Math.cos(off) * b.speed * sign * DT;
       [px, py] = collide(w.grid, px + Math.cos(hull) * go, py + Math.sin(hull) * go, BODY);
     }
-    x.push(px); y.push(py);
+    x.push(px); y.push(py); hulls.push(hull);
   }
-  return { x, y };
+  return { x, y, hull: hulls };
 }
 
 /** What is bad about being at this place: mines, and the closing edge */
@@ -157,15 +163,17 @@ function blown(w: World, t: Tank, me: { x: number[]; y: number[] }, p: Profile):
 }
 
 /** The way it takes now: the one it has in mind if that is safe, else the safest that is closest to it */
-function steerClear(w: World, t: Tank, p: Profile, want: number | null, dangers: readonly Danger[], close: number): { go: number | null; hit: boolean } {
+function steerClear(w: World, t: Tank, p: Profile, want: number | null, dangers: readonly Danger[], close: number, face: number | null): { go: number | null; hit: boolean } {
   const rate = (to: number | null): { cost: number; hit: boolean } => {
-    const me = drivePath(w, t, to);
+    const me = drivePath(w, t, to, face);
     let cost = 0, hit = false;
     for (const d of dangers) {
       const i = meets(d.path, me.x, me.y);
       if (i < 0) continue;
       hit = true;
-      cost += 20 - i * 0.4;
+      // What its shield would take is the lesser evil
+      const held = !!w.shield && !!t.armoured && holdsAt(w.shield, turnedTo(w.shield, me.hull[i]!, t.horn), { x: me.x[i]!, y: me.y[i]! }, { x: d.path.x[i - 1]!, y: d.path.y[i - 1]! });
+      cost += (20 - i * 0.4) * (held ? 0.4 : 1);
     }
     if (blown(w, t, me, p)) { hit = true; cost += 18; }
     cost += ground(w, { x: me.x[12]!, y: me.y[12]! }, close, p.react) * 2;
@@ -297,6 +305,7 @@ function choosePlace(w: World, t: Tank, p: Profile, s: Scene, close: number): vo
       score -= careful * armed[k]! * near * (0.35 + facing(f, at) * 0.9) * (s.ready ? 0.45 : 1.6);
       if (f !== s.foe) continue;
       if (!s.ready) continue;
+      if (w.shield && f.armoured && !shieldHolds(w, f, at)) score += p.cover;
       // A shot from here, better from where its turret does not look, and with somewhere to go back to
       score += 1.6 + (1 - facing(f, at)) * p.cover * (0.4 + around * 0.6) - (d > 9 ? 0.5 : 0);
       const c = i % COLS;
@@ -421,11 +430,17 @@ function takeAim(w: World, t: Tank, p: Profile, s: Scene, rocket: boolean): void
     const ghost = { ...f, x: f.x + m.vx * when, y: f.y + m.vy * when };
     angles.push(...mirrored(w, t, ghost).slice(0, 6), ...mirrored(w, t, f).slice(0, 6));
   }
-  let best = 0, aim = straight;
+  // One that goes past its shield is better
+  const dull = (path: Path | null): number => {
+    if (!w.shield || !f.armoured || !path) return 1;
+    const n = path.x.length, i = meets(path, Array<number>(n).fill(f.x), Array<number>(n).fill(f.y));
+    return i > 0 && shieldHolds(w, f, { x: path.x[i - 1]!, y: path.y[i - 1]! }) ? 0.6 : 1;
+  };
+  let best = 0, most = 0, aim = straight;
   for (const a of angles) {
     // A shot near where the turret is now is quicker off
-    const v = covers(shot(w, t, a, speed, bounces, blast), options, left) * (1 - Math.min(0.25, Math.abs(angleDiff(a, t.horn)) * 0.12));
-    if (v > best) { best = v; aim = a; }
+    const path = shot(w, t, a, speed, bounces, blast), v = covers(path, options, left) * (1 - Math.min(0.25, Math.abs(angleDiff(a, t.horn)) * 0.12));
+    if (v * dull(path) > most) { most = v * dull(path); best = v; aim = a; }
   }
   // A mine next to the target is as good as a hit, if nobody of the own side is near it
   if (!rocket && p.cover > 0.5)
@@ -533,7 +548,7 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
     d.eta = i;
     if (i > 0 && (!urgent || i < urgent.eta)) urgent = d;
   }
-  let block = urgent && left > 0 && p.parry > 0 && (t.eyes![urgent.id]![1] / (p.skew || 1) + 1) / 2 < p.parry ? parry(w, t, p, urgent) : null;
+  let block = urgent && !urgent.hard && left > 0 && p.parry > 0 && (t.eyes![urgent.id]![1] / (p.skew || 1) + 1) / 2 < p.parry ? parry(w, t, p, urgent) : null;
   // Only if the turret is nearly there, or if there is nowhere to go
   if (block !== null && Math.abs(angleDiff(block, t.horn)) > 0.35 && !(dangers.length && m.cornered)) block = null;
   if (block !== null) aim = block;
@@ -548,6 +563,16 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
     Object.assign(m, kept);
   }
 
+  // Its shield to where a shot comes from: with the turret if it turns with that, else with the hull further down
+  const threat = w.shield && t.armoured ? urgent : null, from = threat ? { x: threat.path.x[threat.eta - 1]!, y: threat.path.y[threat.eta - 1]! } : foe;
+  const face = w.shield && t.armoured ? Math.atan2(from.y - t.y, from.x - t.x) : null;
+  const shut = w.shield === 'turret' && !!threat && block === null && t.hold === undefined && threat.eta * DT < 0.6;
+  if (shut) aim = face!;
+
+  // A grenade: the gun is not free for a shell meanwhile. Once the button is down it is thrown, also with a shield that turns with the gun
+  const thrown = !shut && (block === null || t.hold !== undefined) ? tossing(w, t, p, foe, out) : null;
+  if (thrown !== null) { aim = thrown; block = null; }
+
   turret(t, p, aim);
   const settled = w.time - m.since >= p.react * 0.6 || !visible;
   // The fewer shells are left, the better a shot has to be
@@ -555,7 +580,7 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
   const need = left <= p.reserve && away > 3.5 ? 0.6 : p.sure + (flying(w, t.id) / b.magazine) * 0.15 - Math.min(0.12, Math.max(0, m.quiet - 3) * 0.04);
   const aligned = Math.abs(angleDiff(aim, t.horn)) < Math.max(0.05, Math.min(0.12, 0.2 / away));
   if (block !== null) out.fire = Math.abs(angleDiff(block, t.horn)) < 0.07 && t.cool <= 0;
-  else out.fire = !loose && w.time > 1 && t.cool <= 0 && left > 0 && settled && aligned && m.sure >= need && shot(w, t, t.horn, b.shellSpeed, b.bounces, 0) !== null;
+  else out.fire = !shut && !loose && thrown === null && w.time > 1 && t.cool <= 0 && left > 0 && settled && aligned && m.sure >= need && shot(w, t, t.horn, b.shellSpeed, b.bounces, 0) !== null;
   if (out.fire || loose) {
     // The shot goes a little elsewhere, more so on the move and in a hurry
     const worse = 1 + p.moving * (Math.hypot(t.vx, t.vy) > 0.5 ? 1 : 0) + p.hurry * (w.time - m.since < p.react + SETTLE ? 1 : 0);
@@ -580,7 +605,7 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
   if (dangers.length || w.mines.length || w.lobs?.length) {
     if (news || (m.goIn -= TICK) <= 0) {
       m.goIn = p.steer;
-      const way = steerClear(w, t, p, want, dangers, close);
+      const way = steerClear(w, t, p, want, dangers, close, face);
       // The first move is not quite the right one, and is put right over the next ones
       m.slip = news ? wobble(w) * p.clumsy * 2 : (m.slip ?? 0) / 2;
       m.go = way.go === want ? null : way.go === null ? null : way.go + m.slip;
@@ -590,7 +615,10 @@ export function tactics(w: World, t: Tank, p: Profile, middle: readonly number[]
     }
     if (m.go !== null) go = m.go === STAY ? null : m.go;
   } else { m.go = null; m.goIn = 0; }
+  // Nowhere to go: the nearer end of the hull to it, and away
+  if (w.shield === 'both' && threat && m.cornered) go = face! + Math.PI;
   if (go !== null) { out.mx = Math.cos(go); out.my = Math.sin(go); }
+  if (w.shield === 'tank') Object.assign(out, leversTo(t.hull, go, face));
 
   if ((m.mineIn -= TICK) <= 0 && lays(w, t, s, go)) {
     m.mineIn = p.mineEvery * range(w, 0.7, 1.3);

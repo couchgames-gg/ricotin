@@ -1,10 +1,11 @@
 /** The campaign plays exactly as it did when these sums were recorded. After a change of its rules on purpose: RECORD=1 prints new ones. */
 import { expect, test } from 'vitest';
+import { BUILD } from '../core/content';
 import { demo } from '../core/demo';
 import { createRun, isOver, stepRun, type Run } from '../core/run';
 
 const SECONDS = 60;
-const RECORDED: Record<string, number> = {"1/1":610528066,"1/3":358763022,"3/1":3142052801,"3/3":1645875545,"5/1":808300011,"5/3":4185593120,"7/1":44648301,"7/3":2627789556,"9/1":4115109149,"9/3":3817951231,"11/1":380734418,"11/3":2570288670,"13/1":2150992858,"13/3":3341595952,"15/1":1202205255,"15/3":3238798120,"17/1":3900745719,"17/3":3929879067,"18/1":3441184780,"18/3":763171180,"19/1":66034344,"19/3":1230542573,"20/1":3071451464,"20/3":1175664464,"25/1":3583823368,"25/3":3167605369,"60/1":3865287124,"60/3":1743871071,"99/1":3833391751,"99/3":1901580174};
+const RECORDED: Record<string, number> = {"1/1":361265978,"1/3":685241604,"3/1":2590717189,"3/3":1666929113,"5/1":2307830994,"5/3":3257441497,"7/1":3908794009,"7/3":3497024672,"9/1":408627381,"9/3":1477374442,"11/1":737256132,"11/3":799456323,"13/1":960634334,"13/3":1490382687,"15/1":3242246169,"15/3":695556518,"17/1":2703498088,"17/3":865468012,"18/1":3519738589,"18/3":4172981962,"19/1":1361416890,"19/3":4034546943,"20/1":4097670992,"20/3":722521204,"25/1":1614331787,"25/3":999096182,"60/1":3959086295,"60/3":1367760861,"99/1":3533893680,"99/3":2437391901};
 
 function sum(h: number, r: Run): number {
   const n = (v: number): number => Math.round(v * 1e6);
@@ -23,6 +24,9 @@ function sum(h: number, r: Run): number {
 function record(mission: number, players: number): number {
   // Medium, and without the choices that have come since: they would add time and change the tanks
   const r = createRun(mission * 101 + players, players, 100, mission, undefined, { upgrades: false });
+  // And with the tanks of then: today they begin with less, see startOf()
+  r.builds = r.seats.map(() => ({ ...BUILD }));
+  for (const t of r.world.tanks) if (t.seat >= 0) t.build = { ...BUILD };
   let h = 2166136261;
   for (let i = 0; i < SECONDS * 60 && !isOver(r); i++) {
     for (let s = 0; s < players; s++) demo(r, s);

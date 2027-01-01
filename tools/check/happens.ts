@@ -74,6 +74,9 @@ export class Happens {
     }).map(([id, , , , dart]) => `${dart ? 'rocket' : 'shell'} ${id}`));
     say('is lobbed', lobbed(f).filter((id) => !lobbed(was).includes(id)).flatMap(both));
     say('comes down', lobbed(was).filter((id) => !lobbed(f).includes(id)).flatMap(both));
+    const aims = (of: Frame): string[] => (of.aiming ?? []).map((o) => `sight ${o[0]}`);
+    say('aims a grenade', aims(f).filter((id) => !aims(was).includes(id)));
+    say('lets go', aims(was).filter((id) => !aims(f).includes(id)));
     for (const b of this.blasts) say('is in a blast', around(this.ended, b.x, b.y, b.far));
     const hidden = (of: Frame): number[] => of.tanks.filter((t) => (t[6] & 1) === 1).map((t) => t[0]), now = hidden(f), then = hidden(was);
     say('hides', now.filter((id) => !then.includes(id)).flatMap(partsOf));
