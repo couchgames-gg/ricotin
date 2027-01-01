@@ -4,7 +4,7 @@ import { AVERAGE, CREW, STICK, demo, type Hands } from '../../core/demo';
 import type { Level } from '../../core/levels';
 import { BOOK, COLS, EMPTY, ROWS } from '../../core/map';
 import { createRun, isOver, stepRun, type Run } from '../../core/run';
-import { botPick } from '../../core/upgrades';
+import { botPick, pick } from '../../core/upgrades';
 import { NOBODY, createWorld } from '../../core/world';
 
 const HANDS: Record<string, Hands> = { crew: CREW, stick: STICK, average: AVERAGE };
@@ -37,7 +37,8 @@ export function play(seed: number, players: number, first: number, last: number,
       for (let s = 0; s < players; s++) demo(r, s, grip);
       now.seconds += TICK;
     }
-    if (r.phase === 'pick') r.seats.forEach((_, s) => botPick(r, s, true));
+    // The rocket rather than the launcher, so that the curve does not hang on how strong the launcher is at the moment
+    if (r.phase === 'pick') r.seats.forEach((_, s) => { const at = r.pick!.offers[s]!.indexOf('straight'); if (at >= 0) pick(r, s, at); botPick(r, s, true); });
     const shells = r.world.shells.map((s) => ({ ...s }));
     stepRun(r);
     for (const [name, , , id] of r.events) if (now && name === 'dead' && id >= 100) { const by = cause(r, id, shells); now.by[by] = (now.by[by] ?? 0) + 1; }

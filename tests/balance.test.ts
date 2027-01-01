@@ -120,16 +120,18 @@ test.each([1, 2])('the curve rises and nothing is impossible, %i at the desk', (
 
 test('a step with four at the desk is far below a millisecond', () => {
   const r = createRun(1, 4, 100, 20);
-  let spent = 0, steps = 0;
+  const spent: number[] = [];
+  let steps = 0;
   while (r.phase !== 'play') stepRun(r);
   for (; steps < 1200 && r.phase === 'play'; steps++) {
     for (let s = 0; s < 4; s++) demo(r, s);
     const from = performance.now();
     stepRun(r);
     // The first ones are slow until the engine has seen them often enough
-    if (steps >= 200) spent += performance.now() - from;
+    if (steps >= 200) spent.push(performance.now() - from);
     r.events = [];
   }
   expect(steps).toBeGreaterThan(400);
-  expect(spent / (steps - 200)).toBeLessThan(0.5);
+  // The one in the middle: whatever else the machine does shows in single steps
+  expect(spent.sort((a, b) => a - b)[spent.length >> 1]).toBeLessThan(0.5);
 });

@@ -273,9 +273,15 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
 
   if (beat % 6 !== 3) return;
   const goals = boxes.length && !foes.some((f) => hypot(f.x - me.x, f.y - me.y) < 5) ? boxes : undecided(w, foes);
-  let way = goals.length ? flow(w.grid, goals) : [];
+  const key = w.tanks.map((t) => (t.seat < 0 ? `${t.id}:${t.alive ? 1 : 0}:${t.hits ?? 0}` : '')).join('|'), before = hurtAt.get(w);
+  if (!before) hurtAt.set(w, { key, at: w.time });
+  else if (before.key !== key) { before.key = key; before.at = w.time; }
+  const quiet = w.time - (before?.at ?? 0), blind = quiet > 15;
+  // Mines of the map in the way for too long: back off, until they can be set off from there
+  const lying = blind && Math.floor(quiet / 6) % 2 ? w.mines.find((m) => m.owner === NOBODY && hypot(m.x - me.x, m.y - me.y) < 6) : undefined;
+  let way = lying ? awayFlow(w, chainOf(w, lying), 0.9) : goals.length ? flow(w.grid, goals) : [];
   // Nobody can be reached: through the cubes then, with whatever opens them
-  const shut = goals.length > 0 && way[spot]! < 0;
+  const shut = !lying && goals.length > 0 && way[spot]! < 0;
   if (shut) {
     way = flow(w.grid.map((c) => (c === SUGAR ? EMPTY : c)), goals);
     if (!w.mines.some((m) => m.owner >= 100 && hypot(m.x - me.x, m.y - me.y) < 5)) opens(w, me, input, way, spot);
@@ -283,11 +289,7 @@ export function demo(r: Run, seat: number, hands: Hands = SURE): void {
   const shells = paths(w, hands.late), own = (m: Mine): boolean => m.owner === me.id || w.tanks.some((t) => t.id === m.owner && t !== me && sideOf(t) === side);
   // While a charge of the own side lies there nobody goes on
   const waits = shut && w.mines.some((m) => own(m) && hypot(m.x - me.x, m.y - me.y) < 5);
-  const key = w.tanks.map((t) => (t.seat < 0 ? `${t.id}:${t.alive ? 1 : 0}:${t.hits ?? 0}` : '')).join('|'), before = hurtAt.get(w);
-  if (!before) hurtAt.set(w, { key, at: w.time });
-  else if (before.key !== key) { before.key = key; before.at = w.time; }
-  const blind = w.time - (before?.at ?? 0) > 15;
-  const keep = waits ? 1e9 : goals === boxes ? 0 : shut ? 1 : blind ? 1 : 6;
+  const keep = lying ? 0 : waits ? 1e9 : goals === boxes ? 0 : shut ? 1 : blind ? 1 : 6;
   // Something for a shield to drive over, except the general: its ring is too tight for a mine that spares whoever laid it
   const heavy = foes.find((f) => f.kind && f.kind !== 'general' && kindOf(f.kind).shield && kindOf(f.kind).speed && hypot(f.x - me.x, f.y - me.y) < 4.2);
   if (heavy && build.second === 'mine' && laid(w, me.id) < 1 && w.mines.every((m) => hypot(m.x - me.x, m.y - me.y) > 2)) input.mine = true;

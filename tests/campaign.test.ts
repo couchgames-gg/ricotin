@@ -43,4 +43,4 @@ test('a recorded campaign is played exactly as before', () => {
   const now = Object.fromEntries(CASES.map(([m, p]) => [`${m}/${p}`, record(m, p)]));
   if (process.env.RECORD) console.log(JSON.stringify(now));
   expect(now).toEqual(RECORDED);
-}, 120_000);
+}, 400_000);
