@@ -20,9 +20,9 @@
 .mt-pips i.next { border: 4px solid var(--red); }
 
 /* ---- One seat */
-.box.pick.table-ui .cards.build { align-items: stretch; grid-auto-columns: 336px; }
-.box.pick.table-ui .cards.build.n2 { grid-auto-columns: 400px; grid-gap: 40px; }
-.box.pick.table-ui .card.mt-build { --row: 46px; --gap: 12px; }
+.box.pick.table-ui .cards.build { align-items: stretch; grid-auto-columns: 308px; grid-gap: 16px; }
+.box.pick.table-ui .cards.build.n2 { grid-auto-columns: 440px; grid-gap: 40px; }
+.box.pick.table-ui .card.mt-build { --row: 46px; --gap: 11px; }
 .mt-look { position: relative; display: flex; flex-direction: column; }
 .mt-look .mt-stage { margin-bottom: 14px; }
 .mt-stage .mt-plinth { align-self: stretch; }
@@ -31,10 +31,14 @@
   right: 0;
   top: 0;
   z-index: 8;
+  /* As wide as with the longest key: somebody may go on with another device */
+  width: 134px;
+  box-sizing: border-box;
   height: 34px;
-  padding: 0 10px;
+  padding: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   font: 700 18px/1 var(--title);
   box-shadow: 0 1px 0 rgba(255, 250, 230, .75) inset, 0 4px 0 var(--front), 0 5px 0 var(--low), 3px 9px 7px rgba(44, 24, 8, .4);
@@ -43,7 +47,7 @@
 .mt-more-btn .mt-key { min-width: 24px; height: 22px; padding: 1px 5px 0; font-size: 16px; }
 body.touch .mt-more-btn .mt-key { display: none; }
 /* The own name has the rest of that line */
-.mt-build .mt-stage .mt-pennant-wrap { max-width: calc(100% - 118px); }
+.mt-build .mt-stage .mt-pennant-wrap { max-width: calc(100% - 140px); }
 
 .mt-now {
   height: 126px;
@@ -73,7 +77,7 @@ body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
 
 /* ---- The five parts */
 .mt-steps { display: flex; flex-direction: column; gap: var(--gap); margin-top: 20px; }
-.mt-steps .mt-more { margin: -6px 0 -4px; }
+.mt-steps .mt-more { margin: -8px 0 -6px; }
 .mt-two { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 10px; }
 .mt-step {
   height: var(--row);
@@ -93,7 +97,7 @@ body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
 .box.pick.table-ui .mt-step.shut { background: rgba(239, 216, 171, .45); box-shadow: 0 0 0 2px rgba(93, 65, 37, .4) inset; }
 .mt-step.shut > .mt-icon, .mt-step.shut strong { opacity: .72; }
 .mt-step > .mt-icon { width: 29px; height: 29px; color: var(--dark); }
-.mt-part { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.mt-part { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .mt-part strong { font: 700 20px/1.05 var(--title); white-space: nowrap; }
 .mt-part small { font: 500 17.5px/1 var(--plain); color: var(--soft); white-space: nowrap; }
 .mt-step.half { padding: 0 8px; gap: 7px; }
@@ -125,15 +129,46 @@ body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
 .mt-details .mt-fact b { font-size: 19px; }
 .mt-details .mt-fact .mt-icon { width: 14px; height: 14px; margin: -1px 5px 0; }
 
+/* ---- Several at one screen, read from the couch: one line at the top, and the name of the tank in the corner beside it, so that everything else is larger */
+@media not all and (pointer: coarse) { @media (min-width: 701px) and (min-height: 601px) {
+  .is-build .mt-top { flex-direction: row; align-items: center; gap: 18px; margin-bottom: 12px; }
+  .is-build .mt-top .mt-rim { margin: 0; flex: none; }
+  .is-build .mt-top.last .mt-rim { visibility: hidden; }
+  .is-build .mt-top .mt-last { left: 0; right: auto; height: 100%; }
+  .is-build .mt-headline { flex: 1; min-width: 0; width: auto; }
+  .is-build .mt-headline h1 { font-size: 36px; }
+  .is-build .mt-look .mt-stage { margin-bottom: 8px; }
+  .is-build .mt-build .mt-stage .mt-pennant-wrap { max-width: 100%; }
+  .is-build .mt-stage .mt-plinth { position: absolute; left: 0; top: 46px; max-width: 176px; box-sizing: border-box; height: 36px; font-size: 21px; padding: 2px 11px 0; }
+  .is-build .mt-stage .mt-plinth canvas.flag { width: 27px; height: 18px; margin-right: 8px; }
+  .is-build .mt-stage .model { padding-top: 54px; }
+  .is-build .mt-stage .mt-pole { height: 40px; }
+  .is-build .mt-stage .mt-pole::after { display: none; }
+  .is-build .mt-look .mt-more-btn { top: 42px; width: 146px; height: 45px; font-size: 20.5px; }
+  .is-build .mt-more-btn .mt-key { height: 28px; font-size: 20px; padding: 1px 4px 0; }
+  .is-build .mt-now p { font-size: 20px; }
+  .is-build .mt-now .mt-fact small { font-size: 20px; }
+  .is-build .mt-part strong { font-size: 21.5px; }
+  .is-build .mt-part small { font-size: 19.5px; }
+  .is-build .mt-steps .mt-more { font-size: 21px; margin: -10px 0 -7px; }
+  .is-build .mt-details .mt-fact, .is-build .mt-details .mt-fact small, .is-build .mt-details p { font-size: 19.5px; }
+  .is-build .mt-details .mt-fact b { font-size: 21px; }
+  .is-build .mt-details h2 { height: 74px; font-size: 27px; }
+  .is-build .mt-pips { gap: 4px; }
+  .is-build .mt-pips i { width: 16px; height: 16px; }
+  .is-build .mt-step { padding: 0 10px 0 9px; gap: 8px; }
+} }
+
 /* ---- Alone at a screen: the tank large on the left, the parts beside it, below them what the others have built */
 .box.pick.table-ui .cards.build.one { display: block; width: 1180px; }
 .box.pick.table-ui .one .card.mt-build { display: grid; grid-template-columns: 1fr 440px; grid-gap: 40px; align-items: start; --row: 64px; --gap: 20px; }
-.one .mt-build .mt-steps { margin-top: 44px; }
+.one .mt-build .mt-steps { margin-top: 24px; }
+.one .mt-build .mt-more { margin: 0 0 -8px; font-size: 26px; }
 .one .mt-build .mt-stage .model { padding-top: 0; margin: -46px 0 -14px; }
 .one .mt-build .mt-stage .mt-pennant-wrap { position: relative; }
 .one .mt-build .mt-stage .model canvas.tank { width: 640px; height: 380px; }
 .one .mt-plinth { height: 46px; font-size: 28px; }
-.one .mt-more-btn { height: 44px; font-size: 23px; padding: 0 16px; }
+.one .mt-more-btn { width: 196px; height: 44px; font-size: 23px; }
 .one .mt-more-btn .mt-key { height: 28px; min-width: 32px; font-size: 20px; }
 .one .mt-now { height: 138px; padding: 14px 20px 12px; gap: 18px; }
 .one .mt-now > .mt-icon { width: 64px; height: 64px; }
@@ -197,7 +232,8 @@ body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
   .box.pick.table-ui .mt-build .mt-stage .model canvas.tank { width: 196px; height: 116px; }
   @media (max-width: 499px) { .box.pick.table-ui .mt-top .mt-headline { flex-wrap: nowrap; } .box.pick.table-ui .mt-top h1 { font-size: 16.5px; padding-left: 10px; padding-right: 10px; } .box.pick.table-ui .mt-top .mt-watch { padding-left: 20px; padding-right: 20px; } }
   .mt-build .mt-stage .mt-pennant-wrap { max-width: 100%; }
-  .mt-look .mt-more-btn, .one .mt-look .mt-more-btn { height: 44px; font-size: 17px; padding: 0 12px; }
+  .mt-look .mt-more-btn, .one .mt-look .mt-more-btn { height: 44px; width: 146px; font-size: 17px; }
+  body.touch .mt-look .mt-more-btn { width: 88px; }
   .box.pick.table-ui .mt-build .mt-stage { min-height: 128px; align-items: flex-start; }
   .box.pick.table-ui .mt-build .mt-stage .model { align-self: flex-end; }
   .mt-build .mt-now, .one .mt-build .mt-now { height: 100px; padding: 8px 10px 7px; gap: 9px; }
@@ -209,8 +245,11 @@ body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
   .mt-build .mt-fact b { font-size: 20px; }
   .mt-build .mt-fact .mt-icon { width: 15px; height: 15px; margin: -1px 5px 0; }
   .mt-build .mt-take { height: 44px; min-height: 0; margin: 0 0 2px; padding: 0 12px; font-size: 18px; box-shadow: 0 1px 0 rgba(255, 250, 230, .75) inset, 0 4px 0 var(--front), 0 5px 0 var(--low); }
-  @media (max-width: 499px) { .mt-build .mt-now > .mt-icon { display: none; } .mt-build .mt-now { padding-left: 14px; } }
-  .mt-build .mt-steps, .one .mt-build .mt-steps { margin-top: 15px; }
+  @media (max-width: 719px) { .mt-build .mt-now > .mt-icon { display: none; } .mt-build .mt-now { padding-left: 14px; } }
+  /* The name has all of the line up to the button, over the picture */
+  @media (max-width: 499px) { .box.pick.table-ui .mt-build .mt-stage-id { flex: none; width: 224px; } .box.pick.table-ui .mt-build .mt-stage .model { margin-left: auto; position: absolute; right: 0; bottom: 0; } }
+  .mt-build .mt-steps, .one .mt-build .mt-steps { margin-top: 13px; }
+  .mt-build .mt-steps .mt-more, .one .mt-build .mt-steps .mt-more { margin: -3px 0 -5px; font-size: 15px; }
   .mt-build .mt-step { padding: 0 12px 0 10px; gap: 9px; }
   .mt-build .mt-step.half { padding: 0 8px; gap: 7px; }
   .mt-build .mt-step > .mt-icon { width: 25px; height: 25px; }
@@ -242,8 +281,13 @@ body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
   .mt-build .mt-steps, .one .mt-build .mt-steps { margin-top: 0; }
 }
 @media (max-height: 600px) and (min-width: 500px) and (max-width: 719px) {
-  .box.pick.table-ui .mt-build .mt-stage { min-height: 112px; }
-  .box.pick.table-ui .mt-build .mt-stage-id { flex-direction: column; align-items: flex-start; }
+  .box.pick.table-ui .mt-build .mt-stage { min-height: 105px; }
+  .mt-build .mt-now, .one .mt-build .mt-now { height: 107px; }
+  .box.pick.table-ui .mt-build .mt-stage-id { flex: none; width: 100%; flex-direction: column; align-items: flex-start; }
+  .box.pick.table-ui .mt-build .mt-stage .model { position: absolute; right: 44px; bottom: 0; }
+  .mt-build .mt-look .mt-more-btn { top: 32px; }
+  .mt-build .mt-details ol { margin-top: 0; }
+  .mt-build .mt-details li > div { max-width: calc(100% - 26px); }
   .box.pick.table-ui .mt-build .mt-stage .model canvas.tank { width: 142px; height: 84px; }
   .mt-build .mt-details { bottom: -40px; }
   .box.pick.table-ui .cards.build .card.mt-build, .box.pick.table-ui .cards.build.one .card.mt-build { --gap: 8px; }

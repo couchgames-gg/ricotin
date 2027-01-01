@@ -23,7 +23,10 @@ function drawn(id: string, kind: string, large: number, from: Matrix4, scale = f
 }
 const FOE = ['shield', 'post', 'sign', 'line', 'top'];
 export const foePart = (part: 'shield' | 'post' | 'sign' | 'line' | 'top', tank: number): string => `${part} ${tank}`;
-export const partsOf = (tank: number): string[] => [...PARTS.map(([, part]) => `${part} ${tank}`), `armour ${tank}`, `number ${tank}`, ...FOE.map((part) => `${part} ${tank}`), ...Array.from({ length: 8 }, (_, i) => `shot ${i} of ${tank}`)];
+/** Plates that a shield can have, one behind the other */
+const LAYERS = 3;
+const plate = (tank: number, layer: number): string => `armour ${tank}${layer > 1 ? ` plate ${layer}` : ''}`;
+export const partsOf = (tank: number): string[] => [...PARTS.map(([, part]) => `${part} ${tank}`), ...Array.from({ length: LAYERS }, (_, i) => plate(tank, i + 1)), `number ${tank}`, ...FOE.map((part) => `${part} ${tank}`), ...Array.from({ length: 8 }, (_, i) => `shot ${i} of ${tank}`)];
 export const stackAt = (x: number, y: number): string => `stack ${Math.floor(x)},${Math.floor(y)}`;
 
 export class Lens {
@@ -135,8 +138,13 @@ export class Lens {
     const players = frame.tanks.filter((t) => t[1] < 0);
     for (const quiet of ['', '-quiet']) {
       const own = players.filter((t) => !!frame.crew?.[-1 - t[1]]?.bot === !!quiet), most = (t: TankFrame): number => Math.max(1, kitOf(frame, -1 - t[1]).shots, shotsLeft(t));
-      const plates = own.filter((t) => frame.armoured?.includes(t[0]));
-      pool(`armour${frame.shield === 'both' ? '-both' : ''}${quiet}`, (i) => drawn(`armour ${plates[i]![0]}`, 'armour', 0.9, matrix));
+      // A wider shield is a mesh of its own, and so is each plate behind the first one
+      const layers = (t: TankFrame): number => (frame.armoured?.includes(t[0]) ? 1 + (frame.spare?.filter((id) => id === t[0]).length ?? 0) : 0);
+      for (const wide of [false, true]) for (let layer = 1; layer <= LAYERS; layer++) {
+        const plates = own.filter((t) => (kitOf(frame, -1 - t[1]).wide ?? 1) > 1 === wide && layers(t) >= layer);
+        const name = `armour${frame.shield === 'both' ? '-both' : ''}${wide ? '-wide' : ''}${layer > 1 ? `-${layer}` : ''}${quiet}`;
+        pool(name, (i) => drawn(plate(plates[i]![0], layer), 'armour', 0.9, matrix));
+      }
       // With many people a number is larger, see look/marks.ts
       const large = !quiet && (frame.crew?.filter((c) => c && !c.bot).length ?? 0) > 4 ? '-large' : '';
       for (const t of own) pool(`badge-${-t[1]}${quiet}${large}`, () => drawn(`number ${t[0]}`, 'number', 0.3, matrix));

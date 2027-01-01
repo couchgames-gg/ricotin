@@ -106,6 +106,16 @@ export function addSeat(r: Run): number { r.seats.push(seat()); return r.seats.l
 export function resetSeat(r: Run, i: number): void {
   delete r.seats[i]!.out;
   if (r.builds) r.builds[i] = undefined;
+  const p = r.pick;
+  if (!p?.offers[i]) return;
+  // In the middle of choosing: theirs begins anew, and nobody takes back what the one before has chosen
+  const now = startBuilding(r, r.seats.map((_, seat) => seat === i));
+  p.offers[i] = now.offers[i]!;
+  p.left[i] = now.left[i]!;
+  p.taken[i] = [];
+  p.size[i] = now.size[i]!;
+  if (p.before) p.before[i] = [];
+  delete p.since;
 }
 
 export const foesLeft = (r: Run): number => r.world.tanks.filter((t) => t.seat < 0 && t.alive).length;

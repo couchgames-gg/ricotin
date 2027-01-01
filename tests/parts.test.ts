@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { LAST_STAGE, MASTER, PARTS, STEPS, TANKS, built, choicesBy, firstParts, further, partOf, partsFrom, pickAfter, shutBy, stagesOf, startOf, type Build, type Parts, type StepId } from '../core/content';
 import { aimed, kitOf, takeFrame } from '../core/frame';
-import { addSeat, createRun, renew, stepRun, type Run } from '../core/run';
+import { addSeat, createRun, renew, resetSeat, stepRun, type Run } from '../core/run';
 import { TANK_IDS, type TankId } from '../core/roster';
 import { platesFor, type NewWay } from '../core/shield';
 import { pick, sensible, startBuilding, stepsOf, unpick } from '../core/upgrades';
@@ -75,6 +75,13 @@ describe('choosing', () => {
     expect(r.pick.left[1]).toBe(choicesBy(13));
     while (r.pick.left[1]) expect(pick(r, 1, sensible(r, 1))).toBe(true);
     expect(stagesOf(r.builds![1]!.parts!, r.tanks?.[1] ?? 'sherman')).toBe(choicesBy(13));
+  });
+  test('whoever gets the seat of somebody else meanwhile begins anew, and cannot take back what was theirs', () => {
+    const r = choosing(2, 9);
+    take(r, 1, 'hull');
+    resetSeat(r, 1);
+    expect([r.pick!.taken[1], r.pick!.left[1], r.pick!.offers[1], unpick(r, 1)]).toEqual([[], choicesBy(9), STEPS, false]);
+    expect(take(r, 1, 'tracks')).toBe(true);
   });
   test.each(TANK_IDS)('somebody who leaves it to the computer ends with a complete %s', (tank) => {
     let parts = none(tank);

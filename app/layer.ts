@@ -87,6 +87,7 @@ export function show(key: string, content: () => HTMLElement[]): void {
   box.replaceChildren(...parts);
   box.classList.add('table-ui');
   box.classList.toggle('is-many', (screen === 'pick' || screen === 'setup') && !!box.querySelector('.cards.many'));
+  box.classList.toggle('is-build', !!box.querySelector('.cards.build:not(.one)'));
   if (!old) layer.replaceChildren(box);
   size(box);
   if (screen === 'pick') updateThreads(box);

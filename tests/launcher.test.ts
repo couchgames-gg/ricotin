@@ -44,8 +44,8 @@ test('it gets better in stages: the first in a campaign, the second in a battle,
     // The third stage has smaller ones, but three of them
     expect(b.reach > a.reach || b.apart! > 0).toBe(true);
   }
-  // About a third of the map is as far as the first one goes
-  expect(LAUNCHER[0]!.most).toBeLessThan(COLS / 3);
+  // Less than half of the map is as far as the first one goes
+  expect(LAUNCHER[0]!.most).toBeLessThan(COLS / 2);
   expect(launcherOf(UPGRADES.launcher.up(TANKS.tiger)!)).toBe(LAUNCHER[1]);
   let parts = firstParts('tiger');
   for (const stage of LAUNCHER) {

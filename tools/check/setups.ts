@@ -1,7 +1,7 @@
 /** How the recorded games begin */
 import { ARENAS } from '../../core/arenas';
 import { createBattle } from '../../core/battle';
-import { TANKS, startOf, witsFor, type BotLevel, type Build } from '../../core/content';
+import { TANKS, built, startOf, witsFor, type BotLevel, type Build, type Parts } from '../../core/content';
 import type { TankId, TeamId } from '../../core/roster';
 import { parse } from '../../core/campaign/index';
 import type { NewWay } from '../../core/shield';
@@ -27,6 +27,8 @@ export interface Setup {
   mission?: number;
   /** Campaign: one of DRAWINGS instead of that mission */
   drawing?: keyof typeof DRAWINGS;
+  /** Campaign: how far the tanks of the people have been built */
+  parts?: Parts[];
   /** Grenades that are in the air when it begins, one of each seat in turn: where they come down and after how many seconds, from above or not */
   lobs?: [x: number, y: number, seconds: number, above?: boolean][];
   /** So many steps are over when it begins. Nobody looks at them, that is much quicker. */
@@ -91,10 +93,17 @@ function drawn(r: Run, people: number, { map, chapter, mission }: { map: string;
   return r;
 }
 
-export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, shield, mission, drawing, lobs }: Setup): Game {
+export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, shield, mission, drawing, parts, lobs }: Setup): Game {
   const all = seats.map((s) => s.split(' ') as [TankId, TeamId]);
   if (drawing) return campaign(drawn(createRun(seed, people, 100, 1, all.map(([tank]) => tank), { difficulty: 'medium' }), people, DRAWINGS[drawing]));
-  if (mode === 'campaign') return campaign(createRun(seed, people, 100, mission, all.map(([tank]) => tank), { difficulty: 'easy' }));
+  if (mode === 'campaign') {
+    const r = createRun(seed, people, 100, mission, all.map(([tank]) => tank), { difficulty: 'easy' });
+    if (parts) {
+      r.builds = parts.map((p, i) => built(all[i]![0], p));
+      r.world = { ...createWorld(r.level, parts.map((_, i) => i), [], r.rng, r.builds as Build[]), ...(r.world.boxes && { boxes: r.world.boxes }), ...(r.world.wits && { wits: r.world.wits }) };
+    }
+    return campaign(r);
+  }
   const battle = createBattle(seed, {
     seats: all.map(([tank, team], i) => ({ tank, team, bot: i >= people, level, build: { ...TANKS[tank], ...builds?.[i] } })),
     map: ARENAS.findIndex((a) => a.name === map), wins: 7, ...(shield && { shield }),

@@ -62,7 +62,7 @@ export interface Build {
   breaker?: boolean;
 }
 /** A rocket that whoever fired it steers, standing still meanwhile. wait: from one to the next, least: no improvement makes it shorter. size: what has to touch; blast: who and which cubes it takes along */
-export const ROCKET = { speed: 7, turn: 4.5, wait: 12, least: 7, life: 3, size: 0.12, blast: 0.8 };
+export const ROCKET = { speed: 7, turn: 4.5, wait: 8, least: 5, life: 3, size: 0.12, blast: 0.8 };
 /**
  * How bots fly the guided missile, so that it can be seen where it goes. leg: seconds of one arc of the course. turning, changing: what
  * a tight arc and a change of arc cost when a course is chosen. look: steps between two thoughts about a launch. least: seconds of
@@ -96,7 +96,7 @@ export const GRENADE = { reach: 0.75, time: 0.65, far: 0.06, longest: 6, least: 
 interface Launcher { most: number; reach: number; wait: number; /** It throws three at once, side by side, so many tiles apart */ apart?: number }
 /** The stages of the launcher. most: tiles it throws, reach: of its blast, wait: seconds from one to the next. Battles have the second. */
 export const LAUNCHER: readonly Launcher[] = [
-  { most: 7, reach: 0.75, wait: 16 }, { most: 11, reach: 0.9, wait: 12 }, { most: 11, reach: 0.75, wait: 12, apart: 1.1 },
+  { most: 10, reach: 0.95, wait: 13 }, { most: 15, reach: 1.15, wait: 10 }, { most: 22, reach: 1, wait: 8, apart: 1.4 },
 ];
 export const launcherOf = (b: Build): Launcher => LAUNCHER[b.thrower ?? 1]!;
 const SWELL = Math.exp(GRENADE.rate * (GRENADE.full - GRENADE.early)) - 1;
@@ -177,7 +177,7 @@ const STAGES: Record<Exclude<StepId, 'hull'>, readonly [Change, Change, Change]>
   tracks: [(b) => ({ speed: b.speed + 0.35 }), (b) => ({ turn: b.turn + 2.5 }), (b) => ({ speed: b.speed + 0.5, turn: b.turn + 3 })],
   gun: [(b) => ({ shellSpeed: b.shellSpeed + 1.4 }), (b) => ({ bounces: b.bounces + 1 }), () => ({ breaker: true })],
   loader: [loads, loads, loads],
-  rockets: [() => ({ second: 'straight', loader: 1.75 }), () => ({ second: 'rocket', loader: 1 }), (b) => ({ rocketTurn: b.rocketTurn + 1.5, rocketWait: 8, charge: 0.3 })],
+  rockets: [() => ({ second: 'straight', loader: 1.5 }), () => ({ second: 'rocket', loader: 1 }), (b) => ({ rocketTurn: b.rocketTurn + 1.5, rocketWait: 5.5, charge: 0.3 })],
   grenades: [() => ({ second: 'launcher', thrower: 0 }), () => ({ thrower: 1 }), () => ({ thrower: 2 })],
 };
 function loads(b: Build): Partial<Build> { return { magazine: b.magazine + 1, cooldown: Math.round(b.cooldown * 720) / 1000 }; }
@@ -501,9 +501,9 @@ export const WITS: readonly Wits[] = [
   { from: 1, sight: true, react: 0.8, dodge: 0.1, speed: 0.62, turret: 0.7, fire: 0.85, more: 0, search: 12, weave: 0.1, around: 0, call: 0, out: 40, first: 1.2 },
   { from: 6, sight: true, react: 0.6, dodge: 0.3, speed: 0.8, turret: 0.82, fire: 1, more: 0.2, search: 10, weave: 0.3, around: 0.1, call: 2, out: 12, first: 0.95 },
   { from: 11, sight: true, react: 0.48, dodge: 0.45, speed: 0.92, turret: 0.92, fire: 1.15, more: 0.6, search: 7.5, weave: 0.5, around: 0.25, call: 3.5, out: 6, first: 0.85 },
-  { from: 20, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55 },
-  { from: 28, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4 },
-  { from: 37, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3 },
+  { from: 18, sight: true, react: 0.35, dodge: 0.68, speed: 1.04, turret: 1.08, fire: 1.5, more: 1.4, search: 4.6, weave: 0.85, around: 0.42, call: 6, out: 1, first: 0.55 },
+  { from: 26, sight: true, react: 0.29, dodge: 0.8, speed: 1.1, turret: 1.14, fire: 1.8, more: 2.2, search: 3.2, weave: 1, around: 0.5, call: 7, out: 0.6, first: 0.4 },
+  { from: 35, sight: true, react: 0.22, dodge: 0.92, speed: 1.16, turret: 1.24, fire: 2.1, more: 3, search: 2.2, weave: 1.15, around: 0.55, call: 8.5, out: 0.5, first: 0.3 },
   { from: 110, sight: true, react: 0.12, dodge: 1, speed: 1.3, turret: 1.5, fire: 2.8, more: 4.5, search: 1, weave: 1.4, around: 0.6, call: 14, out: 0.3, first: 0.2 },
 ];
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;

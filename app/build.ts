@@ -83,11 +83,12 @@ function details({ tank, parts }: Shelf, seen: Seen, way: NewWay | undefined): H
 
 interface Turn { left: number; taken: StepId[]; offers: StepId[]; at: number; locked: boolean }
 
-function column(s: State, seat: number, cursor: number, act: Actions, select: (seat: number, index: number) => void, solo: boolean, here: boolean, twice: boolean): HTMLElement {
+function column(s: State, seat: number, cursor: number, act: Actions, select: (seat: number, index: number) => void, solo: boolean, here: boolean): HTMLElement {
   const pick = s.frame.pick!, shelf = shelves.get(seat)!, { parts, tank, team, color, name } = shelf, way = s.frame.shield as NewWay | undefined;
   const offers = here ? steps(pick.offers[seat]) : [];
   const turn: Turn = { left: here ? pick.left[seat] ?? 0 : 0, taken: here ? steps(pick.taken[seat]) : [], offers, at: Math.min(cursor, offers.length - 1), locked: !here || !!(s.online && !s.online.local(s.owners[seat] ?? '')) };
-  const last = turn.taken[turn.taken.length - 1], wants = turn.left ? turn.offers[turn.at] : undefined;
+  // Whoever has left and come back may begin with another tank
+  const took = turn.taken[turn.taken.length - 1], last = took && parts[partOf(took)] ? took : undefined, wants = turn.left ? turn.offers[turn.at] : undefined;
   const seen: Seen | null = wants ? { id: wants, from: parts, taken: false } : last ? { id: last, from: without(parts, last), taken: true } : null;
   const model = card(tank, team, color, { upgrade: seen ? partOf(seen.id) : null, seat, pick: true, large: solo, built: wants ? further(parts, wants) : parts });
 
@@ -95,9 +96,8 @@ function column(s: State, seat: number, cursor: number, act: Actions, select: (s
   // A device that moves by itself is not led by a mouse that somebody has bumped into
   const pointed = !(s.seats[seat] instanceof Pad);
   const row = (id: StepId, half: boolean): HTMLElement => {
-    const nr = turn.left ? turn.offers.indexOf(id) : -1, at = nr >= 0 && nr === turn.at, stage = parts[partOf(id)], shut = nr >= 0 ? null : shutBy(parts, id, s.frame.mission);
-    const own = last === id && !turn.left;
-    const why = !here || own ? '' : shut === 'boss' ? t.build.boss : shut === 'full' ? t.build.full : '';
+    const nr = turn.left ? turn.offers.indexOf(id) : -1, at = nr >= 0 && nr === turn.at, stage = parts[partOf(id)], own = last === id && !turn.left, shut = nr >= 0 ? null : shutBy(parts, id, s.frame.mission);
+    const why = shut === 'boss' ? t.build.boss : shut === 'full' ? t.build.full : '';
     const inside = [icon(stepIcon(id, Math.max(0, stage - 1))), h('span', 'mt-part', h('strong', '', t.build.parts[id]), why ? h('small', '', why) : null), half ? null : pips(stage, at ? stage : -1)];
     const css = `mt-tile mt-step${half ? ' half' : ''}${at ? ' at' : ''}${own ? ' taken' : ''}${nr < 0 && !own ? ' shut' : ''}`;
     if (own && back) {
@@ -122,13 +122,14 @@ function column(s: State, seat: number, cursor: number, act: Actions, select: (s
   const sign = s.seats[seat]?.labels.more, open = looking.has(seat) && !!seen;
   const more = button(`details${seat}`, () => { toggleDetails(seat); }, `mt-tile mt-btn mt-more-btn${open ? ' on' : ''}`, sign ? keyCap(sign) : null, h('span', '', t.build.details));
   more.dataset.foreign = '';
-  const box = h('section', `card pick mt-build${twice ? ' twice' : ''}`,
+  const box = h('section', 'card pick mt-build',
     h('div', 'mt-look',
       h('div', 'mt-stage', h('div', 'mt-stage-id', pennant(seat, name, color), plinth(TANK_NAMES[tank], team)), h('div', 'model', model)),
       now(seat, shelf, seen, way, wants && !turn.locked ? () => act.choose(seat, turn.at) : null),
       open ? details(shelf, seen, way) : null,
       more),
-    h('div', 'mt-steps', twice ? h('p', 'mt-more', shelf.total > 1 && turn.left ? t.more(turn.left) : '\u00a0') : null, ...rows));
+    h('div', 'mt-steps', // Whoever came later has more than one to choose. The line is there for everybody, so that nothing moves when somebody takes a seat meanwhile.
+      h('p', 'mt-more', shelf.total > 1 && turn.left ? t.more(turn.left) : '\u00a0'), ...rows));
   box.dataset.seat = String(seat);
   box.dataset.color = color;
   box.style.setProperty('--seat', color);
@@ -153,9 +154,7 @@ export function buildScreen(s: State, act: Actions, cursorOf: (seat: number) => 
   initLook();
   const { here, all, seats } = seatsHere(s, shelves), solo = seats.length === 1, others = all.filter((i) => !seats.includes(i));
   for (const i of here) shelve(s, i);
-  // Whoever came later has more than one to choose: then everybody has a line for it, and the rows stay beside each other
-  const twice = seats.some((i) => shelves.get(i)!.total > 1);
-  const cards = h('div', solo ? 'cards build one' : `cards build n${seats.length}`, ...seats.map((i) => column(s, i, cursorOf(i), act, select, solo, here.includes(i), twice)));
+  const cards = h('div', solo ? 'cards build one' : `cards build n${seats.length}`, ...seats.map((i) => column(s, i, cursorOf(i), act, select, solo, here.includes(i))));
   return [topOf(s, t.build.title), cards, ...(others.length ? [h('div', 'mt-others', ...others.map((i) => other(s, i, here.includes(i))))] : []), threads()];
 }
 

@@ -49,7 +49,7 @@ const en = {
   } as Record<UpgradeId, string>,
   /** The page where a tank is built up in the campaign, app/build.ts */
   build: {
-    title: 'Build up your tank', details: 'Details', take: 'Build it', full: 'complete', boss: 'after the boss', stage: (n: number) => `Stage ${n}`,
+    title: 'Build up your tank', details: 'Details', take: 'Build it', full: 'complete', boss: 'from boss 1', stage: (n: number) => `Stage ${n}`,
     parts: { tracks: 'Tracks', gun: 'Gun', loader: 'Ammo', second: 'Weapon', hull: 'Armour', rockets: 'Rocket', grenades: 'Grenades' } as Record<PartId | StepId, string>,
     /** By part and stage. Those of the hull by core/content.ts PLATES: with a shield from the start it begins one later. */
     steps: {
@@ -187,7 +187,7 @@ const de: typeof en = {
     mine: 'Minen', blast: 'Reichweite', rocket: '', straight: '', launcher: '', homing: 'Ladezeit', armour: '',
   },
   build: {
-    title: 'Baue deinen Panzer aus', details: 'Details', take: 'Bauen', full: 'fertig', boss: 'nach dem Boss', stage: (n) => `Stufe ${n}`,
+    title: 'Baue deinen Panzer aus', details: 'Details', take: 'Bauen', full: 'fertig', boss: 'ab Boss 1', stage: (n) => `Stufe ${n}`,
     parts: { tracks: 'Ketten', gun: 'Kanone', loader: 'Munition', second: 'Waffe', hull: 'Panzerung', rockets: 'Rakete', grenades: 'Granaten' },
     steps: {
       tracks: [['Bronzeketten', 'Du fährst schneller.'], ['Silberketten', 'Du drehst schneller.'], ['Titanketten', 'Du fährst und drehst viel schneller.']],

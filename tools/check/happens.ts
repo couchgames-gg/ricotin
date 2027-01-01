@@ -22,6 +22,8 @@ const lobbed = (f: Frame): string[] => (f.lobs ?? []).map((o) => `${o[0]}`);
 const both = (id: string): string[] => [`grenade ${id}`, `ring ${id}`, `riser ${id}`];
 const lying = (f: Frame): Place[] => f.mines.map(([id, x, y]) => ({ id: `mine ${id}`, x, y }));
 const only = (one: readonly Place[], other: readonly Place[]): Place[] => one.filter((a) => !other.some((b) => b.id === a.id));
+/** Plates that a tank has behind the first one */
+const spares = (f: Frame, id: number): number => f.spare?.filter((of) => of === id).length ?? 0;
 /** Those that are close to a place, or have come from there on a straight way */
 const around = (all: readonly Place[], x: number, y: number, far = NEAR): string[] => all.filter((p) => {
   const dx = p.x - x, dy = p.y - y, way = p.angle === undefined ? 0 : Math.max(0, Math.min(AHEAD, dx * Math.cos(p.angle) + dy * Math.sin(p.angle)));
@@ -61,6 +63,8 @@ export class Happens {
         case 'bounce':
           say('hits', around(this.ended, x, y));
           if (was.armoured?.includes(id) && !f.armoured?.includes(id)) say('loses its armour', [`armour ${own}`]);
+          // The plates behind the first one go from the back
+          for (let n = spares(f, id); n < spares(was, id); n++) say('loses its armour', [`armour ${own} plate ${n + 2}`]);
           break;
         case 'hurt': say('hits', around(this.ended, x, y, WIDE)); say('shakes', ['picture']); break;
         case 'puff': say('hits', around(this.ended, x, y)); break;

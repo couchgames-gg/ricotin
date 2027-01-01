@@ -138,7 +138,7 @@ test('it shoots a guided missile down and flies on', () => {
 test('no improvement makes the wait shorter than its least', () => {
   expect(waitOf({ ...armed, loader: 0.01 })).toBe(STRAIGHT.least);
   let b = UPGRADES.rocket.up(armed)!;
-  expect(waitOf(b)).toBe(12);
+  expect(waitOf(b)).toBe(ROCKET.wait);
   for (let i = 0; i < 9; i++) b = UPGRADES.homing.up(b) ?? b;
   expect(waitOf(b)).toBe(ROCKET.least);
 });

@@ -167,7 +167,7 @@ function wanted(w: World, seats: readonly { input: Input }[], bot: (seat: number
     if (!t || bot(i) || buildOf(t).turret >= AT_ONCE || rocketOf(w, t.id)) return undefined;
     return s.input.aim === null ? null : r2(s.input.aim);
   });
-  return list.some((a) => a !== undefined) ? { wanted: list.map((a) => a ?? null) } : {};
+  return list.some((a) => typeof a === 'number') ? { wanted: list.map((a) => a ?? null) } : {};
 }
 
 const shielded = (t: Tank): boolean => !!t.kind && !!kindOf(t.kind).shield && !t.open;

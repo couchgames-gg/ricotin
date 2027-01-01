@@ -30,6 +30,8 @@ const DECIDED: readonly Known[] = [
 
 /** Real, but a repair would change how something looks, and that is not decided yet */
 const FAULTS: readonly Known[] = [
+  { rule: 'cut-off', at: '.box.pick .mt-other em', limit: 90, reason: 'What the others have built, in one line on a small phone: the beginning of their name is enough, and their colour is beside it.', needed: ['4 people, de, a phone of', '4 people, en, a phone of'] },
+  { rule: 'scrolls', at: '.box.pick', limit: 70, reason: 'Below the own five parts there is only what the others have built, on a small phone held upright.', needed: ['a phone of'] },
   { rule: 'cut-off', at: '#hud .seat em', limit: 90, reason: 'The longest names do not fit into the line at the top. Their beginning is enough, and the colour is beside it.', needed: ['4 people, de at one screen: a battle', '4 people, en at one screen: a battle', '4 people, de, a phone of', '4 people, en, a phone of'] },
   { rule: 'cut-off', at: '#crew .seat em', limit: 90, reason: 'Eight of the longest names at once are longer than any screen is wide. The number is beside them, and names of up to eight letters are whole.', needed: ['8 people, de at one screen: a battle', '8 people, en at one screen: a battle'] },
   { rule: 'small-text', at: '.box.pick .cards.many *', limit: 1.5, reason: 'Eight people with three offers each fill the whole screen. Only where the letters are wide, like on GitHub, the texts need a line more and all of it gets a little smaller.', needed: [] },

@@ -28,6 +28,9 @@ function people(count: number): (step: number, state: unknown) => Said | undefin
 const PLAYS: Record<string, { seed: number; steps: number; setup: Setup }> = {
   battle: { seed: 22, steps: 850, setup: { mode: 'battle', people: 0, map: 'Market', level: 'normal', clock: 50, seats: ['tiger germany', 't34 usa', 'sherman britain', 'panther germany', 'churchill usa', 'cromwell britain', 'kv1 germany', 'panzer3 usa'] } },
   missions: { seed: 25, steps: 150, setup: { mode: 'campaign', people: 2, mission: 32, skip: 250, seats: ['sherman', 'panther'] } },
+  parts: { seed: 26, steps: 1000, setup: { mode: 'campaign', people: 4, mission: 26, skip: 100, seats: ['sherman', 'panther', 'tiger', 'kv1'], parts: [
+    { tracks: 3, gun: 2, loader: 1, second: 2, way: 'rockets', hull: 1 }, { tracks: 1, gun: 3, loader: 2, second: 3, way: 'grenades', hull: 2 },
+    { tracks: 2, gun: 1, loader: 3, second: 3, way: 'rockets', hull: 3 }, { tracks: 0, gun: 0, loader: 2, second: 1, way: 'grenades', hull: 3 }] } },
   yard: { seed: 2, steps: 2000, setup: { mode: 'campaign', people: 2, drawing: 'yard', skip: 200, seats: ['sherman', 'panther'] } },
   hunt: { seed: 3, steps: 1800, setup: { mode: 'campaign', people: 2, drawing: 'hunt', skip: 100, seats: ['sherman', 'panther'] } },
   fort: { seed: 3, steps: 1200, setup: { mode: 'campaign', people: 2, drawing: 'fort', skip: 200, seats: ['sherman', 'panther'] } },
