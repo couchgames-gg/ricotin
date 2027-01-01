@@ -10,6 +10,7 @@ export class WebGLRenderer {
   async compileAsync(): Promise<void> {}
   render(scene: Scene, camera: Camera): void { WebGLRenderer.seen = { scene, camera }; }
   clear(): void {}
+  initTexture(): void {}
   dispose(): void {}
 }
 

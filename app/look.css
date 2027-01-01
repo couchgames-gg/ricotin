@@ -2307,6 +2307,8 @@ body.couch .mt-say-plate { font-size: 8.5vh; padding: 2vh 7vh 1.6vh; }
   .mt-tray .mt-felt h2:not(.mt-brass), .mt-card-title, .mt-end-title { font-size: 26px; }
   .mt-tray .mt-felt h2.mt-brass { font-size: 16px; margin-bottom: 6px; }
   .box.card.table-ui .mt-card-title { font-size: 22px; }
+  /* Here the plate would get a second line */
+  .mt-region { display: none; }
   .mt-felt-claim { font-size: 16px; margin-top: 4px; }
   .mt-felt-sub { font-size: 15px; margin-top: 6px; }
   .mt-felt-dim { font-size: 13px; margin-top: 4px; }

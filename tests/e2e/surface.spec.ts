@@ -131,6 +131,10 @@ for (const language of LANGUAGES) for (const people of [4, 5, 8]) {
       await look(lobby, surfaces, what('end of a battle'));
     });
     if (people <= 4) test('at one screen: a campaign', async ({ surfaces }) => {
+      await show(campaignAt('card', people));
+      await press(lobby, 'go');
+      await box(lobby, 'card');
+      await look(lobby, surfaces, what('card of a campaign'));
       await show(campaignAt('play', people));
       await press(lobby, 'go');
       await expect(lobby.game().locator('#hud .seat')).toHaveCount(people);
@@ -239,6 +243,8 @@ test.describe('online', () => {
         await both('improvements in a battle');
         show(battleAt('end', people));
         await both('end of a battle');
+        show(campaignAt('card', Math.min(people, 4)));
+        await both('card of a campaign');
         show(campaignAt('pick', Math.min(people, 4)));
         await both('building in a campaign');
         // The guest is one of the four, whoever comes later looks on

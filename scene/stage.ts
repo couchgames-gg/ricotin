@@ -61,6 +61,8 @@ export class Stage3D {
       aims: () => (this.next?.phase === 'finale' ? NOBODY : this.aims),
       shake: (seconds) => { this.shake = Math.max(this.shake, seconds * (1 - this.tired)); this.tired = Math.min(0.95, this.tired + seconds * 2); },
       low: () => this.pace.level >= NO_SHADOWS,
+      // The parts are made before the renderer: what they have by then goes to the card with the first picture
+      ready: (picture) => (this.renderer as WebGLRenderer | undefined)?.initTexture(picture),
     };
     const tankOf = (who: number): TankId => (who < 0 ? this.crew[-1 - who]?.tank ?? 'sherman' : TANK_OF[KIND_IDS[who]!]);
     const teamOf = (who: number) => (who < 0 ? this.crew[-1 - who]?.team ?? null : null);

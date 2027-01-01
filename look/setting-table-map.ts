@@ -1,16 +1,26 @@
 /**
- * The paper map that is glued on the table, drawn in code: an invented country without names. It is only a picture, so everything on it
- * stays pale and thin: nothing may look as if a shell could bounce off it.
+ * The paper map that lies on the table, drawn in code: a piece of an invented country without names, see land.ts for which one. It is
+ * only a picture, so everything on it stays pale and thin: nothing may look as if a shell could bounce off it. tests/land.test.ts
+ * holds every map to how well tanks, shells, mines and rings are seen on it.
  */
 import { COLS, ROWS } from '../core/map';
-import { fbm, hash, noise, sheet } from './setting-util';
+import type { Land, Lot, Way } from './land';
+import type { Region } from './plain';
+import { hash, noise, sheet } from './setting-util';
 
 /** How far the paper reaches beyond the tiles */
 export const MARGIN = 0.66;
 const INKED = '110,88,62';
 
 type G = CanvasRenderingContext2D;
-type Way = readonly (readonly [number, number])[];
+
+/** What a region looks like. line, strong: lines of equal height; lot: what lies between roads, from tone 0 to 1 */
+export const PAPER: Record<Region, { paper: string; line: string; strong: string; /** Around ink. open: rivers and the sea, which one drives across: paler, and with a soft bank */ water: string; open: string; bank: string; road: string; edge: string; wood: string; tree: string; house: string; lots: readonly string[] }> = {
+  farm: { paper: '#e0d8bd', line: 'rgba(150,104,58,.17)', strong: 'rgba(150,104,58,.27)', water: '#a9c6d4', open: '#bdd0d4', bank: 'rgba(86,122,150,.38)', road: '#f0e6c8', edge: 'rgba(140,96,56,.5)', wood: 'rgba(146,172,112,.3)', tree: 'rgba(88,110,60,.34)', house: 'rgba(168,98,70,.5)', lots: ['rgba(214,184,96,.22)', 'rgba(184,196,136,.3)', 'rgba(236,222,170,.36)', 'rgba(206,176,120,.18)'] },
+  river: { paper: '#cad7ba', line: 'rgba(104,112,70,.2)', strong: 'rgba(104,112,70,.3)', water: '#a2c4d6', open: '#b9d3dc', bank: 'rgba(66,116,150,.38)', road: '#e8e2c4', edge: 'rgba(116,98,66,.48)', wood: 'rgba(124,172,128,.3)', tree: 'rgba(66,104,66,.34)', house: 'rgba(150,98,76,.5)', lots: [] },
+  winter: { paper: '#c6d2e0', line: 'rgba(98,110,134,.26)', strong: 'rgba(98,110,134,.42)', water: '#a3c0de', open: '#b0c8e2', bank: 'rgba(84,120,168,.4)', road: '#e6dcc8', edge: 'rgba(122,104,92,.5)', wood: 'rgba(118,146,140,.2)', tree: 'rgba(70,98,98,.4)', house: 'rgba(136,100,92,.5)', lots: [] },
+  coast: { paper: '#dccbbd', line: 'rgba(140,110,96,.13)', strong: 'rgba(140,110,96,.2)', water: '#a6c5da', open: '#bdd3de', bank: 'rgba(70,110,150,.38)', road: '#eee0cc', edge: 'rgba(132,104,90,.4)', wood: 'rgba(130,156,110,.3)', tree: 'rgba(92,116,78,.3)', house: 'rgba(164,92,80,.44)', lots: ['rgba(206,158,140,.3)', 'rgba(206,158,140,.3)', 'rgba(204,166,146,.3)', 'rgba(172,190,150,.34)'] },
+};
 
 /** A smooth line through the points */
 function trace(g: G, way: Way): void {
@@ -35,63 +45,151 @@ function cloud(g: G, x: number, y: number, r: number, color: string, alpha: numb
   k.addColorStop(0, `rgba(${color},${alpha})`); k.addColorStop(1, `rgba(${color},0)`);
   g.fillStyle = k; g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
+function lot(g: G, l: Lot): void {
+  const cos = Math.cos(l.turn), sin = Math.sin(l.turn), w = l.w / 2, h = l.h / 2;
+  const corner = (x: number, y: number): [number, number] => [l.x + x * cos - y * sin, l.y + x * sin + y * cos];
+  g.moveTo(...corner(-w, -h)); g.lineTo(...corner(w, -h)); g.lineTo(...corner(w, h)); g.lineTo(...corner(-w, h)); g.closePath();
+}
 
-/** Lines of equal height over invented hills, every fifth one stronger */
-function contours(g: G): void {
-  const step = 0.16, nx = Math.ceil(COLS / step), ny = Math.ceil(ROWS / step), high = new Float32Array((nx + 1) * (ny + 1));
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) high[j * (nx + 1) + i] = fbm(i * step * 0.2 + 17, j * step * 0.2 + 5, 3) * 22;
-  const paths: number[][] = [[], []];
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const x = i * step, y = j * step;
-      const corners = [[x, y, high[j * (nx + 1) + i]!], [x + step, y, high[j * (nx + 1) + i + 1]!], [x + step, y + step, high[(j + 1) * (nx + 1) + i + 1]!], [x, y + step, high[(j + 1) * (nx + 1) + i]!]] as const;
-      const values = corners.map((c) => c[2]);
-      for (let level = Math.ceil(Math.min(...values)); level <= Math.max(...values); level++) {
-        const cuts: number[] = [];
-        for (let k = 0; k < 4; k++) {
-          const a = corners[k]!, b = corners[(k + 1) % 4]!;
-          if (a[2] < level === b[2] < level) continue;
-          const t = (level - a[2]) / (b[2] - a[2]);
-          cuts.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
-        }
-        for (let k = 0; k + 3 < cuts.length; k += 4) paths[level % 5 ? 0 : 1]!.push(cuts[k]!, cuts[k + 1]!, cuts[k + 2]!, cuts[k + 3]!);
+/** How high the land is, on a grid fine enough for lines and shades */
+const BANDS = 5, STEP = 0.2, NX = Math.round(COLS / STEP), NY = Math.round(ROWS / STEP);
+function measure(land: Land): Float32Array {
+  const high = new Float32Array((NX + 1) * (NY + 1));
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) high[j * (NX + 1) + i] = land.high(i * STEP, j * STEP);
+  return high;
+}
+/** Lines of equal height, every fifth one stronger, for the rows from top to end */
+function contours(g: G, high: Float32Array, top: number, end: number, thin: string, thick: string): void {
+  const paths: number[][] = [[], []], cuts: number[] = [];
+  for (let j = top; j < end; j++)
+    for (let i = 0; i < NX; i++) {
+      const x = i * STEP, y = j * STEP, k = j * (NX + 1) + i, a = high[k]!, b = high[k + 1]!, c = high[k + NX + 2]!, d = high[k + NX + 1]!;
+      const most = Math.max(a, b, c, d);
+      for (let level = Math.ceil(Math.min(a, b, c, d)); level <= most; level++) {
+        cuts.length = 0;
+        if (a < level !== b < level) cuts.push(x + (STEP * (level - a)) / (b - a), y);
+        if (b < level !== c < level) cuts.push(x + STEP, y + (STEP * (level - b)) / (c - b));
+        if (c < level !== d < level) cuts.push(x + STEP - (STEP * (level - c)) / (d - c), y + STEP);
+        if (d < level !== a < level) cuts.push(x, y + STEP - (STEP * (level - d)) / (a - d));
+        for (let n = 0; n + 3 < cuts.length; n += 4) paths[level % 5 ? 0 : 1]!.push(cuts[n]!, cuts[n + 1]!, cuts[n + 2]!, cuts[n + 3]!);
       }
     }
   paths.forEach((path, strong) => {
     g.beginPath();
     for (let i = 0; i < path.length; i += 4) { g.moveTo(path[i]!, path[i + 1]!); g.lineTo(path[i + 2]!, path[i + 3]!); }
-    g.lineWidth = strong ? 0.026 : 0.014;
-    g.strokeStyle = strong ? 'rgba(156,112,70,.34)' : 'rgba(156,112,70,.23)';
+    g.lineWidth = strong ? 0.026 : 0.015;
+    g.strokeStyle = strong ? thick : thin;
     g.stroke();
   });
 }
+/** Slopes that look away from the light are a little darker: mountains. Painted small and drawn large, so that it is soft. */
+function shades(g: G, high: Float32Array): void {
+  const small = sheet(NX, NY);
+  for (let j = 0; j < NY; j++)
+    for (let i = 0; i < NX; i++) {
+      const k = j * (NX + 1) + i, slope = high[k + 1]! - high[k]! + (high[k + NX + 1]! - high[k]!), dark = Math.min(0.15, Math.abs(slope) * 0.15);
+      if (dark < 0.012) continue;
+      small.g.fillStyle = slope < 0 ? `rgba(84,106,150,${dark.toFixed(3)})` : `rgba(228,236,248,${(dark * 1.2).toFixed(3)})`;
+      small.g.fillRect(i, j, 1, 1);
+    }
+  g.drawImage(small.canvas, 0, 0, COLS, ROWS);
+}
 
-const RIVER: Way = [[-0.2, 10.6], [2.4, 10.1], [4.2, 11.6], [7.2, 11.2], [9, 9.2], [10.4, 7.2], [13.2, 6.6], [14.6, 4.4], [17.6, 3.9], [19.2, 1.7], [22.2, 1.1]];
-const ROADS: readonly Way[] = [
-  [[-0.2, 3.4], [3.6, 3.9], [6.8, 2.6], [10.6, 3.1], [13.2, 6.7], [16.2, 8.4], [18.4, 11.4], [22.2, 12]],
-  [[5.4, -0.2], [6.8, 2.6], [5.9, 6.4], [7.4, 9.1], [7.2, 11.2], [8.6, 15.2]],
-  [[13.2, 6.7], [12.8, 10.4], [15.6, 13.2], [15.2, 15.2]],
-];
-/** Woods: centre and size */
-const WOODS: readonly (readonly [number, number, number])[] = [[2.2, 1.5, 1.5], [3.4, 7.3, 1.7], [11.4, 12.9, 1.8], [16.9, 1.6, 1.2], [19.4, 6.6, 1.9], [20.6, 13.7, 1.1], [9.6, 1.1, 0.9]];
-
-function woods(g: G): void {
-  WOODS.forEach(([x, y, r], n) => {
+function woods(g: G, land: Land): void {
+  const { wood, tree } = PAPER[land.region], firs = land.region === 'winter';
+  land.woods.forEach(({ x, y, r }, n) => {
     const edge: [number, number][] = [];
     for (let i = 0; i <= 26; i++) {
-      const a = (i / 26) * Math.PI * 2, k = r * (0.72 + hash(n, i % 26) * 0.46);
+      const a = (i / 26) * Math.PI * 2, k = r * (0.72 + hash(n + land.seed * 9, i % 26) * 0.46);
       edge.push([x + Math.cos(a) * k * 1.2, y + Math.sin(a) * k * 0.8]);
     }
     trace(g, edge);
-    g.fillStyle = 'rgba(128,150,104,.2)'; g.fill();
-    // Little rings for trees
-    g.strokeStyle = 'rgba(92,112,74,.34)'; g.lineWidth = 0.022;
+    g.fillStyle = wood; g.fill();
+    g.beginPath();
     for (let i = 0; i < r * r * 9; i++) {
-      const a = hash(n, i, 1) * 7, k = Math.sqrt(hash(n, i, 2)) * r * 0.75, tx = x + Math.cos(a) * k * 1.2, ty = y + Math.sin(a) * k * 0.8;
-      g.beginPath(); g.arc(tx, ty, 0.07, 0, 7); g.stroke();
-      line(g, tx + 0.07, ty, tx + 0.13, ty, 0.018, 'rgba(92,112,74,.3)');
+      const a = hash(n, i, land.seed) * 7, k = Math.sqrt(hash(n, i, land.seed + 500)) * r * 0.75, tx = x + Math.cos(a) * k * 1.2, ty = y + Math.sin(a) * k * 0.8;
+      if (firs) { g.moveTo(tx - 0.06, ty + 0.08); g.lineTo(tx, ty - 0.1); g.lineTo(tx + 0.06, ty + 0.08); continue; }
+      g.moveTo(tx + 0.07, ty); g.arc(tx, ty, 0.07, 0, 7); g.moveTo(tx + 0.07, ty); g.lineTo(tx + 0.13, ty);
     }
+    g.strokeStyle = tree; g.lineWidth = 0.022; g.stroke();
   });
+}
+
+/** Fields with furrows, or the blocks of a city with streets between them */
+function lots(g: G, land: Land): void {
+  const colors = PAPER[land.region].lots;
+  colors.forEach((color, n) => {
+    g.beginPath();
+    for (const l of land.lots) if (Math.floor(l.tone * colors.length) === n) lot(g, l);
+    g.fillStyle = color; g.fill();
+  });
+  if (land.region !== 'farm') return;
+  g.beginPath();
+  for (const l of land.lots) {
+    lot(g, l);
+    if (l.tone % 0.25 > 0.11) continue;
+    const cos = Math.cos(l.turn), sin = Math.sin(l.turn), w = l.w / 2 - 0.08;
+    for (let y = -l.h / 2 + 0.16; y < l.h / 2; y += 0.2) { g.moveTo(l.x - w * cos - y * sin, l.y - w * sin + y * cos); g.lineTo(l.x + w * cos - y * sin, l.y + w * sin + y * cos); }
+  }
+  g.lineWidth = 0.018; g.strokeStyle = 'rgba(138,116,62,.3)'; g.stroke();
+}
+
+function waters(g: G, land: Land): void {
+  const { water, open, bank } = PAPER[land.region];
+  // All banks first, so that what flows together has none between
+  for (const edge of [0.06, 0]) for (const { way, width } of land.water) stroke(g, way, width + edge, edge ? bank : open);
+  if (land.sea) {
+    trace(g, land.sea);
+    g.fillStyle = open; g.fill();
+    // The same shore again and again, fainter and fainter, as deep water is drawn. No line around it: one drives across.
+    g.save();
+    g.clip();
+    for (const [wide, alpha] of [[0.5, 0.16], [1, 0.12], [1.7, 0.08]] as const) { stroke(g, land.sea, wide + 0.05, `rgba(70,120,160,${alpha})`); stroke(g, land.sea, wide, open); }
+    g.restore();
+  }
+  for (const edge of [0.075, 0]) {
+    g.beginPath();
+    for (const i of land.lake)
+      for (let k = 0; k < 16; k++) {
+        const x = (i % COLS) + 0.125 + (k % 4) * 0.25, y = Math.floor(i / COLS) + 0.125 + Math.floor(k / 4) * 0.25, r = 0.28 + noise(x * 0.55 + land.seed, y * 0.55 + 3) * 0.75 + edge / 2;
+        g.moveTo(x + r, y); g.arc(x, y, r, 0, 7);
+      }
+    g.fillStyle = edge ? bank : water; g.fill();
+  }
+}
+/** Reeds where the land is low, along the river */
+function marsh(g: G, land: Land): void {
+  const way = land.water[0]?.way;
+  if (land.region !== 'river' || !way) return;
+  g.beginPath();
+  for (let i = 0; i < 150; i++) {
+    const [px, py] = way[Math.floor(hash(land.seed, i, 21) * way.length)]!, a = hash(land.seed, i, 22) * 7, d = 0.8 + hash(land.seed, i, 23) * 0.9, x = px + Math.cos(a) * d, y = py + Math.sin(a) * d;
+    if (way.some(([wx, wy]) => Math.hypot(wx - x, wy - y) < 0.72)) continue;
+    g.moveTo(x - 0.1, y); g.lineTo(x + 0.1, y); g.moveTo(x, y); g.lineTo(x, y - 0.1); g.moveTo(x - 0.05, y); g.lineTo(x - 0.07, y - 0.07); g.moveTo(x + 0.05, y); g.lineTo(x + 0.07, y - 0.07);
+  }
+  g.lineWidth = 0.018; g.strokeStyle = 'rgba(58,106,120,.5)'; g.stroke();
+}
+function ways(g: G, land: Land): void {
+  const { road, edge } = PAPER[land.region], wide = land.region === 'coast' ? 0.24 : 0.15;
+  if (land.rail) {
+    stroke(g, land.rail, 0.03, 'rgba(80,68,58,.34)');
+    g.setLineDash([0.02, 0.28]); stroke(g, land.rail, 0.12, 'rgba(80,68,58,.34)'); g.setLineDash([]);
+  }
+  g.setLineDash([0.2, 0.15]);
+  for (const way of land.paths) stroke(g, way, 0.032, edge);
+  g.setLineDash([]);
+  for (const way of land.roads) stroke(g, way, wide + 0.07, edge);
+  for (const way of land.roads) stroke(g, way, wide, road);
+}
+function signs(g: G, land: Land): void {
+  g.beginPath();
+  for (const h of land.houses) lot(g, h);
+  g.fillStyle = PAPER[land.region].house; g.fill();
+  g.fillStyle = `rgba(${INKED},.55)`; g.font = 'italic 0.22px serif'; g.textAlign = 'left';
+  for (const { x, y, high } of land.peaks) {
+    g.beginPath(); g.moveTo(x, y - 0.09); g.lineTo(x + 0.09, y + 0.06); g.lineTo(x - 0.09, y + 0.06); g.closePath(); g.fill();
+    g.fillText(String(high), x + 0.16, y + 0.09);
+  }
 }
 
 /** Folds of a map that has been carried: a light and a dark side, rubbed where two cross */
@@ -111,43 +209,20 @@ function folds(g: G): void {
     }
 }
 
-export function paintMap(px: number): HTMLCanvasElement {
-  const e = MARGIN, wide = COLS + 2 * e, deep = ROWS + 2 * e, s = px / wide, { canvas, g } = sheet(px, Math.round(deep * s));
-  g.scale(s, s); g.translate(e, e);
+const wide = COLS + 2 * MARGIN, deep = ROWS + 2 * MARGIN;
+export const heightOf = (px: number): number => Math.round((deep * px) / wide);
+/** From here on one tile is 1, and 0/0 is the corner of the first one */
+function onPaper(g: G, px: number): void {
+  const s = px / wide;
+  g.setTransform(s, 0, 0, s, MARGIN * s, MARGIN * s);
   g.lineCap = 'round'; g.lineJoin = 'round';
-  g.fillStyle = '#d0ccbb'; g.fillRect(-e, -e, wide, deep);
-  // Paper that has seen damp and fingers
-  for (let i = 0; i < 230; i++) cloud(g, hash(i, 1) * wide - e, hash(i, 2) * deep - e, 0.4 + hash(i, 3) * 2.2, i % 3 ? '140,120,86' : '255,253,244', 0.06 + hash(i, 4) * 0.05);
+}
 
-  g.save();
-  g.beginPath(); g.rect(0, 0, COLS, ROWS); g.clip();
-  woods(g);
-  contours(g);
-  stroke(g, RIVER, 0.34, 'rgba(96,128,146,.4)');
-  stroke(g, RIVER, 0.25, '#c3cbc0');
-  stroke(g, [[7.2, 11.2], [6.4, 13.4], [4.6, 15.2]], 0.07, 'rgba(96,128,146,.42)');
-  for (const road of ROADS) stroke(g, road, 0.17, 'rgba(128,96,66,.42)');
-  for (const road of ROADS) stroke(g, road, 0.09, '#d9c9a4');
-  // A railway and paths
-  const rail: Way = [[-0.2, 7.9], [4.6, 9], [11, 10.4], [17, 10.2], [22.2, 8.6]];
-  stroke(g, rail, 0.028, 'rgba(90,76,62,.26)');
-  g.setLineDash([0.02, 0.3]); stroke(g, rail, 0.11, 'rgba(90,76,62,.26)');
-  g.setLineDash([0.22, 0.16]); stroke(g, [[10.6, 3.1], [11.9, 0.9], [14.6, 1.2], [15.4, -0.2]], 0.035, 'rgba(128,96,66,.34)');
-  stroke(g, [[5.9, 6.4], [8.6, 5.2], [10.4, 7.2]], 0.035, 'rgba(128,96,66,.34)');
-  g.setLineDash([]);
-  // Marsh and a few heights
-  for (let i = 0; i < 46; i++) {
-    const x = 16.2 + hash(i, 61) * 4, y = 13 + hash(i, 62) * 1.7;
-    line(g, x, y, x + 0.16, y, 0.018, 'rgba(96,128,146,.4)');
-    line(g, x + 0.08, y, x + 0.08, y - 0.07, 0.014, 'rgba(96,128,146,.4)');
-  }
-  g.fillStyle = `rgba(${INKED},.55)`; g.font = 'italic 0.22px serif'; g.textAlign = 'left';
-  for (const [x, y, h] of [[8.4, 4.4, 214], [15.3, 11.8, 187], [1.7, 13.2, 242], [20.3, 3.6, 176]] as const) {
-    g.beginPath(); g.moveTo(x, y - 0.09); g.lineTo(x + 0.09, y + 0.06); g.lineTo(x - 0.09, y + 0.06); g.closePath(); g.fill();
-    g.fillText(String(h), x + 0.16, y + 0.09);
-  }
-  g.restore();
-
+/** What every sheet has: damp, fingers, folds, grain, the grid. Most of the work, so it is done once and laid over every map. */
+export function paintWear(px: number): HTMLCanvasElement {
+  const e = MARGIN, { canvas, g } = sheet(px, heightOf(px));
+  onPaper(g, px);
+  for (let i = 0; i < 230; i++) cloud(g, hash(i, 1) * wide - e, hash(i, 2) * deep - e, 0.4 + hash(i, 3) * 2.2, i % 3 ? '140,120,86' : '255,253,244', 0.05 + hash(i, 4) * 0.04);
   // The grid agrees with the tiles; columns have letters, rows numbers
   for (let c = 0; c <= COLS; c++) line(g, c, 0, c, ROWS, 0.012, `rgba(${INKED},.2)`);
   for (let r = 0; r <= ROWS; r++) line(g, 0, r, COLS, r, 0.012, `rgba(${INKED},.2)`);
@@ -157,7 +232,7 @@ export function paintMap(px: number): HTMLCanvasElement {
   for (let c = 0; c <= COLS; c++) for (const y of [-0.46, ROWS + 0.36]) line(g, c, y, c, y + 0.1, 0.014, `rgba(${INKED},.45)`);
 
   folds(g);
-  // Where a mug has stood, pin holes, pencil strokes rubbed out, grain
+  // Where a mug has stood, pin holes, grain
   g.strokeStyle = 'rgba(128,84,44,.17)'; g.lineWidth = 0.075;
   g.beginPath(); g.arc(18.9, 12.6, 0.82, 0.5, 5.6); g.stroke();
   cloud(g, 18.9, 12.6, 0.8, '140,100,55', 0.09);
@@ -176,4 +251,31 @@ export function paintMap(px: number): HTMLCanvasElement {
     g.strokeRect(-e, -e, wide, deep);
   }
   return canvas;
+}
+
+/** Draws a land on a canvas that may have another one on it. A piece with every step, so that no picture has to wait for all of it. */
+export function* paintMap(canvas: HTMLCanvasElement, land: Land, wear: HTMLCanvasElement): Generator<void, void, void> {
+  const g = canvas.getContext('2d')!, px = canvas.width, e = MARGIN, look = PAPER[land.region], turnX = hash(land.seed, 95) < 0.5, turnY = hash(land.seed, 96) < 0.5;
+  // Everything that is set is set anew in every piece: nobody else may draw here, but a clip must not stay
+  const piece = (draw: () => void): void => {
+    g.save(); onPaper(g, px);
+    g.beginPath(); g.rect(0, 0, COLS, ROWS); g.clip();
+    draw();
+    g.restore();
+  };
+  g.save(); onPaper(g, px); g.fillStyle = look.paper; g.fillRect(-e, -e, wide, deep); g.restore();
+  piece(() => { lots(g, land); woods(g, land); });
+  yield;
+  const high = measure(land);
+  yield;
+  if (land.region === 'winter') { piece(() => shades(g, high)); yield; }
+  // Thousands of short lines are what takes longest in Firefox
+  for (let n = 0; n < BANDS; n++) { piece(() => contours(g, high, Math.round((NY * n) / BANDS), Math.round((NY * (n + 1)) / BANDS), look.line, look.strong)); yield; }
+  piece(() => { waters(g, land); marsh(g, land); ways(g, land); signs(g, land); });
+  yield;
+  // The other way round for some, so that not every sheet has its stains in the same place
+  g.save();
+  g.setTransform(turnX ? -1 : 1, 0, 0, turnY ? -1 : 1, turnX ? px : 0, turnY ? canvas.height : 0);
+  g.drawImage(wear, 0, 0);
+  g.restore();
 }

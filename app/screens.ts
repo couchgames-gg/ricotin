@@ -2,6 +2,7 @@
  * Map-table overlay screens: title, mission/round cards, pause, start-over confirmation and results.
  * Every screen is built out of the shared map-table parts (feltTray, brass, pegs, wooden/brass buttons, pins).
  */
+import { regionOf } from '../look/plain';
 import { COAT_OF, ENDLESS, sealFor } from '../core/content';
 import type { Honour, Medal } from '../core/finale';
 import { icon, type IconId } from './icons';
@@ -137,7 +138,7 @@ function cardTray(s: State): HTMLElement {
   const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
   const title = t.missions[f.mission - 1];
   return feltTray(
-    h('h2', 'mt-brass mt-rim', t.missionAt(f.mission)),
+    h('h2', 'mt-brass mt-rim', t.missionAt(f.mission), h('span', 'mt-region', ` — ${t.regions[regionOf(f.mission)]}`)),
     ...(title ? [p('mt-card-title title', title)] : []),
     p('mt-felt-sub', lives ? `${t.foes(f.foes)} — ${lives}` : t.foes(f.foes)),
     ...shield(s),
