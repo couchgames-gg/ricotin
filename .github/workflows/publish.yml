@@ -1,5 +1,6 @@
 # Every push to main is built for https://ricotin.maxkroner.de, once the tests of exactly this commit are green.
-# See docs/publishing.md. test.yml runs for every push anyway, so this builds meanwhile and waits for it instead of repeating it.
+# See docs/publishing.md. The tests are a job of this run, so nothing waits on a machine for them, however long they take. If one has
+# failed by chance: "Re-run failed jobs", then it is published after that.
 #
 # GitHub only builds. The home server looks for finished builds, checks on its own which workflow made them and who started it,
 # and fetches the files.
@@ -20,11 +21,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/test.yml
+
+  # Skipped if a test has failed or was cancelled
   build:
     name: Build
+    needs: test
     runs-on: ubuntu-latest
-    # Longer than the browser tests may take
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,21 +45,6 @@ jobs:
       - run: npm run build:server
       - run: node deploy/release.mjs "$GITHUB_SHA" "$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
       - run: node deploy/try.mjs
-      - name: Wait until the tests of this commit are green
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for _ in $(seq 360); do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main" \
-              --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"') || state=
-            case "$state" in
-              "completed success "*) echo "$state"; exit 0 ;;
-              "completed cancelled "*) echo "::error::The tests were skipped because of a newer push, which gets published instead"; exit 1 ;;
-              "completed "*) echo "::error::Not published, the tests are not green: $state"; exit 1 ;;
-            esac
-            sleep 5
-          done
-          echo "::error::The tests did not end"; exit 1
       # The home server waits for exactly this name
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
