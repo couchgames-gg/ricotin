@@ -12,7 +12,7 @@
 import { ROCKET, SHELL, TICK } from '../core/content';
 import { fly, stopsShell, type Grid } from '../core/map';
 import type { AimFrame, Frame, TankFrame } from '../core/frame';
-import { angleDiff } from '../core/world';
+import { angleDiff, piecesOf, rush } from '../core/world';
 import type { Fast } from './snapshot';
 
 /** Seconds the others are behind, without jitter: one and a half snapshots */
@@ -34,6 +34,8 @@ export class Playback {
   /** What flew in the last picture, and how far it had been carried */
   private seen: Pick<View, 'shells' | 'rockets' | 'lobs'> = { shells: [], rockets: [], lobs: [] };
   private ahead = 0;
+  /** What time it is on the server, in seconds. By a clock of its own: how far the others are in the past changes with the line, where a shell is does not. */
+  private there = 0;
 
   get newest(): Fast | undefined { return this.buffer[this.buffer.length - 1]; }
   get delay(): number { return BEHIND + this.late; }
@@ -47,7 +49,7 @@ export class Playback {
     if (before && (s.epoch !== before.epoch || s.tick < before.tick || s.tick - before.tick > 60)) this.restart();
     // How irregular do they come? The shakier the line, the further in the past.
     else if (before) this.late = Math.max(this.late * 0.98, Math.min(0.2, now - this.arrived - (s.tick - before.tick) * TICK));
-    if (!this.buffer.length) { this.shown = s.tick * TICK - this.delay; this.last = now; }
+    if (!this.buffer.length) { this.shown = s.tick * TICK - this.delay; this.there = s.tick * TICK; this.last = now; }
     this.arrived = now;
     this.buffer.push(s);
     if (this.buffer.length > 30) this.buffer.shift();
@@ -58,18 +60,18 @@ export class Playback {
     const newest = this.newest;
     if (!newest) return null;
     if (instant) {
-      this.shown = newest.tick * TICK;
+      this.shown = this.there = newest.tick * TICK;
       this.last = now;
       const tanks = newest.tanks.map((t) => t.slice() as TankFrame);
       this.seen = { shells: newest.shells, rockets: newest.rockets, lobs: newest.lobs };
       return { tanks, mines: newest.mines, shells: newest.shells, rockets: newest.rockets, lobs: newest.lobs, aiming: newest.aiming };
     }
     // Follows the server's clock gently, jumps only when far off
-    const target = newest.tick * TICK + (now - this.arrived) - this.delay, dt = Math.max(0, now - this.last);
+    const clock = newest.tick * TICK + (now - this.arrived), dt = Math.max(0, now - this.last);
+    const follow = (time: number, target: number): number => { const off = target - time - dt; return time + dt + (Math.abs(off) > 0.3 ? off : off * Math.min(1, dt * 4)); };
     this.last = now;
-    this.shown += dt;
-    const off = target - this.shown;
-    this.shown += Math.abs(off) > 0.3 ? off : off * Math.min(1, dt * 4);
+    this.shown = follow(this.shown, clock - this.delay);
+    this.there = follow(this.there, clock);
     const at = Math.min(this.shown, newest.tick * TICK);
     while (this.buffer.length > 2 && this.buffer[1]!.tick * TICK <= at) this.buffer.shift();
     const a = this.buffer[0]!, b = this.buffer[1] ?? a, span = (b.tick - a.tick) * TICK;
@@ -84,7 +86,7 @@ export class Playback {
       out[5] = from[5] + angleDiff(to[5], from[5]) * f;
       return out;
     });
-    if (lead >= 0) this.ahead = Math.min(AHEAD, Math.max(0, this.shown + this.delay + lead - newest.tick * TICK));
+    if (lead >= 0) this.ahead = Math.min(AHEAD, Math.max(0, this.there + lead - newest.tick * TICK));
     let shells = carried(newest, this.ahead, grid), rockets = flown(newest, this.ahead, grid), lobs = fallen(newest, this.ahead);
     // They stay where they were seen last. The server has them a little further back, and would pull them there.
     if (lead < 0) {
@@ -102,13 +104,27 @@ export class Playback {
   }
 }
 
-/** Shells a moment further on, with their bounces, by the same function as on the server */
+/**
+ * Shells a moment further on, with their bounces, by the same function as on the server and in the same whole steps: what a shell hits
+ * first at a corner depends on where its steps end. Between two of them it is on the straight way from one to the other.
+ * At its end it waits for the server to say that it is gone: then the sparks take its place.
+ */
 export function carried(f: Fast, ahead: number, grid: Grid): Frame['shells'] {
-  return f.shells.flatMap(([id, x, y, angle, dart], i): Frame['shells'] => {
+  const steps = Math.floor(ahead / TICK + 1e-6), part = Math.max(0, ahead / TICK - steps);
+  return f.shells.map(([id, x, y, angle, dart], i): Frame['shells'][number] => {
     const { speed, left } = f.flights[i]!, s = { x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
     let bounces = left;
-    for (let rest = ahead; rest > 1e-6; rest -= TICK) if (fly(grid, s, Math.min(TICK, rest), SHELL) && --bounces < 0) return [];
-    return [[id, s.x, s.y, Math.atan2(s.vy, s.vx), dart]];
+    // false: it has come to its end
+    const step = (): boolean => {
+      if (dart !== 2) return !fly(grid, s, TICK, SHELL) || --bounces >= 0;
+      for (let n = piecesOf(s), dt = TICK / n; n > 0; n--) if (!rush(grid, s, dt)) return false;
+      return true;
+    };
+    for (let n = 0; ; n++) {
+      const was = { ...s }, goes = step(), share = n < steps ? 1 : part;
+      if (goes && n < steps) continue;
+      return [id, was.x + (s.x - was.x) * share, was.y + (s.y - was.y) * share, Math.atan2(was.vy, was.vx), dart];
+    }
   });
 }
 

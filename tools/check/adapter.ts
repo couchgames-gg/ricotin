@@ -14,6 +14,7 @@ import { Pace } from '../../scene/pace';
 import type { Part } from '../../scene/parts';
 import { Stage3D } from '../../scene/stage';
 import battle from '../../tests/plays/battle.json';
+import corners from '../../tests/plays/corners.json';
 import eight from '../../tests/plays/eight.json';
 import fort from '../../tests/plays/fort.json';
 import general from '../../tests/plays/general.json';
@@ -130,7 +131,7 @@ const SIGHT: Limits = { jump: 3, jumpTurn: 360 };
 
 const subject: Subject<Said> = {
   name: 'ricotin', step: 1000 * TICK, begin,
-  plays: { battle, eight, missions, yard, hunt, fort, general, finale, rockets, grenades, launchers, thrown, online, levers, turrets, parts, sappers } as unknown as Record<string, Recording<Said>>,
+  plays: { battle, eight, missions, yard, hunt, fort, general, finale, rockets, grenades, launchers, thrown, online, corners, levers, turrets, parts, sappers } as unknown as Record<string, Recording<Said>>,
   kinds: {
     picture: { back: 0.5 }, hull: TANK, turret: AIMS, barrel: AIMS, armour: ON_TANK, number: ON_TANK, shot: ON_TANK,
     shell: SMALL, rocket: SMALL, missile: SMALL, grenade: SMALL, riser: SMALL, ring: SMALL, sight: SIGHT, mine: SMALL, stack: {}, cube: SMALL, wreck: SMALL, chip: SMALL, closed: {}, warning: {}, shield: ON_TANK, post: ON_TANK, sign: ON_TANK, line: AIMS, top: AIMS, box: SMALL, flag: {}, paper: {},

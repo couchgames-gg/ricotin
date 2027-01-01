@@ -26,6 +26,8 @@ export class Writer {
   u32(v: number): void { const at = this.room(4); this.view.setUint32(at, v >>> 0, true); }
   /** Two digits after the point, as core/frame.ts rounds */
   cents(v: number): void { this.u16(Math.round(v * 100)); }
+  /** Places of what is carried on by itself, up to 32 tiles */
+  fine(v: number): void { this.u16(Math.round(v * 2000)); }
   /** Seconds of a flight up to 6.5, with four digits */
   flight(v: number): void { this.u16(Math.round(v * 10000)); }
   angle(a: number): void { this.u16(Math.round((((a % TAU) + TAU) % TAU) / TAU * 65536) & 65535); }
@@ -46,6 +48,7 @@ export class Reader {
   i16(): number { return this.view.getInt16(this.step(2), true); }
   u32(): number { return this.view.getUint32(this.step(4), true); }
   cents(): number { return this.u16() / 100; }
+  fine(): number { return this.u16() / 2000; }
   flight(): number { return this.u16() / 10000; }
   angle(): number { const a = (this.u16() / 65536) * TAU; return a > Math.PI ? a - TAU : a; }
 }

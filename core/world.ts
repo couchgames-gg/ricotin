@@ -293,8 +293,8 @@ function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, h
   if (!t.alive) return;
   const said = w.events.length;
   if ((t.guard ?? 0) > 0 || (t.kind && sturdy(w, t, by, from, hit))) {
-    // Whoever shoots at one that it does nothing to sees that
-    if ((t.kind || w.shield) && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
+    // Whoever shoots at one that it does nothing to sees that: no shell is gone without a spark
+    if (hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
     return;
   }
   // What comes from above goes past every plate, whichever way the table has its shields
@@ -407,13 +407,19 @@ function burst(w: World, s: Shell): void {
   w.events.push(['boom', s.x, s.y, s.owner, reach]);
 }
 
+/** In how many pieces a straight rocket takes a step */
+export const piecesOf = (s: Flying): number => Math.ceil((Math.hypot(s.vx, s.vy) * TICK) / SHELL);
+/** A straight rocket goes on for a moment. false: there is a wall, and it stays where it is. */
+export function rush(grid: Grid, s: Flying, dt: number): boolean {
+  const speed = Math.hypot(s.vx, s.vy), far = speed * dt, dx = s.vx / speed, dy = s.vy / speed;
+  if (stopsShell(grid, s.x + dx * (far + STRAIGHT.size), s.y + dy * (far + STRAIGHT.size))) return false;
+  s.x += dx * far; s.y += dy * far;
+  return true;
+}
 /** One step of a straight rocket, in pieces so short that it cannot jump over anything. true: it has gone off. */
 function streak(w: World, s: Shell): boolean {
-  const speed = Math.hypot(s.vx, s.vy), pieces = Math.ceil((speed * TICK) / SHELL), go = (speed * TICK) / pieces;
-  const dx = s.vx / speed, dy = s.vy / speed;
-  for (let i = 0; i < pieces; i++) {
-    if (stopsShell(w.grid, s.x + dx * (go + STRAIGHT.size), s.y + dy * (go + STRAIGHT.size))) { burst(w, s); return true; }
-    s.x += dx * go; s.y += dy * go;
+  for (let i = 0, pieces = piecesOf(s); i < pieces; i++) {
+    if (!rush(w.grid, s, TICK / pieces)) { burst(w, s); return true; }
     const hit = w.tanks.find((t) => t.alive && Math.hypot(t.x - s.x, t.y - s.y) < bodyOf(t) + STRAIGHT.size && !spares(w, t, s.owner));
     if (hit) { strike(w, hit, s.owner, s); burst(w, s); return true; }
     const mine = w.mines.find((m) => Math.hypot(m.x - s.x, m.y - s.y) < 0.32);

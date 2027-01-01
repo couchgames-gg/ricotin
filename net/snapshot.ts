@@ -115,8 +115,8 @@ export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
   for (let i = 0; i < shells; i++) {
     const [id, x, y, angle, dart] = f.shells[i]!, flight = f.flights[i]!;
     w.u16(id);
-    w.cents(x);
-    w.cents(y);
+    w.fine(x);
+    w.fine(y);
     w.angle(angle);
     w.cents(flight.speed);
     w.u8((dart << 6) | Math.max(0, Math.min(63, flight.left)));
@@ -183,7 +183,7 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
       s.tanks.push(tank);
     }
     for (let n = r.u8(); n > 0; n--) {
-      const id = r.u16(), x = r.cents(), y = r.cents(), angle = r.angle(), speed = r.cents(), bits = r.u8();
+      const id = r.u16(), x = r.fine(), y = r.fine(), angle = r.angle(), speed = r.cents(), bits = r.u8();
       s.shells.push([id, x, y, angle, bits >> 6]);
       s.flights.push({ speed, left: bits & 63 });
     }

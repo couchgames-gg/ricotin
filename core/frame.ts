@@ -148,6 +148,8 @@ export function loadedOf(f: Frame, seat: number): number | null {
 }
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
+/** As fine as it travels, see Writer.fine in net/wire.ts */
+const fine = (v: number): number => Math.round(v * 2000) / 2000;
 /** Seconds of a flight: rounded to hundredths a grenade would tremble on its way */
 const r4 = (v: number): number => Math.round(v * 10000) / 10000;
 /** See Frame.loaded */
@@ -219,7 +221,8 @@ function field(game: { world: World; events: Event[] }) {
     grid: w.grid.join(''), events,
     tanks: up.map((t) => tankFrame(w, t)),
     armoured: up.filter((t) => t.armoured || shielded(t)).map((t) => t.id), ...spare(up), ...(w.shield && { shield: w.shield }),
-    shells: w.shells.map((s): ShellFrame => [s.id, r2(s.x), r2(s.y), r2(Math.atan2(s.vy, s.vx)), s.rocket ? 2 : s.dart ? 1 : 0]),
+    // Finer than the rest: online they are carried on from here, and a hundredth decides which side of a corner they hit
+    shells: w.shells.map((s): ShellFrame => [s.id, fine(s.x), fine(s.y), r4(Math.atan2(s.vy, s.vx)), s.rocket ? 2 : s.dart ? 1 : 0]),
     mines: w.mines.map((m): MineFrame => [m.id, r2(m.x), r2(m.y), mineLook(m)]),
     rockets: (w.rockets ?? []).map((o): RocketFrame => [o.id, r2(o.x), r2(o.y), r2(o.angle), w.tanks.find((t) => t.id === o.owner)!.seat, r2(o.t)]),
     steering: (w.rockets ?? []).map((o) => o.owner),
