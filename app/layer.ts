@@ -45,7 +45,7 @@ export const focus = new Focus(buttons, { wrap: true });
 
 let shown = '', screen = '', shownAt = 0, fresh = false;
 /** Those that come by themselves, in the middle of shooting: nobody skips one by going on with it */
-const BY_ITSELF = ['pick', 'end'];
+const BY_ITSELF = ['pick', 'end', 'lap'];
 /** A screen has just come up: fire keys and A wait, so that a shot that was meant for an enemy does not press anything */
 export const justShown = (): boolean => performance.now() - shownAt < (BY_ITSELF.includes(screen) ? 800 : 500);
 hooks.settled = () => !justShown();

@@ -1,5 +1,5 @@
 /** Which tanks and teams there are. Only ids and rules in here: the models are in look/, the names in the text files. */
-import type { KindId } from './content';
+import type { Coat, KindId } from './content';
 
 /** Real tanks of the 1940s. Anybody can drive any of them for any team. */
 export const TANK_IDS = ['sherman', 't34', 'tiger', 'panzer3', 'panzer4', 'panther', 'churchill', 'cromwell', 'kv1'] as const;
@@ -16,4 +16,4 @@ export const TEAM_IDS = ['germany', 'usa', 'britain', 'france', 'poland', 'canad
 export type TeamId = (typeof TEAM_IDS)[number];
 
 /** Who sits on a seat, for drawing. Bots of a battle have seats like people. team: null in the campaign, where all play together. */
-export interface Crew { tank: TankId; team: TeamId | null; bot: boolean }
+export interface Crew { tank: TankId; team: TeamId | null; bot: boolean; /** What its tank is coated in, left out for its own paint */ coat?: Coat }

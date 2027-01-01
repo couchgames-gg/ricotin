@@ -40,6 +40,7 @@ const MEANT = [
   ...row('suddenly-gone', 'box', 'drops or is fetched', 'somebody has fetched it', NOW),
   ...row('suddenly-there', 'hull, turret, barrel, post', 'arrives', 'the general has called them to the field', NOW),
   ...row('suddenly-there', 'cube, wreck, chip', 'is thrown', 'it flies out of a flash', NOW),
+  ...row('suddenly-there', 'paper', 'salutes', 'it begins to fall high above the table, where nobody looks', { within: 2.5 }),
   ...row('jump', 'shell', 'bounces', 'it flies on in another direction', { ...NOW, mostTurn: 181 }),
   ...row('jump', 'shot', 'shoots or loads', 'the place of a shell in the ring flashes and grows when it is used or filled', { most: 0.15 }),
   ...row('jump', 'barrel', 'recoils', 'it is thrown back by its own shot', { ...NOW, most: 0.1 }),

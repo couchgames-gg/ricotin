@@ -19,6 +19,17 @@ export const POST = { sight: 8.5, hear: 4, wake: 0.7, patience: 40, waits: 15 };
  */
 export const ENDLESS_RUN = { foes: [9, 11, 13, 15], more: 4, most: 22, per: 0.08 };
 
+/**
+ * The end after mission 40, see core/finale.ts. lap: where the tanks drive, in tiles: from left to right along top, around with
+ * the radius turn, and back. gap, apart: tiles between two of them on the way and at the end. wait: seconds before they
+ * set off, salute: when they fire, show: when the medals come, skip: from when on that can be skipped.
+ */
+export const FINALE = { lap: { left: 2.5, right: 16.5, top: 3, turn: 4.6 }, gap: 1.9, apart: 2.6, speed: 4.6, wait: 0.9, salute: [9.4, 10, 10.6], show: 12, skip: 0.5 };
+/** What a tank can be coated in once it has won the campaign, by how hard that was */
+export const COATS = ['silver', 'gold', 'night'] as const;
+export type Coat = (typeof COATS)[number];
+export const COAT_OF: Record<Difficulty, Coat> = { easy: 'silver', medium: 'gold', hardcore: 'night' };
+
 /** easy: tanks come back for ever. medium: a stock of lives for all. hardcore: whoever is destroyed is out, the run ends with the last one. */
 export const DIFFICULTIES = {
   easy: { endless: true, outForGood: false, /** How quick the bosses are with their weapons */ boss: 0.6, /** Seconds before an enemy sees a new shell */ react: 0.35, /** Missions ahead in WITS, or behind */ ahead: -14, /** One out of so many enemies stays at home, 0 for none */ fewer: 4 },

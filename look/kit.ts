@@ -51,7 +51,7 @@ export type MakeShape = (id: TankId) => TankShape;
  * Colours and textures of a tank in one look. dispose frees textures and materials. seat: a small sign in the colour of the
  * player, or null. team: whose flag the tank carries, null or left out for none.
  */
-export type Dress = (id: TankId, look: LookId, seat: string | null, team?: TeamId | null, /** Of an enemy that shares its model: instead of the usual paint */ paint?: string) => { materials: Record<Slot, Material>; dispose(): void };
+export type Dress = (id: TankId, look: LookId, seat: string | null, team?: TeamId | null, /** Instead of the usual paint: the colour of an enemy that shares its model, or the name of a coat */ paint?: string) => { materials: Record<Slot, Material>; dispose(): void };
 
 /** Everything around the tanks in one look: field, walls, light, sky */
 export interface Setting {
