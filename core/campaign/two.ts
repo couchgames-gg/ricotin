@@ -8,7 +8,7 @@ export const TWO: readonly Mission[] = [
       ###########..###...###
       ###########..###...###
       ###########..##....###
-      ###########....b...###
+      ###########....l...###
       ###########....#.....R
       ####...#P......####...
       .......#.......####...
@@ -31,7 +31,7 @@ export const TWO: readonly Mission[] = [
       ..K.##..R.##....##....
       ....##....###.####..Z.
       ...........#...#......
-      B..........#.A.#....Z.
+      Q..........#.A.#....Z.
       ...........#...#......
       ...........+++++......
       ......................
@@ -84,7 +84,7 @@ export const TWO: readonly Mission[] = [
       .....+++....++..#####.
       ...S...............Z..
     `,
-    more: { two: 'K 4,0; R 9,0; n 6,5', three: 'P 8,9', four: 'R 11,12; A 14,8; r 10,3' },
+    more: { two: 'K 4,0; R 9,0; q 6,5', three: 'P 8,9', four: 'R 11,12; A 14,8; r 10,3' },
   },
   // 15. Special: two supply tanks flee through a ring of streets, with guards at the corners.
   {
@@ -95,10 +95,10 @@ export const TWO: readonly Mission[] = [
       ######..........######
       ######..######.F######
       .....#..######..#....v
-      ........######F.......
+      ........######Q.......
       ...S....######........
       ........######.F......
-      .S...#..######..#....b
+      .S...#..######..#....l
       ######..######..######
       ######..........######
       ######..Z.Z.....######
@@ -147,7 +147,7 @@ export const TWO: readonly Mission[] = [
       ####.....#######.D.###
       ####.S...#######...###
     `,
-    more: { two: 'H 21,10; R 18,6', three: 'D 21,3; h 18,8; A 13,9', four: 'F 16,11; F 17,10; F 16,9; R 19,4' },
+    more: { two: 'H 21,10; Q 18,6', three: 'D 21,3; h 18,8; A 13,9', four: 'F 16,11; F 17,10; F 16,9; R 19,4' },
   },
   // 18. Ink runs through the middle with two narrow bridges, and shots come across the water.
   {
@@ -168,7 +168,7 @@ export const TWO: readonly Mission[] = [
       Z.Z...##.h..###......R
       ......................
     `,
-    more: { two: 'D 20,9; r 15,10; h 17,14; D 21,1', three: 'H 13,0; R 13,14', four: 'K 15,6; N 15,2; h 15,12' },
+    more: { two: 'D 20,9; l 15,10; h 17,14; D 21,1', three: 'H 13,0; R 13,14', four: 'K 15,6; N 15,2; h 15,12' },
   },
   // 19. Everybody in a room of their own at their post, so whoever makes noise wakes the neighbours.
   {
@@ -187,7 +187,7 @@ export const TWO: readonly Mission[] = [
       Z....#.....#..H..#####
       .....#.....#.....#####
       Z....#..F..#.....#####
-      .....#.F...#.....#####
+      .....#.Q...#.....#####
     `,
     more: { two: 'D 4,2; R 16,14', three: 'M 10,12; h 8,9', four: 'F 7,5; F 6,2; F 7,3' },
   },

@@ -1,10 +1,10 @@
 /** The enemies that came with the drawn maps: those at their posts, the shield, the rocketeer and the supply tank. Numbers are in content.ts. */
-import { BOSSES, KITE, LYING, MUZZLE, POST, PUSH, ROCKET, TICK, TOAD, type Kind, type KindId } from './content';
-import { SUGAR, cellAt, lineBetween } from './map';
+import { BOSSES, CRACKER, KITE, LYING, MINE, MOLE, MUZZLE, POST, PUSH, ROCKET, TICK, TOAD, type Kind, type KindId } from './content';
+import { COLS, ROWS, SUGAR, cellAt, flow, lineBetween, type Grid } from './map';
 import { thinkFort, thinkGeneral, thinkGiant, thinkTwin } from './bosses';
-import { think } from './mind';
+import { around, headFor, think } from './mind';
 import { course, flying } from './rocket-bot';
-import { angleDiff, buildOf, explode, launch, lob, muzzle, rocketOf, sideOf, steer, still, turnTo, type Input, type Tank, type World } from './world';
+import { angleDiff, buildOf, destroy, explode, laid, launch, lob, muzzle, rocketOf, sideOf, steer, still, turnTo, type Input, type Tank, type World } from './world';
 
 type Place = { x: number; y: number };
 const far = (a: Place, b: Place): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -202,7 +202,80 @@ function thinkSupply(w: World, t: Tank, k: Kind): Input {
   return out;
 }
 
+/** Where the next mine of a mole goes: on the way between it and the people, the narrowest of the places where it is before them, the one closest to them. null: nowhere. */
+function passage(w: World, t: Tank, ground: Grid): Place | null {
+  const shut = (c: number, r: number): number => (c < 0 || r < 0 || c >= COLS || r >= ROWS || w.grid[r * COLS + c] ? 1 : 0), steps = flow(ground, playersOf(w));
+  let at = Math.floor(t.y) * COLS + Math.floor(t.x), best: Place | null = null, most = -1;
+  for (let i = 1; steps[at]! > MOLE.ahead && i < steps[at]! * MOLE.sooner; i++) {
+    const on = [at - COLS, at + COLS, ...(at % COLS ? [at - 1] : []), ...(at % COLS < COLS - 1 ? [at + 1] : [])].find((n) => steps[n] === steps[at]! - 1);
+    if (on === undefined) break;
+    at = on;
+    const c = at % COLS, r = Math.floor(at / COLS), spot = { x: c + 0.5, y: r + 0.5 };
+    if (w.mines.some((m) => far(m, spot) < MINE.blast + 0.3)) continue;
+    const narrow = Math.max(shut(c - 1, r) + shut(c + 1, r), shut(c, r - 1) + shut(c, r + 1));
+    if (narrow >= most) { most = narrow; best = spot; }
+  }
+  return best;
+}
+function dig(w: World, t: Tank, k: Kind, fuse: number): void {
+  w.mines.push({ id: w.nextId++, owner: t.id, x: t.x, y: t.y, t: fuse, age: 0 });
+  w.events.push(['mine', t.x, t.y, t.id]);
+  delete t.dig;
+  // From one that ticks it has to get away, the others wait for somebody else
+  if (fuse <= MINE.flash) t.away = w.time + MOLE.away;
+  t.mineIn = k.mind.mineEvery / (w.wits?.fire ?? 1);
+  t.steer = 0;
+}
+/** No gun. It closes the way ahead of the people with a mine, or it comes up close, leaves one that ticks, and is off. */
+function thinkMole(w: World, t: Tank, k: Kind): Input {
+  const foe = closestTo(w, t);
+  if (!foe) return still();
+  // Its first one at once: the way is closed before anybody is there
+  t.mineIn = w.time < 1 ? 0 : Math.max(0, t.mineIn - TICK);
+  const flees = (): Input => headFor(w, t, k, w.flow, 40);
+  if (w.time < (t.away ?? 0)) return flees();
+  const sees = between(w, t, foe) === 'nothing', ready = !t.mineIn && laid(w, t.id) < k.mines;
+  if (!ready) return far(t, foe) < 7 || sees ? flees() : headFor(w, t, k, w.flow, 8);
+  if (sees && far(t, foe) < MOLE.drop && w.time > PUSH.quiet) {
+    dig(w, t, k, MOLE.fuse);
+    w.events.push(['warn', t.x, t.y, t.id]);
+    return flees();
+  }
+  if (sees && far(t, foe) < MOLE.rush) { delete t.dig; return headFor(w, t, k, w.flow, 0); }
+  // Another place if they have come past this one
+  if (t.dig && closestTo(w, t.dig) && far(closestTo(w, t.dig)!, t.dig) < 3) delete t.dig;
+  const ground = around(w, t, w.grid);
+  if (!t.dig) { const spot = passage(w, t, ground); if (spot) t.dig = spot; }
+  if (!t.dig) return headFor(w, t, k, flow(ground, [foe]), 0);
+  if (far(t, t.dig) < 0.5) { dig(w, t, k, MOLE.lasts); return still(); }
+  const steps = flow(ground, [t.dig]);
+  if (steps[Math.floor(t.y) * COLS + Math.floor(t.x)]! < 0) delete t.dig;
+  return headFor(w, t, k, steps, 0);
+}
+
+/** It only wants to be where somebody is. Close to them it stops, and its fuse burns: whoever drives on then is out of its reach. */
+function thinkCracker(w: World, t: Tank, k: Kind): Input {
+  if (t.wind) {
+    t.wind = Math.max(0, t.wind - TICK);
+    if (!t.wind) destroy(w, t, t.id);
+    return still();
+  }
+  const foe = closestTo(w, t);
+  if (!foe) return still();
+  const sees = between(w, t, foe) === 'nothing';
+  if (sees && far(t, foe) < CRACKER.near && w.time > PUSH.quiet) {
+    t.wind = CRACKER.fuse;
+    w.events.push(['warn', t.x, t.y, t.id]);
+    return still();
+  }
+  if (sees) return headFor(w, t, k, w.flow, 0);
+  const horn = t.horn, out = think(w, t, k);
+  out.fire = false;
+  t.horn = horn;
+  return out;
+}
+
 /** Those that do not think like all the others */
 export const FOES: Partial<Record<KindId, (w: World, t: Tank, k: Kind) => Input>> = {
-  rocketeer: thinkRocketeer, supply: thinkSupply, kite: thinkKite, toad: thinkToad, giant: thinkGiant, twin: thinkTwin, fort: thinkFort, general: thinkGeneral,
+  rocketeer: thinkRocketeer, supply: thinkSupply, kite: thinkKite, toad: thinkToad, mole: thinkMole, cracker: thinkCracker, giant: thinkGiant, twin: thinkTwin, fort: thinkFort, general: thinkGeneral,
 };

@@ -5,7 +5,7 @@ import { KIND_IDS, KINDS, type Kind } from '../../core/content';
 import { HIDDEN, WAITING, WARNING, shotsLeft, kitOf, type Frame, type TankFrame } from '../../core/frame';
 import { COLS, ROWS } from '../../core/map';
 import { STRIDE } from '../../look/effects-sprites';
-import { TOPS } from '../../look/foes';
+import { TOPS, points } from '../../look/foes';
 import { HIGH, WIDE } from './pretended';
 
 /** Things that are thrown and then lie there (Heap in look/effects.ts), and about how large they are */
@@ -157,10 +157,10 @@ export class Lens {
       const own = all.filter((t) => KIND_IDS[t[1]] === kind && !(flown && frame.steering?.includes(t[0])));
       pool(name, (i) => drawn(`top ${own[i]![0]}`, 'top', 0.5, matrix));
     }
-    const waiting = all.filter((t) => t[6] & WAITING), warning = all.filter((t) => t[6] & WARNING);
+    const waiting = all.filter((t) => t[6] & WAITING), warning = all.filter((t) => t[6] & WARNING), pointed = warning.filter((t) => points(KIND_IDS[t[1]]!));
     pool('waiting', (i) => drawn(`post ${waiting[i]![0]}`, 'post', 0.9, matrix));
     pool('warning', (i) => drawn(`sign ${warning[i]![0]}`, 'sign', 0.9, matrix));
-    pool('warning-line', (i) => drawn(`line ${warning[i]![0]}`, 'line', 0.9, matrix));
+    pool('warning-line', (i) => drawn(`line ${pointed[i]![0]}`, 'line', 0.9, matrix));
     pool('box', (i) => drawn(`box ${frame.boxes![i]![0]}`, 'box', 0.5, matrix));
   }
 

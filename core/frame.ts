@@ -1,7 +1,7 @@
 /** What is needed to draw one moment. The page draws nothing else, whether the game runs in it or on a server. */
 import { ARENAS } from './arenas';
 import { closed, type Battle } from './battle';
-import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, kindOf, waitOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
+import { AT_ONCE, BATTLE, BUILD, CRACKER, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, kindOf, waitOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
 import type { Crew, TeamId } from './roster';
 import { difficultyOf, foesLeft, type Phase, type Run } from './run';
 import type { NewWay } from './shield';
@@ -106,6 +106,17 @@ export interface BattleFrame {
   /** Tiles the field has closed in from every side: a tank outside of what is left is destroyed */
   close: number;
 }
+
+/** How close a cracker is to going off, 0 to 1: the closer somebody of the people is, the faster it glows and ticks. 1: its fuse burns. */
+export function burning(f: Frame, t: TankFrame): number {
+  if (t[6] & WARNING) return 1;
+  if (t[6] & WAITING) return 0;
+  let near = Infinity;
+  for (const o of f.tanks) if (o[1] < 0) near = Math.min(near, Math.hypot(o[2] - t[2], o[3] - t[3]));
+  return Math.max(0, Math.min(0.95, 1 - (near - CRACKER.near) / (CRACKER.hear - CRACKER.near)));
+}
+/** Seconds from one tick of a cracker to the next */
+export const tickOf = (burns: number): number => 0.75 * (1 - burns) ** 1.3 + 0.07;
 
 export const kitOf = (f: Frame, seat: number): Kit => f.kit?.[seat] ?? { shots: PLAYER.most, mines: PLAYER.mines, blast: MINE.blast, second: 'mine' };
 

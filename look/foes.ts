@@ -2,13 +2,13 @@
  * What the enemies of the campaign have around them, on the paper like the marks of the players: the plate of a shield as wide as
  * it holds and on a boss the open place in red, dashes around whoever stands at its post, a red ring and line before an attack that is
  * announced. What a kind carries on top so that it is known from above: the missile of a kite on its rail, the arrow of a flea, the
- * fat tube of a toad.
+ * fat tube of a toad, the stack of striped mines of a mole, the red barrel of a cracker with the lamp on it that blinks faster and faster.
  * And the box with a life.
  */
 import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshBasicMaterial, RingGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { KIND_IDS, KINDS, type Kind, type KindId } from '../core/content';
-import { WAITING, WARNING, type Frame } from '../core/frame';
+import { CRACKER, KIND_IDS, KINDS, type Kind, type KindId } from '../core/content';
+import { WAITING, WARNING, burning, tickOf, type Frame } from '../core/frame';
 import type { Moment, Part } from '../scene/parts';
 
 const MOST = 24, RADIUS = 0.56, HALF = 0.05, RIM = 0.022, FLAT = -Math.PI / 2;
@@ -70,18 +70,38 @@ function buildMortar(): BufferGeometry {
     ...[-1, 1].flatMap((side) => [-0.22, -0.06].map((x) => up(0.055, 0.12, x, 0.07, side * 0.235, '#ffc21a', 0.03))),
   ]);
 }
+/** Two mines one on the other at the back, black and yellow all around like a barrier, and the chute they slide out of */
+function buildMines(): BufferGeometry {
+  const disc = (r: number, h: number, y: number, color: string): BufferGeometry => plain(new CylinderGeometry(r, r, h, 20).translate(0, y, 0), color);
+  const stripes = (y: number): BufferGeometry[] => Array.from({ length: 6 }, (_, i) => plain(new CylinderGeometry(0.262, 0.262, 0.085, 4, 1, true, (i * Math.PI) / 3, Math.PI / 6).translate(0, y, 0), '#ffd21f'));
+  const wedges = Array.from({ length: 6 }, (_, i) => plain(new RingGeometry(0.1, 0.25, 4, 1, (i * Math.PI) / 3, Math.PI / 6).rotateX(FLAT).translate(0, 0.226, 0), '#ffd21f'));
+  const pile = join([disc(0.26, 0.085, 0.055, '#17181a'), ...stripes(0.055), disc(0.26, 0.085, 0.17, '#17181a'), ...stripes(0.17), ...wedges, disc(0.07, 0.05, 0.24, '#e0301c')]);
+  return join([pile.translate(-0.06, 0, 0), block(0.2, 0.03, 0.34, -0.4, 0, 0, '#2c2f33')]);
+}
+/** A barrel of powder across the deck with two bright bands, as wide as the tank. The lamp on it is buildLamp(). */
+function buildBarrel(): BufferGeometry {
+  const ring = (r: number, h: number, at: number, color: string): BufferGeometry => plain(new CylinderGeometry(r, r, h, 16).rotateX(Math.PI / 2).translate(0, 0.16, at), color);
+  return join([ring(0.19, 0.6, 0, '#c81e14'), ring(0.2, 0.07, -0.17, '#fff3d0'), ring(0.2, 0.07, 0.17, '#fff3d0'), ring(0.15, 0.62, 0, '#3a1410'), block(0.12, 0.05, 0.12, 0, 0.35, 0, '#2c2f33')]);
+}
+const buildLamp = (): BufferGeometry => plain(new CylinderGeometry(0.07, 0.11, 0.09, 14), '#fff0a0');
 /** name of the pool, what it is, how high it lies, and whether it turns with the turret. flown: gone while what it is flies. */
 export const TOPS: Partial<Record<KindId, { name: string; build: () => BufferGeometry; y: number; horn: boolean; flown?: true }>> = {
   kite: { name: 'top-kite', build: buildLoad, y: 0.4, horn: true, flown: true },
   flea: { name: 'top-flea', build: buildArrow, y: 0.42, horn: false },
   toad: { name: 'top-toad', build: buildMortar, y: 0.42, horn: true },
+  mole: { name: 'top-mole', build: buildMines, y: 0.42, horn: false },
+  cracker: { name: 'top-cracker', build: buildBarrel, y: 0.38, horn: false },
 };
+
+/** Who points at somebody before an attack. Those that only blow up or drop something point at nobody. */
+export const points = (kind: KindId): boolean => !!KINDS[kind].gun.most || kind === 'toad';
 
 export function createFoes(): Part {
   const group = new Group(), made = new Map<string, InstancedMesh>(), spot = new Matrix4(), size = new Vector3();
   group.name = 'foes';
   const flat = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
   const solid = new MeshBasicMaterial({ vertexColors: true, transparent: true });
+  const glow = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthTest: false, depthWrite: false, toneMapped: false });
   function many(name: string, build: () => BufferGeometry, material = flat): InstancedMesh {
     let mesh = made.get(name);
     if (mesh) return mesh;
@@ -89,7 +109,7 @@ export function createFoes(): Part {
     mesh.name = name;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.frustumCulled = false;
-    mesh.renderOrder = material === flat ? 10 : 3;
+    mesh.renderOrder = material === solid ? 3 : 10;
     mesh.count = 0;
     group.add(mesh);
     made.set(name, mesh);
@@ -100,6 +120,16 @@ export function createFoes(): Part {
     mesh.setMatrixAt(mesh.count++, spot.makeRotationY(-angle).scale(size.set(sx, 1, sz)).setPosition(x, y, z));
   }
   let frame: Frame | null = null;
+  /** By cracker: how far it is from one blink to the next, 0 to 1, and when that was */
+  const blinks = new Map<number, { at: number; part: number }>();
+  /** 1 when it lights up, then it fades. What burns faster blinks faster, and never jumps when it gets closer. */
+  function blink(id: number, burns: number, time: number): number {
+    const b = blinks.get(id) ?? { at: time, part: 0 };
+    b.part = (b.part + Math.max(0, Math.min(0.1, time - b.at)) / tickOf(burns)) % 1;
+    b.at = time;
+    blinks.set(id, b);
+    return (0.5 + 0.5 * Math.cos(b.part * Math.PI * 2)) ** 1.5;
+  }
   return {
     group,
     push(f): void { frame = f; },
@@ -113,11 +143,17 @@ export function createFoes(): Part {
         if (k.shield && f.armoured?.includes(p.id)) put(many(`shield-${k.name}`, () => buildPlate(k)), p.x, 0.02, p.z, p.hull, large);
         const top = TOPS[KIND_IDS[p.who]!];
         if (top && !(top.flown && f.steering?.includes(p.id))) put(many(top.name, top.build, solid), p.x, top.y * large, p.z, top.horn ? p.horn : p.hull, large);
+        if (KIND_IDS[p.who] === 'cracker') {
+          const t = f.tanks.find((o) => o[0] === p.id), burns = t ? burning(f, t) : 0, lit = burns ? blink(p.id, burns, m.time) : 0;
+          put(many('lamp', buildLamp, solid), p.x, top!.y * large + 0.34, p.z, 0, 1 + 0.5 * lit);
+          // The glow on the paper is as wide as its blast: that is where nobody should be
+          if (lit > 0.02) put(many('glow', () => plain(new RingGeometry(0, 1, 40).rotateX(FLAT), '#ff3a14'), glow), p.x, 0.019, p.z, 0, CRACKER.reach * (0.35 + 0.65 * burns) * (0.55 + 0.45 * lit));
+        }
         if (state & WAITING) put(many('waiting', () => dashes(9, 0.022, '#3a3f48')), p.x, 0.018, p.z, 0, large * 1.12);
         if (!(state & WARNING)) continue;
         const beat = 1 + 0.09 * Math.sin(m.time * 22);
         put(many('warning', () => join([arc(0.045, 0, Math.PI * 2, '#ff2a10', 0)])), p.x, 0.022, p.z, 0, large * 1.28 * beat);
-        put(many('warning-line', buildLine), p.x + Math.cos(p.horn) * (large - 1) * 0.5, 0.25, p.z + Math.sin(p.horn) * (large - 1) * 0.5, p.horn, 1);
+        if (points(KIND_IDS[p.who]!)) put(many('warning-line', buildLine), p.x + Math.cos(p.horn) * (large - 1) * 0.5, 0.25, p.z + Math.sin(p.horn) * (large - 1) * 0.5, p.horn, 1);
       }
       for (const [, x, z] of f.boxes ?? []) {
         put(many('box', buildBox, solid), x, 0, z, 0.35, 1);
@@ -130,6 +166,7 @@ export function createFoes(): Part {
       made.clear();
       flat.dispose();
       solid.dispose();
+      glow.dispose();
       group.clear();
     },
   };

@@ -548,6 +548,7 @@ function stick(w: World, me: Tank, input: Run['seats'][number]['input'], seat: n
     }
     if (cube) score -= 7 * Math.max(0, cube.off - hypot(cube.x - x, cube.y - y));
     if (!blind) foes.forEach((f, k) => { score -= 3 * Math.max(0, 1 - hypot(f.x - x, f.y - y) / off[k]!); });
+    for (const f of foes) if (f.kind === 'cracker') score -= 14 * Math.max(0, 1 - hypot(f.x - x, f.y - y) / 3.2);
     for (const o of w.tanks) if (o !== me && o.alive && sideOf(o) === side) score -= Math.max(0, 1 - hypot(o.x - x, o.y - y) / 2);
     // Goes looking for them
     const there = stepsAt(x, y);

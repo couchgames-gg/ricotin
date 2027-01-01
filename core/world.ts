@@ -2,7 +2,7 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { AT_ONCE, BODY, BOX, BUILD, GRENADE, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, guidedOf, kindOf, launcherOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
+import { AT_ONCE, BODY, BOX, BUILD, CRACKER, GRENADE, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, guidedOf, kindOf, launcherOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
 import { levers, shieldHolds, turning, type NewWay } from './shield';
@@ -52,6 +52,10 @@ export interface Tank {
   met?: number; kept?: number; front?: { x: number; y: number };
   /** Campaign: where it has been since when, and until when it goes somewhere else because it was stuck */
   been?: { x: number; y: number; at: number }; roams?: number;
+  /** Campaign, those that work together, see TEAM: whom it is after, and since when it waits at a corner */
+  mark?: number; held?: number;
+  /** Moles only: where the next mine goes, and until when it makes off */
+  dig?: { x: number; y: number }; away?: number;
   /** The other way that it takes to a place: tiles that it keeps out of */
   round?: { x: number; y: number; shut: number[] };
 }
@@ -247,6 +251,11 @@ export function destroy(w: World, t: Tank, by: number): void {
   t.alive = false;
   w.kills.push([w.tanks.find((o) => o.id === by)?.seat ?? -1, t.id]);
   w.events.push(['dead', t.x, t.y, t.id]);
+  // Whoever has shot it has all that go with it
+  if (t.kind === 'cracker') {
+    w.blasts.push({ x: t.x, y: t.y, t: MINE.lasts, owner: by, reach: CRACKER.reach });
+    w.events.push(['boom', t.x, t.y, t.id, CRACKER.reach]);
+  }
   if (t.kind !== 'supply' || !w.boxes) return;
   w.boxes.push({ id: w.nextId++, x: t.x, y: t.y, from: t.id });
   w.events.push(['box', t.x, t.y, -1]);
@@ -268,6 +277,9 @@ function sturdy(w: World, t: Tank, by: number, from: { x: number; y: number }, h
   }
   return t.hits !== undefined && bossHit(w, t, by, strong);
 }
+
+/** One of its own side's that lies there for the others, and does not go off soon */
+export const spared = (w: World, t: Tank, m: Mine): boolean => m.t > MINE.flash && w.tanks.some((o) => o.id === m.owner && o.kind === 'mole' && sideOf(o) === sideOf(t));
 
 /** A hit by a shell or a blast */
 function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, hit: Hit = 'shell'): void {
