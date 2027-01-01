@@ -1,17 +1,20 @@
-# Types and build, unit tests and browser tests next to each other. Every push gets a run, publish.yml waits for the one of its commit,
-# which is only green if every job here is.
+# Types and build, unit tests and browser tests next to each other. Every push to a branch gets a run. On main
+# publish.yml calls this, and publishes only if every job here is green.
 name: Test
 
 on:
   push:
+    branches-ignore: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 # A run that has begun goes on to its end, otherwise many quick pushes would never get one there. Of those that wait only the newest stays.
+# Called by publish.yml the event is its push, so a run by hand on main never takes its place.
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

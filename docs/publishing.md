@@ -4,9 +4,10 @@ The address https://ricotin.maxkroner.de **does not exist yet**: the maintainer 
 
 Every push to `main` is built by `.github/workflows/publish.yml`. GitHub only builds: no key of the server is on GitHub, and nothing is sent to it. Of many quick pushes only the newest counts.
 
-1. `npm run build` and `npm run build:server`, then `node deploy/release.mjs` makes `release/web` with a `version.json` (`build`, `commit`), and `release/server.mjs`. It stops if page and server were built with different rules.
-2. `node deploy/try.mjs` opens it in Chrome with the headers it will have online, also in a frame of the lobby, and lets two pretended devices play on the server.
-3. It waits for the run "Test" of the same commit, then uploads the artifact `release-<attempt>` with the folder `web`, kept for 14 days.
+1. All tests of `.github/workflows/test.yml` run as a part of it. If one fails, nothing is built.
+2. `npm run build` and `npm run build:server`, then `node deploy/release.mjs` makes `release/web` with a `version.json` (`build`, `commit`), and `release/server.mjs`. It stops if page and server were built with different rules.
+3. `node deploy/try.mjs` opens it in Chrome with the headers it will have online, also in a frame of the lobby, and lets two pretended devices play on the server.
+4. It uploads the artifact `release-<attempt>` with the folder `web`, kept for 14 days.
 
 ## What the home server needs to know
 
