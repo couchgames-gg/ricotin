@@ -32,7 +32,7 @@ const PLAYS: Record<string, { seed: number; steps: number; setup: Setup }> = {
     { tracks: 3, gun: 2, loader: 1, second: 2, way: 'rockets', hull: 1 }, { tracks: 1, gun: 3, loader: 2, second: 3, way: 'grenades', hull: 2 },
     { tracks: 2, gun: 1, loader: 3, second: 3, way: 'rockets', hull: 3 }, { tracks: 0, gun: 0, loader: 2, second: 1, way: 'grenades', hull: 3 }] } },
   yard: { seed: 2, steps: 2000, setup: { mode: 'campaign', people: 2, drawing: 'yard', skip: 200, seats: ['sherman', 'panther'] } },
-  hunt: { seed: 3, steps: 1800, setup: { mode: 'campaign', people: 2, drawing: 'hunt', skip: 100, seats: ['sherman', 'panther'] } },
+  hunt: { seed: 6, steps: 1800, setup: { mode: 'campaign', people: 2, drawing: 'hunt', skip: 100, seats: ['sherman', 'panther'] } },
   fort: { seed: 3, steps: 1200, setup: { mode: 'campaign', people: 2, drawing: 'fort', skip: 200, seats: ['sherman', 'panther'] } },
   general: { seed: 3, steps: 1800, setup: { mode: 'campaign', people: 2, mission: 40, skip: 400, seats: ['sherman', 'panther'] } },
   rockets: { seed: 3, steps: 900, setup: { mode: 'battle', people: 2, map: 'Citadel', level: 'hard', skip: 120, seats: ['tiger germany', 'panzer4 usa', 'cromwell germany', 'churchill usa', 'sherman germany', 'kv1 usa'], builds: { 0: { second: 'rocket', armour: true, rocketWait: 2 }, 1: { second: 'straight', armour: true }, 2: { second: 'rocket', armour: true, rocketWait: 2 }, 3: { second: 'straight', magazine: 8 }, 4: { second: 'straight' }, 5: { second: 'rocket', armour: true } } } },

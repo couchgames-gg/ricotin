@@ -230,7 +230,7 @@ body.touch .mt-take { display: block; flex: none; align-self: flex-end; }
   .box.pick.table-ui .mt-build .mt-stage { margin-bottom: 6px; padding-right: 0; }
   .box.pick.table-ui .mt-build .mt-stage .model { margin: 0; }
   .box.pick.table-ui .mt-build .mt-stage .model canvas.tank { width: 196px; height: 116px; }
-  @media (max-width: 499px) { .box.pick.table-ui .mt-top .mt-headline { flex-wrap: nowrap; } .box.pick.table-ui .mt-top h1 { font-size: 16.5px; padding-left: 10px; padding-right: 10px; } .box.pick.table-ui .mt-top .mt-watch { padding-left: 20px; padding-right: 20px; } }
+  @media (max-width: 499px) { .box.building.table-ui .mt-top .mt-headline { flex-wrap: nowrap; } .box.building.table-ui .mt-top h1 { font-size: 16.5px; padding-left: 10px; padding-right: 10px; } .box.building.table-ui .mt-top .mt-watch { padding-left: 20px; padding-right: 20px; } }
   .mt-build .mt-stage .mt-pennant-wrap { max-width: 100%; }
   .mt-look .mt-more-btn, .one .mt-look .mt-more-btn { height: 44px; width: 146px; font-size: 17px; }
   body.touch .mt-look .mt-more-btn { width: 88px; }
