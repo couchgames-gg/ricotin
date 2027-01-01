@@ -1,5 +1,5 @@
 /** A battle of teams: rounds on changing maps until one team has enough wins. Plain JSON like a run, people and bots alike at the seats. */
-import { ARENAS, CORNERS, TEAM_MOST, arena } from './arenas';
+import { ARENAS, TEAM_MOST, arena } from './arenas';
 import { botInput } from './bot';
 import { BATTLE, PICK, REWARDS, TANKS, TICK, WEAPONS, profileOf, type BotLevel, type Build, type Reward, type RewardId, type UpgradeId } from './content';
 import { COLS, ROWS, flow } from './map';
@@ -73,6 +73,7 @@ export const teamsUp = (b: Battle): number[] => [...new Set(b.world.tanks.filter
 export const isDecided = (b: Battle): boolean => b.phase === 'won';
 
 /** Corners for the teams, moving on every round so that nobody keeps the better one. Two teams always sit across from each other. */
+const CORNERS = 4;
 const ACROSS = [[0, 3], [2, 1], [3, 0], [1, 2]], AROUND = [0, 1, 3, 2];
 function corners(b: Battle): number[] {
   const k = (b.turn + b.round) % CORNERS, n = b.teams.length;
@@ -116,7 +117,7 @@ function open(b: Battle): void {
   if (b.deck) b.map = deal(b, b.deck);
   const { grid, starts } = arena(b.map), where = corners(b), taken = b.teams.map(() => 0);
   const tanks = b.seats.map((s, i) => {
-    const side = b.teams.indexOf(s.crew.team!), corner = where[side]!, at = starts[corner]![taken[side]!++]!;
+    const side = b.teams.indexOf(s.crew.team!), corner = where[side]!, at = starts['ABCD'[corner]!]![taken[side]!++]!;
     const build = b.loan?.team === s.crew.team ? raised(s.build, b.loan!.id) : s.build;
     return { ...fit(tank(100 + i, i, null, at.x, at.y, corner % 2 ? Math.PI : 0), build), side };
   });

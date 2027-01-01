@@ -29,7 +29,7 @@ const en = {
   player: (n: number) => `Player ${n}`, bot: 'Bot', addBot: 'Add a bot', remove: 'Remove', chance: 'By chance', tank: 'Tank', team: 'Team', level: 'Level',
   levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard', person: 'Normal' } as Words<BotLevel>,
   wins: (n: number) => `${n} wins`, winsLabel: 'Up to', map: 'Map', newMaps: 'New each round', friendly: 'Friendly fire', on: 'On', off: 'Off',
-  maps: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts'],
+  maps: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts', 'Pinwheel', 'River', 'Serpentine', 'Edge of town', 'Colonnade', 'Strongroom', 'Staircase', 'Lakes', 'Zipper', 'Billiards', 'Timber yard', 'Two halls'],
   problem: { teams: 'Two to four teams are needed.', seats: 'Two tanks are needed. Add a bot.', large: 'A team can have 7 tanks at most.' },
   setupPhone: 'On the phone: the left stick changes, OK takes it, Back takes that back.',
   setupHow: (ok: string) => `Left and right change. ${ok} on a controller joins and says ready.`,
@@ -54,7 +54,7 @@ const en = {
   winner: (team: string) => `${team} wins`, wonEnough: 'You have won',
   goneBattle: (n: number) => `The battle in round ${n} will be gone.`,
   freeBattle: (n: number, ok: string) => `${n === 1 ? 'A bot steers one tank' : `Bots steer ${n} tanks`}. Click, press Space, or press the lower button (${ok}) on a controller to take one back.`,
-  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts'], best: (n: number) => `Best: mission ${n}`,
+  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts', 'Pinwheel', 'River', 'Serpentine', 'Edge of town', 'Colonnade', 'Strongroom', 'Staircase', 'Lakes', 'Zipper', 'Billiards', 'Timber yard', 'Two halls'], best: (n: number) => `Best: mission ${n}`,
   how: 'Drive with WASD, aim with the mouse or the arrow keys. Shoot: left click, Space or J. Second weapon (mine, rocket, guided missile or grenade): right click, Alt, V or K. Hold it to throw a grenade further.',
   howFull: 'Fullscreen: F.',
   howPhone: 'Phone: drive with the left stick, aim with the right one. Fire shoots, Extra is the second weapon. Hold it to throw a grenade further.',
@@ -153,7 +153,7 @@ const de: typeof en = {
   player: (n) => `Person ${n}`, bot: 'Bot', addBot: 'Bot dazu', remove: 'Entfernen', chance: 'Zufall', tank: 'Panzer', team: 'Team', level: 'Stärke',
   levels: { easy: 'Leicht', normal: 'Normal', hard: 'Stark', person: 'Normal' },
   wins: (n) => `${n} Siege`, winsLabel: 'Bis', map: 'Karte', newMaps: 'Jede Runde neu', friendly: 'Eigenbeschuss', on: 'An', off: 'Aus',
-  maps: ['Kreuzung', 'Vier Höfe', 'Hecken', 'Mühlteich', 'Markt', 'Brückenkopf', 'Obstgarten', 'Speichen', 'Gassen', 'Zitadelle', 'Sandbänke', 'Wälle'],
+  maps: ['Kreuzung', 'Vier Höfe', 'Hecken', 'Mühlteich', 'Markt', 'Brückenkopf', 'Obstgarten', 'Speichen', 'Gassen', 'Zitadelle', 'Sandbänke', 'Wälle', 'Windrad', 'Fluss', 'Schlange', 'Stadtrand', 'Säulengang', 'Tresor', 'Treppe', 'Seen', 'Reißverschluss', 'Billard', 'Holzlager', 'Zwei Hallen'],
   problem: { teams: 'Es braucht zwei bis vier Teams.', seats: 'Es braucht zwei Panzer. Nimm einen Bot dazu.', large: 'Ein Team hat höchstens 7 Panzer.' },
   setupPhone: 'Am Handy: Der linke Stick ändert, OK nimmt es, Zurück nimmt das zurück.',
   setupHow: (ok) => `Links und rechts ändern. ${ok} am Controller: dazukommen und bereit.`,
@@ -178,7 +178,7 @@ const de: typeof en = {
   winner: (team) => `${team} gewinnt`, wonEnough: 'Du hast gewonnen',
   goneBattle: (n) => `Das Gefecht in Runde ${n} geht verloren.`,
   freeBattle: (n, ok) => `${n === 1 ? 'Ein Bot steuert einen Panzer' : `Bots steuern ${n} Panzer`}. Klicken, Leertaste oder am Controller der untere Knopf (${ok}), um einen zurückzuholen.`,
-  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts'], best: (n) => `Rekord: Mission ${n}`,
+  mapIds: ['Crossroads', 'Four yards', 'Hedgerows', 'Mill pond', 'Market', 'Bridgehead', 'Orchard', 'Spokes', 'Lanes', 'Citadel', 'Sandbanks', 'Ramparts', 'Pinwheel', 'River', 'Serpentine', 'Edge of town', 'Colonnade', 'Strongroom', 'Staircase', 'Lakes', 'Zipper', 'Billiards', 'Timber yard', 'Two halls'], best: (n) => `Rekord: Mission ${n}`,
   how: 'Fahren mit WASD, zielen mit der Maus oder den Pfeiltasten. Schießen: Linksklick, Leertaste oder J. Zweite Waffe (Mine, Rakete, Lenkrakete oder Granate): Rechtsklick, Alt, V oder K. Länger halten wirft die Granate weiter.',
   howFull: 'Vollbild: F.',
   howPhone: 'Handy: Fahren mit dem linken Stick, zielen mit dem rechten. Feuer schießt, Extra ist die zweite Waffe. Länger halten wirft die Granate weiter.',
@@ -258,7 +258,7 @@ const de: typeof en = {
   departed: (name) => `${name} ist gegangen.`,
   seal: { tin: 'Zinnsiegel', copper: 'Kupfersiegel', brass: 'Messingsiegel', steel: 'Stahlsiegel' },
 };
-const of = (language: string): typeof en => (language.startsWith('de') ? de : en);
+export const of = (language: string): typeof en => (language.startsWith('de') ? de : en);
 export let language: 'de' | 'en' = navigator.language.startsWith('de') ? 'de' : 'en';
 export let t = of(language);
 if (typeof document !== 'undefined') document.documentElement.lang = language;
