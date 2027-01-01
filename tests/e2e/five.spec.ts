@@ -23,6 +23,31 @@ const kept = async (lobby: TestLobby, mode: '' | '.battle'): Promise<Kept> => (a
 }, mode);
 const battle = async (lobby: TestLobby): Promise<Battle> => (await kept(lobby, '.battle')).battle!;
 
+test('no name lies half under the card of a mission: those wait until it is gone', async ({ browser }) => {
+  const lobby = await open(browser, FIVE.slice(0, 4)), names = lobby.game().locator('#names span:visible'), card = lobby.game().locator('#layer .box.card .mt-tray');
+  try {
+    await press(lobby, 'campaign');
+    await expect(button(lobby, 'start')).toBeVisible();
+    await lobby.page().waitForTimeout(550);
+    lobby.hold('Ada', { buttons: ['start'] });
+    // Two of the first mission start in the middle, behind the card
+    await expect(card).toBeVisible();
+    lobby.hold('Ada');
+    const seen = await (await lobby.frame()).evaluate(() => {
+      const edges = (e: Element) => e.getBoundingClientRect(), c = edges(document.querySelector('#layer .box.card .mt-tray')!);
+      return Array.from(document.querySelectorAll<HTMLElement>('#names span')).map((e) => {
+        const r = edges(e);
+        return { under: r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom, visible: getComputedStyle(e).visibility === 'visible' };
+      });
+    });
+    expect(seen).toHaveLength(4);
+    expect(seen.some((n) => n.under)).toBe(true);
+    expect(seen.filter((n) => n.under && n.visible)).toEqual([]);
+    await expect(card).toBeHidden();
+    await expect(names).toHaveCount(4);
+  } finally { await lobby.close(); }
+});
+
 test('five people play a battle at one screen: everybody chooses, finds and drives their own tank, and is back after a reload', async ({ browser }) => {
   const lobby = await open(browser, FIVE), ids = FIVE.map((n) => lobby.idOf(n));
   try {

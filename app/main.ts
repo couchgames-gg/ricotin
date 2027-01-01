@@ -59,7 +59,8 @@ const sign = (): Sign => {
 function playing(): void {
   const f = S.frame;
   switch (f.phase) {
-    case 'card': return show(`card ${f.mission} ${f.lives} ${f.foes} ${f.battle?.map}`, () => cardScreen(S));
+    // Online the game can be there before the word of who sits where
+    case 'card': return show(`card ${f.mission} ${f.lives} ${f.foes} ${f.battle?.map} ${S.visit?.revision} ${JSON.stringify(S.online?.client.seats)}`, () => cardScreen(S));
     case 'pick': {
       if (!f.pick) return show('', () => []);
       const at = (seat: number) => cursorOf(`pick${seat}`);
