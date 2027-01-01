@@ -2,7 +2,7 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { AT_ONCE, BODY, BOX, BUILD, GRENADE, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, launcherOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
+import { AT_ONCE, BODY, BOX, BUILD, GRENADE, KITE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, guidedOf, kindOf, launcherOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
 import { levers, platesFor, shieldHolds, turning, type NewWay } from './shield';
@@ -323,7 +323,7 @@ function drop(w: World, r: Rocket): void {
 const charge = (w: World, owner: number, blast: number): number => blast + (w.tanks.find((t) => t.id === owner)?.build?.charge ?? 0);
 export function explode(w: World, r: Rocket): void {
   drop(w, r);
-  const reach = charge(w, r.owner, ROCKET.blast);
+  const reach = charge(w, r.owner, guidedOf(w.tanks.find((t) => t.id === r.owner)?.build).blast);
   w.blasts.push({ x: r.x, y: r.y, t: MINE.lasts, owner: r.owner, reach });
   w.events.push(['boom', r.x, r.y, r.owner, reach]);
 }

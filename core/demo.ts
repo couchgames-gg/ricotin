@@ -1,5 +1,5 @@
 /** Plays by itself: behind the title, in tests and for pictures. A decent player, not a perfect one: it looks a moment ahead, tries a few banks and misses a little. */
-import { BODY, MINE, ROCKET, SHELL, STRAIGHT, THROWER, TICK, holdFor, kindOf, launcherOf } from './content';
+import { BODY, MINE, ROCKET, SHELL, STRAIGHT, THROWER, TICK, guidedOf, holdFor, kindOf, launcherOf } from './content';
 import { between } from './foes';
 import { COLS, EMPTY, ROWS, SUGAR, collide, flow, fly, stopsShell, stopsTank } from './map';
 import { next, range, type Dice } from './rng';
@@ -572,7 +572,7 @@ function blasts(w: World, me: Tank, input: Run['seats'][number]['input'], way: r
   let at: number | undefined = spot;
   for (let k = 0; k < 4 && at !== undefined && w.grid[at] !== SUGAR; k++) at = onward(way, at)[0];
   if (at === undefined || w.grid[at] !== SUGAR) return null;
-  const cube = { x: (at % COLS) + 0.5, y: Math.floor(at / COLS) + 0.5, off: (build.second === 'straight' ? STRAIGHT.blast : ROCKET.blast) + (build.charge ?? 0) + BODY + 0.8 };
+  const cube = { x: (at % COLS) + 0.5, y: Math.floor(at / COLS) + 0.5, off: (build.second === 'straight' ? STRAIGHT.blast : guidedOf(build).blast) + (build.charge ?? 0) + BODY + 0.8 };
   if (between(w, me, cube) === 'wall') return null;
   if (hypot(cube.x - me.x, cube.y - me.y) < cube.off - 0.2) return cube;
   // Mines beside it go off as well, and whatever lies in their reach: out of all of that first

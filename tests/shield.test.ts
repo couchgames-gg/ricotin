@@ -3,7 +3,7 @@ import { InstancedMesh, Group, Color } from 'three';
 import { describe, expect, it, test } from 'vitest';
 import { fresh, restore, toBattle, toRun } from '../app/setup-model';
 import { createBattle, stepBattle, type Battle } from '../core/battle';
-import { PLATES, built, firstParts, BUILD, LAUNCHER, TICK, UPGRADES, holdFor } from '../core/content';
+import { PLATES, built, firstParts, BUILD, BATTLE_LAUNCHER, TICK, UPGRADES, holdFor } from '../core/content';
 import { takeBattleFrame, takeFrame, type Frame } from '../core/frame';
 import { stepRun, type Run } from '../core/run';
 import { SHIELD_WAYS, changeShield, levers, leversTo, platesFor, turning, type NewWay, type ShieldWay } from '../core/shield';
@@ -162,7 +162,7 @@ describe('with grenades', () => {
     }
   });
   it('steered like a tank it drives and turns while the button is held, and the grenade goes along the gun', () => {
-    const t = thrower(), w = open('tank', t), steps = Math.round(holdFor(5, LAUNCHER[1]!.most) / TICK);
+    const t = thrower(), w = open('tank', t), steps = Math.round(holdFor(5, BATTLE_LAUNCHER.most) / TICK);
     for (let i = 0; i < steps; i++) stepWorld(w, [{ ...still(), my: -1, mx: 0.6, aim: Math.PI, mine: i === 0, held: true }]);
     expect(Math.hypot(t.x - 11, t.y - 7.5)).toBeGreaterThan(0.5);
     expect(t.hull).toBeGreaterThan(0.3);

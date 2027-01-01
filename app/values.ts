@@ -1,5 +1,5 @@
 /** What an improvement changes, as two values to read, and how numbers are formatted by language. No DOM in here. */
-import { ROCKET, STRAIGHT, UPGRADES, built, further, launcherOf, partOf, waitOf, type Build, type Parts, type StepId, type UpgradeId } from '../core/content';
+import { guidedOf, STRAIGHT, UPGRADES, built, further, launcherOf, partOf, waitOf, type Build, type Parts, type StepId, type UpgradeId } from '../core/content';
 import type { TankId } from '../core/roster';
 import { halfOf, platesFor, type NewWay } from '../core/shield';
 
@@ -75,7 +75,7 @@ const TELL: Record<Fact, (b: Build, way?: NewWay) => Told> = {
   shield: (b, way) => { const { hits, wide } = platesFor(b, way); return hits ? Math.round((halfOf(way ?? 'front', wide) * 360) / Math.PI) : null; },
 };
 const BLAST: Partial<Record<Build['second'], (b: Build) => number>> = {
-  straight: (b) => STRAIGHT.blast + (b.charge ?? 0), rocket: (b) => ROCKET.blast + (b.charge ?? 0), launcher: (b) => launcherOf(b).reach,
+  straight: (b) => STRAIGHT.blast + (b.charge ?? 0), rocket: (b) => guidedOf(b).blast + (b.charge ?? 0), launcher: (b) => launcherOf(b).reach,
 };
 const UNITS: Partial<Record<Fact, string>> = { delay: ' s', wait: ' s', shield: '\u00b0' };
 
