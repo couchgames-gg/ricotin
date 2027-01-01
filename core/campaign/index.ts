@@ -12,13 +12,15 @@
  *   S Z        where players start, two camps of two: S for the first two, Z for the third and the fourth. The camps are in
  *              different places, so that nobody stands in the way, and no enemy has a free line to either of them.
  *   t c b n r  tack (stands, slow), crank (plain), crumb (lays mines), needle (fast straight shots), trio (keeps shooting),
- *   p h m s    prism (stands, shots off two walls), hornet (quick and good), moth (is only seen when it shoots), stag (hunts)
+ *   p h m s    prism (slow, shots off two walls), hornet (quick and good), moth (is only seen when it shoots), stag (hunts)
  *   a k v      shield (holds everything from the front, not a mine), rocketeer (announces a rocket that blows cubes away),
  *              supply tank (no gun, flees, drops a box with a life)
  *   f e d      flea (fast and light, comes in packs), kite (steers a missile around corners, it can be shot down), toad (no gun, lobs
  *              grenades over walls at where one of its own has just seen somebody)
  *   T C B ...  the same letter in capitals keeps its post until it sees somebody or something goes off near it, see POST in
  *              core/content.ts. S is taken, a stag that waits is G.
+ *              From mission 6 on they leave it by themselves after some seconds (`out` of WITS). No t after mission 5: nobody
+ *              may stand around, and tests/push.test.ts names whoever does not get away from where they begin.
  *   X          the boss of the chapter: the giant in one, the twins (two X) in two, the fortress in three, the general in four
  *
  * The outermost line of the drawing is part of the field: around it there is a border that shells bounce off, no wall is needed.

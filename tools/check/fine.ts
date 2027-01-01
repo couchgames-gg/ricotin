@@ -24,7 +24,7 @@ const MEANT = [
   ...row('suddenly-gone', 'stack', 'is blown away', 'loose cubes take its place', NOW),
   ...row('suddenly-gone', TANK, 'is destroyed', 'it comes apart in a flash', NOW),
   ...row('suddenly-gone', 'armour', 'loses its armour', 'two halves of it fly off', NOW),
-  ...row('suddenly-gone', 'hull, turret, barrel, post', 'hides', 'a Moth is only seen when it shoots', NOW),
+  ...row('suddenly-gone', 'hull, turret, barrel', 'hides', 'a Moth is only seen when it shoots', NOW),
   ...row('suddenly-there', 'hull, turret, barrel', 'shows itself', 'a Moth is only seen when it shoots', NOW),
   ...row('suddenly-gone', 'shield', 'is destroyed', 'it goes with its tank', NOW),
   ...row('suddenly-there', 'sign, line', 'announces', 'a red ring says that an attack is about to come', NOW),

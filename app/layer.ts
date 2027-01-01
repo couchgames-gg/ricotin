@@ -58,7 +58,21 @@ function enter(key: string): boolean {
   return true;
 }
 
+/**
+ * A button on the screen is down under a mouse or a finger. It stays what it is until it is let go: if it were made anew in between,
+ * the browser would see a press on one button and the end of it on another, and no click.
+ */
+let pressing = false;
+const letGo = (): void => { pressing = false; };
+layer.addEventListener('pointerdown', (e) => { pressing = e.target instanceof Element && !!e.target.closest('button'); });
+// The click comes right after the end of the press
+addEventListener('pointerup', () => setTimeout(letGo), true);
+addEventListener('pointercancel', letGo, true);
+addEventListener('blur', letGo);
+
 export function show(key: string, content: () => HTMLElement[]): void {
+  // Another screen does not wait, the same one says it a moment later
+  if (pressing && key.split(' ')[0] === screen) return;
   if (!enter(key)) return;
   const parts = content();
   // The box of the same screen stays, so that it stays scrolled to where the finger has left it
