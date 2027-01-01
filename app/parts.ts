@@ -72,9 +72,11 @@ export function brass(css: string, ...content: Child[]): HTMLElement {
   return h('div', css ? `mt-brass ${css}` : 'mt-brass', ...content);
 }
 
-/** Brass clock plate whose inner .clock span is updated by tickClock() without rebuilding the screen */
-export function watchPlate(text: string): HTMLElement {
-  return brass('mt-watch', icon('clock'), h('span', 'clock', text));
+/** Brass clock plate whose inner .clock span is updated by tickClock() without rebuilding the screen. widest: it always has the room for that. */
+export function watchPlate(text: string, widest = text): HTMLElement {
+  const clock = h('span', 'clock', text);
+  clock.dataset.widest = widest;
+  return brass('mt-watch', icon('clock'), clock);
 }
 
 /** Dark mahogany pegboard showing team flags, win counts, and brass pegs in holes */

@@ -21,7 +21,7 @@ import { drawNames } from './names';
 import { compact, layer, say, show } from './layer';
 import { busy } from './lobby';
 import { cursorOf, drawCursors, followHolds, handle, listenToKeys } from './menus';
-import { forgetPickSlots, pickKey, pickScreen, updateThreads } from './pick';
+import { forgetShelves, pickKey, pickScreen, updateThreads } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
 import { clearShowcase, showcase, turntable } from './preview';
 import { askScreen, cardScreen, endScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
@@ -222,7 +222,7 @@ function loop(now: number): void {
   else SCREENS[S.screen]();
   drawCursors();
   followHolds(passed);
-  if (!picking) forgetPickSlots();
+  if (S.frame.phase !== 'pick') forgetShelves();
   if (!blind) {
     if (S.screen === 'setup') turntable(layer, now);
     if (picking) {

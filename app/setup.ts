@@ -8,7 +8,7 @@ import { BOOK, COLS, INK, ROWS, SUGAR } from '../core/map';
 import { TANK_IDS, TEAM_IDS, type TankId } from '../core/roster';
 import { SHIELD_WAYS, type ShieldWay } from '../core/shield';
 import { button, flag, h, hooks, lock, steps, type Child } from './dom';
-import { held, type Sign } from './hold';
+import { held, holdKey, type Sign } from './hold';
 import { icon, shieldIcon } from './icons';
 import { brass, feltTray, initLook, keyCap, noticeBanner, pennant, pin, ratingBoard } from './parts';
 import { card } from './preview';
@@ -18,7 +18,7 @@ import { TANK_NAMES, t } from './texts';
 
 const cycle = <T>(of: readonly T[], now: T, by: 1 | -1): T => of[(of.indexOf(now) + by + of.length) % of.length]!;
 
-interface SpinOpts { own?: number; css?: string; prefix?: Child; pinColor?: string }
+interface SpinOpts { own?: number; css?: string; prefix?: Child; pinColor?: string; /** All it can say: it is as wide as the longest of them from the start, so that nothing beside it moves */ all?: readonly string[] }
 
 function mtSpin(id: string, label: string, onStep: (by: 1 | -1) => void, value: Child[], opts: SpinOpts = {}): HTMLButtonElement {
   const b = h('button', opts.css ?? 'mt-tile mt-spin',
@@ -28,6 +28,7 @@ function mtSpin(id: string, label: string, onStep: (by: 1 | -1) => void, value: 
     h('span', 'mt-spin-val', ...value),
     h('i', 'mt-spin-arrow', icon('on')),
     opts.pinColor ? pin(opts.pinColor) : null);
+  if (opts.all) b.querySelector<HTMLElement>('.mt-spin-val')!.dataset.widest = opts.all.join('\n');
   b.type = 'button';
   b.dataset.id = id;
   if (opts.own !== undefined) b.dataset.own = String(opts.own);
@@ -54,27 +55,19 @@ function bots(s: State, people: number, change: (list: BotSetup[]) => void, act:
   act.changed();
 }
 
-/** Somebody wants to give up their seat. Staying comes first, so a press too many changes nothing. */
-function leaveCard(s: State, seat: number, id: string, act: Actions): HTMLElement {
-  const color = colorOf(s, seat);
+/** Somebody wants to give up their seat. Staying comes first, so a press too many changes nothing. The card is as large as it was: what was on it is below, unseen. */
+function leaveCard(s: State, seat: number, id: string, act: Actions, below: HTMLElement): HTMLElement {
   const own = (b: HTMLButtonElement): HTMLButtonElement => { b.dataset.own = String(seat); return b; };
-  const box = h('section', 'card mt-setup-card mt-leave-card',
-    h('header', 'mt-setup-head', pennant(seat, t.player(seat + 1), color)),
+  lock(below).classList.add('mt-leaving');
+  below.append(h('div', 'mt-below', ...Array.from(below.childNodes)), h('div', 'mt-leave-card',
+    pennant(seat, t.player(seat + 1), colorOf(s, seat)),
     h('p', 'mt-leave-ask', t.leaveSeat),
     own(button(`stay${seat}`, () => { s.leaving.delete(id); }, 'mt-tile mt-btn mt-main', t.stay)),
-    own(button(`up${seat}`, () => act.standUp(id), 'mt-tile mt-btn', t.standUp)));
-  box.style.setProperty('--seat', color);
-  box.dataset.seat = String(seat);
-  return box;
+    own(button(`up${seat}`, () => act.standUp(id), 'mt-tile mt-btn', t.standUp))));
+  return below;
 }
 
 function personCard(s: State, seat: number, lead: number, act: Actions): HTMLElement {
-  const device = s.seats[seat]?.id;
-  if (device && s.leaving.has(device)) {
-    const asks = leaveCard(s, seat, device, act);
-    if (seat !== lead) for (const b of asks.querySelectorAll('button')) b.dataset.foreign = '';
-    return asks;
-  }
   const battle = s.mode === 'battle', id = tankOf(s.setup, s.mode, seat), team = battle ? teamOf(s.setup, seat) : null, color = colorOf(s, seat);
   const set = <T>(into: T[], at: number, value: T, fallback: (i: number) => T): void => {
     for (let i = 0; i < at; i++) into[i] ??= fallback(i);
@@ -95,6 +88,8 @@ function personCard(s: State, seat: number, lead: number, act: Actions): HTMLEle
     ratingsOfTank(id));
   box.style.setProperty('--seat', color);
   box.dataset.seat = String(seat);
+  const device = s.seats[seat]?.id;
+  if (device && s.leaving.has(device)) leaveCard(s, seat, device, act, box);
   // The device that leads goes past the cards of the others
   if (seat !== lead) for (const b of box.querySelectorAll('button')) b.dataset.foreign = '';
   // Online everybody has their own card
@@ -119,7 +114,6 @@ function botCard(s: State, people: number, at: number, bot: BotSetup, act: Actio
   const box = h('section', 'card bot mt-setup-card',
     stage,
     mtSpin(`bteam${at}`, '', (by) => set({ team: cycle(TEAM_IDS, bot.team, by) }), [flag(bot.team), h('strong', '', t.teams[bot.team])], { pinColor: color }),
-    bot.tank === 'random' ? null : ratingsOfTank(bot.tank),
     mtSpin(`blevel${at}`, t.level, (by) => set({ level: cycle(BOT_LEVELS, bot.level, by) }), [h('strong', '', t.levels[bot.level])], { pinColor: color }));
   box.style.setProperty('--seat', color);
   return box;
@@ -154,17 +148,18 @@ function rules(s: State, act: Actions): HTMLElement {
   const change = (to: Partial<Setup>): void => { Object.assign(s.setup, to); act.changed(); };
   const set = s.setup, shield = shieldSpin(set.shield, (way) => change({ shield: way }));
   if (s.mode === 'campaign') {
-    const [name, line] = t.difficulties[set.difficulty], all = Object.keys(DIFFICULTIES) as Difficulty[];
+    const [name, line] = t.difficulties[set.difficulty], all = Object.keys(DIFFICULTIES) as Difficulty[], note = h('p', 'mt-rule-note', line);
+    note.dataset.widest = all.map((d) => t.difficulties[d][1]).join('\n');
     return h('div', 'rules mt-rules-campaign', h('div', 'mt-rule-row',
-      mtSpin('difficulty', t.difficulty, (by) => change({ difficulty: cycle(all, set.difficulty, by) }), [h('strong', '', name)], { css: 'mt-tile mt-spin mt-rule-spin' }),
-      h('p', 'mt-rule-note', line)), shield);
+      mtSpin('difficulty', t.difficulty, (by) => change({ difficulty: cycle(all, set.difficulty, by) }), [h('strong', '', name)], { css: 'mt-tile mt-spin mt-rule-spin', all: all.map((d) => t.difficulties[d][0]) }),
+      note), shield);
   }
   const maps = [-1, ...ARENAS.map((_, i) => i)];
   return h('div', 'rules mt-rules-battle', h('div', 'mt-rule-row',
-    mtSpin('wins', t.winsLabel, (by) => change({ wins: cycle<number>(WINS, set.wins, by) }), [h('strong', '', t.wins(set.wins))], { css: 'mt-tile mt-spin mt-rule-spin' }),
+    mtSpin('wins', t.winsLabel, (by) => change({ wins: cycle<number>(WINS, set.wins, by) }), [h('strong', '', t.wins(set.wins))], { css: 'mt-tile mt-spin mt-rule-spin', all: WINS.map(t.wins) }),
     mtSpin('map', t.map, (by) => change({ map: cycle(maps, set.map, by) }), [h('strong', '', set.map < 0 ? t.chance : t.maps[set.map]!)],
-      { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map) }),
-    mtSpin('friendly', t.friendly, () => change({ friendly: !set.friendly }), [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin' })), shield);
+      { css: 'mt-tile mt-spin mt-rule-spin mt-map-spin', prefix: mapPicture(set.map), all: [t.chance, ...t.maps] }),
+    mtSpin('friendly', t.friendly, () => change({ friendly: !set.friendly }), [h('strong', '', set.friendly ? t.on : t.off)], { css: 'mt-tile mt-spin mt-rule-spin', all: [t.on, t.off] })), shield);
 }
 
 function freeSlot(s: State, people: number, okLabel: string, act: Actions): HTMLElement {
@@ -207,6 +202,8 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
   const many = tankCards.length > 4;
   const start = button('start', () => act.start(), wrong || !people ? 'mt-tile mt-btn mt-main off' : 'mt-tile mt-btn mt-main', t.start);
   if (wouldBegin(s)) held(start, sign);
+  // Without the teams for it nothing begins, but the room for the key stays
+  else if (wrong && !s.old[s.mode]) { start.append(holdKey(sign)); start.classList.add('waits'); }
   // The tank of one's own comes first: left and right change it right away
   const own = cards[lead]?.querySelector<HTMLElement>(`[data-own="${lead}"]`);
   if (own) own.dataset.first = '';
@@ -219,19 +216,25 @@ export function setupScreen(s: State, act: Actions, okLabel: string, lead: numbe
       h('div', 'mt-hint-bar by-keys', keyCap(icon('back')), keyCap(icon('on')), h('span', '', t.change)),
       h('div', 'mt-hint-bar by-touch', h('span', '', t.setupTouch)));
 
-  const top = h('header', 'mt-setup-top', h('h1', '', s.mode === 'campaign' ? t.campaign : t.battle), hint);
+  // What is wrong stands in the place of the hint. All that can be wrong has its room there from the start.
+  const spot = h('div', 'mt-hint-spot', hint);
+  if (s.mode === 'battle' && !theirs) {
+    for (const id of ['teams', 'seats', 'large'] as const) {
+      const bar = noticeBanner(id === wrong ? t.problem[id] : '');
+      if (id === wrong) bar.classList.add('wrong');
+      else { bar.dataset.widest = t.problem[id]; bar.setAttribute('aria-hidden', 'true'); }
+      spot.append(bar);
+    }
+  } else if (wrong) { const bar = noticeBanner(t.problem[wrong]); bar.classList.add('wrong'); spot.append(bar); }
+  spot.classList.toggle('is-wrong', !!wrong);
+  const top = h('header', 'mt-setup-top', h('h1', '', s.mode === 'campaign' ? t.campaign : t.battle), spot);
   const cardsCss = many ? 'cards many' : cards.length === 5 ? 'cards five' : 'cards';
   const actions = theirs
     ? h('div', 'row go mt-setup-go', h('span', 'mt-rule-note', t.online.starts(s.online!.leaderName)), button('lobby', act.leave, 'mt-tile mt-btn', t.lobby))
     : h('div', 'row go mt-setup-go', button('back', act.toTitle, 'mt-tile mt-btn', t.back), start);
-  const problemBar = wrong ? (() => {
-    const bar = noticeBanner(t.problem[wrong]);
-    bar.classList.add('wrong');
-    return bar;
-  })() : null;
   const bottom = h('div', 'mt-setup-bar', given(rules(s, act)), actions);
 
-  return [top, h('div', cardsCss, ...cards), ...(problemBar ? [problemBar] : []), bottom];
+  return [top, h('div', cardsCss, ...cards), bottom];
 }
 
 /** The button would really begin: nothing is missing, and no kept game has to be asked about first */
