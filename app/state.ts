@@ -1,5 +1,6 @@
 /** What the page knows at this moment, and what its screens can ask for. The screens only read it, main.ts changes it. */
 import type { Frame } from '../core/frame';
+import type { ShieldWay } from '../core/shield';
 import type { Device, Pad } from './input';
 import type { Game, Mode } from './game';
 import type { Visit } from './lobby';
@@ -56,6 +57,8 @@ export interface Actions {
   /** The setup has been changed */
   changed(): void;
   goOn(): void;
+  /** In the pause: another way to have the shield, at once */
+  shield(way: ShieldWay): void;
   toggleSound(): void;
   toggleFps(): void;
   toggleDirect(): void;

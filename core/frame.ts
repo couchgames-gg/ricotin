@@ -4,6 +4,7 @@ import { closed, type Battle } from './battle';
 import { AT_ONCE, BATTLE, BUILD, ENDLESS, MINE, KIND_IDS, PICK, PLAYER, kindOf, waitOf, type Build, type Difficulty, type KindId, type RewardId, type UpgradeId } from './content';
 import type { Crew, TeamId } from './roster';
 import { difficultyOf, foesLeft, type Phase, type Run } from './run';
+import type { NewWay } from './shield';
 import { buildAt, type Picking } from './upgrades';
 import { buildOf, flying, laid, landing, reachOfLauncher, rocketOf, sideOf, NOBODY, type Event, type Input, type Mine, type Tank, type World } from './world';
 
@@ -12,7 +13,7 @@ export const HIDDEN = 1, WAITING = 2, WARNING = 4;
 export type TankFrame = [id: number, /** Index into KIND_IDS, or -1 - seat for a player */ who: number, x: number, y: number, hull: number, horn: number, /** HIDDEN, WAITING and WARNING, added up */ flags: number, /** Players only: shells left in the magazine */ shots?: number, /** Players only: mines left to lay; with a rocket 1 if it is ready, else 0 */ mines?: number];
 /** left: seconds of flight. The mouse aims from here while the seat steers. */
 export type RocketFrame = [id: number, x: number, y: number, angle: number, seat: number, left: number];
-/** dart 1: a rocket that flies straight, of an enemy or of a player */
+/** dart 1: a fast dart of an enemy, which a shell stops. 2: a rocket that flies straight, of an enemy or of a player, which nothing stops */
 export type ShellFrame = [id: number, x: number, y: number, angle: number, dart: number];
 /**
  * A grenade in the air. x, y: where it comes down, there is its ring; fx, fy: where it was fired; left, of: seconds until it comes down,
@@ -47,6 +48,8 @@ export interface Frame {
   loaded?: (number | null)[];
   /** Ids of the tanks whose armour has not been used up, and of enemies whose shield holds */
   armoured?: number[];
+  /** Another way to have the shield, for everybody at a seat, see shield.ts. Left out if it is as ever. */
+  shield?: NewWay;
   /** Only in a battle */
   battle?: BattleFrame;
   rockets?: RocketFrame[];
@@ -185,8 +188,8 @@ function field(game: { world: World; events: Event[] }) {
   return {
     grid: w.grid.join(''), events,
     tanks: up.map((t) => tankFrame(w, t)),
-    armoured: up.filter((t) => t.armoured || shielded(t)).map((t) => t.id),
-    shells: w.shells.map((s): ShellFrame => [s.id, r2(s.x), r2(s.y), r2(Math.atan2(s.vy, s.vx)), s.dart ? 1 : 0]),
+    armoured: up.filter((t) => t.armoured || shielded(t)).map((t) => t.id), ...(w.shield && { shield: w.shield }),
+    shells: w.shells.map((s): ShellFrame => [s.id, r2(s.x), r2(s.y), r2(Math.atan2(s.vy, s.vx)), s.rocket ? 2 : s.dart ? 1 : 0]),
     mines: w.mines.map((m): MineFrame => [m.id, r2(m.x), r2(m.y), mineLook(m)]),
     rockets: (w.rockets ?? []).map((o): RocketFrame => [o.id, r2(o.x), r2(o.y), r2(o.angle), w.tanks.find((t) => t.id === o.owner)!.seat, r2(o.t)]),
     steering: (w.rockets ?? []).map((o) => o.owner),

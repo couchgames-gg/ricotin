@@ -99,6 +99,11 @@ export const holdFor = (tiles: number): number => Math.max(0, Math.log((Math.max
 export const THROWER = { look: 20, will: 0.25, least: 3, most: 14, clear: 0.9, ahead: 1.2, late: 0.02, hand: 0.8, skew: 1.5, near: 0.12, patience: 0.8 };
 /** Armour holds against one hit a round, and only from within this angle of the front of the hull */
 export const ARMOUR_FRONT = 0.8;
+/**
+ * The trial of core/shield.ts. both: as ARMOUR_FRONT, for each of the two plates at the front and at the back. Steered like a tank:
+ * turn is the share of a build's turning rate, turnMost radians in a second at most; dead: share of a lever that does nothing; gentle: how slowly turning begins.
+ */
+export const SHIELD = { both: 0.5, turn: 0.45, turnMost: 4.6, dead: 0.2, gentle: 1.5 };
 export const BUILD: Build = {
   speed: PLAYER.speed, turn: PLAYER.turn, turret: AT_ONCE, shellSpeed: PLAYER_SHELL, bounces: PLAYER.bounces, magazine: PLAYER.most,
   cooldown: PLAYER.cooldown, mines: PLAYER.mines, mineRadius: MINE.blast, armour: false,

@@ -90,6 +90,21 @@ export function straight(): BufferGeometry {
 }
 
 /**
+ * A fast dart of an enemy, along +x: a thin steel arrow with a pale point and hardly a tail. A shell stops it, so it must not be taken
+ * for the thick rocket with the red nose that nothing stops.
+ */
+export function dart(): BufferGeometry {
+  const dark = '#14100c';
+  return join([
+    { g: along(-0.2, 0.1, 0.05, 0.05), color: dark, inside: true },
+    { g: along(0.1, 0.27, 0.05, 0.012), color: dark, inside: true },
+    { g: along(-0.18, 0.1, 0.035, 0.035), color: '#8d98a3' },
+    { g: along(0.1, 0.25, 0.035, 0.004), color: '#eef1f4' },
+    { g: along(-0.2, -0.14, 0.05, 0.036), color: '#4d565e' },
+  ], true);
+}
+
+/**
  * A small wire guided anti-tank rocket in the manner of the X-7, along +x: a short body, two swept wings, a tail fin and the
  * nozzle. White parts take the colour of the player, with the same dark rim as a shell.
  */

@@ -79,7 +79,7 @@ test('the next one has to wait, and the frame says so', () => {
   expect(me.rocketIn).toBeGreaterThan(STRAIGHT.wait - 0.1);
   const run = createRun(1, 1, 100);
   run.world = w;
-  expect(takeFrame(run).shells.map((s) => s[4])).toEqual([1]);
+  expect(takeFrame(run).shells.map((s) => s[4])).toEqual([2]);
 });
 test.each([0, 0.02, 0.3, 0.71, 1.2])('it jumps over neither a tank nor a thin corner at angle %s', (angle) => {
   // A tank that the line only just touches

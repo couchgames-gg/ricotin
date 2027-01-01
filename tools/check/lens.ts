@@ -63,9 +63,10 @@ export class Lens {
       if (mesh?.visible) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); out.push(each(i)); }
     };
     this.tanks(out, camera);
-    const shells = frame.shells.filter((s) => !s[4]), darts = frame.shells.filter((s) => s[4]);
+    const shells = frame.shells.filter((s) => !s[4]), darts = frame.shells.filter((s) => s[4] === 1), heavies = frame.shells.filter((s) => s[4] === 2);
     pool('shells', (i) => drawn(`shell ${shells[i]![0]}`, 'shell', 0.25, matrix));
     pool('darts', (i) => drawn(`rocket ${darts[i]![0]}`, 'rocket', 0.45, matrix));
+    pool('heavies', (i) => drawn(`rocket ${heavies[i]![0]}`, 'rocket', 0.9, matrix));
     pool('rockets', (i) => drawn(`missile ${frame.rockets![i]![0]}`, 'missile', 0.4, matrix));
     pool('grenades', (i) => drawn(`grenade ${frame.lobs![i]![0]}`, 'grenade', 0.3, matrix));
     this.landing(frame, out);
@@ -131,7 +132,7 @@ export class Lens {
     for (const quiet of ['', '-quiet']) {
       const own = players.filter((t) => !!frame.crew?.[-1 - t[1]]?.bot === !!quiet), most = (t: TankFrame): number => Math.max(1, kitOf(frame, -1 - t[1]).shots, shotsLeft(t));
       const plates = own.filter((t) => frame.armoured?.includes(t[0]));
-      pool(`armour${quiet}`, (i) => drawn(`armour ${plates[i]![0]}`, 'armour', 0.9, matrix));
+      pool(`armour${frame.shield === 'both' ? '-both' : ''}${quiet}`, (i) => drawn(`armour ${plates[i]![0]}`, 'armour', 0.9, matrix));
       // With many people a number is larger, see look/marks.ts
       const large = !quiet && (frame.crew?.filter((c) => c && !c.bot).length ?? 0) > 4 ? '-large' : '';
       for (const t of own) pool(`badge-${-t[1]}${quiet}${large}`, () => drawn(`number ${t[0]}`, 'number', 0.3, matrix));

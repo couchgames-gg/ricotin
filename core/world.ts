@@ -2,9 +2,10 @@
 import { think } from './mind';
 import { FOES, faceFoe, watching } from './foes';
 import { bossHit } from './bosses';
-import { ARMOUR_FRONT, AT_ONCE, BODY, BOX, BUILD, GRENADE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
+import { AT_ONCE, BODY, BOX, BUILD, GRENADE, LYING, MINE, POST, MUZZLE, ROCKET, SHELL, STRAIGHT, TICK, kindOf, throwOf, waitOf, type Build, type Kind, type KindId, type Wits } from './content';
 import { places, type Foe, type Level } from './levels';
 import type { Tactics } from './tactics';
+import { levers, shieldHolds, turning, type NewWay } from './shield';
 import { EMPTY, SUGAR, COLS, ROWS, cellAt, collide, flow, fly, stopsShell, type Flying, type Grid } from './map';
 
 /**
@@ -94,6 +95,8 @@ export interface World {
   boxes?: Box[]; found?: number;
   /** Campaign: seconds since any player did anything */
   idle?: number;
+  /** Another way to have the shield, for everybody at a seat, see shield.ts */
+  shield?: NewWay;
 }
 export const rocketOf = (w: World, owner: number): Rocket | undefined => w.rockets?.find((r) => r.owner === owner);
 
@@ -160,6 +163,14 @@ function drive(w: World, t: Tank, i: Input, speed: number, turn: number): void {
     t.x += Math.cos(t.hull) * go;
     t.y += Math.sin(t.hull) * go;
   }
+  settle(w, t, ox, oy);
+}
+/** Steered like a tank, see shield.ts */
+function roll(w: World, t: Tank, i: Input, b: Build): void {
+  const ox = t.x, oy = t.y, { go, turn } = levers(i.mx, i.my);
+  t.hull += turn * turning(b) * TICK;
+  t.x += Math.cos(t.hull) * go * b.speed * TICK;
+  t.y += Math.sin(t.hull) * go * b.speed * TICK;
   settle(w, t, ox, oy);
 }
 /** One that shows its shield: the hull turns to the foe, and the tank only drives along the hull */
@@ -229,14 +240,16 @@ export const holds = (t: Tank, from: { x: number; y: number }): boolean => {
   const shield = t.kind ? kindOf(t.kind).shield : undefined;
   return !!shield && !t.open && Math.abs(angleDiff(Math.atan2(from.y - t.y, from.x - t.x), t.hull)) <= shield;
 };
-type Hit = 'shell' | 'blast' | 'mine';
-/** Through a shield only a mine gets. true: this hit is dealt with */
+/** above: a grenade */
+type Hit = 'shell' | 'blast' | 'mine' | 'above';
+/** Through a shield only a mine and a grenade get. true: this hit is dealt with */
 function sturdy(w: World, t: Tank, by: number, from: { x: number; y: number }, hit: Hit): boolean {
-  if (hit !== 'mine' && holds(t, from)) {
+  const strong = hit === 'mine' || hit === 'above';
+  if (!strong && holds(t, from)) {
     delete t.post;
     return true;
   }
-  return t.hits !== undefined && bossHit(w, t, by, hit === 'mine');
+  return t.hits !== undefined && bossHit(w, t, by, strong);
 }
 
 /** A hit by a shell or a blast */
@@ -245,11 +258,11 @@ function strike(w: World, t: Tank, by: number, from: { x: number; y: number }, h
   const said = w.events.length;
   if ((t.guard ?? 0) > 0 || (t.kind && sturdy(w, t, by, from, hit))) {
     // Whoever shoots at one that it does nothing to sees that
-    if (t.kind && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
+    if ((t.kind || w.shield) && hit === 'shell' && w.events.length === said) w.events.push(['bounce', from.x, from.y, t.id]);
     return;
   }
-  const ahead = Math.abs(angleDiff(Math.atan2(from.y - t.y, from.x - t.x), t.hull)) <= ARMOUR_FRONT;
-  if (!t.armoured || !ahead) { destroy(w, t, by); return; }
+  // What comes from above goes past every plate, whichever way the table has its shields
+  if (!t.armoured || hit === 'above' || !shieldHolds(w, t, from)) { destroy(w, t, by); return; }
   t.armoured = false;
   t.guard = MINE.lasts + TICK;
   w.events.push(['bounce', t.x, t.y, t.id]);
@@ -428,7 +441,7 @@ function stepMines(w: World): void {
   for (const b of w.blasts) {
     b.t -= TICK;
     const within = (o: { x: number; y: number }, more = 0) => Math.hypot(o.x - b.x, o.y - b.y) < reachOf(b) + more;
-    const hit = reachOf(b) < LYING.rocket && !b.over ? 'blast' : 'mine';
+    const hit = b.over ? 'above' : reachOf(b) < LYING.rocket ? 'blast' : 'mine';
     for (const t of w.tanks) if (t.alive && within(t, bodyOf(t) * 0.5) && !spares(w, t, b.owner)) strike(w, t, b.owner, b, hit);
     for (const m of w.mines) if (within(m)) m.t = Math.min(m.t, 0.05);
     w.shells = w.shells.filter((s) => s.rocket || !within(s));
@@ -444,7 +457,8 @@ function stepMines(w: World): void {
 function command(w: World, t: Tank, i: Input): void {
   const b = buildOf(t);
   if (i.aim !== null) t.horn = b.turret >= AT_ONCE ? i.aim : turnTo(t.horn, i.aim, b.turret * TICK);
-  drive(w, t, i, b.speed, b.turn);
+  if (w.shield === 'tank') roll(w, t, i, b);
+  else drive(w, t, i, b.speed, b.turn);
   act(w, t, i);
 }
 

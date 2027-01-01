@@ -460,11 +460,11 @@ export class Stage {
   private drawShells(f: Frame, prev: Frame, k: number, dt: number): void {
     const { g } = this, old = new Map(prev.shells.map((s) => [s[0], s]));
     for (const s of f.shells) {
-      const o = old.get(s[0]) ?? s, x = lerp(o[1], s[1], k), y = lerp(o[2], s[2], k), dart = s[4] === 1;
-      if (Math.random() < dt * (dart ? 70 : 25)) this.bits.push({ x: x - Math.cos(s[3]) * 0.15, y: y - Math.sin(s[3]) * 0.15, vx: 0, vy: 0, life: 0.35, max: 0.35, size: dart ? 0.13 : 0.08, grow: 0.25, color: dart ? '#ff9a3c' : '#c9ced6', glow: dart });
+      const o = old.get(s[0]) ?? s, x = lerp(o[1], s[1], k), y = lerp(o[2], s[2], k), dart = s[4] > 0, large = s[4] === 2 ? 1.5 : 0.85;
+      if (Math.random() < dt * (dart ? 70 : 25)) this.bits.push({ x: x - Math.cos(s[3]) * 0.15, y: y - Math.sin(s[3]) * 0.15, vx: 0, vy: 0, life: 0.35, max: 0.35, size: dart ? 0.13 * large : 0.08, grow: 0.25, color: dart ? '#ff9a3c' : '#c9ced6', glow: dart });
       g.save();
       g.translate(x, y); g.rotate(s[3]);
-      if (dart) { oval(g, -0.2, 0, 0.2, 0.06, '#ffb43c'); g.beginPath(); g.moveTo(0.24, 0); g.lineTo(-0.14, 0.1); g.lineTo(-0.14, -0.1); g.closePath(); g.fillStyle = '#fff2d0'; g.fill(); g.lineWidth = 0.035; g.strokeStyle = LINE; g.stroke(); }
+      if (dart) { g.scale(large, large); oval(g, -0.2, 0, 0.2, 0.06, '#ffb43c'); g.beginPath(); g.moveTo(0.24, 0); g.lineTo(-0.14, 0.1); g.lineTo(-0.14, -0.1); g.closePath(); g.fillStyle = large > 1 ? '#d2261a' : '#fff2d0'; g.fill(); g.lineWidth = 0.035; g.strokeStyle = LINE; g.stroke(); }
       else { oval(g, 0, 0, 0.17, 0.11, '#eef1f6', 0.04); oval(g, 0.02, -0.03, 0.08, 0.03, '#fff'); }
       g.restore();
     }

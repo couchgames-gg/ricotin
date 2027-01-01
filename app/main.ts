@@ -110,6 +110,12 @@ function from(seat: number) {
   return worldOf(S.game).tanks.find((x) => x.seat === seat && x.alive) ?? null;
 }
 
+/** Steered like a tank (core/shield.ts), up is not up on the screen: a gun that nobody aims looks where the hull does. null: it looks where the stick points, as does a missile. */
+function ahead(seat: number): number | null {
+  if (S.frame.shield !== 'tank' || S.frame.rockets?.some((r) => r[4] === seat)) return null;
+  return S.frame.tanks.find((x) => x[1] === -1 - seat)?.[4] ?? null;
+}
+
 /** Devices whose fire is held, and since when: a press that was meant as a shot, and not for a menu */
 const firing = new Map<Device, number>();
 /** Milliseconds: a press that is shorter is exactly one shot. A tank reloads in 140, as long as an ordinary press takes. */
@@ -138,7 +144,7 @@ function readDevices(): void {
     if (S.screen !== 'play' || menu || !to || bot) continue;
     if (shoots && i.fire && i.firing) firing.set(d, performance.now());
     to.mx = i.mx; to.my = i.my;
-    if (i.aim !== null) to.aim = i.aim;
+    if (i.aim !== null) to.aim = (i.faces ? ahead(seat) : null) ?? i.aim;
     // Only while it counts, otherwise the click that closes a card is the first shot
     if (phase === 'play') { to.fire ||= i.fire || performance.now() - (firing.get(d) ?? Infinity) >= HOLD; to.mine ||= i.mine; }
   }

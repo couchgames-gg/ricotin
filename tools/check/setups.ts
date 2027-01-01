@@ -4,6 +4,7 @@ import { createBattle } from '../../core/battle';
 import { TANKS, startOf, type BotLevel, type Build } from '../../core/content';
 import type { TankId, TeamId } from '../../core/roster';
 import { parse } from '../../core/campaign/index';
+import type { NewWay } from '../../core/shield';
 import { createRun, type Run } from '../../core/run';
 import { createWorld, lob } from '../../core/world';
 import { campaign, fight, type Game } from '../../app/game';
@@ -20,6 +21,8 @@ export interface Setup {
   builds?: Record<number, Partial<Build>>;
   /** Battles: the first round is so many seconds old when it begins. The field closes in after 60, and by then most rounds are over. */
   clock?: number;
+  /** Battles: another way to have the shield */
+  shield?: NewWay;
   /** Campaign: the first one */
   mission?: number;
   /** Campaign: one of DRAWINGS instead of that mission */
@@ -72,13 +75,13 @@ function drawn(r: Run, people: number, { map, chapter }: (typeof DRAWINGS)[keyof
   return r;
 }
 
-export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, mission, drawing, lobs }: Setup): Game {
+export function freshGame(seed: number, { mode, people, seats, map, level, builds, clock, shield, mission, drawing, lobs }: Setup): Game {
   const all = seats.map((s) => s.split(' ') as [TankId, TeamId]);
   if (drawing) return campaign(drawn(createRun(seed, people, 100, 1, all.map(([tank]) => tank), { difficulty: 'medium' }), people, DRAWINGS[drawing]));
   if (mode === 'campaign') return campaign(createRun(seed, people, 100, mission, all.map(([tank]) => tank), { difficulty: 'easy' }));
   const battle = createBattle(seed, {
     seats: all.map(([tank, team], i) => ({ tank, team, bot: i >= people, level, build: { ...TANKS[tank], ...builds?.[i] } })),
-    map: ARENAS.findIndex((a) => a.name === map), wins: 7,
+    map: ARENAS.findIndex((a) => a.name === map), wins: 7, ...(shield && { shield }),
   });
   if (clock !== undefined) Object.assign(battle, { phase: 'play', t: clock });
   lobs?.forEach(([x, y, time, above], i) => lob(battle.world, 100 + (i % seats.length), { x, y }, { time, above }));

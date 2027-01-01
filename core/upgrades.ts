@@ -3,6 +3,7 @@ import type { Battle } from './battle';
 import { PICK, SMALL, SMALL_MOST, UPGRADES, UPGRADE_IDS, startOf, type Build, type UpgradeId } from './content';
 import { next, type Dice } from './rng';
 import type { Run } from './run';
+import { withShield } from './shield';
 
 /** By seat: what is offered now, how many choices are still to make, what has been taken this time, how many are offered */
 export interface Picking { offers: UpgradeId[][]; left: number[]; taken: UpgradeId[][]; size: number[]; /** Campaign: one of two big ones, the other one is gone */ big?: boolean }
@@ -18,6 +19,8 @@ const some = (dice: Dice, from: UpgradeId[], count: number): UpgradeId[] => {
 export const draw = (dice: Dice, b: Build, count: number): UpgradeId[] => some(dice, open(b), count);
 
 export const buildAt = (game: Run | Battle, seat: number): Build => ('teams' in game ? game.seats[seat]!.build : game.builds?.[seat] ?? startOf(game.tanks?.[seat] ?? 'sherman'));
+/** The same as the offers see it */
+const offerable = (game: Run | Battle, seat: number): Build => withShield(buildAt(game, seat), game.shield);
 const diceOf = (game: Run | Battle): Dice => ('teams' in game ? game : (game.luck ??= { rng: (game.rng ^ 0x5eed) >>> 0 }));
 function give(game: Run | Battle, seat: number, build: Build): void {
   if ('teams' in game) { game.seats[seat]!.build = build; return; }
@@ -26,7 +29,7 @@ function give(game: Run | Battle, seat: number, build: Build): void {
 
 /** count: choices by seat; more: offers on top by seat */
 export function startPicking(game: Run | Battle, count: readonly number[], more: readonly number[] = []): Picking {
-  const offers = count.map((n, seat) => (n ? draw(diceOf(game), buildAt(game, seat), PICK.offers + (more[seat] ?? 0)) : []));
+  const offers = count.map((n, seat) => (n ? draw(diceOf(game), offerable(game, seat), PICK.offers + (more[seat] ?? 0)) : []));
   return { offers, left: count.map((n, seat) => (offers[seat]!.length ? n : 0)), taken: count.map(() => []), size: count.map((_, seat) => PICK.offers + (more[seat] ?? 0)) };
 }
 
@@ -41,7 +44,7 @@ export function startSmall(r: Run, who: readonly boolean[]): Picking {
 }
 /** One of two. A run saved before may have one of them already. */
 export const startBig = (r: Run, who: readonly boolean[], two: readonly UpgradeId[]): Picking =>
-  ({ ...offering(who.map((is, seat) => (is ? two.filter((id) => UPGRADES[id].up(buildAt(r, seat))) : []))), big: true });
+  ({ ...offering(who.map((is, seat) => (is ? two.filter((id) => UPGRADES[id].up(offerable(r, seat))) : []))), big: true });
 
 /** The choice of a seat: index into its offers. false: there was nothing to choose like that. */
 export function pick(game: Run | Battle, seat: number, index: number): boolean {
@@ -51,7 +54,7 @@ export function pick(game: Run | Battle, seat: number, index: number): boolean {
   p.taken[seat]!.push(id);
   if (!('teams' in game) && !p.big) ((game.had ??= [])[seat] ??= []).push(id);
   p.left[seat]!--;
-  p.offers[seat] = p.left[seat] ? draw(diceOf(game), buildAt(game, seat), p.size[seat]!) : [];
+  p.offers[seat] = p.left[seat] ? draw(diceOf(game), offerable(game, seat), p.size[seat]!) : [];
   if (!p.offers[seat]!.length) p.left[seat] = 0;
   return true;
 }

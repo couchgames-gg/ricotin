@@ -8,7 +8,7 @@ import type { Build } from '../core/content';
 import type { Event, EventName } from '../core/world';
 import { Reader, Writer } from './wire';
 
-export type Slow = Pick<Frame, 'phase' | 'mission' | 'last' | 'lives' | 'foes' | 'grid' | 'crew' | 'kit' | 'difficulty' | 'out' | 'boxes' | 'bosses'> & {
+export type Slow = Pick<Frame, 'phase' | 'mission' | 'last' | 'lives' | 'foes' | 'grid' | 'crew' | 'kit' | 'difficulty' | 'out' | 'boxes' | 'bosses' | 'shield'> & {
   battle?: Omit<BattleFrame, 'left' | 'close'>;
   pick?: Omit<PickFrame, 'time'>;
   /** By seat: what its tank is built to, for the prediction */
@@ -45,8 +45,8 @@ export interface Fast {
 export interface Snapshot extends Fast { ack: number; events: Event[] }
 
 export function slowOf(f: Frame, builds: Build[], kills: number[] = []): Slow {
-  const { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, boxes, bosses, battle, pick } = f;
-  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds, kills, ...(boxes && { boxes }), ...(bosses && { bosses }) };
+  const { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, boxes, bosses, battle, pick, shield } = f;
+  const out_: Slow = { phase, mission, last, lives, foes, grid, crew, kit, difficulty, out, builds, kills, ...(boxes && { boxes }), ...(bosses && { bosses }), ...(shield && { shield }) };
   if (battle) { const { left: _left, close: _close, ...rest } = battle; out_.battle = rest; }
   if (pick) { const { time: _time, ...rest } = pick; out_.pick = rest; }
   return out_;
@@ -114,7 +114,7 @@ export function encodeFast(f: Fast): Uint8Array<ArrayBuffer> {
     w.cents(y);
     w.angle(angle);
     w.cents(flight.speed);
-    w.u8((dart ? 128 : 0) | Math.max(0, Math.min(127, flight.left)));
+    w.u8((dart << 6) | Math.max(0, Math.min(63, flight.left)));
   }
   w.u8(f.mines.length);
   for (const [id, x, y, flash] of f.mines.slice(0, 255)) { w.u16(id); w.cents(x); w.cents(y); w.u8(flash); }
@@ -175,8 +175,8 @@ export function decodeSnapshot(data: Uint8Array): Snapshot | null {
     }
     for (let n = r.u8(); n > 0; n--) {
       const id = r.u16(), x = r.cents(), y = r.cents(), angle = r.angle(), speed = r.cents(), bits = r.u8();
-      s.shells.push([id, x, y, angle, bits >> 7]);
-      s.flights.push({ speed, left: bits & 127 });
+      s.shells.push([id, x, y, angle, bits >> 6]);
+      s.flights.push({ speed, left: bits & 63 });
     }
     for (let n = r.u8(); n > 0; n--) s.mines.push([r.u16(), r.cents(), r.cents(), r.u8()]);
     for (let n = r.u8(); n > 0; n--) s.rockets.push([r.u16(), r.cents(), r.cents(), r.angle(), r.u8(), r.cents()]);

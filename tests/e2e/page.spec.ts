@@ -234,7 +234,7 @@ test('everything can be done with a controller', async ({ page }) => {
   await tap(page, X);
   await expect(heading(page, 'Pause')).toBeHidden();
   await tap(page, START);
-  for (let i = 0; i < 4; i++) await tap(page, DOWN);
+  for (let i = 0; i < 5; i++) await tap(page, DOWN);
   await selected(page, 'To the title');
   await settle(page);
   await tap(page, A);
