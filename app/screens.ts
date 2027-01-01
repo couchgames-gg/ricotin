@@ -8,14 +8,14 @@ import type { Honour, Medal } from '../core/finale';
 import { icon, type IconId } from './icons';
 import { button, flag, h, lock } from './dom';
 import { isOver, type Mode } from './game';
-import type { Device } from './input';
+import { Pad, type Device } from './input';
 import { late } from './hold';
 import { PLAY_WITH_OTHERS, offersOthers } from './online-model';
 import { brass, feltTray, initLook, noticeBanner, onSeat, pegs, pin } from './parts';
 import { shieldLine, shieldSpin } from './setup';
 import { colorOf, isFull, type Actions, type State } from './state';
 import { store } from './store';
-import { names, t } from './texts';
+import { TANK_NAMES, names, t } from './texts';
 import { manned, reached, watching } from './visit';
 
 const p = (css: string, text: string): HTMLElement => h('p', css, text);
@@ -147,7 +147,7 @@ function cardTray(s: State): HTMLElement {
   );
 }
 
-export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, s.visit?.revision, isFull(), ok, s.fps, s.frame.shield]);
+export const pauseKey = (s: State, free: number, ok: string): string => JSON.stringify([s.online?.key(), s.muted, free, s.lost, s.visit?.revision, s.seats.filter((d) => d instanceof Pad).length, isFull(), ok, s.fps, s.frame.shield]);
 /** In a campaign with more than four: who is not in it, and why */
 const looksOn = (s: State): HTMLElement[] => {
   const who = s.visit ? watching(s.visit.people, s.owners) : [];
@@ -187,6 +187,7 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
     button('sound', act.toggleSound, 'mt-tile mt-btn', t.sound(!s.muted)),
     button('fps', act.toggleFps, 'mt-tile mt-btn', t.showFps(s.fps)),
     ...(s.online ? [button('direct', act.toggleDirect, 'mt-tile mt-btn', t.localHost(s.online.client.directAllowed))] : []),
+    ...(!s.visit && s.seats.filter((d) => d instanceof Pad).length > 1 && !isOver(s.game) ? [button('sort', act.sort, 'mt-tile mt-btn', t.sort.again)] : []),
     ...(s.visit ? [] : full(act)),
     ...(decides(s) && !isOver(s.game) ? [shieldSpin(s.frame.shield ?? 'front', act.shield)] : []),
     ...(decides(s) ? [button('quit', act.toTitle, 'mt-tile mt-btn', t.quit)] : []),
@@ -210,6 +211,21 @@ export function pauseScreen(s: State, act: Actions, free: number, ok: string): H
       turn(),
     ),
   ];
+}
+
+/** One person after the other presses a button on their controller. back: what is printed on the left one, '' as long as there is no controller. */
+export function sortScreen(s: State, act: Actions, back: string): HTMLElement[] {
+  initLook();
+  const seat = s.asks[0]!, tank = s.game.mode === 'campaign' ? s.frame.crew?.[seat]?.tank : s.game.battle.seats[seat]!.crew.tank, name = label(s, seat);
+  const there = s.seats.flatMap((d, i) => (d ? [marked('span', colorOf(s, i), label(s, i))] : []));
+  const absent = button('absent', act.absent, 'mt-tile mt-btn', back ? `${t.sort.absent(name)} (${back})` : t.sort.absent(name));
+  return [feltTray(
+    h('div', 'mt-sort-who', seatDot(colorOf(s, seat), seat), h('h2', '', t.sort.press(name))),
+    p('mt-felt-sub', `${tank ? `${TANK_NAMES[tank]}. ` : ''}${t.sort.why}`),
+    ...(there.length ? [h('div', 'mt-sort-there', h('span', 'mt-felt-dim', t.sort.there), ...there)] : []),
+    h('div', 'mt-pause-btns mt-sort-btns', absent, ...(s.seats.some((d) => d instanceof Pad) ? [button('sort', act.sort, 'mt-tile mt-btn', t.sort.anew)] : [])),
+    turn(),
+  )];
 }
 
 /** The lap at the end of the campaign: the table is what there is to see, so the words keep to its edges */

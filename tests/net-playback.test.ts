@@ -3,7 +3,9 @@ import { fresh } from '../app/setup-model';
 import { destroy } from '../core/world';
 import type { Battle } from '../core/battle';
 import type { Run } from '../core/run';
-import { carried } from '../net/playback';
+import { SHELL, TICK } from '../core/content';
+import { fly } from '../core/map';
+import { carried, Playback } from '../net/playback';
 import { Net, VISIT, groupOfAll, type Line } from './net-harness';
 
 const run = (net: Net): Run => (net.rooms.room(VISIT)!.game as { run: Run }).run;
@@ -171,6 +173,51 @@ describe('the picture of a device with a slow line', () => {
     const [shell] = carried(fast, 0.2, grid);
     expect(shell![1]).toBeGreaterThan(0.5);
     expect(Math.cos(shell![3])).toBeCloseTo(1);
-    expect(carried({ shells: [[1, 0.5, 5, Math.PI, 1]], flights: [{ speed: 9, left: 0 }] } as never, 0.2, grid)).toEqual([]);
+    // At its end it waits for the server: it neither goes early nor comes back with the next snapshot
+    const dart = (ahead: number) => carried({ shells: [[1, 0.5, 5, Math.PI, 1]], flights: [{ speed: 9, left: 0 }] } as never, ahead, grid)[0]!;
+    expect(dart(0.2)).toEqual(dart(0.3));
+    expect(dart(0.2)[1]).toBeGreaterThan(0);
+  });
+
+  it('carries a straight rocket as far as it flies on the server, close past a wall too', () => {
+    // A shell would come off this wall, the rocket is thinner
+    const grid = new Array<number>(22 * 15).fill(0);
+    grid[5 * 22 + 6] = 1;
+    const at = (dart: number) => carried({ shells: [[1, 5.9, 7.5, -Math.PI / 2, dart]], flights: [{ speed: 9, left: 0 }] } as never, 0.3, grid)[0]!;
+    expect(at(2)[2]).toBeCloseTo(7.5 - 9 * 0.3, 3);
+    expect(at(1)[2]).toBeGreaterThan(at(2)[2]);
+  });
+
+  it('carries a shell around a corner as the server does, wherever between two steps the picture is', () => {
+    const grid = new Array<number>(22 * 15).fill(0);
+    grid[4 * 22 + 8] = 1;
+    for (let k = 0; k < 40; k++) {
+      const shell = { x: 6.3 + k * 0.01, y: 6.4, vx: 3.8, vy: -3.8 }, fast = { shells: [[1, shell.x, shell.y, Math.atan2(shell.vy, shell.vx), 0]], flights: [{ speed: Math.hypot(3.8, 3.8), left: 1 }] } as never;
+      let before: number[] = [shell.x, shell.y];
+      for (let n = 1; n < 21; n++) {
+        fly(grid, shell, TICK, SHELL);
+        const [, x, y] = carried(fast, n * TICK, grid)[0]!, [, hx, hy] = carried(fast, (n - 0.5) * TICK, grid)[0]!;
+        expect(Math.hypot(x - shell.x, y - shell.y)).toBeLessThan(1e-3);
+        expect(Math.hypot(hx - (before[0]! + x) / 2, hy - (before[1]! + y) / 2)).toBeLessThan(1e-3);
+        before = [x, y];
+      }
+    }
+  });
+
+  it('shells fly evenly while snapshots come late', () => {
+    const play = new Playback(), grid = new Array<number>(22 * 15).fill(0), xs: number[] = [];
+    let next = 0;
+    for (let ms = 0; ms < 2000; ms += 7) {
+      // Every sixth one needs 60 ms longer, and those after it wait behind it
+      while (next * 50 + (next % 6 === 5 ? 60 : 0) <= ms) {
+        const time = next++ * 0.05;
+        play.push({ epoch: 1, tick: 60 + Math.round(time * 60), tanks: [], shells: [[1, 2 + time * 5, 7, 0, 0]], flights: [{ speed: 5, left: 1 }], mines: [], rockets: [], lobs: [], aiming: [] } as never, ms / 1000);
+      }
+      xs.push(play.view(ms / 1000, 0.06, grid)!.shells[0]![1]);
+    }
+    const steps = xs.slice(1).map((x, i) => x - xs[i]!).slice(30);
+    expect(Math.min(...steps)).toBeGreaterThan(0.01);
+    // 0.035 tiles in 7 ms, and no more than half as much on top while the clock is put right
+    expect(Math.max(...steps)).toBeLessThan(0.055);
   });
 });

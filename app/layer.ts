@@ -83,7 +83,7 @@ export function show(key: string, content: () => HTMLElement[]): void {
     placeLayer();
     return layer.replaceChildren();
   }
-  const box = old ?? h('div', `box ${screen}`);
+  const box = old ?? h('div', `box ${screen.startsWith('sort') ? 'pause sort' : screen}`);
   box.replaceChildren(...parts);
   box.classList.add('table-ui');
   box.classList.toggle('is-many', (screen === 'pick' || screen === 'setup') && !!box.querySelector('.cards.many'));

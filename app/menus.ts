@@ -3,7 +3,7 @@
  * only, so that everybody can choose at the same time.
  */
 import { coreOf, isOver, rests } from './game';
-import { isDown, listen, type Device, type Direction } from './input';
+import { Pad, isDown, listen, type Device, type Direction } from './input';
 import { buttons, focus, justShown, layer } from './layer';
 import { steps } from './dom';
 import { keepEscape } from './fullscreen';
@@ -66,6 +66,7 @@ function move(dir: Direction): void {
 function back(): void {
   if (S.online?.blocked) return;
   if (S.asking) { S.asking = false; return; }
+  if (S.asks.length) return act.absent();
   if (S.screen === 'pause') return act.goOn();
   if (S.screen === 'setup') act.toTitle();
 }
@@ -162,6 +163,8 @@ function choosing(d: Device, i: Press): void {
 
 /** true: the press has been used to sit down. A controller joins with the button that confirms. */
 function join(d: Device, i: Press): boolean {
+  // Any button will do, only the left one says that somebody is not there. Whoever pressed a moment ago has not read yet who is meant.
+  if (S.asks.length) return d instanceof Pad && !S.seats.includes(d) && !i.back && !i.dir && (i.ok || i.fire || i.more || i.start) && !justShown() && claim(d, true);
   // Not with the trigger in a menu: whoever still shoots there does not mean a seat
   const asks = d === desk || d === thumbs ? i.fire : i.ok || (i.fire && !inMenu());
   if (S.visit || !asks || S.seats.includes(d)) return false;
@@ -189,9 +192,13 @@ function start(d: Device, still: Still): void {
     return S.leaving.has(d.id) ? undefined : confirm(d, still);
   }
   if (rests(S.game)) return justShown() ? undefined : press(d, still);
+  if (S.asks.length) return void join(d, { ...NONE, start: true });
   if (!S.visit) claim(d);
   togglePause();
 }
+
+/** The question at which somebody has gone to the buttons */
+let chooses = -1;
 
 /** Who a press comes from. Online the keyboard speaks for a person. */
 const from = (d: Device): Device => S.online?.as(d) ?? d;
@@ -216,6 +223,11 @@ export function handle(by: Device, i: Press, key?: Still): void {
     const lead = leader();
     if (S.online ? lead !== d : lead && lead !== d) return S.seats.includes(d) ? onCard(d, i, still) : undefined;
     return leading(d, i, still);
+  }
+  if (S.asks.length && d instanceof Pad && !i.back) {
+    if (i.dir && S.seats.includes(d)) chooses = S.asks[0]!;
+    // Nothing is selected until somebody who has their controller moves there: a press too many sends nobody away
+    if (chooses !== S.asks[0]) { S.steering = false; return; }
   }
   if (i.dir) move(i.dir);
   if (i.ok && !justShown()) press(d, still);

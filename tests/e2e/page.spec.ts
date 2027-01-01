@@ -279,19 +279,105 @@ test('an unplugged controller pauses, and another one takes its tank', async ({ 
   expect((await saved(page))!.owners).toEqual(['pad1']);
 });
 
-test('after a reload every controller gets its own tank back', async ({ page }) => {
+/** Plugs in and presses something, as somebody does who has loaded the page again */
+async function takes(page: Page, i: number, id: string, b = A): Promise<void> {
+  await plug(page, i, id);
+  await page.waitForTimeout(100);
+  await settle(page);
+  await tap(page, b, i);
+}
+const asked = (page: Page, seat: number) => expect(heading(page, `Player ${seat + 1}, press a button`)).toBeVisible();
+/** A campaign of several, with the controllers they have joined with, and then the page is loaded again */
+async function reloaded(page: Page, ...kinds: string[]): Promise<void> {
   await controllers(page);
-  await leave(page, 2, {}, ['pad0', 'pad1']);
-  await plug(page, 1);
-  await page.waitForTimeout(100);
-  await tap(page, A, 1);
-  await plug(page, 0);
-  await page.waitForTimeout(100);
-  await tap(page, A, 0);
+  await leave(page, kinds.length, {}, kinds.map((_, i) => `pad${i}`));
+  for (const [i, id] of kinds.entries()) await takes(page, i, id);
   await expect(page.getByText('nobody')).toBeHidden();
+  await settle(page);
+  await tap(page, START);
+  await playing(page);
+  await page.reload();
+}
+/** Which tank a controller drives */
+async function drives(page: Page, i: number): Promise<number> {
+  const at = async () => (await saved(page))!.run.world.tanks.filter((t) => t.seat >= 0).sort((a, b) => a.seat - b.seat).map((t) => [t.x, t.y] as const);
+  const before = await at();
+  let moved = -1;
+  await stick(page, 1, -1, i);
+  await expect.poll(async () => { const now = await at(); moved = now.findIndex(([x, y], seat) => Math.hypot(x - before[seat]![0], y - before[seat]![1]) > 0.25); return moved; }, { timeout: 20_000 }).not.toBe(-1);
+  await stick(page, 1, 0, i);
+  return moved;
+}
+
+test('after a reload controllers of different kinds are recognised, also in another order', async ({ page }) => {
+  await reloaded(page, NINTENDO, PLAYSTATION);
+  await takes(page, 0, PLAYSTATION);
+  await takes(page, 1, NINTENDO);
+  await expect(heading(page, 'Pause')).toBeVisible();
+  await settle(page);
   await tap(page, START);
   await expect(heading(page, 'Pause')).toBeHidden();
-  expect((await saved(page))!.owners).toEqual(['pad0', 'pad1']);
+  await playing(page);
+  expect((await saved(page))!.owners).toEqual(['pad1', 'pad0']);
+  expect([await drives(page, 0), await drives(page, 1)]).toEqual([1, 0]);
+});
+
+test('after a reload people whose controllers are alike are asked one after the other, and nothing goes on before', async ({ page }) => {
+  await reloaded(page, NINTENDO, XBOX, NINTENDO);
+  await asked(page, 0);
+  // Nobody gets past it, and the only one of its kind answers for nobody else
+  await page.keyboard.press('Escape');
+  await takes(page, 0, XBOX);
+  await asked(page, 0);
+  await takes(page, 2, NINTENDO, RT);
+  await asked(page, 2);
+  // Whoever has theirs already presses once more: that sends nobody away
+  await settle(page);
+  await tap(page, A, 2);
+  await asked(page, 2);
+  await takes(page, 1, NINTENDO);
+  await expect(heading(page, 'Pause')).toBeVisible();
+  await settle(page);
+  await tap(page, START);
+  await expect(heading(page, 'Pause')).toBeHidden();
+  expect((await saved(page))!.owners).toEqual(['pad2', 'pad0', 'pad1']);
+});
+
+test('somebody who is asked for and not there can be left out, and the page loaded again while it asks asks again', async ({ page }) => {
+  await reloaded(page, XBOX, XBOX);
+  await takes(page, 1, XBOX);
+  await asked(page, 1);
+  await page.reload();
+  await asked(page, 0);
+  await takes(page, 0, XBOX, X);
+  await asked(page, 1);
+  await takes(page, 0, XBOX);
+  await expect(page.getByText('One tank has nobody')).toBeVisible();
+  await settle(page);
+  await tap(page, START);
+  await expect(heading(page, 'Pause')).toBeHidden();
+  expect((await saved(page))!.owners[1]).toBe('pad0');
+});
+
+test('in the pause the controllers can be sorted anew, with a controller alone', async ({ page }) => {
+  await reloaded(page, XBOX, PLAYSTATION);
+  await takes(page, 0, XBOX);
+  await takes(page, 1, PLAYSTATION);
+  await settle(page);
+  for (let n = 0; n < 12 && !(await page.locator('.cur[data-id="sort"]').count()); n++) await tap(page, DOWN);
+  await selected(page, 'Sort the controllers');
+  await tap(page, A);
+  await asked(page, 0);
+  await settle(page);
+  await tap(page, A, 1);
+  await asked(page, 1);
+  await settle(page);
+  await tap(page, A, 0);
+  await expect(heading(page, 'Pause')).toBeVisible();
+  await settle(page);
+  await tap(page, START);
+  await expect(heading(page, 'Pause')).toBeHidden();
+  expect((await saved(page))!.owners).toEqual(['pad1', 'pad0']);
 });
 
 test('the end can be left with a controller', async ({ page }) => {

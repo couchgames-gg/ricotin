@@ -93,6 +93,9 @@ export const TOPS: Partial<Record<KindId, { name: string; build: () => BufferGeo
   cracker: { name: 'top-cracker', build: buildBarrel, y: 0.38, horn: false },
 };
 
+/** Seconds after the flight of a missile until the next one comes onto the rail, and in which it does */
+const RELOAD = { wait: 0.35, comes: 0.3 };
+
 /** Who points at somebody before an attack. Those that only blow up or drop something point at nobody. */
 export const points = (kind: KindId): boolean => !!KINDS[kind].gun.most || kind === 'toad';
 
@@ -111,15 +114,26 @@ export function createFoes(): Part {
     mesh.frustumCulled = false;
     mesh.renderOrder = material === solid ? 3 : 10;
     mesh.count = 0;
+    mesh.userData.ids = [];
     group.add(mesh);
     made.set(name, mesh);
     return mesh;
   }
-  function put(mesh: InstancedMesh, x: number, y: number, z: number, angle: number, sx: number, sz = sx): void {
+  function put(mesh: InstancedMesh, x: number, y: number, z: number, angle: number, sx: number, sz = sx, sy = 1): void {
     if (mesh.count >= MOST) return;
-    mesh.setMatrixAt(mesh.count++, spot.makeRotationY(-angle).scale(size.set(sx, 1, sz)).setPosition(x, y, z));
+    mesh.setMatrixAt(mesh.count++, spot.makeRotationY(-angle).scale(size.set(sx, sy, sz)).setPosition(x, y, z));
   }
   let frame: Frame | null = null;
+  /** By kite: when its missile was last in the air */
+  const flights = new Map<number, number>();
+  /** How much of what a tank carries on top is there: nothing while it flies, and the next one is not there at once */
+  function loaded(id: number, flies: boolean, time: number): number {
+    if (flies) flights.set(id, time);
+    const since = time - (flights.get(id) ?? -Infinity);
+    if (since >= 0 && since < RELOAD.wait + RELOAD.comes) return Math.max(0, (since - RELOAD.wait) / RELOAD.comes);
+    flights.delete(id);
+    return 1;
+  }
   /** By cracker: how far it is from one blink to the next, 0 to 1, and when that was */
   const blinks = new Map<number, { at: number; part: number }>();
   /** 1 when it lights up, then it fades. What burns faster blinks faster, and never jumps when it gets closer. */
@@ -134,7 +148,7 @@ export function createFoes(): Part {
     group,
     push(f): void { frame = f; },
     update(m: Moment): void {
-      for (const mesh of made.values()) mesh.count = 0;
+      for (const mesh of made.values()) { mesh.count = 0; mesh.userData.ids = []; }
       const f = m.frame === frame ? m.frame : frame ?? m.frame, flags = new Map(f.tanks.map((t) => [t[0], t[6]]));
       for (const p of m.poses) {
         const k = kindAt(p.who), state = flags.get(p.id) ?? 0;
@@ -142,7 +156,13 @@ export function createFoes(): Part {
         const large = k.size ?? 1;
         if (k.shield && f.armoured?.includes(p.id)) put(many(`shield-${k.name}`, () => buildPlate(k)), p.x, 0.02, p.z, p.hull, large);
         const top = TOPS[KIND_IDS[p.who]!];
-        if (top && !(top.flown && f.steering?.includes(p.id))) put(many(top.name, top.build, solid), p.x, top.y * large, p.z, top.horn ? p.horn : p.hull, large);
+        const there = top?.flown ? loaded(p.id, !!f.steering?.includes(p.id), m.time) : 1;
+        if (top && there) {
+          const mesh = many(top.name, top.build, solid);
+          put(mesh, p.x, top.y * large, p.z, top.horn ? p.horn : p.hull, large * there, large * there, there);
+          // Whose each of them is, for tools/check
+          (mesh.userData.ids as number[]).push(p.id);
+        }
         if (KIND_IDS[p.who] === 'cracker') {
           const t = f.tanks.find((o) => o[0] === p.id), burns = t ? burning(f, t) : 0, lit = burns ? blink(p.id, burns, m.time) : 0;
           put(many('lamp', buildLamp, solid), p.x, top!.y * large + 0.34, p.z, 0, 1 + 0.5 * lit);

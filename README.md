@@ -53,6 +53,8 @@ The controls for the thumbs appear with the first touch and go away when a key, 
 
 A campaign and a battle are saved while you play, each on its own. After a reload or a closed tab the game comes back paused, exactly where it was. A controller that is unplugged pauses the game; any controller can take its tank. Going on without enough devices takes the spare tanks off the table until somebody claims them again, from the next placement on.
 
+After a reload a browser may count the controllers in another order. So the kind of every controller is kept with the game (`app/sorting.ts`): the only one of its kind is recognised, and whoever is the only one with a controller just presses. People whose controllers are alike are asked one after the other before the game goes on. "Sort the controllers" in the pause asks everybody anew. In a visit the lobby does this.
+
 The picture is 3D and needs WebGL 2. The pause menu can show the frame rate. `?blind` in the address leaves the picture out, for the browser tests.
 
 The texts are English or German, after the language of the browser.
@@ -79,8 +81,9 @@ In development, `?bot` lets the campaign play itself (nothing is saved), `?missi
 `tests/plays/` has short recorded games, one of them with eight people, two with another way to have the shield, and three on maps made for it with everything that only the campaign has (`DRAWINGS` in `tools/check/setups.ts`). `npm run look` plays them at 60, 75, 144 and 165 pictures a second with the real code of `scene/` and `look/`, in Node: only the renderer of three.js is replaced by one that draws nothing. After every picture it reads where the tanks, shells, mines and loose pieces have been put, and reports what jumps, shakes, or comes and goes without a reason. `tests/steady.test.ts` does the same in `npm test`.
 
 - **Something is reported.** It names the thing, the step, and the command that shows its way in numbers. Repair it, or, if it is meant to be so, declare it in `tools/check/fine.ts`: for one event, with a reason and a limit just above what is there. What is wrong and known is in the same file under `KNOWN`; whoever repairs it takes the row out.
-- **The rules were changed on purpose.** The recordings have what was pressed and go on by themselves with other rules. If `npm run look` then says that something was not seen any more, make them anew: `node tools/check.mjs --record`. For a change that is not meant to change the rules, `npm run same` names the first step at which anything differs.
+- **The rules were changed on purpose.** The recordings have what was pressed and go on by themselves with other rules. If `npm run look` then says that something was not seen any more, make them anew: `node tools/check.mjs --record`, with their names after it for some of them only. For a change that is not meant to change the rules, `npm run same` names the first step at which anything differs.
 - **Something new is drawn.** `tools/check/lens.ts` says what is looked at and what it is called. Smoke, sparks and the page around the picture are not looked at.
+- **A new recording** belongs into the list in `tools/check/adapter.ts`, a test fails as long as one in `tests/plays/` is not in it.
 
 `tools/check/` is only for this, nothing of it is in the page or the server.
 

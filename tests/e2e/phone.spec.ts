@@ -104,6 +104,19 @@ for (const locale of LANGUAGES) for (const [width, height] of SIZES) {
       await page.keyboard.press('Escape');
       await expect(id(page, 'go')).toBeVisible();
       await usable(page, '5-pause');
+      // Two with controllers that are alike, and the page was loaded again
+      await page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem('ricotin.run')!) as { run: Run; owners: string[]; kinds: string[]; page?: string };
+        saved.run.seats.push(JSON.parse(JSON.stringify(saved.run.seats[0])) as Run['seats'][number]);
+        Object.assign(saved, { owners: ['pad0', 'pad1'], kinds: ['x', 'x'], page: '' });
+        localStorage.setItem('ricotin.run', JSON.stringify(saved));
+        addEventListener('pagehide', (e) => e.stopImmediatePropagation(), true);
+      });
+      await page.reload();
+      await expect(id(page, 'absent')).toBeVisible();
+      await usable(page, '5-sort');
+      for (let n = 0; n < 2; n++) { await id(page, 'absent').tap(); await page.waitForTimeout(100); }
+      await expect(id(page, 'go')).toBeVisible();
       await id(page, 'quit').tap();
       await expect(id(page, 'resume-campaign')).toBeVisible();
       await usable(page, '6-title-kept');

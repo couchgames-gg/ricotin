@@ -25,6 +25,14 @@ test('the own ricochet is deadly', () => {
   run(w, 0.5); run(w, 4, { aim: Math.PI, fire: true });
   expect(w.tanks[1]!.alive).toBe(false);
 });
+test('a shell that does nothing to somebody is seen to end, also right after the armour has gone', () => {
+  const w = quiet(createWorld(empty(), [0], [], 1)), me = w.tanks.find((t) => t.seat === 0)!;
+  me.guard = 1;
+  w.shells.push({ id: 90, owner: w.tanks[0]!.id, x: me.x + 1, y: me.y, vx: -5, vy: 0, left: 1, out: true, dart: false } as World['shells'][number]);
+  const names: string[] = [];
+  for (let i = 0; i < 30; i++) { stepWorld(w, []); names.push(...w.events.map((e) => e[0])); w.events = []; }
+  expect([me.alive, w.shells.length, names]).toEqual([true, 0, ['bounce']]);
+});
 test('five shells at once and no more', () => {
   const w = quiet(createWorld(empty(), [0], [], 1));
   run(w, 0.5);

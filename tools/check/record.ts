@@ -1,4 +1,4 @@
-/** Makes tests/plays/ anew, `node tools/check.mjs --record`: only needed when the inputs or the state have another form */
+/** Makes tests/plays/ anew, `node tools/check.mjs --record`, or only some with their names after it: only needed when the inputs or the state have another form */
 import { record, type Recording } from 'couchgames-sdk/check';
 import type { Game } from '../../app/game';
 import { closed, teamsUp } from '../../core/battle';
@@ -42,13 +42,16 @@ const PLAYS: Record<string, { seed: number; steps: number; setup: Setup }> = {
   launchers: { seed: 7, steps: 900, setup: { mode: 'battle', people: 2, map: 'Hedgerows', level: 'normal', skip: 120, seats: ['tiger germany', 'panzer4 usa', 'cromwell germany', 'churchill usa'], builds: { 0: { second: 'launcher', thrower: 2 }, 1: { second: 'launcher', thrower: 2 }, 2: { second: 'launcher', thrower: 2 }, 3: { second: 'launcher', armour: true, thrower: 2 } } } },
   eight: { seed: 4, steps: 360, setup: { mode: 'battle', people: 8, map: 'Bridgehead', level: 'normal', skip: 60, seats: ['tiger germany', 'panzer4 usa', 'cromwell germany', 'churchill usa', 'sherman germany', 'kv1 usa', 'panther germany', 't34 usa'], builds: { 0: { second: 'rocket' }, 1: { second: 'straight', armour: true }, 4: { armour: true } } } },
   online: { seed: 2, steps: 1080, setup: { mode: 'online', people: 2, map: 'Orchard', level: 'normal', skip: 150, seats: ['panther germany', 'sherman usa', 't34 germany', 'churchill usa'], builds: { 0: { second: 'rocket' }, 1: { armour: true }, 3: { second: 'straight' } } } },
+  // Shells that hit the corners of walls while the line is uneven: there they jumped (#50)
+  corners: { seed: 13, steps: 700, setup: { mode: 'online', people: 2, map: 'Orchard', level: 'normal', skip: 150, seats: ['panther germany', 'sherman usa', 't34 germany', 'churchill usa'], builds: { 0: { second: 'rocket' }, 1: { armour: true }, 3: { second: 'straight' } } } },
   thrown: { seed: 4, steps: 700, setup: { mode: 'online', people: 2, map: 'Orchard', level: 'normal', skip: 150, seats: ['panther germany', 'sherman usa', 't34 germany', 'churchill usa'], builds: { 0: { second: 'launcher', thrower: 2 }, 1: { second: 'launcher', thrower: 2 }, 3: { second: 'launcher' } } } },
   levers: { seed: 5, steps: 500, setup: { mode: 'battle', people: 0, map: 'Orchard', level: 'normal', skip: 150, shield: 'tank', seats: ['sherman germany', 'cromwell usa', 'tiger germany', 'panzer3 usa'] } },
   turrets: { seed: 5, steps: 500, setup: { mode: 'battle', people: 0, map: 'Orchard', level: 'normal', skip: 150, shield: 'turret', seats: ['sherman germany', 'cromwell usa', 'tiger germany', 'panzer3 usa'] } },
 };
-export async function recorded(version: string): Promise<Record<string, Recording<Said>>> {
+export async function recorded(version: string, only: readonly string[] = []): Promise<Record<string, Recording<Said>>> {
   const out: Record<string, Recording<Said>> = {};
   for (const [name, play] of Object.entries(PLAYS)) {
+    if (only.length && !only.includes(name)) continue;
     const says = people(play.setup.mode === 'campaign' ? 0 : play.setup.people);
     out[name] = await record(subject, { ...play, version, input: (step, p) => (play.setup.people && play.setup.mode !== 'campaign' ? says(step, p.state()) : undefined) });
   }

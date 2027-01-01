@@ -15,10 +15,11 @@ export const store = {
 export const VERSION = 1;
 /**
  * run or battle, by the mode. open: it was on the screen when it was saved. owners: the device of every seat, in a visit the
- * person, '' where a battle has a bot of its own. The rest only matters in a visit: the id of the result, whether the lobby has
+ * person, '' where a battle has a bot of its own. kinds, page: see sorting.ts.
+ * The rest only matters in a visit: the id of the result, whether the lobby has
  * been told it, and everybody who has had a seat, with their team in a battle.
  */
-export interface Saved { version: number; run?: Run; battle?: Battle; open?: boolean; owners?: string[]; match?: string; told?: boolean; played?: string[]; sides?: Record<string, TeamId> }
+export interface Saved { version: number; run?: Run; battle?: Battle; open?: boolean; owners?: string[]; kinds?: string[]; page?: string; match?: string; told?: boolean; played?: string[]; sides?: Record<string, TeamId> }
 
 export const gameOf = (s: Saved): Game => (s.battle ? { mode: 'battle', battle: s.battle } : { mode: 'campaign', run: s.run! });
 const over = (s: Saved): boolean => (s.battle ? s.battle.phase === 'won' : runOver(s.run!));

@@ -1,4 +1,4 @@
-/** npm run look: puts tools/check/adapter.ts together for couchgames-check. --record: makes the plays in tests/plays/ anew instead. */
+/** npm run look: puts tools/check/adapter.ts together for couchgames-check. --record: makes the plays in tests/plays/ anew instead, or only those whose names come after it. */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { setPriority } from 'node:os';
@@ -22,5 +22,5 @@ await build({
 if (process.argv.includes('--record')) {
   const { recorded } = await import(pathToFileURL(`${outDir}/adapter.js`).href), { write } = await import('couchgames-sdk/check');
   const version = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim();
-  for (const [name, play] of Object.entries(await recorded(version))) writeFileSync(`${root}/tests/plays/${name}.json`, write(play));
+  for (const [name, play] of Object.entries(await recorded(version, process.argv.slice(process.argv.indexOf('--record') + 1)))) writeFileSync(`${root}/tests/plays/${name}.json`, write(play));
 }

@@ -8,6 +8,7 @@ import { Sound } from '../core/sound';
 import { changeShield } from '../core/shield';
 import { pick, unpick } from '../core/upgrades';
 import type { Lobby } from '../sdk/connect';
+import { PAGE, goneAt, mixed, reopened, seatFor, toAsk } from './sorting';
 import { dressUp } from './coats';
 import { fullscreen } from './fullscreen';
 import { campaign, coreOf, fight, frameOf, isOver, joinBattle, rests, roundEnds, seatCount, steerByBot, type Game, type Mode } from './game';
@@ -48,7 +49,7 @@ export const demoGame = (seedOf = Date.now()): Game => campaign(createRun(seedOf
 
 const game = demoGame();
 export const S: State = {
-  screen: 'title', seats: [], owners: [], game, frame: frameOf(game), old: { campaign: null, battle: null }, visit: null, online: null,
+  screen: 'title', seats: [], owners: [], kinds: [], asks: [], game, frame: frameOf(game), old: { campaign: null, battle: null }, visit: null, online: null,
   mode: 'campaign', setup: restore(store.get('setup')), asking: false, lost: false, steering: false, cursors: new Map(), ready: new Set(), leaving: new Set(),
   no3d: false, fps: store.get<boolean>('fps') === true, muted: sound.muted,
 };
@@ -85,10 +86,13 @@ export function keep(): void {
   if (S.online || !inGame() || bot || !dirty) return;
   dirty = false;
   const { mode } = S.game, over = isOver(S.game);
-  if (!S.visit) S.owners = Array.from({ length: seatCount(S.game) }, (_, i) => S.seats[i]?.id ?? S.owners[i] ?? '');
+  if (!S.visit) {
+    S.kinds = all().map((i) => (S.seats[i] ? kindOf(S.seats[i]!) : S.kinds[i] ?? ''));
+    S.owners = all().map((i) => S.seats[i]?.id ?? S.owners[i] ?? '');
+  }
   const now: Saved = {
     version: VERSION, ...(S.game.mode === 'campaign' ? { run: S.game.run } : { battle: S.game.battle }),
-    open: true, owners: S.owners, ...(S.visit && { match, played, sides, told: reported === match }),
+    open: true, owners: S.owners, ...(!S.visit && { kinds: S.kinds, page: PAGE }), ...(S.visit && { match, played, sides, told: reported === match }),
   };
   // Which maps have been there counts for the next battle as well
   if (S.game.mode === 'battle' && S.game.battle.deck) store.set('maps', S.game.battle.deck);
@@ -126,16 +130,19 @@ export function report(leaving = false): void {
 /** A seat that a person can have: every one of a campaign, in a battle those that are not a bot's own */
 const forPeople = (i: number): boolean => S.game.mode === 'campaign' || !!S.owners[i];
 const all = (): number[] => Array.from({ length: seatCount(S.game) }, (_, i) => i);
+const kindOf = (d: Device): string => (d instanceof Pad ? d.kind : '');
 export const freeSeats = (): number => (S.visit ? 0 : all().filter((i) => !S.seats[i] && forPeople(i)).length);
 
-/** Gives a device a free seat of the game, its own from before if it is still there */
-export function claim(d: Device): boolean {
+/** Gives a device a free seat of the game, its own from before if it is still there. answers: somebody was asked for and has pressed. */
+export function claim(d: Device, answers = false): boolean {
   if (S.seats.includes(d)) return false;
   const free = (i: number): boolean => i >= 0 && i < seatCount(S.game) && !S.seats[i] && forPeople(i);
-  const own = S.owners.indexOf(d.id);
-  const at = free(own) ? own : all().findIndex(free);
+  const kind = kindOf(d), at = seatFor(d.id, kind, { owners: all().map((i) => S.owners[i] ?? ''), kinds: S.kinds }, free, S.asks, answers);
   if (at < 0) return false;
   S.seats[at] = d;
+  S.owners[at] = d.id;
+  S.kinds[at] = kind;
+  S.asks = S.asks.filter((i) => i !== at);
   if (S.game.mode === 'campaign') S.game.run.seats[at]!.active = true;
   else steerByBot(S.game.battle, at, false);
   dirty = true;
@@ -206,6 +213,8 @@ function play(): void {
 }
 export function goOn(): void {
   if (S.online) return S.online.goOn();
+  // First everybody has to have their own tank
+  if (S.asks.length) return;
   // The host may be one of those who look on
   if (nobodyPlays()) return;
   if (!S.visit && !present().length) claim(atScreen());
@@ -244,6 +253,8 @@ function openSetup(mode: Mode): void {
 function seatEverybody(who: Device[]): void {
   const n = seatCount(S.game), v = S.visit;
   S.owners = Array.from({ length: n }, (_, i) => (v ? v.people[i]?.id ?? '' : who[i]?.id ?? ''));
+  S.kinds = [];
+  S.asks = [];
   S.seats = Array.from({ length: n }, (_, i) => (v ? (S.owners[i] ? v.device(S.owners[i]!) : null) : who[i] ?? null));
 }
 
@@ -338,7 +349,12 @@ function open(saved: Saved): void {
     }
     seatPeople(v);
     if (isOver(S.game)) S.screen = 'play';
-  } else who.forEach(claim);
+  } else {
+    ({ owners: S.owners, kinds: S.kinds } = reopened(S.owners, saved.kinds, saved.page));
+    S.asks = isOver(S.game) ? [] : toAsk(S);
+    // Who is known already sits down, whoever is asked for presses again
+    for (const d of who) claim(d);
+  }
   paint(S);
   retake();
 }
@@ -351,10 +367,10 @@ function resume(mode: Mode): void {
   open(old);
   // Everybody has their seat already
   if (S.visit) return goOn();
-  if (!present().length) claim(atScreen());
+  if (!S.asks.length && !present().length) claim(atScreen());
   dirty = true;
-  // With seats to spare the pause stays, so that the others can take them
-  if (!freeSeats()) return goOn();
+  // So does it until everybody has their controller. With seats to spare the pause stays, so that the others can take them
+  if (!S.asks.length && !freeSeats()) return goOn();
   forgetPresses();
   keep();
 }
@@ -380,6 +396,7 @@ function toTitle(): void {
     retake();
   }
   S.screen = 'title';
+  S.asks = [];
   S.lost = S.asking = false;
   forgetPresses();
   forgetScreen();
@@ -402,6 +419,23 @@ export const act: Actions = {
     dirty = true;
     retake();
     keep();
+  },
+  sort: () => {
+    if (S.visit || S.screen !== 'pause') return;
+    keep();
+    ({ owners: S.owners, kinds: S.kinds, asks: S.asks } = mixed(S));
+    for (const i of S.asks) S.seats[i] = null;
+    S.lost = false;
+    forgetPresses();
+  },
+  absent: () => {
+    const at = S.asks[0];
+    if (at === undefined) return;
+    // Their seat is for whoever wants it, but it is no longer one that is recognised
+    S.owners[at] = goneAt(at);
+    S.asks = S.asks.slice(1);
+    dirty = true;
+    forgetPresses();
   },
   after: (what) => {
     if (S.online) return S.online.after(what);

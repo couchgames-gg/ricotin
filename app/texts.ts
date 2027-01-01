@@ -115,6 +115,11 @@ const en = {
   showFps: (on: boolean): string => `Frame rate: ${on ? 'on' : 'off'}`, fps: (n: number): string => `${n} FPS`,
   localHost: (on: boolean): string => `Local host: ${on ? 'on' : 'off'}`,
   hostMe: 'Host', hostLan: 'LAN', hostRelay: 'Relay', hostServer: 'Server',
+  /** Whose controller is whose, see sorting.ts */
+  sort: {
+    press: (who: string) => `${who}, press a button`, why: 'Everybody shows which controller is theirs, one after the other. The game waits.',
+    there: 'Ready:', absent: (who: string) => `${who} is not here`, anew: 'Start over', again: 'Sort the controllers',
+  },
   pause: 'Pause', go: 'Go on', quit: 'To the title', sound: (on: boolean) => `Sound: ${on ? 'on' : 'off'}`,
   upToFour: 'The campaign is for up to four.', keptAt: (n: number) => `${capital(inEnglish(n))} waits until there are at most four of you.`, playBattle: 'Play a battle',
   looksOn: (who: string) => `Looking on: ${who}. The campaign is for up to four, the next battle is for everybody.`,
@@ -259,6 +264,10 @@ const de: typeof en = {
   showFps: (on) => `Bildrate: ${on ? 'an' : 'aus'}`, fps: (n) => `${n} FPS`,
   localHost: (on) => `Lokaler Host: ${on ? 'an' : 'aus'}`,
   hostMe: 'Host', hostLan: 'LAN', hostRelay: 'Relay', hostServer: 'Server',
+  sort: {
+    press: (who) => `${who}, drück einen Knopf`, why: 'Nacheinander zeigt jeder, welcher Controller seiner ist. Das Spiel wartet.',
+    there: 'Bereit:', absent: (who) => `${who} ist nicht da`, anew: 'Von vorn', again: 'Controller zuordnen',
+  },
   pause: 'Pause', go: 'Weiter', quit: 'Zum Titel', sound: (on) => `Ton: ${on ? 'an' : 'aus'}`,
   upToFour: 'Die Kampagne ist für höchstens vier.', keptAt: (n) => `${inGerman(n)} wartet, bis ihr höchstens vier seid.`, playBattle: 'Gefecht spielen',
   looksOn: (who) => `Gerade nicht dabei: ${who}. Die Kampagne ist für höchstens vier, das nächste Gefecht für alle.`,
