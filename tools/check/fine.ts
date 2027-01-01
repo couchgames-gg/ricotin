@@ -14,6 +14,7 @@ const TANK = 'hull, turret, barrel, armour, number, shot';
 const MEANT = [
   ...row('suddenly-there', 'shell, rocket, missile', 'is fired', 'it comes out of the barrel behind a flash', NOW),
   ...row('suddenly-gone', 'shell, rocket, missile', 'hits', 'sparks and smoke take its place', { ...NOW, before: 0.3 }),
+  ...row('suddenly-there', 'grenade, ring', 'is lobbed', 'it comes out of the tube of a Toad with a thump', NOW),
   ...row('suddenly-gone', 'grenade, ring', 'comes down', 'the blast takes its place', { ...NOW, before: 0.3 }),
   ...row('suddenly-gone', 'shell', 'is in a blast', 'the blast takes it along', { ...NOW, before: 0.3 }),
   ...row('suddenly-there', 'mine', 'is laid', 'it comes out from under the tank', NOW),
@@ -22,6 +23,7 @@ const MEANT = [
   ...row('suddenly-gone', TANK, 'is destroyed', 'it comes apart in a flash', NOW),
   ...row('suddenly-gone', 'armour', 'loses its armour', 'two halves of it fly off', NOW),
   ...row('suddenly-gone', 'hull, turret, barrel, post', 'hides', 'a Moth is only seen when it shoots', NOW),
+  ...row('suddenly-there', 'hull, turret, barrel', 'shows itself', 'a Moth is only seen when it shoots', NOW),
   ...row('suddenly-gone', 'shield', 'is destroyed', 'it goes with its tank', NOW),
   ...row('suddenly-there', 'sign, line', 'announces', 'a red ring says that an attack is about to come', NOW),
   ...row('suddenly-gone', 'sign, line', 'announces', 'the attack that was announced begins', NOW),

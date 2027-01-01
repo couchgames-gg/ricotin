@@ -28,8 +28,8 @@ const around = (all: readonly Place[], x: number, y: number, far = NEAR): string
   return Math.hypot(dx - way * Math.cos(p.angle ?? 0), dy - way * Math.sin(p.angle ?? 0)) < far;
 }).map((p) => p.id);
 
-/** From a shell to the walls that it can have come off: its radius, and a step on from there. SEAM: places are rounded, along the edge of a tile that can be the wrong one */
-const WALL = 0.35, SEAM = 0.02, WAYS = [[WALL, 0], [-WALL, 0], [0, WALL], [0, -WALL]].flatMap(([x, y]) => [-SEAM, 0, SEAM].map((s) => [x! || s, y! || s] as const));
+/** From a shell to the walls that it can have come off: its radius, and a step on from there. SEAM: as much along the wall, past its end in the same step */
+const WALL = 0.35, SEAM = 0.1, WAYS = [[WALL, 0], [-WALL, 0], [0, WALL], [0, -WALL]].flatMap(([x, y]) => [-SEAM, 0, SEAM].map((s) => [x! || s, y! || s] as const));
 const tiles = (grid: string): number[] => Array.from(grid, Number);
 
 export class Happens {
