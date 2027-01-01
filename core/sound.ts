@@ -247,6 +247,9 @@ export class Sound {
   /** No game is running: whatever goes on by itself ends. Call it in every picture of a menu, a pause or a lost line. */
   rest(): void { if (this.hisses.size) this.rockets([]); if (this.whistles.size) this.falling([]); }
 
+  /** Somebody is ready */
+  tick(): void { if (!this.silent) this.pencil(); }
+
   /** running: false while a pause shows the same moment again and again */
   play(f: Frame, running = true): void {
     if (this.silent) return;

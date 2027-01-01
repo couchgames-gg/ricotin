@@ -44,10 +44,9 @@ const XBOX: Device['labels'] = { fire: 'RT', mine: 'LT', ok: 'A', back: 'B', sta
 /** Whose buttons the texts name: one that has joined, otherwise one that is plugged in */
 const labels = (): Device['labels'] => (S.seats.find((x): x is Pad => x instanceof Pad) ?? pads.values().next().value)?.labels ?? XBOX;
 
-/** On what is held: the button of whoever leads, the key as long as there is no controller. In the setup the selection is on the own card first, where the button that confirms changes the tank: Start begins from everywhere. */
+/** On what is held: the button of whoever leads, the key as long as there is no controller */
 const sign = (): Sign => {
   const lead = leader(), has = lead && lead !== thumbs ? lead.labels : pads.size ? labels() : desk.labels;
-  if (S.screen === 'setup' && !S.asking && has.ok !== desk.labels.ok) return { text: has.start, lower: false };
   return { text: has.ok, lower: !!has.placed };
 };
 
@@ -163,6 +162,13 @@ function readiness(seat: number): Readiness {
   return { state: tank && !minesLeft(tank) ? 'empty' : '' };
 }
 
+/** Somebody has become ready: the pencil, as when an improvement is taken */
+let ready = 0;
+function soundReady(): void {
+  if (S.screen === 'setup' && S.ready.size > ready) sound.tick();
+  ready = S.ready.size;
+}
+
 // ---- time
 
 let last = performance.now(), behind = 0, kept = last;
@@ -224,6 +230,7 @@ function loop(now: number): void {
   else SCREENS[S.screen]();
   drawCursors();
   followHolds(passed);
+  soundReady();
   if (S.frame.phase !== 'pick') forgetShelves();
   if (!blind) {
     if (S.screen === 'setup') turntable(layer, now);

@@ -12,6 +12,7 @@ import { held, holdKey, type Sign } from './hold';
 import { icon } from './icons';
 import { appendThread, brass, emptySlot, initLook, pegs, pennant, pin, plinth, watchPlate } from './parts';
 import { card } from './preview';
+import { waitsFor } from './ready';
 import { colorOf, type Actions, type State } from './state';
 import { language, TANK_NAMES, t } from './texts';
 import { formatPair, valuesOf, type ValueLabels } from './values';
@@ -96,10 +97,13 @@ const ghost = ({ css, content }: Look, id: UpgradeId, pair: readonly [string, st
   return e;
 };
 /** What is left of the offers once a seat has chosen: its choice, and the outlines of the others */
-function chosenTiles(seat: number, shelf: Shelf, taken: readonly UpgradeId[], look: Look, big: boolean): HTMLElement[] {
+function chosenTiles(seat: number, shelf: Shelf, taken: readonly UpgradeId[], look: Look, big: boolean, back: (() => void) | null): HTMLElement[] {
   const { offers, pairs, color } = shelf, id = taken[taken.length - 1], seed = (i: number): number => seat * 3 + i + 2;
   const tile = (id: UpgradeId, pair: readonly [string, string] | undefined, slot: number): HTMLElement => {
-    const e = h('div', `mt-tile ${look.css} taken`, ...look.content(id, pair ?? ['', ''], slot), pin(color), brass('mt-ready', icon('tick'), t.ready));
+    const inside = [...look.content(id, pair ?? ['', ''], slot), pin(color), brass('mt-ready', icon('tick'), t.ready)], css = `mt-tile ${look.css} taken`;
+    // A click or a tap takes it back, on a controller the button that goes back does
+    const e = back ? button(`taken${seat}`, back, css, ...inside) : h('div', css, ...inside);
+    e.dataset.foreign = '';
     // A page that was loaded afterwards does not know what it was before
     if (!pair) e.classList.add('no-values');
     e.dataset.slot = String(slot);
@@ -130,6 +134,7 @@ function columnOf(s: State, seat: number, cursor: number, here: boolean): Column
   if (!here) return { shelf: shelves.get(seat)!, left: 0, taken: [], locked: true };
   return { shelf: shelve(s, seat, cursor), left: pick.left[seat] ?? 0, taken: pick.taken[seat] ?? [], locked: !!(s.online && !s.online.local(s.owners[seat] ?? '')) };
 }
+const backFor = (act: Actions, seat: number, { taken, locked }: Column): (() => void) | null => (taken.length && !locked ? () => act.unchoose(seat) : null);
 function dress(box: HTMLElement, seat: number, { shelf, locked }: Column, here: boolean): HTMLElement {
   box.dataset.seat = String(seat);
   box.dataset.color = shelf.color;
@@ -152,7 +157,7 @@ function bigColumn(s: State, seat: number, cursor: number, act: Actions, solo: b
       ];
     },
   };
-  const body = col.left ? offerTiles(s, seat, shelf, look, act) : chosenTiles(seat, shelf, col.taken, look, true);
+  const body = col.left ? offerTiles(s, seat, shelf, look, act) : chosenTiles(seat, shelf, col.taken, look, true, backFor(act, seat, col));
   const header = h('div', 'mt-big-who', pennant(seat, shelf.name, color), plinth(TANK_NAMES[tank], team));
   return dress(h('section', 'card pick mt-big-col', header, h('div', 'mt-big-offers', ...body)), seat, col, here);
 }
@@ -170,7 +175,7 @@ function column(s: State, seat: number, cursor: number, act: Actions, solo: bool
     if (box) updateThreads(box);
   };
   const look: Look = { css: 'mt-offer', content: (id, pair) => tileContent(id, pair, many) };
-  const tiles = left ? offerTiles(s, seat, shelf, look, act) : chosenTiles(seat, shelf, taken, look, false);
+  const tiles = left ? offerTiles(s, seat, shelf, look, act) : chosenTiles(seat, shelf, taken, look, false, backFor(act, seat, col));
   if (left && !locked) tiles.forEach((b, i) => {
     b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') lookAt(shelf.offers[i]!, i); });
     b.addEventListener('focus', () => lookAt(shelf.offers[i]!, i));
@@ -183,6 +188,13 @@ function column(s: State, seat: number, cursor: number, act: Actions, solo: bool
   const box = h('section', shelf.total > 1 ? 'card pick twice' : 'card pick', stage, h('div', 'mt-offers', shelf.total > 1 ? h('p', 'mt-more', more || '\u00a0') : null, ...tiles));
   if (!locked && left) box.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') lookAt(initial, null); });
   return dress(box, seat, col, here);
+}
+
+/** Whom it waits for, once somebody is ready. On a device of one's own only when one is ready oneself, until then it says what to do. */
+function waitsText(s: State): string {
+  const all = choosers(s), { left } = s.frame.pick!, late = all.filter((i) => left[i]);
+  if (!late.length || late.length === all.length || (s.online && late.some((i) => s.online!.local(s.owners[i] ?? '')))) return '';
+  return waitsFor(late.map((i) => nameOf(s, i)));
 }
 
 const clockText = (s: State): string => t.waits(Math.ceil(s.frame.pick!.time));
@@ -261,7 +273,8 @@ export function pickScreen(s: State, act: Actions, cursorOf: (seat: number) => n
     h('h1', '', big ? t.chooseBig : t.choose),
     h('div', 'mt-meta', ...(b ? [pegs(b.teams, b.need, b.taker)] : []), watchPlate(clockText(s), t.waits(88))));
   // It comes with the last choice and has a place of its own, so that the page does not get wider in that moment
-  const top = h('div', sign ? 'mt-top last' : 'mt-top', brass('mt-rim', rimText), headline, sign ? h('div', 'mt-last', holdKey(sign)) : null);
+  const waits = waitsText(s), top = h('div', sign || waits ? 'mt-top last' : 'mt-top', brass('mt-rim', rimText), headline,
+    sign || waits ? h('div', 'mt-last', waits ? h('span', 'mt-waits', waits) : null, sign ? holdKey(sign) : null) : null);
   if (big) {
     const cardsClass = solo ? 'cards big solo' : `cards big n${seats.length}`;
     const cards = h('div', cardsClass, ...seats.map((i) => bigColumn(s, i, cursorOf(i), act, solo, here.includes(i))));

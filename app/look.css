@@ -412,10 +412,10 @@ body.pick, body.setup { background: var(--map); }
 .mt-hold .mt-key .mt-icon, .mt-free-join .mt-key .mt-icon { width: 1.05em; height: 1.05em; }
 /* In the setup the key stands below the word: next to it the button is so wide that the whole page gets smaller */
 @media (min-width: 701px) and (min-height: 601px) {
-  .box.setup.table-ui:not(.is-many) .mt-main[data-hold], .box.setup.table-ui:not(.is-many) .mt-main.waits { flex-direction: column; gap: 3px; height: 70px; padding: 2px 24px 0; }
-  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold { margin: 0; gap: 6px; }
-  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold b { font-size: 19px; padding-top: 0; }
-  .box.setup.table-ui:not(.is-many) .mt-main .mt-hold .mt-key { min-width: 92px; height: 24px; padding-top: 0; font-size: 18px; }
+  .box.setup.table-ui .mt-main[data-hold], .box.setup.table-ui .mt-main.waits { flex-direction: column; gap: 3px; height: 70px; padding: 2px 24px 0; }
+  .box.setup.table-ui .mt-main .mt-hold { margin: 0; gap: 6px; }
+  .box.setup.table-ui .mt-main .mt-hold b { font-size: 19px; padding-top: 0; }
+  .box.setup.table-ui .mt-main .mt-hold .mt-key { min-width: 92px; height: 24px; padding-top: 0; font-size: 18px; }
 }
 
 /* ---- Player status tag & notice banner */
@@ -1331,6 +1331,39 @@ body.steer .table-ui .mt-btn.mt-main.cur {
 /* What is selected does not move: nothing on this page does */
 body .box.setup.table-ui .mt-tile.cur, body .box.setup.table-ui .mt-tile.theirs { transform: none; }
 
+/* ---- Ready: a tile on everybody's own card, which becomes a brass plate with a tick. The arrows of the card are gone then. */
+.mt-be-ready { justify-content: center; gap: 10px; }
+.mt-ready-mark { display: inline-grid; align-items: center; justify-items: end; }
+.mt-ready-mark > * { grid-area: 1 / 1; }
+.mt-ready-mark > .mt-icon { width: 24px; height: 24px; visibility: hidden; }
+.mt-ready-mark .mt-key { min-width: 28px; height: 26px; padding: 1px 7px 0; font-size: 17px; gap: 5px; }
+.mt-ready-mark .mt-key .mt-icon { width: 1.05em; height: 1.05em; }
+.table-ui .is-ready .mt-tile.mt-be-ready {
+  background-color: var(--brass);
+  background-image: linear-gradient(#f3d27e, #dbab45);
+  box-shadow: 0 2px 0 #fdeebd inset, 0 7px 0 #a8781f, 0 9px 0 #6d4a10, 5px 15px 10px rgba(44, 24, 8, .45);
+}
+.is-ready .mt-ready-mark > .by-keys { visibility: hidden; }
+.is-ready .mt-ready-mark > .mt-icon { visibility: visible; }
+body.steer .table-ui .is-ready .mt-tile.mt-be-ready.cur { box-shadow: 0 0 0 1.5px var(--ink) inset, 0 0 0 5px var(--seat, var(--ink)) inset, 0 7px 0 #a8781f, 0 9px 0 #6d4a10, 5px 15px 10px rgba(44, 24, 8, .5); }
+/* What has been taken lies still: no arrows, and no shadow that says it can be pressed */
+.box.setup.table-ui .is-ready .mt-spin:not(.mt-be-ready) { box-shadow: none; background: none; }
+
+/* The button that begins, and whom it waits for, one over the other */
+@media (min-width: 701px) and (min-height: 601px) { .box.setup.table-ui .mt-setup-go .mt-main { min-width: 318px; } }
+.mt-start { display: inline-grid; align-items: center; justify-items: center; }
+.mt-start > * { grid-area: 1 / 1; }
+.mt-start [aria-hidden] { visibility: hidden; }
+.mt-start-waits { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 270px; height: 34px; font-size: 18px; line-height: 1.05; }
+.mt-start-who { white-space: normal; text-align: center; max-height: 2.1em; overflow: hidden; }
+.mt-start-waits small { display: none; font: 600 14px/1.1 var(--plain); }
+body.touch .mt-start-waits small { display: block; }
+.mt-anyway { display: none; font: 600 17px/1 var(--plain); padding-top: 2px; }
+.is-waiting .mt-anyway { display: inline; }
+.mt-btn.mt-main.is-waiting { background-image: none; background-color: #e5c987; }
+.mt-btn.mt-main.is-waiting.off { background-color: transparent; }
+.mt-waits { margin-right: 14px; font: 700 21px/1 var(--title); white-space: nowrap; color: var(--ink); }
+
 /* Dashed free-seat / add-bot card (matches ricotin-c2-setup column 5) */
 .mt-free-card {
   display: flex;
@@ -1515,6 +1548,7 @@ body.touch .mt-free-join.by-keys { display: none; }
   .is-many .mt-shield-words strong, .is-many .mt-shield-words em { display: inline; margin-right: 10px; }
   .is-many .mt-shield-words em { font-size: 20px; }
   .box.setup.table-ui.is-many .mt-btn { height: 50px; font-size: 23px; padding: 3px 22px 0; }
+  .box.setup.table-ui.is-many .mt-setup-go .mt-main { height: 66px; padding: 2px 14px 0; }
 } }
 
 /* Phones & compact viewports for setup */
@@ -1642,8 +1676,14 @@ body.touch .mt-free-join.by-keys { display: none; }
     background-image: var(--grain-dark);
     box-shadow: 0 -2px 10px rgba(20, 10, 4, .45);
   }
-  .box.setup.table-ui .row.go.mt-setup-go .mt-rule-note { flex: 1 0 100%; justify-content: center; text-align: center; }
-  .box.setup.table-ui .row.go.mt-setup-go .mt-btn { min-height: 44px; height: 44px; font-size: 18px; padding: 2px 14px 0; flex: 1 1 120px; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-btn { min-height: 44px; height: 44px; font-size: 18px; padding: 2px 12px 0; flex: 0 1 auto; min-width: 0; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main { flex: 1 1 0; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main .mt-hold { margin-left: 8px; gap: 5px; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main .mt-hold b { font-size: 16px; }
+  .box.setup.table-ui .row.go.mt-setup-go .mt-main .mt-hold .mt-key { min-width: 62px; height: 24px; padding: 1px 5px 0; font-size: 15px; }
+  .is-waiting .mt-anyway { display: none; }
+  .mt-start { flex: 0 1 auto; min-width: 0; }
+  .mt-start-waits { width: auto; font-size: 15px; }
   .box.setup.table-ui .mt-tray { padding: 14px; }
   .box.setup.table-ui .mt-tray .mt-felt { padding: 16px 18px; }
   .box.setup.table-ui .mt-tray h1 { font-size: 26px; }

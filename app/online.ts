@@ -17,7 +17,8 @@ import type { Visit } from './lobby';
 import { standIn } from './online-model';
 import { feltTray, initLook } from './parts';
 import { paint, pushFrame, stage, toPage } from './picture';
-import { BATTLE_SEATS, problem, seatsOf, restore, tankOf, teamOf } from './setup-model';
+import { allReady } from './ready';
+import { BATTLE_SEATS, follow, problem, seatsOf, restore, tankOf, teamOf } from './setup-model';
 import { colorOf, type State } from './state';
 import { store } from './store';
 import { t } from './texts';
@@ -75,6 +76,7 @@ export class Online {
   private regrouped(): void {
     this.v.update();
     this.client.group(groupOf(this.v.lobby.group), this.claims());
+    this.sortSetup();
     const now = this.names();
     const said = [
       ...Array.from(this.people).filter(([id]) => !now.has(id)).map(([, name]) => t.departed(name)),
@@ -132,12 +134,15 @@ export class Online {
 
   // ---- wishes
 
+  /** Everybody keeps their tank and team, also until the room knows who has come or gone */
+  private sortSetup(): void { this.s.setup = follow(this.s.setup, this.v.people.map((p) => p.id)); }
   private settings(open: boolean): void { this.client.settings(this.s.mode, this.s.setup, open); }
   openSetup(mode: Mode): void {
     if (!this.leads) return;
     if (!this.v.fits(mode)) mode = 'battle';
     if (this.inGame) this.client.stop();
     if (!this.seeded) this.s.setup = restore(store.get('setup'));
+    this.sortSetup();
     this.seeded = true;
     this.s.mode = mode;
     this.s.asking = false;
@@ -146,7 +151,8 @@ export class Online {
   }
   start(sure: boolean): void {
     const s = this.s, mode = s.screen === 'setup' ? s.mode : s.game.mode;
-    if (!this.leads) return;
+    // When nobody is waited for, anybody begins
+    if (!this.leads && !(s.screen === 'setup' && allReady(s) && !s.old[mode])) return;
     if (!this.v.fits(mode)) return this.openSetup('battle');
     if (this.inGame) {
       if (isOver(s.game)) this.client.again();
@@ -203,6 +209,12 @@ export class Online {
   choose(seat: number, index: number): void {
     if (!justShown() && this.s.screen === 'play') this.client.pick(seat, index);
   }
+  unchoose(seat: number): void {
+    if (!justShown() && this.s.screen === 'play') this.client.unpick(seat);
+  }
+  ready(person: string, on: boolean): void { this.client.ready(person, on); }
+  /** Who can press something, by what the room knows */
+  here(): Set<string> { return new Set(this.client.room?.people.filter((p) => p.here).map((p) => p.id)); }
   /** Back to the lobby. A campaign that counts as won is stopped first, so that it is reported. */
   leave(): void {
     const g = this.s.game, { lobby } = this.v;
@@ -252,6 +264,8 @@ export class Online {
     if (room.stage !== 'setup') s.asking = false;
     this.news = room;
     s.setup = room.setup;
+    this.sortSetup();
+    s.ready = new Set(room.ready);
     if (!s.asking) s.mode = room.mode;
     s.old = {
       campaign: room.keptAt.campaign ? { run: { mission: room.keptAt.campaign } } : null,
