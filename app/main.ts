@@ -27,7 +27,7 @@ import { buildKey, buildScreen, forgetBuilding, isBuilding } from './build';
 import { forgetShelves, pickKey, pickScreen, updateThreads } from './pick';
 import { announce, paint, picture, pushFrame, stage } from './picture';
 import { clearShowcase, showcase, turntable } from './preview';
-import { askScreen, cardScreen, endScreen, lapScreen, medalScreen, pauseKey, pauseScreen, titleKey, titleScreen } from './screens';
+import { askScreen, cardScreen, endScreen, lapScreen, medalScreen, pauseKey, pauseScreen, sortScreen, titleKey, titleScreen } from './screens';
 import {
   S, act, admit, atScreen, awake, bot, covered, demoGame, desk, enterAlone, enterVisit, freeSeats, handOver, inGame, inMenu, keep, leader,
   padAt, pads, report, retake, sound, thumbs, togglePause, touch, unplugged,
@@ -83,6 +83,10 @@ const SCREENS = {
     show(`setup ${setupKey(S)} ${at} ${labels().ok} ${sign().text}`, () => setupScreen(S, act, labels().ok, at, sign()));
   },
   pause: () => {
+    if (S.asks.length) {
+      const back = pads.size ? labels().back : '';
+      return show(`sort${S.asks[0]} ${JSON.stringify([S.asks, S.seats.map((d) => !!d), back])}`, () => sortScreen(S, act, back));
+    }
     const free = freeSeats(), ok = labels().ok;
     show(`pause ${pauseKey(S, free, ok)}`, () => pauseScreen(S, act, free, ok));
   },

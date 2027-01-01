@@ -182,6 +182,7 @@ export class Pad implements Device {
   /** The kind of controller, worked out again when there is another one */
   private known: Profile = profileOf(NO_PAD);
   private knownFor = '';
+  private called = '';
   private dirPrev: Direction | null = null;
   /** Milliseconds until a held direction counts again, and when that was looked at last */
   private dirWait = 0;
@@ -189,6 +190,8 @@ export class Pad implements Device {
   constructor(readonly index: number, id = `pad${index}`) { this.id = id; }
   protected get pad(): RawPad | null { return getPads()[this.index] ?? null; }
   get there(): boolean { return !!getPads()[this.index]?.connected; }
+  /** What the browser calls it: the same for all that are alike. A phone has none. */
+  get kind(): string { return (this.called = this.pad?.id ?? this.called); }
 
   private recognise(p: RawPad | null): Profile {
     if (!p) return this.known;

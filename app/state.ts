@@ -20,6 +20,10 @@ export interface State {
   seats: (Device | null)[];
   /** The device of every seat of the game, in a visit the person. '' where a battle has a bot of its own. */
   owners: string[];
+  /** What the controller of every seat is called, '' for everything else. Kept with the game, see sorting.ts. */
+  kinds: string[];
+  /** Seats whose people are asked for their controller, one after the other, before the game goes on */
+  asks: number[];
   game: Game;
   frame: Frame;
   /** The games that wait to be gone on with */
@@ -59,6 +63,10 @@ export interface Actions {
   /** The setup has been changed */
   changed(): void;
   goOn(): void;
+  /** In the pause: everybody is asked anew which controller is theirs */
+  sort(): void;
+  /** Whoever is asked for now is not there */
+  absent(): void;
   /** In the pause: another way to have the shield, at once */
   shield(way: ShieldWay): void;
   /** At the end of the campaign: the medals at once, or on without an end */
