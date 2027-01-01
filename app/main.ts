@@ -232,7 +232,8 @@ function loop(now: number): void {
   // Several at one device look at it from further away, unless it is in a hand
   if (S.online) document.body.classList.toggle('couch', S.visit!.lobby.seats.length > 1 && !compact.matches);
   // On a phone a menu lies over the line at the top, which would shine through
-  document.body.classList.toggle('boxed', S.screen === 'pause' || (S.screen === 'play' && (!!S.frame.pick || isOver(S.game) || !!S.frame.honours)));
+  // The card of a mission says itself what the bars at the top do: on a phone there is no room for both
+  document.body.classList.toggle('boxed', S.screen === 'pause' || (S.screen === 'play' && ((S.frame.phase === 'card' && !S.frame.battle) || !!S.frame.pick || isOver(S.game) || !!S.frame.honours)));
   const wall = S.online?.wall();
   if (wall) show(wall.key, wall.content);
   else SCREENS[S.screen]();

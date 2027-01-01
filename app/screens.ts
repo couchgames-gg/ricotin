@@ -138,7 +138,7 @@ function cardTray(s: State): HTMLElement {
   const lives = f.difficulty === 'hardcore' ? t.hardcore : f.lives === ENDLESS ? '' : `${t.lives}: ${f.lives}`;
   const title = t.missions[f.mission - 1];
   return feltTray(
-    h('h2', 'mt-brass mt-rim', `${t.missionAt(f.mission)} — ${t.regions[regionOf(f.mission)]}`),
+    h('h2', 'mt-brass mt-rim', t.missionAt(f.mission), h('span', 'mt-region', ` — ${t.regions[regionOf(f.mission)]}`)),
     ...(title ? [p('mt-card-title title', title)] : []),
     p('mt-felt-sub', lives ? `${t.foes(f.foes)} — ${lives}` : t.foes(f.foes)),
     ...shield(s),
